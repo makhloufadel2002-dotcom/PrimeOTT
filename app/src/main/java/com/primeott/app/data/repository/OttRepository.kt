@@ -49,12 +49,15 @@ data class RoomSyncResult(
 
 object OttRepository {
 
-    private const val TMDB_API_KEY = "8265bd1679663a7ea12ac168da84d2e8"
+    private const val TMDB_API_KEY = com.primeott.app.core.AppConfig.TMDB_API_KEY
     private const val TMDB_POSTER_BASE = "https://image.tmdb.org/t/p/w500"
     private const val TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w780"
 
-    private const val RELEASED_MOVIE_FILTER = "primary_release_date.lte=2026-10-21&with_release_type=4|5|6&vote_count.gte=30"
-    private const val RELEASED_TV_FILTER = "first_air_date.lte=2026-10-21&vote_count.gte=20"
+    // فلاتر "الأعمال الصادرة فعلاً" تُحسب بتاريخ اليوم بدل تاريخ ثابت
+    private val RELEASED_MOVIE_FILTER: String
+        get() = "primary_release_date.lte=${com.primeott.app.core.AppConfig.todayIso()}&with_release_type=4|5|6&vote_count.gte=30"
+    private val RELEASED_TV_FILTER: String
+        get() = "first_air_date.lte=${com.primeott.app.core.AppConfig.todayIso()}&vote_count.gte=20"
 
     private val favoriteChannelIds = mutableSetOf<String>()
     private val favoriteMatchIds = mutableSetOf<String>()
@@ -72,6 +75,10 @@ object OttRepository {
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
+
+    fun clearHomeCache() {
+        cachedHomeSections = null
+    }
 
     fun initFavorites(context: Context) {
         if (favoriteChannelIds.isEmpty()) {
@@ -139,6 +146,7 @@ object OttRepository {
 
     private fun parseTmdbArrayToVodList(arr: JSONArray?, defaultCategory: String, forceSeries: Boolean? = null): List<VodItem> {
         if (arr == null) return emptyList()
+        val releaseCutoff = com.primeott.app.core.AppConfig.isoDatePlusDays(7)
         val list = ArrayList<VodItem>(arr.length())
         for (i in 0 until arr.length()) {
             val obj = arr.optJSONObject(i) ?: continue
@@ -150,7 +158,7 @@ object OttRepository {
             val mediaType = obj.optString("media_type", "")
             val isTv = forceSeries ?: (mediaType == "tv" || obj.has("first_air_date") || obj.has("name"))
             val rawDate = if (isTv) obj.optString("first_air_date", "") else obj.optString("release_date", "")
-            if (rawDate.isEmpty() || rawDate > "2026-11-01") continue
+            if (rawDate.isEmpty() || rawDate > releaseCutoff) continue
             val voteCount = obj.optInt("vote_count", 0)
             if (voteCount < 10) continue
 
@@ -948,7 +956,7 @@ object OttRepository {
 
     suspend fun fetchActiveWatchRooms(): List<WatchRoom> = withContext(Dispatchers.IO) {
         try {
-            val str = fastGet("${SessionManager.CLOUDFLARE_API_URL}/api/watch/rooms")
+            val str = fastGet("${com.primeott.app.core.AppConfig.SOCIAL_API_URL}/api/watch/rooms")
             val json = JSONObject(str)
             val arr = json.optJSONArray("rooms") ?: return@withContext emptyList()
             val list = ArrayList<WatchRoom>(arr.length())
@@ -1007,7 +1015,7 @@ object OttRepository {
                 put("content_poster", contentPoster)
                 put("stream_url", streamUrl)
             }
-            val (code, json) = fastPostJson("${SessionManager.CLOUDFLARE_API_URL}/api/watch/create", payload)
+            val (code, json) = fastPostJson("${com.primeott.app.core.AppConfig.SOCIAL_API_URL}/api/watch/create", payload)
             if (code in 200..299 && json.optString("status") == "success") {
                 return@withContext Pair(true, json.optString("room_code"))
             }
@@ -1037,7 +1045,7 @@ object OttRepository {
                 put("user_name", userName)
                 put("password", password)
             }
-            val (_, json) = fastPostJson("${SessionManager.CLOUDFLARE_API_URL}/api/watch/join", payload)
+            val (_, json) = fastPostJson("${com.primeott.app.core.AppConfig.SOCIAL_API_URL}/api/watch/join", payload)
             return@withContext parseRoomStateJson(json)
         } catch (_: Exception) {
             return@withContext RoomSyncResult("error", null, emptyList(), emptyList(), "Connection Error")
@@ -1061,7 +1069,7 @@ object OttRepository {
                 put("in_voice", inVoice)
                 if (playbackUpdate != null) put("playback_update", playbackUpdate)
             }
-            val (_, json) = fastPostJson("${SessionManager.CLOUDFLARE_API_URL}/api/watch/sync", payload)
+            val (_, json) = fastPostJson("${com.primeott.app.core.AppConfig.SOCIAL_API_URL}/api/watch/sync", payload)
             return@withContext parseRoomStateJson(json)
         } catch (_: Exception) {
             return@withContext RoomSyncResult("network_error", null, emptyList(), emptyList())
@@ -1081,7 +1089,7 @@ object OttRepository {
                 put("message_type", messageType)
                 put("content", content)
             }
-            val (code, _) = fastPostJson("${SessionManager.CLOUDFLARE_API_URL}/api/watch/message", payload)
+            val (code, _) = fastPostJson("${com.primeott.app.core.AppConfig.SOCIAL_API_URL}/api/watch/message", payload)
             return@withContext code in 200..299
         } catch (_: Exception) {
             return@withContext false
@@ -1101,7 +1109,7 @@ object OttRepository {
                 put("action", action)
                 if (targetDeviceId.isNotEmpty()) put("target_device_id", targetDeviceId)
             }
-            val (code, _) = fastPostJson("${SessionManager.CLOUDFLARE_API_URL}/api/watch/manage", payload)
+            val (code, _) = fastPostJson("${com.primeott.app.core.AppConfig.SOCIAL_API_URL}/api/watch/manage", payload)
             return@withContext code in 200..299
         } catch (_: Exception) {
             return@withContext false

@@ -7,8 +7,11 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
+        android:name=".PrimeOttApp"
         android:allowBackup="true"
-        android:label="Prime OTT"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="REYZO"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
@@ -67,6 +70,10 @@
                 <data
                     android:scheme="https"
                     android:host="prime-ott-panel.prime-ott-stream.workers.dev"
+                    android:pathPrefix="/join/" />
+                <data
+                    android:scheme="https"
+                    android:host="prime-ott-friends.adilougm.workers.dev"
                     android:pathPrefix="/join/" />
             </intent-filter>
         </activity>
