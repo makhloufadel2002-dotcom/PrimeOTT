@@ -1,5 +1,7 @@
 # REYZO APK Releases
 
-- **Latest APK (v2.8.0 — Unified Zero-KV reyzo-api on Cloudflare D1+DO, PBKDF2+JWT Auth, Brevo Email OTP & Live Google Credential Manager):** [REYZO-v2.8.0.apk](https://github.com/makhloufadel2002-dotcom/PrimeOTT/raw/v2.8.0/REYZO-v2.8.0.apk)
-- **Size:** 9.7 MB (10073480 bytes)
-- **SHA-256:** `8f117b01cae3f38ca5130577f98b213951bf39639fc9b464e93d217dd248e000`
+- **Latest:** `REYZO-v2.9.0.apk` (`versionCode = 19`) — Full Admin Panel Integration (Remote Config, Maintenance Mode, Force Update, Live Catalog & VOD Overrides, Active Rooms Force-Close, In-App Notifications, Real-Time Ban Enforcement)
+  - Direct APK: https://github.com/makhloufadel2002-dotcom/PrimeOTT/raw/v2.9.0/REYZO-v2.9.0.apk
+  - Admin Panel: https://reyzo-admin.pages.dev
+  - SHA-256: `8e0d392f3dc86d43dea2e97a2b5290237efa28d6a8ed4e026aacef9cb2fd8857`
+- **Previous:** `REYZO-v2.8.0.apk`, `REYZO-v2.7.0.apk`, `REYZO-v2.6.0.apk`
