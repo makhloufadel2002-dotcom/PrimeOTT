@@ -51,17 +51,23 @@ class LoginActivity : AppCompatActivity() {
         if (prefs.getBoolean("session_active", false) && !intent.getBooleanExtra("force_login", false)) {
             val currentUser = prefs.getString("current_user", "") ?: ""
             if (currentUser.isNotEmpty()) {
-                navigateToMainHome(currentUser, prefs.getBoolean("is_guest", false))
+                navigateToMainHome(currentUser, prefs.getBoolean("is_guest", false), showMagicWelcome = false)
                 return
             }
         }
 
         setContentView(R.layout.activity_login_royal)
         val loginScrollContent = findViewById<View>(R.id.loginScrollContent)
+        val authMainCard = findViewById<View>(R.id.authMainCard)
+        authMainCard?.background = com.primeott.app.presentation.common.LiquidGlassDrawable(
+            cornerRadiusPx = 26f * resources.displayMetrics.density,
+            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.AUTH_SHEET,
+            strokeWidthPx = (1.25f * resources.displayMetrics.density).coerceAtLeast(2f)
+        )
         AuthUiHelper.applyResponsiveAuthLayout(
             activity = this,
             scrollContent = loginScrollContent,
-            cardView = findViewById(R.id.authMainCard)
+            cardView = authMainCard
         )
         com.primeott.app.presentation.common.KeyboardInsetsHelper.attachScrollableImeSupport(
             scrollContainer = loginScrollContent?.parent as? View,
@@ -985,15 +991,21 @@ class LoginActivity : AppCompatActivity() {
         }
     }
 
-    private fun navigateToMainHome(username: String, isGuest: Boolean) {
+    private fun navigateToMainHome(username: String, isGuest: Boolean, showMagicWelcome: Boolean = true) {
         try {
-            val mainCls = Class.forName("com.primeott.app.MainActivity")
-            val intent = Intent(this, mainCls).apply {
+            val targetCls: Class<*> = if (showMagicWelcome) {
+                com.primeott.app.presentation.onboarding.WelcomeMagicActivity::class.java
+            } else {
+                Class.forName("com.primeott.app.MainActivity")
+            }
+            val intent = Intent(this, targetCls).apply {
                 putExtra("logged_username", username)
                 putExtra("is_guest", isGuest)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             }
             startActivity(intent)
+            @Suppress("DEPRECATION")
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
             finish()
         } catch (_: Exception) {}
     }

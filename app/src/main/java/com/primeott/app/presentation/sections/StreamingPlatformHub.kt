@@ -54,6 +54,7 @@ import com.primeott.app.databinding.ActivityStreamingPlatformBinding
 import com.primeott.app.domain.model.VodItem
 import com.primeott.app.presentation.common.AnimUtils
 import com.primeott.app.presentation.common.DeviceDisplayUtils
+import com.primeott.app.presentation.common.LiquidGlassDrawable
 import com.primeott.app.presentation.common.LocaleHelper
 import com.primeott.app.presentation.detail.ContentDetailActivity
 import kotlinx.coroutines.Job
@@ -69,6 +70,7 @@ data class StreamingPlatform(
     val displayName: String,
     val shortLabel: String,
     @DrawableRes val logoResId: Int,
+    @DrawableRes val wideLogoResId: Int,
     val accentColor: Int,
     val ambientTopColor: Int,
     val activeTabTextColor: Int = Color.WHITE,
@@ -77,7 +79,9 @@ data class StreamingPlatform(
     val watchRegion: String = "US",
     val useProviderOnlyForTv: Boolean = false,
     val excludeTalkAndKids: Boolean = true,
-    val minVoteCount: Int = 15
+    val minVoteCount: Int = 15,
+    val widePadH: Int = 16,
+    val widePadV: Int = 16
 )
 
 object StreamingPlatformsCatalog {
@@ -87,92 +91,114 @@ object StreamingPlatformsCatalog {
             displayName = "NETFLIX",
             shortLabel = "NETFLIX",
             logoResId = R.drawable.ic_platform_netflix,
+            wideLogoResId = R.drawable.ic_platform_wide_netflix,
             accentColor = Color.parseColor("#E50914"),
             ambientTopColor = Color.parseColor("#5C070D"),
             tmdbNetworkIds = "213",
             tmdbProviderIds = "8",
             watchRegion = "US",
-            minVoteCount = 30
+            minVoteCount = 30,
+            widePadH = 18,
+            widePadV = 20
         ),
         StreamingPlatform(
             id = "hbomax",
             displayName = "HBO Max",
             shortLabel = "HBO Max",
             logoResId = R.drawable.ic_platform_hbomax,
-            accentColor = Color.parseColor("#7C3AED"),
+            wideLogoResId = R.drawable.ic_platform_wide_hbomax,
+            accentColor = Color.parseColor("#8B5CF6"),
             ambientTopColor = Color.parseColor("#35106B"),
             tmdbNetworkIds = "49|3186",
             tmdbProviderIds = "1899|384",
             watchRegion = "US",
-            minVoteCount = 20
+            minVoteCount = 20,
+            widePadH = 14,
+            widePadV = 21
         ),
         StreamingPlatform(
             id = "disney",
             displayName = "Disney+",
             shortLabel = "Disney+",
             logoResId = R.drawable.ic_platform_disney,
+            wideLogoResId = R.drawable.ic_platform_wide_disney,
             accentColor = Color.parseColor("#0EA5E9"),
             ambientTopColor = Color.parseColor("#053A54"),
             tmdbNetworkIds = "2739",
             tmdbProviderIds = "337",
             watchRegion = "US",
-            minVoteCount = 15
+            minVoteCount = 15,
+            widePadH = 18,
+            widePadV = 11
         ),
         StreamingPlatform(
             id = "prime",
             displayName = "Prime Video",
             shortLabel = "Prime",
             logoResId = R.drawable.ic_platform_prime,
+            wideLogoResId = R.drawable.ic_platform_wide_prime,
             accentColor = Color.parseColor("#00A8E1"),
             ambientTopColor = Color.parseColor("#04375C"),
             tmdbNetworkIds = "1024",
             tmdbProviderIds = "9|119",
             watchRegion = "US",
-            minVoteCount = 15
+            minVoteCount = 15,
+            widePadH = 14,
+            widePadV = 16
         ),
         StreamingPlatform(
             id = "appletv",
             displayName = "Apple TV+",
             shortLabel = "Apple TV+",
             logoResId = R.drawable.ic_platform_appletv,
+            wideLogoResId = R.drawable.ic_platform_wide_appletv,
             accentColor = Color.parseColor("#E2E8F0"),
             ambientTopColor = Color.parseColor("#2B303B"),
             activeTabTextColor = Color.parseColor("#090B10"),
             tmdbNetworkIds = "2552",
             tmdbProviderIds = "350",
             watchRegion = "US",
-            minVoteCount = 10
+            minVoteCount = 10,
+            widePadH = 22,
+            widePadV = 15
         ),
         StreamingPlatform(
             id = "paramount",
             displayName = "Paramount+",
             shortLabel = "Paramount+",
             logoResId = R.drawable.ic_platform_paramount,
-            accentColor = Color.parseColor("#0064FF"),
+            wideLogoResId = R.drawable.ic_platform_wide_paramount,
+            accentColor = Color.parseColor("#1D7AFC"),
             ambientTopColor = Color.parseColor("#05286B"),
             tmdbNetworkIds = "4330",
             tmdbProviderIds = "531|2303|582|1853",
             watchRegion = "US",
-            minVoteCount = 10
+            minVoteCount = 10,
+            widePadH = 18,
+            widePadV = 10
         ),
         StreamingPlatform(
             id = "hulu",
             displayName = "Hulu",
             shortLabel = "Hulu",
             logoResId = R.drawable.ic_platform_hulu,
+            wideLogoResId = R.drawable.ic_platform_wide_hulu,
             accentColor = Color.parseColor("#1CE783"),
             ambientTopColor = Color.parseColor("#084228"),
             activeTabTextColor = Color.parseColor("#07130D"),
             tmdbNetworkIds = "453",
             tmdbProviderIds = "15",
             watchRegion = "US",
-            minVoteCount = 15
+            minVoteCount = 15,
+            widePadH = 24,
+            widePadV = 18
         ),
         StreamingPlatform(
             id = "shahid",
             displayName = "SHAHID",
             shortLabel = "Shahid",
             logoResId = R.drawable.ic_platform_shahid,
+            wideLogoResId = R.drawable.ic_platform_wide_shahid,
             accentColor = Color.parseColor("#00C896"),
             ambientTopColor = Color.parseColor("#053E30"),
             activeTabTextColor = Color.parseColor("#061612"),
@@ -180,13 +206,16 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "1715",
             watchRegion = "SA",
             excludeTalkAndKids = false,
-            minVoteCount = 0
+            minVoteCount = 0,
+            widePadH = 16,
+            widePadV = 17
         ),
         StreamingPlatform(
             id = "crunchyroll",
             displayName = "Crunchyroll",
             shortLabel = "Crunchyroll",
             logoResId = R.drawable.ic_platform_crunchyroll,
+            wideLogoResId = R.drawable.ic_platform_wide_crunchyroll,
             accentColor = Color.parseColor("#F47521"),
             ambientTopColor = Color.parseColor("#572407"),
             tmdbNetworkIds = "1112",
@@ -194,84 +223,105 @@ object StreamingPlatformsCatalog {
             watchRegion = "US",
             useProviderOnlyForTv = true,
             excludeTalkAndKids = true,
-            minVoteCount = 10
+            minVoteCount = 10,
+            widePadH = 13,
+            widePadV = 22
         ),
         StreamingPlatform(
             id = "canalplus",
             displayName = "CANAL+",
             shortLabel = "CANAL+",
             logoResId = R.drawable.ic_platform_canalplus,
+            wideLogoResId = R.drawable.ic_platform_wide_canalplus,
             accentColor = Color.parseColor("#E50914"),
-            ambientTopColor = Color.parseColor("#38070D"),
+            ambientTopColor = Color.parseColor("#3B080F"),
             tmdbNetworkIds = "285",
             tmdbProviderIds = "381",
             watchRegion = "FR",
             excludeTalkAndKids = true,
-            minVoteCount = 10
+            minVoteCount = 10,
+            widePadH = 16,
+            widePadV = 22
         ),
         StreamingPlatform(
             id = "osn",
             displayName = "OSN+",
             shortLabel = "OSN+",
             logoResId = R.drawable.ic_platform_osn,
-            accentColor = Color.parseColor("#F43F5E"),
-            ambientTopColor = Color.parseColor("#4C0A24"),
-            tmdbNetworkIds = "3747",
+            wideLogoResId = R.drawable.ic_platform_wide_osn,
+            accentColor = Color.parseColor("#FF1E90"),
+            ambientTopColor = Color.parseColor("#3B0A75"),
+            tmdbNetworkIds = "",
             tmdbProviderIds = "629",
             watchRegion = "AE",
+            useProviderOnlyForTv = true,
             excludeTalkAndKids = false,
-            minVoteCount = 5
+            minVoteCount = 5,
+            widePadH = 26,
+            widePadV = 14
         ),
         StreamingPlatform(
             id = "peacock",
             displayName = "Peacock",
             shortLabel = "Peacock",
             logoResId = R.drawable.ic_platform_peacock,
+            wideLogoResId = R.drawable.ic_platform_wide_peacock,
             accentColor = Color.parseColor("#FACC15"),
             ambientTopColor = Color.parseColor("#473505"),
             activeTabTextColor = Color.parseColor("#0B0D14"),
             tmdbNetworkIds = "3353",
             tmdbProviderIds = "386|387",
             watchRegion = "US",
-            minVoteCount = 10
+            minVoteCount = 10,
+            widePadH = 15,
+            widePadV = 18
         ),
         StreamingPlatform(
             id = "starz",
             displayName = "STARZ",
             shortLabel = "STARZ",
             logoResId = R.drawable.ic_platform_starz,
+            wideLogoResId = R.drawable.ic_platform_wide_starz,
             accentColor = Color.parseColor("#38BDF8"),
             ambientTopColor = Color.parseColor("#08334E"),
             activeTabTextColor = Color.parseColor("#06131E"),
             tmdbNetworkIds = "318",
             tmdbProviderIds = "43|1855",
             watchRegion = "US",
-            minVoteCount = 10
+            minVoteCount = 10,
+            widePadH = 18,
+            widePadV = 20
         ),
         StreamingPlatform(
             id = "amc",
             displayName = "AMC+",
             shortLabel = "AMC+",
             logoResId = R.drawable.ic_platform_amc,
+            wideLogoResId = R.drawable.ic_platform_wide_amc,
             accentColor = Color.parseColor("#22D3EE"),
             ambientTopColor = Color.parseColor("#063B44"),
             activeTabTextColor = Color.parseColor("#05161A"),
             tmdbNetworkIds = "174",
             tmdbProviderIds = "526|528",
             watchRegion = "US",
-            minVoteCount = 10
+            minVoteCount = 10,
+            widePadH = 22,
+            widePadV = 14
         ),
         StreamingPlatform(
             id = "showtime",
             displayName = "SHOWTIME",
             shortLabel = "SHOWTIME",
             logoResId = R.drawable.ic_platform_showtime,
+            wideLogoResId = R.drawable.ic_platform_wide_showtime,
             accentColor = Color.parseColor("#EF4444"),
             ambientTopColor = Color.parseColor("#540B0E"),
             tmdbNetworkIds = "67",
-            tmdbProviderIds = "37|1825",
+            tmdbProviderIds = "1853|1773",
             watchRegion = "US",
-            minVoteCount = 10
+            minVoteCount = 10,
+            widePadH = 15,
+            widePadV = 15
         )
     )
 
@@ -338,7 +388,8 @@ class PlatformAmbientBackgroundDrawable(
 }
 
 /**
- * صف المنصات العريض الفاخر بحواف دائرية وتوهج لوني حسب هوية كل منصة أسفل بانر الصفحة الرئيسية
+ * بطاقات منصات البث العالمية بأسلوب Liquid Glass السينمائي الفاخر (Disney+ / Apple TV+ Studio Plaques)
+ * تعرض الشعار الرسمي الأصلي العريض لكل منصة بحجم كبير واضح ووهج لوني زجاجي لامع بدون أي قص للنص
  */
 class StreamingPlatformsRowAdapter(
     private val platforms: List<StreamingPlatform>,
@@ -347,80 +398,42 @@ class StreamingPlatformsRowAdapter(
 
     class VH(
         val root: FrameLayout,
-        val contentRow: LinearLayout,
-        val logoView: ImageView,
-        val labelView: TextView,
-        val accentStrip: View
+        val logoView: ImageView
     ) : RecyclerView.ViewHolder(root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val ctx = parent.context
         val d = ctx.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { ResourcesCompat.getFont(ctx, R.font.product_sans_bold) }.getOrNull()
 
         val root = FrameLayout(ctx).apply {
             clipToOutline = true
-            layoutParams = RecyclerView.LayoutParams(dp(138), dp(54)).apply {
-                marginEnd = dp(10)
+            elevation = 6f * d
+            layoutParams = RecyclerView.LayoutParams(dp(146), dp(74)).apply {
+                marginEnd = dp(11)
             }
-        }
-
-        val contentRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(6), dp(12), dp(6))
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
         }
 
         val logoView = ImageView(ctx).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
-                marginEnd = dp(9)
-            }
-        }
-
-        val labelView = TextView(ctx).apply {
-            setTextColor(Color.WHITE)
-            textSize = 12.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            letterSpacing = 0.02f
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f
+            adjustViewBounds = false
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
             )
         }
 
-        val accentStrip = View(ctx).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                dp(38),
-                dp(2.5f.toInt()).coerceAtLeast((2 * d).toInt()),
-                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            ).apply {
-                bottomMargin = dp(2)
-            }
-        }
-
-        contentRow.addView(logoView)
-        contentRow.addView(labelView)
-        root.addView(contentRow)
-        root.addView(accentStrip)
+        root.addView(logoView)
 
         AnimUtils.attachPressBounce(root)
         DeviceDisplayUtils.attachTvFocusEffect(
             view = root,
-            scaleOnFocus = 1.06f,
-            cornerRadiusDp = 16f,
+            scaleOnFocus = 1.07f,
+            cornerRadiusDp = 20f,
             makeFocusable = true
         )
-        return VH(root, contentRow, logoView, labelView, accentStrip)
+        return VH(root, logoView)
     }
 
     override fun getItemCount(): Int = platforms.size
@@ -428,26 +441,25 @@ class StreamingPlatformsRowAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val platform = platforms[position]
         val d = holder.root.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
 
-        val topBlend = ColorUtils.blendARGB(Color.parseColor("#11131B"), platform.ambientTopColor, 0.58f)
-        val bottomBlend = ColorUtils.blendARGB(Color.parseColor("#0A0B10"), platform.ambientTopColor, 0.22f)
-        val strokeColor = ColorUtils.setAlphaComponent(platform.accentColor, 120)
+        holder.root.background = LiquidGlassDrawable(
+            cornerRadiusPx = 20f * d,
+            style = LiquidGlassDrawable.Style.STUDIO_STAGE,
+            accentColor = platform.accentColor,
+            ambientColor = platform.ambientTopColor,
+            strokeWidthPx = (1.3f * d).coerceAtLeast(2f),
+            showBottomGlowBar = true
+        )
 
-        holder.root.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(topBlend, bottomBlend)
-        ).apply {
-            cornerRadius = 16f * d
-            setStroke((1.15f * d).toInt().coerceAtLeast(1), strokeColor)
-        }
-
-        holder.accentStrip.background = GradientDrawable().apply {
-            cornerRadius = 999f
-            setColor(ColorUtils.setAlphaComponent(platform.accentColor, 210))
-        }
-
-        holder.logoView.setImageResource(platform.logoResId)
-        holder.labelView.text = platform.shortLabel
+        holder.logoView.setPadding(
+            dp(platform.widePadH),
+            dp(platform.widePadV),
+            dp(platform.widePadH),
+            dp(platform.widePadV)
+        )
+        holder.logoView.contentDescription = platform.displayName
+        holder.logoView.setImageResource(platform.wideLogoResId)
         holder.root.setOnClickListener { onPlatformClick(platform) }
     }
 }
@@ -778,17 +790,20 @@ class StreamingPlatformActivity : AppCompatActivity() {
         loadFirstPage()
     }
 
-    private fun makeTabBg(isActive: Boolean): GradientDrawable {
+    private fun makeTabBg(isActive: Boolean): Drawable {
         val d = resources.displayMetrics.density
-        return GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 13f * d
-            if (isActive) {
+        return if (isActive) {
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 13f * d
                 setColor(platform.accentColor)
-            } else {
-                setColor(Color.parseColor("#141418"))
-                setStroke((1f * d).toInt(), Color.parseColor("#29FFFFFF"))
             }
+        } else {
+            LiquidGlassDrawable(
+                cornerRadiusPx = 13f * d,
+                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
+                strokeWidthPx = (1.1f * d).coerceAtLeast(1.5f)
+            )
         }
     }
 

@@ -731,6 +731,26 @@
 
 ---
 
+## REYZO v3.5.4 (`versionCode = 49`) — Liquid Glass Studio Plaques, Official TMDB Wordmarks, Flags/3D Onboarding & "Welcome to Magic" Showcase COMPLETED ✅
+- **Date:** 2026-12-26
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.4/REYZO-v3.5.4-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.4/REYZO-v3.5.4-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.4/REYZO-v3.5.4.apk`
+- [x] **1. محرك الزجاج السائل الفاتح الخفيف (`LiquidGlassDrawable.kt`):**
+  - بناء محرك GPU Canvas للزجاج السائل (`FROSTED_LIGHT`, `CRIMSON_ACTIVE`, `AI_ACTIVE`, `STUDIO_STAGE`, `AUTH_SHEET`) بطبقات شفافية بيضاء لؤلؤية متعادلة (بدون أي زروقية داكنة) مع انعكاس ضوئي مقوّس وحواف كريستالية مضيئة وأداء 60–120fps بدون إثقال التطبيق.
+- [x] **2. بطاقات المنصات الفاخرة بالشعارات الرسمية العريضة الأصلية من TMDB (`StreamingPlatformHub.kt`, `ic_platform_wide_*.webp`, `ic_platform_*.webp`):**
+  - جلب الشعارات الرسمية العريضة الأصلية لجميع المنصات الـ 15 مباشرة من TMDB واستبدال الأيقونات المرسومة يدوياً للـ 6 منصات الجديدة (`CANAL+`, `OSN+`, `Peacock`, `STARZ`, `AMC+`, `SHOWTIME`) بشعارات TMDB الرسمية (النسخة العريضة + الدائرية) وتصحيح معرّفات `OSN+` و`SHOWTIME`.
+  - إعادة تصميم صف المنصات في الرئيسية إلى **بطاقات استوديو زجاجية عريضة (`146×74dp`، حواف `20dp`)** بشعارات أكبر وأوضح مع هالة لونية زجاجية لكل منصة وخط إضاءة سفلي ناعم بدون أي قص للنص.
+- [x] **3. ترقية شاشة الترحيب VIP Onboarding (`OnboardingActivity.kt`, `ic_flag_*.webp`, `ic_onb_3d_*.webp`):**
+  - استبدال شعار البداية بشعار التطبيق الرسمي (`reyzo_app_logo`) داخل إطار Liquid Glass.
+  - إضافة الأعلام الرسمية الحقيقية لاختيار اللغة ولغة الترجمة (`🇩🇿 الجزائر` للعربية، `🇫🇷 فرنسا` للفرنسية، `🇬🇧 بريطانيا` للإنجليزية مع شارة `CC`).
+  - استبدال شارات النص البسيطة (`4K / TV / LIVE / ANI / VIP`) بأيقونات ثلاثية الأبعاد حقيقية (Microsoft Fluent 3D) لكل الاهتمامات وأجواء المشاهدة مع بطاقات Liquid Glass فاتحة وخلفية انكسار ضوئي مموّهة خفيفة الأداء.
+- [x] **4. شاشة «Welcome to Magic» السينمائية بعد تسجيل الدخول (`WelcomeMagicActivity.kt`, `LoginActivity.kt`, `RegisterActivity.kt`, `AndroidManifest.xml`, `proguard-rules.pro`):**
+  - عرض انتقال سينمائي ساحر فور إتمام تسجيل الدخول (إيميل، Google، أو ضيف) بتأثير ثلاثي الأبعاد على الشعار الرسمي (توهج قرمزي، وميض معدني عابر، حلقات ضوئية متوسعة، شفق وشرارات ضوئية 60fps) ورسالة **"Welcome to Magic"** باللغات الثلاث (`مرحباً بك في عالم السحر` / `Bienvenue dans la Magie` / `Welcome to Magic`) قبل الدخول السلس إلى الرئيسية، مع تطبيق Liquid Glass على بطاقات الدخول والتسجيل.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

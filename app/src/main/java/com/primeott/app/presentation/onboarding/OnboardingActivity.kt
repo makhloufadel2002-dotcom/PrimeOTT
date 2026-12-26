@@ -6,13 +6,18 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
@@ -20,9 +25,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -34,14 +39,16 @@ import com.primeott.app.data.repository.ReyzoAiRepository
 import com.primeott.app.presentation.auth.LoginActivity
 import com.primeott.app.presentation.common.AnimUtils
 import com.primeott.app.presentation.common.DeviceDisplayUtils
+import com.primeott.app.presentation.common.LiquidGlassDrawable
 import com.primeott.app.presentation.common.LocaleHelper
 
 /**
  * OnboardingActivity — تجربة الترحيب التفاعلية الفاخرة VIP بعد شاشة الـ Splash مباشرة وقبل تسجيل الدخول:
- * 1. اختيار اللغة بأسلوب راقٍ مع تحديث فوري حي للواجهة (عربي / Français / English)
- * 2. تحديد الاهتمامات (أفلام، مسلسلات، بث مباشر ورياضة، أنمي، سهرات جماعية)
- * 3. اختيار لغة الترجمة المفضلة (تُطبَّق تلقائياً في المشغّل) وأجواء المشاهدة
- * 4. تعليم محرك REYZO AI ذوقك في الأفلام والمسلسلات (الأنواع + الأسلوب) ليخصّص "AI Picked For You" في الرئيسية
+ * تصميم Liquid Glass فاتح متوهج بدون أي زروقية داكنة وخفيف الأداء على كل الأجهزة:
+ * 1. اختيار اللغة بأعلام رسمية (🇩🇿 الجزائر للعربية • 🇫🇷 فرنسا للفرنسية • 🇬🇧 بريطانيا للإنجليزية) وشعار التطبيق الرسمي
+ * 2. تحديد الاهتمامات بأيقونات ثلاثية الأبعاد حقيقية (أفلام، مسلسلات، بث مباشر ورياضة، أنمي، سهرات جماعية)
+ * 3. اختيار لغة الترجمة المفضلة بأعلام مع شارة CC + أجواء المشاهدة
+ * 4. تعليم محرك REYZO AI ذوقك في الأفلام والمسلسلات ليخصّص "AI Picked For You" في الرئيسية
  * 5. ملخص فخم لتهيئة تجربتك والانتقال السلس لشاشة الدخول
  */
 class OnboardingActivity : AppCompatActivity() {
@@ -129,23 +136,71 @@ class OnboardingActivity : AppCompatActivity() {
             )
         }
 
-        // Subtle breathing crimson ambient glow in upper center
+        // Static frosted ambient light-refraction orbs behind Liquid Glass cards (0 FPS overhead during scroll)
+        val ambientBackdrop = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRenderEffect(RenderEffect.createBlurEffect(64f, 64f, Shader.TileMode.CLAMP))
+            }
+        }
+
+        // Upper breathing crimson spotlight orb
         ambientHalo = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 gradientType = GradientDrawable.RADIAL_GRADIENT
-                gradientRadius = dpF(190f)
+                gradientRadius = dpF(210f)
                 colors = intArrayOf(
-                    Color.parseColor("#3BE50914"),
-                    Color.parseColor("#14E50914"),
+                    Color.parseColor("#52E50914"),
+                    Color.parseColor("#1FE50914"),
                     Color.TRANSPARENT
                 )
             }
-            layoutParams = FrameLayout.LayoutParams(dp(360), dp(360), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-                topMargin = -dp(90)
+            layoutParams = FrameLayout.LayoutParams(dp(400), dp(400), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = -dp(110)
             }
         }
-        rootCanvas.addView(ambientHalo)
+        ambientBackdrop.addView(ambientHalo)
+
+        // Soft warm pearl/rose refraction orb behind mid-lower cards so translucent Liquid Glass shines!
+        val midOrb = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = dpF(165f)
+                colors = intArrayOf(
+                    Color.parseColor("#22FFFFFF"),
+                    Color.parseColor("#18E50914"),
+                    Color.TRANSPARENT
+                )
+            }
+            layoutParams = FrameLayout.LayoutParams(dp(330), dp(330), Gravity.CENTER_VERTICAL or Gravity.END).apply {
+                marginEnd = -dp(95)
+            }
+        }
+        ambientBackdrop.addView(midOrb)
+
+        val lowerLeftOrb = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = dpF(150f)
+                colors = intArrayOf(
+                    Color.parseColor("#24FF2E43"),
+                    Color.parseColor("#10FFFFFF"),
+                    Color.TRANSPARENT
+                )
+            }
+            layoutParams = FrameLayout.LayoutParams(dp(300), dp(300), Gravity.BOTTOM or Gravity.START).apply {
+                marginStart = -dp(105)
+                bottomMargin = dp(40)
+            }
+        }
+        ambientBackdrop.addView(lowerLeftOrb)
+        rootCanvas.addView(ambientBackdrop)
 
         val maxW = if (DeviceDisplayUtils.isLargeScreen(this)) dp(540) else ViewGroup.LayoutParams.MATCH_PARENT
         mainContainer = LinearLayout(this).apply {
@@ -178,7 +233,7 @@ class OnboardingActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            background = makeGlassPillBg("#16FFFFFF", "#2BFFFFFF", 999f)
+            background = makeFrostedPillBg()
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
             setOnClickListener {
                 if (currentStep > 0) {
@@ -191,7 +246,7 @@ class OnboardingActivity : AppCompatActivity() {
 
         tvStepCounter = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.parseColor("#9AA4B5"))
+            setTextColor(Color.parseColor("#CBD5E1"))
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             letterSpacing = 0.08f
@@ -200,11 +255,11 @@ class OnboardingActivity : AppCompatActivity() {
 
         btnSkip = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextColor(Color.WHITE)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            background = makeGlassPillBg("#14FFFFFF", "#24FFFFFF", 999f)
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = makeFrostedPillBg()
+            setPadding(dp(15), dp(8), dp(15), dp(8))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34))
             setOnClickListener { finishOnboardingAndGoToLogin(skipped = true) }
         }
@@ -270,7 +325,7 @@ class OnboardingActivity : AppCompatActivity() {
 
         tvFooterHint = TextView(this).apply {
             textSize = 11.5f
-            setTextColor(Color.parseColor("#8E98AB"))
+            setTextColor(Color.parseColor("#B8C2D4"))
             typeface = fontReg ?: Typeface.DEFAULT
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
@@ -343,10 +398,10 @@ class OnboardingActivity : AppCompatActivity() {
             when {
                 idx < currentStep -> bg.setColor(Color.parseColor("#E50914"))
                 idx == currentStep -> {
-                    bg.colors = intArrayOf(Color.parseColor("#FF3B47"), Color.parseColor("#E50914"))
+                    bg.colors = intArrayOf(Color.parseColor("#FF4B55"), Color.parseColor("#E50914"))
                     bg.orientation = GradientDrawable.Orientation.LEFT_RIGHT
                 }
-                else -> bg.setColor(Color.parseColor("#24FFFFFF"))
+                else -> bg.setColor(Color.parseColor("#2EFFFFFF"))
             }
             seg.background = bg
         }
@@ -399,27 +454,31 @@ class OnboardingActivity : AppCompatActivity() {
         }
     }
 
-    // ==================== STEP 1: VIP WELCOME & LANGUAGE ====================
+    // ==================== STEP 1: VIP WELCOME & LANGUAGE (OFFICIAL FLAGS + APP LOGO) ====================
     private fun buildStep1Language() {
-        // Sculpted 3D R Emblem inside glowing obsidian medallion
+        // Official REYZO App Logo inside luminous Liquid-Glass frame
         val logoWrap = FrameLayout(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.parseColor("#FF1B090E"), Color.parseColor("#FF0B0B10"))
-            ).apply {
-                cornerRadius = dpF(24f)
-                setStroke(dp(1).coerceAtLeast(2), Color.parseColor("#66E50914"))
-            }
+            background = LiquidGlassDrawable(
+                cornerRadiusPx = dpF(26f),
+                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
+                strokeWidthPx = dpF(1.35f)
+            )
             elevation = dpF(14f)
-            layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).apply {
-                topMargin = dp(10)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = LinearLayout.LayoutParams(dp(92), dp(92)).apply {
+                topMargin = dp(8)
                 bottomMargin = dp(14)
             }
         }
         val ivLogo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_reyzo_r_wordmark)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setImageResource(R.drawable.reyzo_app_logo)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dpF(22f))
+                }
+            }
+            clipToOutline = true
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -446,11 +505,16 @@ class OnboardingActivity : AppCompatActivity() {
             )
         )
 
-        data class LangCard(val code: String, val badge: String, val nativeName: String, val desc: String)
+        data class LangCard(
+            val code: String,
+            @DrawableRes val flagRes: Int,
+            val nativeName: String,
+            val desc: String
+        )
         val langs = listOf(
-            LangCard("ar", "AR", "العربية", "واجهة عربية كاملة • ترجمة فورية • REYZO AI بالدارجة والفصحى"),
-            LangCard("fr", "FR", "Français", "Interface fluide • Sous-titres FR • REYZO AI en français"),
-            LangCard("en", "EN", "English", "Full English UI • Instant subtitles • Global REYZO AI")
+            LangCard("ar", R.drawable.ic_flag_dz, "العربية", "واجهة عربية كاملة • ترجمة فورية • REYZO AI بالدارجة والفصحى"),
+            LangCard("fr", R.drawable.ic_flag_fr, "Français", "Interface fluide • Sous-titres FR • REYZO AI en français"),
+            LangCard("en", R.drawable.ic_flag_gb, "English", "Full English UI • Instant subtitles • Global REYZO AI")
         )
 
         langs.forEach { lang ->
@@ -459,7 +523,7 @@ class OnboardingActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 background = if (isSel) makeSelectedCardBg() else makeNormalCardBg()
-                setPadding(dp(16), dp(16), dp(16), dp(16))
+                setPadding(dp(16), dp(15), dp(16), dp(15))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
@@ -476,20 +540,26 @@ class OnboardingActivity : AppCompatActivity() {
                 }
             }
 
-            val badgeView = TextView(this).apply {
-                text = lang.badge
-                textSize = 13f
-                setTextColor(Color.WHITE)
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
+            // Crisp Official Circular Country Flag inside glowing glass halo
+            val flagPod = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(if (isSel) Color.parseColor("#E50914") else Color.parseColor("#1EFFFFFF"))
+                    setColor(if (isSel) Color.parseColor("#38FFFFFF") else Color.parseColor("#22FFFFFF"))
+                    setStroke(dp(1).coerceAtLeast(2), if (isSel) Color.parseColor("#CCFF6B73") else Color.parseColor("#55FFFFFF"))
                 }
-                layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply {
                     marginEnd = dp(14)
                 }
             }
+            flagPod.addView(ImageView(this).apply {
+                setImageResource(lang.flagRes)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            })
 
             val textCol = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -504,23 +574,21 @@ class OnboardingActivity : AppCompatActivity() {
             textCol.addView(TextView(this).apply {
                 text = lang.desc
                 textSize = 11.5f
-                setTextColor(if (isSel) Color.parseColor("#FFD7DB") else Color.parseColor("#94A3B8"))
+                setTextColor(if (isSel) Color.parseColor("#FFE4E6") else Color.parseColor("#DCE3F0"))
                 typeface = fontReg ?: Typeface.DEFAULT
                 setPadding(0, dp(3), 0, 0)
             })
 
-            val checkView = makeCheckCircle(isSel)
-
-            card.addView(badgeView)
+            card.addView(flagPod)
             card.addView(textCol)
-            card.addView(checkView)
+            card.addView(makeCheckCircle(isSel))
             AnimUtils.attachPressBounce(card)
-            DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 18f, true)
+            DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 20f, true)
             stepContentHost.addView(card)
         }
     }
 
-    // ==================== STEP 2: CONTENT INTERESTS ====================
+    // ==================== STEP 2: CONTENT INTERESTS (REAL 3D STUDIO ICONS + LIQUID GLASS) ====================
     private fun buildStep2Interests() {
         stepContentHost.addView(makeStepBadge(tr("اهتماماتك", "VOS CENTRES D'INTÉRÊT", "YOUR INTERESTS")))
         stepContentHost.addView(
@@ -538,30 +606,35 @@ class OnboardingActivity : AppCompatActivity() {
             )
         )
 
-        data class FocusItem(val key: String, val badge: String, val title: String, val sub: String)
+        data class FocusItem(
+            val key: String,
+            @DrawableRes val iconRes: Int,
+            val title: String,
+            val sub: String
+        )
         val items = listOf(
             FocusItem(
-                "movies", "4K",
+                "movies", R.drawable.ic_onb_3d_movies,
                 tr("الأفلام والسينما", "Films & Cinéma", "Movies & Cinema"),
-                tr("أحدث الإصدارات بجودة عالية مع ترجمة فورية", "Dernières sorties 4K et classiques", "Latest blockbusters, 4K & instant subtitles")
+                tr("أحدث الإصدارات بجودة 4K مع ترجمة فورية", "Dernières sorties 4K & sous-titres instantanés", "Latest blockbusters, 4K & instant subtitles")
             ),
             FocusItem(
-                "series", "TV",
+                "series", R.drawable.ic_onb_3d_series,
                 tr("المسلسلات والمواسم", "Séries & Saisons", "TV Series & Shows"),
                 tr("أشهر المسلسلات العالمية والعربية كاملة", "Séries cultes & plateformes mondiales", "Binge-worthy shows from top platforms")
             ),
             FocusItem(
-                "live_tv", "LIVE",
+                "live_tv", R.drawable.ic_onb_3d_sports,
                 tr("البث المباشر والرياضة", "TV en Direct & Sport", "Live TV & Sports"),
                 tr("قنوات رياضية وعالمية بدون تقطيع وبجودة ذكية", "Matchs en direct, beIN & chaînes monde", "Zero-freeze live channels & match days")
             ),
             FocusItem(
-                "anime", "ANI",
+                "anime", R.drawable.ic_onb_3d_anime,
                 tr("الأنمي والرسوم المتحركة", "Animé & Animation", "Anime & Animation"),
                 tr("أفضل أعمال الأنمي وأفلام العائلة", "Top animés japonais & animation", "Top Japanese anime & animated worlds")
             ),
             FocusItem(
-                "watch_party", "VIP",
+                "watch_party", R.drawable.ic_onb_3d_vip,
                 tr("المشاهدة الجماعية مع الأصدقاء", "Watch Together entre amis", "Watch Parties with Friends"),
                 tr("شاهد نفس الفيلم أو المباراة مع صوت ودردشة حية", "Regardez en sync avec chat vocal", "Stream together in real-time sync & voice")
             )
@@ -573,7 +646,7 @@ class OnboardingActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 background = if (isSel) makeSelectedCardBg() else makeNormalCardBg()
-                setPadding(dp(14), dp(13), dp(14), dp(13))
+                setPadding(dp(14), dp(12), dp(14), dp(12))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
@@ -588,20 +661,8 @@ class OnboardingActivity : AppCompatActivity() {
                 }
             }
 
-            val iconPill = TextView(this).apply {
-                text = item.badge
-                textSize = 10.5f
-                setTextColor(Color.WHITE)
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    cornerRadius = dpF(12f)
-                    setColor(if (isSel) Color.parseColor("#E50914") else Color.parseColor("#1FFFFFFF"))
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(42), dp(36)).apply {
-                    marginEnd = dp(12)
-                }
-            }
+            // Real 3D icon nested inside luminous Liquid-Glass pod
+            val iconPod = make3dIconPod(item.iconRes, isSel, sizeDp = 48, padDp = 7)
 
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -616,21 +677,21 @@ class OnboardingActivity : AppCompatActivity() {
             col.addView(TextView(this).apply {
                 text = item.sub
                 textSize = 11.5f
-                setTextColor(if (isSel) Color.parseColor("#FFD7DB") else Color.parseColor("#94A3B8"))
+                setTextColor(if (isSel) Color.parseColor("#FFE4E6") else Color.parseColor("#DCE3F0"))
                 typeface = fontReg ?: Typeface.DEFAULT
                 setPadding(0, dp(2), 0, 0)
             })
 
-            card.addView(iconPill)
+            card.addView(iconPod)
             card.addView(col)
             card.addView(makeCheckCircle(isSel))
             AnimUtils.attachPressBounce(card)
-            DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 16f, true)
+            DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 20f, true)
             stepContentHost.addView(card)
         }
     }
 
-    // ==================== STEP 3: SUBTITLES & VIEWING VIBE ====================
+    // ==================== STEP 3: SUBTITLES (FLAGS + CC BADGE) & VIEWING VIBE (3D ICONS) ====================
     private fun buildStep3SubtitlesAndVibe() {
         stepContentHost.addView(makeStepBadge(tr("الترجمة وأسلوب المشاهدة", "SOUS-TITRES & AMBIANCE", "SUBTITLES & VIBE")))
         stepContentHost.addView(
@@ -648,12 +709,17 @@ class OnboardingActivity : AppCompatActivity() {
             )
         )
 
-        data class SubChoice(val code: String, val tag: String, val label: String)
+        data class SubChoice(
+            val code: String,
+            @DrawableRes val iconRes: Int,
+            val showCcBadge: Boolean,
+            val label: String
+        )
         val subs = listOf(
-            SubChoice("ar", "AR", tr("الترجمة العربية تلقائياً", "Sous-titres Arabes (العربية)", "Arabic Subtitles (العربية)")),
-            SubChoice("fr", "FR", tr("الترجمة الفرنسية (Français)", "Sous-titres Français auto", "French Subtitles (Français)")),
-            SubChoice("en", "EN", tr("الترجمة الإنجليزية (English)", "Sous-titres Anglais (English)", "English Subtitles auto")),
-            SubChoice("off", "OFF", tr("بدون ترجمة (الصوت الأصلي)", "Sans sous-titres (VO)", "Off — Original Audio"))
+            SubChoice("ar", R.drawable.ic_flag_dz, true, tr("الترجمة العربية تلقائياً", "Sous-titres Arabes (العربية)", "Arabic Subtitles (العربية)")),
+            SubChoice("fr", R.drawable.ic_flag_fr, true, tr("الترجمة الفرنسية (Français)", "Sous-titres Français auto", "French Subtitles (Français)")),
+            SubChoice("en", R.drawable.ic_flag_gb, true, tr("الترجمة الإنجليزية (English)", "Sous-titres Anglais (English)", "English Subtitles auto")),
+            SubChoice("off", R.drawable.ic_onb_3d_audio, false, tr("بدون ترجمة (الصوت الأصلي)", "Sans sous-titres (VO)", "Off — Original Audio"))
         )
 
         subs.forEach { s ->
@@ -662,7 +728,7 @@ class OnboardingActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 background = if (isSel) makeSelectedCardBg() else makeNormalCardBg()
-                setPadding(dp(15), dp(13), dp(15), dp(13))
+                setPadding(dp(14), dp(11), dp(14), dp(11))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
@@ -674,19 +740,53 @@ class OnboardingActivity : AppCompatActivity() {
                 }
             }
 
-            val pill = TextView(this).apply {
-                text = s.tag
-                textSize = 11f
-                setTextColor(Color.WHITE)
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
+            // Flag / 3D Headphone icon with subtle crisp CC badge for subtitle languages
+            val iconWrap = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+                    marginEnd = dp(13)
+                }
+            }
+            val podBg = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
-                    cornerRadius = dpF(10f)
-                    setColor(if (isSel) Color.parseColor("#E50914") else Color.parseColor("#1EFFFFFF"))
+                    shape = if (s.showCcBadge) GradientDrawable.OVAL else GradientDrawable.RECTANGLE
+                    if (!s.showCcBadge) cornerRadius = dpF(13f)
+                    setColor(if (isSel) Color.parseColor("#38FFFFFF") else Color.parseColor("#24FFFFFF"))
+                    setStroke(dp(1).coerceAtLeast(1), if (isSel) Color.parseColor("#B8FF7580") else Color.parseColor("#52FFFFFF"))
                 }
-                layoutParams = LinearLayout.LayoutParams(dp(38), dp(30)).apply {
-                    marginEnd = dp(12)
+                setPadding(dp(if (s.showCcBadge) 3 else 6), dp(if (s.showCcBadge) 3 else 6), dp(if (s.showCcBadge) 3 else 6), dp(if (s.showCcBadge) 3 else 6))
+                layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER)
+            }
+            podBg.addView(ImageView(this).apply {
+                setImageResource(s.iconRes)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            })
+            iconWrap.addView(podBg)
+
+            if (s.showCcBadge) {
+                val ccTag = TextView(this).apply {
+                    text = "CC"
+                    textSize = 7.5f
+                    setTextColor(Color.WHITE)
+                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                    background = GradientDrawable().apply {
+                        cornerRadius = dpF(5f)
+                        setColor(if (isSel) Color.parseColor("#FFE50914") else Color.parseColor("#E614141A"))
+                        setStroke(dp(1), Color.parseColor("#AAFFFFFF"))
+                    }
+                    setPadding(dp(4), dp(1), dp(4), dp(1))
+                    layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.BOTTOM or Gravity.END
+                    )
                 }
+                iconWrap.addView(ccTag)
             }
 
             val label = TextView(this).apply {
@@ -697,19 +797,19 @@ class OnboardingActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
 
-            card.addView(pill)
+            card.addView(iconWrap)
             card.addView(label)
             card.addView(makeCheckCircle(isSel))
             AnimUtils.attachPressBounce(card)
-            DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 16f, true)
+            DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 20f, true)
             stepContentHost.addView(card)
         }
 
-        // Watch Vibe mini section
+        // Watch Vibe mini section with real 3D icons inside Liquid Glass tiles
         stepContentHost.addView(TextView(this).apply {
             text = tr("كيف تشاهد غالباً؟", "Comment regardez-vous ?", "How do you usually watch?")
             textSize = 13.5f
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.WHITE)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -728,20 +828,17 @@ class OnboardingActivity : AppCompatActivity() {
             )
         }
         val vibes = listOf(
-            Triple("solo", tr("بمفردي", "En solo", "Solo"), "🎬"),
-            Triple("family", tr("مع العائلة", "En famille", "Family"), "🏠"),
-            Triple("friends", tr("مع الأصدقاء", "Entre amis", "Friends"), "🎉")
+            Triple("solo", tr("بمفردي", "En solo", "Solo"), R.drawable.ic_onb_3d_solo),
+            Triple("family", tr("مع العائلة", "En famille", "Family"), R.drawable.ic_onb_3d_family),
+            Triple("friends", tr("مع الأصدقاء", "Entre amis", "Friends"), R.drawable.ic_onb_3d_friends)
         )
-        vibes.forEachIndexed { i, (key, title, _) ->
+        vibes.forEachIndexed { i, (key, title, iconRes) ->
             val isSel = (selectedVibe == key)
-            val btn = TextView(this).apply {
-                text = title
-                textSize = 12.5f
-                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            val vibeCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = if (isSel) makeActiveChipBg() else makeNormalChipBg()
-                setPadding(dp(10), dp(12), dp(10), dp(12))
+                background = if (isSel) makeSelectedCardBg(18f) else makeNormalCardBg(18f)
+                setPadding(dp(8), dp(11), dp(8), dp(11))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (i < vibes.lastIndex) marginEnd = dp(8)
                 }
@@ -750,16 +847,30 @@ class OnboardingActivity : AppCompatActivity() {
                     renderStep(2, forward = true, animate = false)
                 }
             }
-            AnimUtils.attachPressBounce(btn)
-            DeviceDisplayUtils.attachTvFocusEffect(btn, 1.04f, 20f, true)
-            vibeRow.addView(btn)
+            vibeCard.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply {
+                    bottomMargin = dp(5)
+                }
+            })
+            vibeCard.addView(TextView(this).apply {
+                text = title
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                maxLines = 1
+            })
+            AnimUtils.attachPressBounce(vibeCard)
+            DeviceDisplayUtils.attachTvFocusEffect(vibeCard, 1.04f, 18f, true)
+            vibeRow.addView(vibeCard)
         }
         stepContentHost.addView(vibeRow)
     }
 
     // ==================== STEP 4: TRAIN REYZO AI ON MOVIE & SERIES TASTE ====================
     private fun buildStep4AiMovieTaste() {
-        // Glowing AI Pill Badge
         val aiBadge = TextView(this).apply {
             text = tr("✦  تخصيص ذكاء REYZO AI", "✦  CALIBRATION REYZO AI", "✦  PERSONALIZE REYZO AI")
             textSize = 11.5f
@@ -802,7 +913,6 @@ class OnboardingActivity : AppCompatActivity() {
             "family" to tr("عائلي وكرتون", "Famille & Kids", "Family & Kids")
         )
 
-        // 2-column crisp wrap grid of glowing genre pills
         var idx = 0
         while (idx < genres.size) {
             val row = LinearLayout(this).apply {
@@ -819,7 +929,7 @@ class OnboardingActivity : AppCompatActivity() {
                     val chip = TextView(this).apply {
                         text = if (isSel) "✓  $label" else label
                         textSize = 12.5f
-                        setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
+                        setTextColor(Color.WHITE)
                         typeface = fontBold ?: Typeface.DEFAULT_BOLD
                         gravity = Gravity.CENTER
                         maxLines = 1
@@ -846,11 +956,10 @@ class OnboardingActivity : AppCompatActivity() {
             stepContentHost.addView(row)
         }
 
-        // Style / Mood Preference Row
         stepContentHost.addView(TextView(this).apply {
             text = tr("أي أسلوب تفضّل في التوصيات؟", "Quel style de films préférez-vous ?", "Preferred recommendation style?")
             textSize = 13f
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.WHITE)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -883,7 +992,7 @@ class OnboardingActivity : AppCompatActivity() {
                     val chip = TextView(this).apply {
                         text = if (isSel) "✦  $label" else label
                         textSize = 11.5f
-                        setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
+                        setTextColor(Color.WHITE)
                         typeface = fontBold ?: Typeface.DEFAULT_BOLD
                         gravity = Gravity.CENTER
                         maxLines = 1
@@ -945,16 +1054,14 @@ class OnboardingActivity : AppCompatActivity() {
             )
         )
 
-        // Luxury Profile Summary Card
+        // Luminous Liquid Glass Profile Summary Card
         val summaryCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.parseColor("#FF170B10"), Color.parseColor("#FF0B0B10"))
-            ).apply {
-                cornerRadius = dpF(20f)
-                setStroke(dp(1).coerceAtLeast(1), Color.parseColor("#4CE50914"))
-            }
+            background = LiquidGlassDrawable(
+                cornerRadiusPx = dpF(22f),
+                style = LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
+                strokeWidthPx = dpF(1.25f)
+            )
             setPadding(dp(18), dp(16), dp(18), dp(16))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -963,9 +1070,9 @@ class OnboardingActivity : AppCompatActivity() {
         }
 
         val langLabel = when (selectedLang) {
-            "ar" -> "العربية"
-            "fr" -> "Français"
-            else -> "English"
+            "ar" -> "العربية 🇩🇿"
+            "fr" -> "Français 🇫🇷"
+            else -> "English 🇬🇧"
         }
         val subLabel = when (selectedSubLang) {
             "ar" -> tr("العربية (تلقائي)", "Arabe (auto)", "Arabic (auto)")
@@ -995,39 +1102,36 @@ class OnboardingActivity : AppCompatActivity() {
         summaryCard.addView(makeSummaryRow(tr("ذوق REYZO AI", "Goûts REYZO AI", "REYZO AI Taste"), genreSummary))
         stepContentHost.addView(summaryCard)
 
-        // 3 Flagship Highlights
+        // 3 Flagship Highlights with Real 3D Icons
         val highlights = listOf(
-            Pair(
+            Triple(
+                R.drawable.ic_onb_3d_movies,
                 tr("سينما 4K وترجمة فورية", "Cinéma 4K & Sous-titres", "4K Cinema & Instant Subtitles"),
                 tr("أكثر من 15 منصة عالمية مع تشغيل فوري سريع", "15 plateformes mondiales en lecture instantanée", "15 global streaming studios with instant playback")
             ),
-            Pair(
+            Triple(
+                R.drawable.ic_onb_3d_sports,
                 tr("بث مباشر ذكي بدون تقطيع", "TV Direct fluide & Auto-Qualité", "Zero-Freeze Smart Live TV"),
                 tr("اختيار تلقائي للجودة حسب سرعة الإنترنت", "Qualité adaptée en direct à votre connexion", "Bandwidth-aware Auto quality & instant switching")
             ),
-            Pair(
+            Triple(
+                R.drawable.ic_onb_3d_magic,
                 tr("Watch Together + ✦ REYZO AI", "Watch Together + ✦ REYZO AI", "Watch Together + ✦ REYZO AI"),
                 tr("سهرات جماعية بالصوت ومساعد ذكي يفهمك بأي لغة", "Soirées synchronisées & assistant IA multilingue", "Synced friend parties & multilingual AI assistant")
             )
         )
-        highlights.forEach { (title, sub) ->
+        highlights.forEach { (iconRes, title, sub) ->
             val hCard = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = makeNormalCardBg()
-                setPadding(dp(14), dp(11), dp(14), dp(11))
+                background = makeNormalCardBg(18f)
+                setPadding(dp(13), dp(11), dp(13), dp(11))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(8) }
             }
-            val dot = View(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#E50914"))
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(12) }
-            }
+            val iconPod = make3dIconPod(iconRes, selected = false, sizeDp = 40, padDp = 6)
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -1041,10 +1145,10 @@ class OnboardingActivity : AppCompatActivity() {
             col.addView(TextView(this).apply {
                 text = sub
                 textSize = 11f
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#DCE3F0"))
                 typeface = fontReg ?: Typeface.DEFAULT
             })
-            hCard.addView(dot)
+            hCard.addView(iconPod)
             hCard.addView(col)
             stepContentHost.addView(hCard)
         }
@@ -1075,15 +1179,47 @@ class OnboardingActivity : AppCompatActivity() {
         finish()
     }
 
-    // ==================== UI FACTORY HELPERS ====================
+    // ==================== LIQUID GLASS UI FACTORY HELPERS ====================
+    private fun make3dIconPod(
+        @DrawableRes iconRes: Int,
+        selected: Boolean,
+        sizeDp: Int = 46,
+        padDp: Int = 7
+    ): FrameLayout {
+        val pod = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dpF(14f)
+                setColor(if (selected) Color.parseColor("#38FFFFFF") else Color.parseColor("#24FFFFFF"))
+                setStroke(dp(1).coerceAtLeast(1), if (selected) Color.parseColor("#99FF7A85") else Color.parseColor("#4DFFFFFF"))
+            }
+            setPadding(dp(padDp), dp(padDp), dp(padDp), dp(padDp))
+            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply {
+                marginEnd = dp(13)
+            }
+        }
+        pod.addView(ImageView(this).apply {
+            setImageResource(iconRes)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        })
+        return pod
+    }
+
     private fun makeStepBadge(label: String): TextView = TextView(this).apply {
         text = label
         textSize = 10.5f
-        setTextColor(Color.parseColor("#FF5C66"))
+        setTextColor(Color.parseColor("#FFD2D6"))
         typeface = fontBold ?: Typeface.DEFAULT_BOLD
         letterSpacing = 0.08f
-        background = makeGlassPillBg("#24E50914", "#55E50914", 999f)
-        setPadding(dp(14), dp(5), dp(14), dp(5))
+        background = LiquidGlassDrawable(
+            cornerRadiusPx = 999f,
+            style = LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
+            strokeWidthPx = dpF(1f)
+        )
+        setPadding(dp(15), dp(5), dp(15), dp(5))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1106,7 +1242,7 @@ class OnboardingActivity : AppCompatActivity() {
     private fun makeSubtitle(label: String): TextView = TextView(this).apply {
         text = label
         textSize = 13f
-        setTextColor(Color.parseColor("#9AA4B5"))
+        setTextColor(Color.parseColor("#CBD5E1"))
         typeface = fontReg ?: Typeface.DEFAULT
         gravity = Gravity.CENTER
         setLineSpacing(dpF(3f), 1f)
@@ -1126,9 +1262,10 @@ class OnboardingActivity : AppCompatActivity() {
             shape = GradientDrawable.OVAL
             if (selected) {
                 setColor(Color.parseColor("#E50914"))
+                setStroke(dp(1), Color.parseColor("#99FFFFFF"))
             } else {
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(1).coerceAtLeast(2), Color.parseColor("#40FFFFFF"))
+                setColor(Color.parseColor("#18FFFFFF"))
+                setStroke(dp(1).coerceAtLeast(2), Color.parseColor("#66FFFFFF"))
             }
         }
         layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply {
@@ -1143,7 +1280,7 @@ class OnboardingActivity : AppCompatActivity() {
         addView(TextView(this@OnboardingActivity).apply {
             text = k
             textSize = 12f
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#FFE4E6"))
             typeface = fontReg ?: Typeface.DEFAULT
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginEnd = dp(10)
@@ -1160,68 +1297,56 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun makeSummaryDivider(): View = View(this).apply {
-        setBackgroundColor(Color.parseColor("#18FFFFFF"))
+        setBackgroundColor(Color.parseColor("#2EFFFFFF"))
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1).coerceAtLeast(1)).apply {
             topMargin = dp(3)
             bottomMargin = dp(3)
         }
     }
 
-    private fun makeNormalCardBg(): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(Color.parseColor("#EB161A26"), Color.parseColor("#F20C0E16"))
-    ).apply {
-        cornerRadius = dpF(18f)
-        setStroke(dp(1).coerceAtLeast(1), Color.parseColor("#28FFFFFF"))
-    }
+    private fun makeNormalCardBg(radiusDp: Float = 20f): Drawable = LiquidGlassDrawable(
+        cornerRadiusPx = dpF(radiusDp),
+        style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
+        strokeWidthPx = dpF(1.25f)
+    )
 
-    private fun makeSelectedCardBg(): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(Color.parseColor("#40E50914"), Color.parseColor("#1CE50914"))
-    ).apply {
-        cornerRadius = dpF(18f)
-        setStroke((1.35f * resources.displayMetrics.density).toInt().coerceAtLeast(2), Color.parseColor("#FFE50914"))
-    }
+    private fun makeSelectedCardBg(radiusDp: Float = 20f): Drawable = LiquidGlassDrawable(
+        cornerRadiusPx = dpF(radiusDp),
+        style = LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
+        strokeWidthPx = dpF(1.35f)
+    )
 
-    private fun makeNormalChipBg(): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = 999f
-        setColor(Color.parseColor("#E6131722"))
-        setStroke(dp(1).coerceAtLeast(1), Color.parseColor("#2BFFFFFF"))
-    }
+    private fun makeNormalChipBg(): Drawable = LiquidGlassDrawable(
+        cornerRadiusPx = 999f,
+        style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
+        strokeWidthPx = dpF(1.15f)
+    )
 
-    private fun makeActiveChipBg(): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.LEFT_RIGHT,
-        intArrayOf(Color.parseColor("#EB0B17"), Color.parseColor("#B5060F"))
-    ).apply {
-        cornerRadius = 999f
-        setStroke(dp(1).coerceAtLeast(1), Color.parseColor("#FF5C66"))
-    }
+    private fun makeActiveChipBg(): Drawable = LiquidGlassDrawable(
+        cornerRadiusPx = 999f,
+        style = LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
+        strokeWidthPx = dpF(1.3f)
+    )
 
-    private fun makeAiActiveChipBg(): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.LEFT_RIGHT,
-        intArrayOf(
-            ColorUtils.blendARGB(Color.parseColor("#7C3AED"), Color.parseColor("#E50914"), 0.45f),
-            Color.parseColor("#C2185B")
-        )
-    ).apply {
-        cornerRadius = 999f
-        setStroke(dp(1).coerceAtLeast(1), Color.parseColor("#99FFFFFF"))
-    }
+    private fun makeAiActiveChipBg(): Drawable = LiquidGlassDrawable(
+        cornerRadiusPx = 999f,
+        style = LiquidGlassDrawable.Style.AI_ACTIVE,
+        strokeWidthPx = dpF(1.3f)
+    )
+
+    private fun makeFrostedPillBg(): Drawable = LiquidGlassDrawable(
+        cornerRadiusPx = 999f,
+        style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
+        strokeWidthPx = dpF(1.1f)
+    )
 
     private fun makeCrimsonCtaBg(): GradientDrawable = GradientDrawable(
         GradientDrawable.Orientation.LEFT_RIGHT,
-        intArrayOf(Color.parseColor("#F00C18"), Color.parseColor("#B80710"))
+        intArrayOf(Color.parseColor("#F50F1C"), Color.parseColor("#B80710"))
     ).apply {
         cornerRadius = 999f
-        setStroke(dp(1).coerceAtLeast(1), Color.parseColor("#66FF6B73"))
+        setStroke(dp(1).coerceAtLeast(1), Color.parseColor("#88FF8A92"))
     }
-
-    private fun makeGlassPillBg(fillHex: String, strokeHex: String, radiusDp: Float): GradientDrawable =
-        GradientDrawable().apply {
-            cornerRadius = if (radiusDp >= 900f) 999f else dpF(radiusDp)
-            setColor(Color.parseColor(fillHex))
-            setStroke(dp(1).coerceAtLeast(1), Color.parseColor(strokeHex))
-        }
 
     override fun onDestroy() {
         haloAnimator?.cancel()

@@ -70,10 +70,16 @@ class RegisterActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_register_royal)
         val registerScrollContent = findViewById<View>(R.id.registerScrollContent)
+        val registerMainCard = findViewById<View>(R.id.registerMainCard)
+        registerMainCard?.background = com.primeott.app.presentation.common.LiquidGlassDrawable(
+            cornerRadiusPx = 26f * resources.displayMetrics.density,
+            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.AUTH_SHEET,
+            strokeWidthPx = (1.25f * resources.displayMetrics.density).coerceAtLeast(2f)
+        )
         AuthUiHelper.applyResponsiveAuthLayout(
             activity = this,
             scrollContent = registerScrollContent,
-            cardView = findViewById(R.id.registerMainCard)
+            cardView = registerMainCard
         )
         com.primeott.app.presentation.common.KeyboardInsetsHelper.attachScrollableImeSupport(
             scrollContainer = registerScrollContent?.parent as? View,
