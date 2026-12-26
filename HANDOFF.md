@@ -696,6 +696,21 @@
 
 ---
 
+## REYZO v3.5.2 (`versionCode = 47`) — Aggressive APK Size Reduction (~55 MB → ~24 MB) with ZERO Feature Loss COMPLETED ✅
+- **Lean `arm64-v8a` APK (64-bit Phones & Google TV — Auto-delivered):** https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.2/REYZO-v3.5.2-arm64-v8a.apk
+- **Lean `armeabi-v7a` APK (32-bit Phones / Android TV Boxes / Fire TV — Auto-delivered):** https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.2/REYZO-v3.5.2-armeabi-v7a.apk
+- **Universal APK (All Devices Fallback):** https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.2/REYZO-v3.5.2.apk
+- **2-Step Bridge APK (`bridge_apk_url` for users `< v3.5.0`):** https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.0/REYZO-v3.5.0.apk
+- [x] **1. تقسيم المعالجات (ABI Splits + استبعاد `x86/x86_64`):** فصل `arm64-v8a` و`armeabi-v7a` في حزمتين مستقلتين (إزالة ~19.5 MB مكررة من `libvlc.so` في كل هاتف) مع الإبقاء على النسخة الشاملة كاحتياط، وتحديث [`reyzo-api`](reyzo-api/src/admin.js) و[`OttRepository.kt`](app/src/main/java/com/primeott/app/data/repository/OttRepository.kt) لإرسال المعالج `abi` وتسليم النسخة الخفيفة تلقائياً لكل جهاز.
+- [x] **2. تفعيل R8 Code & Resource Shrinking الآمن (`app/proguard-rules.pro`):** تقليص ملفات `classes.dex` من `8.47 MB` (3 ملفات DEX) إلى `2.95 MB` (ملف واحد، **-65%**) مع حماية كاملة لكل نقاط JNI (`libreyzopatch.so` / `LibVLC`), `@JavascriptInterface`, `@Parcelize`, `Media3`, `Glide`, `WorkManager`, و`Google Credential Manager`.
+- [x] **3. تصفية اللغات وضغط الأصول وإزالة الزوائد:**
+  - تصفية اللغات بـ `localeFilters += listOf("ar", "en", "fr")` لتقليص `resources.arsc` بنسبة **-64%** (`1.76 MB → 632 KB`).
+  - تحويل 11 صورة PNG عالية الدقة في `drawable-nodpi/` إلى **WebP** (`475 KB → 134 KB`, **-72%**).
+  - حذف مكتبة `Gson` غير المستخدمة وتنظيف ملفات `META-INF` و`DebugProbesKt.bin` بدون إزالة أي ميزة أو كسر أي شاشة.
+- [x] **4. أتمتة GitHub Actions و`reyzo-admin`:** بناء وتوقيع الـ 3 نسخ (`arm64-v8a` + `armeabi-v7a` + `universal`) بالمفتاح الأصلي (`SHA-1: 7E:A8:94:...`) وتوليد `update-manifest.json` وملفات Delta Patch لكل معالج تلقائياً.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

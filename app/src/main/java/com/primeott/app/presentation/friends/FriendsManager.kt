@@ -109,6 +109,10 @@ object FriendsManager {
                 put("isGuest", isGuest)
                 put("lang", lang)
                 put("appVersionCode", com.primeott.app.BuildConfig.VERSION_CODE)
+                put(
+                    "appAbi",
+                    android.os.Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "armeabi-v7a" } ?: "universal"
+                )
                 put("activeRoomCode", activeRoomCode)
                 put("activeRoomTitle", activeRoomTitle)
             }

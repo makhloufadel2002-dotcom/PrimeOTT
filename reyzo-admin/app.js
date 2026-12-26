@@ -709,6 +709,7 @@ function populateConfigForm(c) {
   if ($("cfgPatchSizeBytes")) $("cfgPatchSizeBytes").value = String(c.patch_size_bytes || 0);
   if ($("cfgPatchSha256")) $("cfgPatchSha256").value = c.patch_sha256 || "";
   if ($("cfgPatchBaseSha256")) $("cfgPatchBaseSha256").value = c.patch_base_sha256 || "";
+  state.abiUpdates = (c.abi_updates && typeof c.abi_updates === "object") ? c.abi_updates : {};
   updateDeltaPatchSummaryBadge();
 
   $("cfgUpdateMsg").value = c.update_message || "";
@@ -809,6 +810,7 @@ async function saveConfig(e) {
       patch_size_bytes: parseInt($("cfgPatchSizeBytes")?.value || "0", 10) || 0,
       patch_sha256: $("cfgPatchSha256")?.value.trim().toLowerCase() || "",
       patch_base_sha256: $("cfgPatchBaseSha256")?.value.trim().toLowerCase() || "",
+      abi_updates: state.abiUpdates || {},
       update_message: $("cfgUpdateMsg").value.trim(),
       update_message_en: $("cfgUpdateMsgEn")?.value.trim() || "",
       update_message_fr: $("cfgUpdateMsgFr")?.value.trim() || "",
@@ -1172,16 +1174,19 @@ function bindEvents() {
       if ($("cfgPatchSizeBytes")) $("cfgPatchSizeBytes").value = String(res.patchSizeBytes || 0);
       if ($("cfgPatchSha256")) $("cfgPatchSha256").value = res.patchSha256 || "";
       if ($("cfgPatchBaseSha256")) $("cfgPatchBaseSha256").value = res.patchBaseSha256 || "";
+      state.abiUpdates = (res.abis && typeof res.abis === "object") ? res.abis : {};
       updateDeltaPatchSummaryBadge();
 
       const verLabel = res.tag || (res.versionName ? `v${res.versionName}` : "latest");
       const vcSuffix = res.suggestedVersionCode ? ` • code ${res.suggestedVersionCode}` : "";
+      const arm64Bytes = state.abiUpdates["arm64-v8a"]?.full_apk_size_bytes || 0;
+      const abiSuffix = arm64Bytes ? ` • arm64 ${(arm64Bytes / (1024 * 1024)).toFixed(1)}MB` : "";
       const patchSuffix = res.patchUrl && res.patchSizeBytes
         ? ` • ⚡ ${(res.patchSizeBytes / (1024 * 1024)).toFixed(1)}MB patch`
         : "";
       if (syncBadge) {
         syncBadge.className = "test-result-pill ok";
-        syncBadge.textContent = `✓ ${verLabel}${vcSuffix}${patchSuffix}`;
+        syncBadge.textContent = `✓ ${verLabel}${vcSuffix}${abiSuffix}${patchSuffix}`;
       }
       showToast(t("toast_github_synced", { v: verLabel }), "success");
 

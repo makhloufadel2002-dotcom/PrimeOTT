@@ -2130,8 +2130,9 @@ export default {
         }));
 
         const clientVc = parseInt(body.appVersionCode ?? body.versionCode ?? "0", 10) || 0;
+        const clientAbi = (body.appAbi || body.abi || "").toString().trim();
         const cfg = buildStructuredConfig(cfgData.map, cfgData.latestUpdatedAt, cfgData.latestUpdatedBy);
-        const liveConfig = resolveLocalizedConfig(cfg, lang, clientVc);
+        const liveConfig = resolveLocalizedConfig(cfg, lang, clientVc, clientAbi);
 
         return jsonResp({
           success: true,

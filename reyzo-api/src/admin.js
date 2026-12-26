@@ -287,6 +287,14 @@ export function buildStructuredConfig(cfgMap, updatedAt = 0, updatedBy = "", mas
     patch_sha256: (cfgMap.patch_sha256 || "").trim().toLowerCase(),
     patch_base_sha256: (cfgMap.patch_base_sha256 || "").trim().toLowerCase(),
     patch_size_bytes: Math.max(0, parseInt(cfgMap.patch_size_bytes || "0", 10) || 0),
+    abi_updates: (() => {
+      try {
+        const parsed = JSON.parse(cfgMap.abi_updates_json || "{}");
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    })(),
     update_message: cfgMap.update_message || DEFAULT_TEXTS.update.ar,
     update_message_en: cfgMap.update_message_en || DEFAULT_TEXTS.update.en,
     update_message_fr: cfgMap.update_message_fr || DEFAULT_TEXTS.update.fr,
@@ -320,7 +328,7 @@ export function buildStructuredConfig(cfgMap, updatedAt = 0, updatedBy = "", mas
   };
 }
 
-export function resolveLocalizedConfig(cfg, rawLang = "ar", clientVersionCode = 0) {
+export function resolveLocalizedConfig(cfg, rawLang = "ar", clientVersionCode = 0, rawAbi = "") {
   const lang = (rawLang || "ar").toString().toLowerCase().slice(0, 2);
   const maintMsg = lang === "en"
     ? (cfg.maintenance_message_en || DEFAULT_TEXTS.maintenance.en)
@@ -348,10 +356,22 @@ export function resolveLocalizedConfig(cfg, rawLang = "ar", clientVersionCode = 
   const annText = cfg.announcement_enabled ? rawAnnText : "";
   const sectionMaintenance = sanitizeSectionMaintenance(cfg.section_maintenance);
 
+  // Per-ABI lean APK + per-ABI Delta Patch selection (~22-23 MB instead of 50+ MB!)
+  const cleanAbi = (rawAbi || "").toString().trim().toLowerCase();
+  const abiEntry = (cleanAbi === "arm64-v8a" || cleanAbi === "armeabi-v7a")
+    ? (cfg.abi_updates && cfg.abi_updates[cleanAbi]) || null
+    : null;
+
+  const effectiveFullUrl = (abiEntry && abiEntry.full_apk_url) || cfg.update_url;
+  const effectiveFullSha = (abiEntry && abiEntry.full_apk_sha256) || cfg.full_apk_sha256 || "";
+  const effectiveFullSize = Number((abiEntry && abiEntry.full_apk_size_bytes) || cfg.full_apk_size_bytes || 0);
+  const effectivePatchUrl = (abiEntry && abiEntry.patch_url !== undefined) ? (abiEntry.patch_url || "") : (cfg.patch_url || "");
+  const effectivePatchFrom = Number((abiEntry && abiEntry.patch_from_version_code !== undefined) ? abiEntry.patch_from_version_code : (cfg.patch_from_version_code || 0));
+  const effectivePatchSha = (abiEntry && abiEntry.patch_sha256 !== undefined) ? (abiEntry.patch_sha256 || "") : (cfg.patch_sha256 || "");
+  const effectivePatchBase = (abiEntry && abiEntry.patch_base_sha256 !== undefined) ? (abiEntry.patch_base_sha256 || "") : (cfg.patch_base_sha256 || "");
+  const effectivePatchSize = Number((abiEntry && abiEntry.patch_size_bytes !== undefined) ? abiEntry.patch_size_bytes : (cfg.patch_size_bytes || 0));
+
   // Two-step bridge routing for pre-delta clients (< v3.5.0 / code 45):
-  // - Clients <= v3.4.5 read ONLY `update.url` (receiving bridge_apk_url = v3.5.0 APK).
-  // - Clients on v3.5.0 (code 45) prefer `update.full_apk_url` & `update.patch_url` (taking the tiny Delta Patch to latest!).
-  // - Clients on v3.5.1+ send `vc >= bridge_version_code` and receive `update_url` everywhere.
   const bridgeUrl = (cfg.bridge_apk_url || "").trim();
   const bridgeCode = Number(cfg.bridge_version_code || 0);
   const parsedVc = Math.max(0, parseInt(clientVersionCode || "0", 10) || 0);
@@ -373,17 +393,18 @@ export function resolveLocalizedConfig(cfg, rawLang = "ar", clientVersionCode = 
       force: !!cfg.force_update,
       min_version_code: cfg.min_version_code,
       latest_version_name: cfg.latest_version_name,
-      url: useBridgeForLegacyUrl ? bridgeUrl : cfg.update_url,
-      full_apk_url: cfg.update_url,
+      abi: abiEntry ? cleanAbi : "universal",
+      url: useBridgeForLegacyUrl ? bridgeUrl : effectiveFullUrl,
+      full_apk_url: effectiveFullUrl,
       bridge_apk_url: bridgeUrl,
       bridge_version_code: bridgeCode,
-      full_apk_sha256: cfg.full_apk_sha256 || "",
-      full_apk_size_bytes: Number(cfg.full_apk_size_bytes || 0),
-      patch_url: cfg.patch_url || "",
-      patch_from_version_code: Number(cfg.patch_from_version_code || 0),
-      patch_sha256: cfg.patch_sha256 || "",
-      patch_base_sha256: cfg.patch_base_sha256 || "",
-      patch_size_bytes: Number(cfg.patch_size_bytes || 0),
+      full_apk_sha256: effectiveFullSha,
+      full_apk_size_bytes: effectiveFullSize,
+      patch_url: effectivePatchUrl,
+      patch_from_version_code: effectivePatchFrom,
+      patch_sha256: effectivePatchSha,
+      patch_base_sha256: effectivePatchBase,
+      patch_size_bytes: effectivePatchSize,
       message: updMsg,
       messages: {
         ar: cfg.update_message || DEFAULT_TEXTS.update.ar,
@@ -484,9 +505,10 @@ export async function handlePublicAppConfig(request, env, helpers) {
   const url = new URL(request.url);
   const lang = (url.searchParams.get("lang") || "ar").toLowerCase().slice(0, 2);
   const clientVc = parseInt(url.searchParams.get("vc") || url.searchParams.get("version_code") || "0", 10) || 0;
+  const clientAbi = (url.searchParams.get("abi") || "").trim();
   const { map, latestUpdatedAt, latestUpdatedBy } = await loadAppConfigMap(env.DB);
   const cfg = buildStructuredConfig(map, latestUpdatedAt, latestUpdatedBy, false);
-  const localized = resolveLocalizedConfig(cfg, lang, clientVc);
+  const localized = resolveLocalizedConfig(cfg, lang, clientVc, clientAbi);
 
   return jsonResp({
     status: "success",
@@ -531,9 +553,10 @@ export async function handlePublicUpdateCheck(request, env, helpers) {
   const url = new URL(request.url);
   const lang = (url.searchParams.get("lang") || "ar").toLowerCase().slice(0, 2);
   const clientVc = parseInt(url.searchParams.get("vc") || url.searchParams.get("version_code") || "0", 10) || 0;
+  const clientAbi = (url.searchParams.get("abi") || "").trim();
   const { map, latestUpdatedAt, latestUpdatedBy } = await loadAppConfigMap(env.DB);
   const cfg = buildStructuredConfig(map, latestUpdatedAt, latestUpdatedBy, false);
-  const localized = resolveLocalizedConfig(cfg, lang, clientVc);
+  const localized = resolveLocalizedConfig(cfg, lang, clientVc, clientAbi);
   return jsonResp({
     status: "success",
     source: "reyzo-api-d1",
@@ -1325,6 +1348,31 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
       if (body.patch_sha256 !== undefined) setKey("patch_sha256", body.patch_sha256.toString().trim().toLowerCase().slice(0, 128));
       if (body.patch_base_sha256 !== undefined) setKey("patch_base_sha256", body.patch_base_sha256.toString().trim().toLowerCase().slice(0, 128));
       if (body.patch_size_bytes !== undefined) setKey("patch_size_bytes", Math.max(0, parseInt(body.patch_size_bytes, 10) || 0));
+      if (body.abi_updates !== undefined) {
+        let rawAbis = body.abi_updates;
+        if (typeof rawAbis === "string") {
+          try { rawAbis = JSON.parse(rawAbis); } catch (_) { rawAbis = {}; }
+        }
+        if (rawAbis && typeof rawAbis === "object") {
+          const cleanAbis = {};
+          for (const abiKey of ["arm64-v8a", "armeabi-v7a"]) {
+            const e = rawAbis[abiKey];
+            if (e && typeof e === "object" && e.full_apk_url) {
+              cleanAbis[abiKey] = {
+                full_apk_url: String(e.full_apk_url || "").trim().slice(0, 500),
+                full_apk_sha256: String(e.full_apk_sha256 || "").trim().toLowerCase().slice(0, 128),
+                full_apk_size_bytes: Math.max(0, parseInt(e.full_apk_size_bytes, 10) || 0),
+                patch_url: String(e.patch_url || "").trim().slice(0, 500),
+                patch_from_version_code: Math.max(0, parseInt(e.patch_from_version_code, 10) || 0),
+                patch_sha256: String(e.patch_sha256 || "").trim().toLowerCase().slice(0, 128),
+                patch_base_sha256: String(e.patch_base_sha256 || "").trim().toLowerCase().slice(0, 128),
+                patch_size_bytes: Math.max(0, parseInt(e.patch_size_bytes, 10) || 0)
+              };
+            }
+          }
+          setKey("abi_updates_json", JSON.stringify(cleanAbis));
+        }
+      }
       if (body.update_message !== undefined) setKey("update_message", body.update_message.toString().trim().slice(0, 500));
       if (body.update_message_en !== undefined) setKey("update_message_en", body.update_message_en.toString().trim().slice(0, 500));
       if (body.update_message_fr !== undefined) setKey("update_message_fr", body.update_message_fr.toString().trim().slice(0, 500));
@@ -1502,6 +1550,7 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
       let patchSha256 = "";
       let patchBaseSha256 = "";
       let patchSizeBytes = 0;
+      let abis = {};
       let suggestedVersionCode = null;
       let publishedAt = "";
       let notes = "";
@@ -1575,6 +1624,7 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
               if (mf.patch_sha256) patchSha256 = String(mf.patch_sha256).trim().toLowerCase();
               if (mf.patch_base_sha256) patchBaseSha256 = String(mf.patch_base_sha256).trim().toLowerCase();
               if (mf.patch_size_bytes) patchSizeBytes = parseInt(mf.patch_size_bytes, 10) || 0;
+              if (mf.abis && typeof mf.abis === "object") abis = mf.abis;
               source = "github-manifest";
             }
           } catch (_) {}
@@ -1691,6 +1741,7 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
         patchSha256,
         patchBaseSha256,
         patchSizeBytes,
+        abis,
         suggestedVersionCode,
         publishedAt,
         htmlUrl,

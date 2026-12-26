@@ -22,18 +22,24 @@ android {
         applicationId = "com.primeott.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 46
-        versionName = "3.5.1"
-
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
+        versionCode = 47
+        versionName = "3.5.2"
 
         buildConfigField("String", "API_BASE_URL", "\"${secret("API_BASE_URL", "https://reyzo-api.reyzo-app.workers.dev")}\"")
         buildConfigField("String", "SOCIAL_API_URL", "\"${secret("SOCIAL_API_URL", "https://reyzo-api.reyzo-app.workers.dev")}\"")
         buildConfigField("String", "TMDB_API_KEY", "\"${secret("TMDB_API_KEY", "8265bd1679663a7ea12ac168da84d2e8")}\"")
         buildConfigField("String", "TMDB_API_KEY_ALT", "\"${secret("TMDB_API_KEY_ALT", "8476a7ab80ad76f0936744df0430e67c")}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${secret("GOOGLE_WEB_CLIENT_ID", "")}\"")
+    }
+
+    // Produce lean per-ABI APKs (~23 MB each instead of bundling both arm64 + armv7 LibVLC = 55 MB!) plus Universal fallback
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
+        }
     }
 
     // Build Native C++ streaming bspatch (libreyzopatch.so) automatically whenever Android NDK is available (always true in GitHub Actions)
@@ -64,7 +70,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
@@ -88,9 +99,30 @@ android {
         jvmTarget = "17"
     }
 
+    androidResources {
+        // Strip ~75 unused languages from AndroidX/Material/Play Services AARs (keeps 100% of AR / EN / FR)
+        localeFilters += listOf("ar", "en", "fr")
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // Keep universal APK strictly arm64-v8a + armeabi-v7a (exclude 45 MB of unused x86/x86_64 emulator libs)
+            excludes += setOf("lib/x86/**", "lib/x86_64/**")
+        }
+        resources {
+            excludes += setOf(
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/DEPENDENCIES",
+                "META-INF/*.version",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json",
+                "play-services-*.properties",
+                "googleid.properties"
+            )
         }
     }
 }
@@ -121,9 +153,8 @@ dependencies {
     // Dedicated Native Live TV IPTV Engine (LibVLC + FFmpeg — eliminates .ts / interlaced / 4K freezes)
     implementation("org.videolan.android:libvlc-all:3.6.5")
 
-    // OkHttp & Gson
+    // OkHttp
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.google.code.gson:gson:2.11.0")
 
     // Pure-JVM BZip2 fallback for BSDIFF40 Delta Patching (primary engine is Native C++ NDK libreyzopatch.so)
     implementation("org.apache.commons:commons-compress:1.26.2")
