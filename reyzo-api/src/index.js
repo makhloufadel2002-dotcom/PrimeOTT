@@ -2129,8 +2129,9 @@ export default {
           createdAt: r.created_at
         }));
 
+        const clientVc = parseInt(body.appVersionCode ?? body.versionCode ?? "0", 10) || 0;
         const cfg = buildStructuredConfig(cfgData.map, cfgData.latestUpdatedAt, cfgData.latestUpdatedBy);
-        const liveConfig = resolveLocalizedConfig(cfg, lang);
+        const liveConfig = resolveLocalizedConfig(cfg, lang, clientVc);
 
         return jsonResp({
           success: true,

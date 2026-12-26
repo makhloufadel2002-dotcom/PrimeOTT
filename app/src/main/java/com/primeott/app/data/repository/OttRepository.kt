@@ -978,7 +978,7 @@ object OttRepository {
 
         if (shouldFetchConfigNow) {
             try {
-                val primaryUrl = "${com.primeott.app.core.AppConfig.REYZO_API_URL.trimEnd('/')}/api/app/config?lang=$cleanLang"
+                val primaryUrl = "${com.primeott.app.core.AppConfig.REYZO_API_URL.trimEnd('/')}/api/app/config?lang=$cleanLang&vc=${com.primeott.app.BuildConfig.VERSION_CODE}"
                 val jsonStr = runCatching { fastGet(primaryUrl) }.getOrDefault("")
                 if (applyConfigJsonString(jsonStr)) {
                     cacheMgr.saveConfig(cleanLang, jsonStr)
@@ -987,7 +987,7 @@ object OttRepository {
         } else if (shouldBgRefreshConfig && configRefreshInFlight.compareAndSet(false, true)) {
             kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    val primaryUrl = "${com.primeott.app.core.AppConfig.REYZO_API_URL.trimEnd('/')}/api/app/config?lang=$cleanLang"
+                    val primaryUrl = "${com.primeott.app.core.AppConfig.REYZO_API_URL.trimEnd('/')}/api/app/config?lang=$cleanLang&vc=${com.primeott.app.BuildConfig.VERSION_CODE}"
                     val jsonStr = runCatching { fastGet(primaryUrl) }.getOrDefault("")
                     if (applyConfigJsonString(jsonStr)) {
                         cacheMgr.saveConfig(cleanLang, jsonStr)

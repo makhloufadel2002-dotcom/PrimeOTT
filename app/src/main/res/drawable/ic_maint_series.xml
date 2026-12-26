@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Layered Cinema Episodes Stack -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M7,4.2H17"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M5,7.4H19"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M3.2,13C3.2,11.34 4.54,10 6.2,10H17.8C19.46,10 20.8,11.34 20.8,13V17.8C20.8,19.46 19.46,20.8 17.8,20.8H6.2C4.54,20.8 3.2,19.46 3.2,17.8V13Z"
+        android:strokeWidth="1.85"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.3,13.1V17.7L14.6,15.4L10.3,13.1Z" />
+</vector>

@@ -62,6 +62,15 @@ class WatchRoomsFragment : Fragment() {
 
     fun isInActiveRoom(): Boolean = controller?.currentRoom != null
 
+    fun scrollToTop() {
+        if (isInActiveRoom()) return
+        val scroll = (innerWatchView ?: view)?.findViewById<View>(R.id.lobbyScrollView)
+        when (scroll) {
+            is androidx.core.widget.NestedScrollView -> scroll.smoothScrollTo(0, 0)
+            is android.widget.ScrollView -> scroll.smoothScrollTo(0, 0)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (!isHidden) {

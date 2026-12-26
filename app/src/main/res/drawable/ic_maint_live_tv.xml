@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Sleek Broadcast Tower & Live Signal Waves -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4.93,19.07a10,10 0,0 1,0 -14.14M19.07,4.93a10,10 0,0 1,0 14.14"
+        android:strokeWidth="1.75"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M7.76,16.24a6,6 0,0 1,0 -8.48M16.24,7.76a6,6 0,0 1,0 8.48"
+        android:strokeWidth="1.85"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,12m-2.3,0a2.3,2.3 0,1 1,4.6 0a2.3,2.3 0,1 1,-4.6 0" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,14.5V21M9.2,21H14.8"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+</vector>

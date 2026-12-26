@@ -108,6 +108,7 @@ object FriendsManager {
                 put("deviceId", SessionManager.getDeviceId(context))
                 put("isGuest", isGuest)
                 put("lang", lang)
+                put("appVersionCode", com.primeott.app.BuildConfig.VERSION_CODE)
                 put("activeRoomCode", activeRoomCode)
                 put("activeRoomTitle", activeRoomTitle)
             }

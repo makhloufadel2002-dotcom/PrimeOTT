@@ -701,6 +701,7 @@ function populateConfigForm(c) {
   $("cfgMinVersionCode").value = String(c.min_version_code || 44);
   $("cfgLatestVersionName").value = c.latest_version_name || "3.5.0";
   $("cfgUpdateUrl").value = c.update_url || "";
+  if ($("cfgBridgeApkUrl")) $("cfgBridgeApkUrl").value = c.bridge_apk_url || "";
   if ($("cfgFullApkSha256")) $("cfgFullApkSha256").value = c.full_apk_sha256 || "";
   if ($("cfgFullApkSizeBytes")) $("cfgFullApkSizeBytes").value = String(c.full_apk_size_bytes || 0);
   if ($("cfgPatchUrl")) $("cfgPatchUrl").value = c.patch_url || "";
@@ -763,6 +764,7 @@ async function saveConfig(e) {
   const btn = $("btnSaveConfig");
   btn.disabled = true;
   try {
+    const bridgeUrlVal = $("cfgBridgeApkUrl")?.value.trim() || "";
     const payload = {
       maintenance_mode: $("cfgMaintenanceMode").checked,
       maintenance_message: $("cfgMaintenanceMsg").value.trim(),
@@ -798,6 +800,8 @@ async function saveConfig(e) {
       min_version_code: parseInt($("cfgMinVersionCode").value, 10) || 1,
       latest_version_name: $("cfgLatestVersionName").value.trim(),
       update_url: $("cfgUpdateUrl").value.trim(),
+      bridge_apk_url: bridgeUrlVal,
+      bridge_version_code: bridgeUrlVal ? 45 : 0,
       full_apk_sha256: $("cfgFullApkSha256")?.value.trim().toLowerCase() || "",
       full_apk_size_bytes: parseInt($("cfgFullApkSizeBytes")?.value || "0", 10) || 0,
       patch_url: $("cfgPatchUrl")?.value.trim() || "",

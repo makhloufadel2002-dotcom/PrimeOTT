@@ -1365,6 +1365,15 @@ class HomeFragment : Fragment() {
         }
     }
 
+    fun scrollToTop() {
+        val root = view ?: return
+        when (root) {
+            is androidx.core.widget.NestedScrollView -> root.smoothScrollTo(0, 0)
+            is android.widget.ScrollView -> root.smoothScrollTo(0, 0)
+            else -> root.scrollTo(0, 0)
+        }
+    }
+
     override fun onDestroyView() {
         autoSlideJob?.cancel()
         extraSectionsContainer = null
@@ -1963,6 +1972,11 @@ class VodFragment : Fragment() {
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
         if (!hidden) vodMaintenanceOverlay?.refresh()
+    }
+
+    fun scrollToTop() {
+        val rv = (innerVodView ?: view)?.findViewById<RecyclerView>(R.id.rvVodGrid)
+        rv?.smoothScrollToPosition(0)
     }
 
     override fun onDestroyView() {

@@ -682,6 +682,20 @@
 
 ---
 
+## REYZO v3.5.1 (`versionCode = 46`) — Flagship Icons Redesign, Scroll-to-Top & Live 2-Step Delta Bridge COMPLETED ✅
+- **Direct Full APK Link (`full_apk_url`):** https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.1/REYZO-v3.5.1.apk
+- **Tiny Delta Patch (from `v3.5.0` / `code 45` -> `v3.5.1` / `code 46`):** https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.1/REYZO-patch-from-45-to-46.patch
+- **2-Step Bridge APK (`bridge_apk_url` for users `< v3.5.0`):** https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.0/REYZO-v3.5.0.apk
+- [x] **1. تجديد شامل للأيقونات وهوية الصيانة والتحديث:**
+  - أيقونات مخصصة وهالات نبضية وألوان مستقلة لكل شاشة صيانة (`ic_maint_live_tv`, `ic_maint_movies`, `ic_maint_series`, `ic_maint_watch_together`, `ic_maint_ai` + `ic_maint_wrench`) مع بطاقة OLED بخط توهّج علوي أنيق.
+  - إعادة تصميم أيقونات شريط التنقل السفلي الخمس (`ic_nav_home`, `ic_nav_movies`, `ic_nav_live_tv`, `ic_nav_events`, `ic_nav_profile`) بنظام حالتين (`outline` غير نشط / `filled` مملوء نشط).
+  - ترقية نافذة `InAppUpdater` بأيقونة سحابية جديدة + أيقونة البرق الزمردي `ic_updater_bolt` وشريط تقدم متدرّج دائري (`bg_updater_progress` / `bg_updater_progress_delta`) مع هالة نبضية حية.
+- [x] **2. العودة السلسة لأعلى الصفحة (`scrollToTop`):** الضغط على تبويب **الرئيسية** (أو أي تبويب نشط: المكتبة، المباشر، الجماعي) أثناء التمرير للأسفل يعيد الصفحة بسلاسة إلى الأعلى مع ارتداد لطيف للأيقونة وتوسيع الشريط السفلي.
+- [x] **3. التحديث المرحلي الذكي (`< v3.5.0` -> `v3.5.0` -> `v3.5.1` Delta Patch):**
+  - المستخدمون على نسخ أقدم (`<= v3.4.5`) يتلقون عبر `update.url` رابط `v3.5.0` أولاً (التي تحتوي على محرك `libreyzopatch.so`)، وبمجرد فتح `v3.5.0` يُطلب منهم التحديث فوراً إلى `v3.5.1` عبر ملف الفروقات الصغير (~1–3 MB فقط) لتعميم وتجربة التحديث السريع لدى الجميع!
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

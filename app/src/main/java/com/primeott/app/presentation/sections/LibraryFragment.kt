@@ -121,4 +121,9 @@ class LibraryFragment : Fragment() {
         }
         tx.commitNowAllowingStateLoss()
     }
+
+    fun scrollToTop() {
+        val activeTag = if (showingSeries) "LIB_SERIES" else "LIB_MOVIES"
+        (childFragmentManager.findFragmentByTag(activeTag) as? VodFragment)?.scrollToTop()
+    }
 }

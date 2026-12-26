@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Cosmic REYZO AI 4-Point Star & Companion Sparkles -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M11.2,2.5L13.1,8.9L19.5,10.8L13.1,12.7L11.2,19.1L9.3,12.7L2.9,10.8L9.3,8.9L11.2,2.5Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18.6,3.2L19.4,5.4L21.6,6.2L19.4,7.0L18.6,9.2L17.8,7.0L15.6,6.2L17.8,5.4L18.6,3.2Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M17.8,15.6L18.5,17.5L20.4,18.2L18.5,18.9L17.8,20.8L17.1,18.9L15.2,18.2L17.1,17.5L17.8,15.6Z" />
+</vector>

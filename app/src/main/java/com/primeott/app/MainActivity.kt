@@ -1012,6 +1012,8 @@ class MainActivity : AppCompatActivity() {
     @OptIn(UnstableApi::class)
     private fun switchToTab(tag: String, animate: Boolean = true) {
         if (activeTag == tag && supportFragmentManager.findFragmentByTag(tag) != null) {
+            scrollActiveTabToTop(tag)
+            setBottomBarCompact(false)
             ensureBottomNavState()
             return
         }
@@ -1076,6 +1078,39 @@ class MainActivity : AppCompatActivity() {
 
         updateBottomBarIcons(tag, animate, tabDistance)
         ensureBottomNavState()
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun scrollActiveTabToTop(tag: String) {
+        val frag = supportFragmentManager.findFragmentByTag(tag)
+        when (tag) {
+            "HOME" -> (frag as? HomeFragment)?.scrollToTop()
+            "LIBRARY" -> (frag as? com.primeott.app.presentation.sections.LibraryFragment)?.scrollToTop()
+            "LIVE" -> (frag as? LiveTvFragment)?.scrollToTop()
+            "ROOMS" -> (frag as? WatchRoomsFragment)?.scrollToTop()
+        }
+        val tappedIcon = when (tag) {
+            "HOME" -> binding.ivNavHome
+            "LIBRARY" -> binding.ivNavLibrary
+            "LIVE" -> binding.ivNavLive
+            "ROOMS" -> binding.ivNavMatches
+            "PROFILE" -> binding.ivNavProfile
+            else -> null
+        }
+        tappedIcon?.let { iv ->
+            iv.animate().cancel()
+            iv.animate()
+                .translationY(-4f * resources.displayMetrics.density)
+                .setDuration(110L)
+                .withEndAction {
+                    iv.animate()
+                        .translationY(0f)
+                        .setDuration(180L)
+                        .setInterpolator(OvershootInterpolator(1.6f))
+                        .start()
+                }
+                .start()
+        }
     }
 
     private fun updateBottomBarIcons(tag: String, animate: Boolean, tabDistance: Int) {

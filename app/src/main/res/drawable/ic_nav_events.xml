@@ -1,44 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="26dp"
-    android:height="26dp"
-    android:viewportWidth="24.0"
-    android:viewportHeight="24.0">
-    <!-- شاشة العرض العلوية (TV / Cinema Screen) بستايل Rven -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M3.2,5.2C3.2,3.4 4.5,2.2 6.4,2.2H17.6C19.5,2.2 20.8,3.4 20.8,5.2V8.8C20.8,10.6 19.5,11.8 17.6,11.8H6.4C4.5,11.8 3.2,10.6 3.2,8.8V5.2Z"
-        android:strokeWidth="1.55"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineJoin="round" />
-    <!-- زر Play وسط الشاشة باش يبان بلي راهم يتفرجو -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M10.6,4.8V9.2L14.4,7.0L10.6,4.8Z" />
-
-    <!-- الشخص الأول على اليسار (يتفرج فـ الشاشة) -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M8.0,15.6m-2.1,0a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0"
-        android:strokeWidth="1.55"
-        android:strokeColor="#FFFFFF" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M3.6,21.8C4.1,19.6 5.8,18.4 8.0,18.4C10.2,18.4 11.9,19.6 12.4,21.8"
-        android:strokeWidth="1.55"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
-
-    <!-- الشخص الثاني على اليمين (يتفرج معاه) -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M16.0,15.6m-2.1,0a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0"
-        android:strokeWidth="1.55"
-        android:strokeColor="#FFFFFF" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M11.6,21.8C12.1,19.6 13.8,18.4 16.0,18.4C18.2,18.4 19.9,19.6 20.4,21.8"
-        android:strokeWidth="1.55"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
-</vector>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_nav_events_filled" android:state_selected="true" />
+    <item android:drawable="@drawable/ic_nav_events_outline" />
+</selector>

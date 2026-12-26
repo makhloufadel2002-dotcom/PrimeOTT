@@ -172,20 +172,61 @@ object InAppUpdater {
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
+        val iconWrap = FrameLayout(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).apply { bottomMargin = dp(12) }
+            clipChildren = false
+        }
+        val iconOuterRing = View(activity).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(26, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setStroke(dp(1), Color.argb(86, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+            }
+            layoutParams = FrameLayout.LayoutParams(dp(80), dp(80), Gravity.CENTER)
+        }
         val iconCircle = FrameLayout(activity).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(42, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                setStroke(dp(1), Color.argb(115, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setColor(Color.argb(56, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setStroke(dp(1) + 1, Color.argb(145, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
             }
-            layoutParams = LinearLayout.LayoutParams(dp(60), dp(60)).apply { bottomMargin = dp(14) }
+            layoutParams = FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER)
         }
-        iconCircle.addView(ImageView(activity).apply {
+        val ivUpdaterIcon = ImageView(activity).apply {
             setImageResource(R.drawable.ic_download_cloud)
-            setColorFilter(accentColor)
-            layoutParams = FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER)
-        })
-        card.addView(iconCircle)
+            setColorFilter(Color.WHITE)
+            layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER)
+        }
+        iconCircle.addView(ivUpdaterIcon)
+        iconWrap.addView(iconOuterRing)
+        iconWrap.addView(iconCircle)
+        card.addView(iconWrap)
+
+        val updaterPulse = android.animation.ObjectAnimator.ofPropertyValuesHolder(
+            iconOuterRing,
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.94f, 1.09f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.94f, 1.09f),
+            android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.45f, 0.95f)
+        ).apply {
+            duration = 1600L
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            start()
+        }
+
+        fun applyUpdaterVisualMode(isDelta: Boolean) {
+            val modeColor = if (isDelta) Color.parseColor("#10B981") else accentColor
+            (iconOuterRing.background as? GradientDrawable)?.apply {
+                setColor(Color.argb(28, Color.red(modeColor), Color.green(modeColor), Color.blue(modeColor)))
+                setStroke(dp(1), Color.argb(95, Color.red(modeColor), Color.green(modeColor), Color.blue(modeColor)))
+            }
+            (iconCircle.background as? GradientDrawable)?.apply {
+                setColor(Color.argb(60, Color.red(modeColor), Color.green(modeColor), Color.blue(modeColor)))
+                setStroke(dp(1) + 1, Color.argb(165, Color.red(modeColor), Color.green(modeColor), Color.blue(modeColor)))
+            }
+            ivUpdaterIcon.setImageResource(if (isDelta) R.drawable.ic_updater_bolt else R.drawable.ic_download_cloud)
+            ivUpdaterIcon.setColorFilter(Color.WHITE)
+        }
 
         val titleText = if (versionLabel.isNotBlank()) {
             activity.getString(R.string.updater_title_ver, versionLabel)
@@ -263,8 +304,8 @@ object InAppUpdater {
             max = 100
             progress = 0
             isIndeterminate = true
-            progressDrawable?.setTint(Color.parseColor("#E50914"))
-            indeterminateDrawable?.setTint(Color.parseColor("#E50914"))
+            progressDrawable = androidx.core.content.ContextCompat.getDrawable(activity, R.drawable.bg_updater_progress)
+            indeterminateDrawable?.setTint(Color.parseColor("#FF2D37"))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply {
                 bottomMargin = dp(8)
             }
@@ -351,6 +392,7 @@ object InAppUpdater {
             isDownloadingUpdate = false
         }
         dialog.setOnDismissListener {
+            updaterPulse.cancel()
             if (activeDialog === dialog) {
                 activeDialog = null
                 activeStatusView = null
@@ -400,6 +442,9 @@ object InAppUpdater {
             btnPrimary.visibility = View.GONE
             btnBrowser.visibility = View.GONE
             tvDeltaPill.visibility = View.GONE
+            applyUpdaterVisualMode(isDelta = false)
+            progressBar.progressDrawable = androidx.core.content.ContextCompat.getDrawable(activity, R.drawable.bg_updater_progress)
+            progressBar.indeterminateDrawable?.setTint(Color.parseColor("#FF2D37"))
             progressBar.visibility = View.VISIBLE
             progressBar.isIndeterminate = true
             tvStatus.text = activity.getString(R.string.updater_preparing)
@@ -419,6 +464,9 @@ object InAppUpdater {
                         val patchMb = if (deltaPlan.expectedSizeBytes > 0L) {
                             deltaPlan.expectedSizeBytes / (1024.0 * 1024.0)
                         } else 0.0
+                        applyUpdaterVisualMode(isDelta = true)
+                        progressBar.progressDrawable = androidx.core.content.ContextCompat.getDrawable(activity, R.drawable.bg_updater_progress_delta)
+                        progressBar.indeterminateDrawable?.setTint(Color.parseColor("#10B981"))
                         tvDeltaPill.visibility = View.VISIBLE
                         tvDeltaPill.text = if (patchMb > 0.0) {
                             activity.getString(R.string.updater_delta_badge_size, String.format(Locale.US, "%.1f", patchMb))
@@ -463,6 +511,9 @@ object InAppUpdater {
                         // Silent automatic fallback to Full APK after wiping any temporary patch artifacts
                         cleanupTempUpdateFiles(activity)
                         tvDeltaPill.visibility = View.GONE
+                        applyUpdaterVisualMode(isDelta = false)
+                        progressBar.progressDrawable = androidx.core.content.ContextCompat.getDrawable(activity, R.drawable.bg_updater_progress)
+                        progressBar.indeterminateDrawable?.setTint(Color.parseColor("#FF2D37"))
                         progressBar.isIndeterminate = true
                         tvStatus.text = activity.getString(R.string.updater_preparing)
                         tvDetails.text = "..."

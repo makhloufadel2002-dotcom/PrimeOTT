@@ -1652,6 +1652,10 @@ class LiveTvFragment : Fragment() {
         }
     }
 
+    fun scrollToTop() {
+        _binding?.rvChannels?.smoothScrollToPosition(0)
+    }
+
     override fun onDestroyView() {
         liveMaintenanceOverlay?.detach()
         liveMaintenanceOverlay = null

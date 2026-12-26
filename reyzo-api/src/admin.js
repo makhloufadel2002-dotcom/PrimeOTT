@@ -278,6 +278,8 @@ export function buildStructuredConfig(cfgMap, updatedAt = 0, updatedBy = "", mas
     latest_version_name: cfgMap.latest_version_name || "3.5.0",
     force_update: cfgMap.force_update === "true",
     update_url: cfgMap.update_url || "https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/latest",
+    bridge_apk_url: (cfgMap.bridge_apk_url || "").trim(),
+    bridge_version_code: Math.max(0, parseInt(cfgMap.bridge_version_code || "0", 10) || 0),
     full_apk_sha256: (cfgMap.full_apk_sha256 || "").trim().toLowerCase(),
     full_apk_size_bytes: Math.max(0, parseInt(cfgMap.full_apk_size_bytes || "0", 10) || 0),
     patch_url: (cfgMap.patch_url || "").trim(),
@@ -318,7 +320,7 @@ export function buildStructuredConfig(cfgMap, updatedAt = 0, updatedBy = "", mas
   };
 }
 
-export function resolveLocalizedConfig(cfg, rawLang = "ar") {
+export function resolveLocalizedConfig(cfg, rawLang = "ar", clientVersionCode = 0) {
   const lang = (rawLang || "ar").toString().toLowerCase().slice(0, 2);
   const maintMsg = lang === "en"
     ? (cfg.maintenance_message_en || DEFAULT_TEXTS.maintenance.en)
@@ -346,6 +348,15 @@ export function resolveLocalizedConfig(cfg, rawLang = "ar") {
   const annText = cfg.announcement_enabled ? rawAnnText : "";
   const sectionMaintenance = sanitizeSectionMaintenance(cfg.section_maintenance);
 
+  // Two-step bridge routing for pre-delta clients (< v3.5.0 / code 45):
+  // - Clients <= v3.4.5 read ONLY `update.url` (receiving bridge_apk_url = v3.5.0 APK).
+  // - Clients on v3.5.0 (code 45) prefer `update.full_apk_url` & `update.patch_url` (taking the tiny Delta Patch to latest!).
+  // - Clients on v3.5.1+ send `vc >= bridge_version_code` and receive `update_url` everywhere.
+  const bridgeUrl = (cfg.bridge_apk_url || "").trim();
+  const bridgeCode = Number(cfg.bridge_version_code || 0);
+  const parsedVc = Math.max(0, parseInt(clientVersionCode || "0", 10) || 0);
+  const useBridgeForLegacyUrl = !!bridgeUrl && (parsedVc <= 0 || (bridgeCode > 0 && parsedVc < bridgeCode));
+
   return {
     maintenance: {
       enabled: !!cfg.maintenance_mode,
@@ -362,8 +373,10 @@ export function resolveLocalizedConfig(cfg, rawLang = "ar") {
       force: !!cfg.force_update,
       min_version_code: cfg.min_version_code,
       latest_version_name: cfg.latest_version_name,
-      url: cfg.update_url,
+      url: useBridgeForLegacyUrl ? bridgeUrl : cfg.update_url,
       full_apk_url: cfg.update_url,
+      bridge_apk_url: bridgeUrl,
+      bridge_version_code: bridgeCode,
       full_apk_sha256: cfg.full_apk_sha256 || "",
       full_apk_size_bytes: Number(cfg.full_apk_size_bytes || 0),
       patch_url: cfg.patch_url || "",
@@ -470,9 +483,10 @@ export async function handlePublicAppConfig(request, env, helpers) {
   const { jsonResp } = helpers;
   const url = new URL(request.url);
   const lang = (url.searchParams.get("lang") || "ar").toLowerCase().slice(0, 2);
+  const clientVc = parseInt(url.searchParams.get("vc") || url.searchParams.get("version_code") || "0", 10) || 0;
   const { map, latestUpdatedAt, latestUpdatedBy } = await loadAppConfigMap(env.DB);
   const cfg = buildStructuredConfig(map, latestUpdatedAt, latestUpdatedBy, false);
-  const localized = resolveLocalizedConfig(cfg, lang);
+  const localized = resolveLocalizedConfig(cfg, lang, clientVc);
 
   return jsonResp({
     status: "success",
@@ -516,9 +530,10 @@ export async function handlePublicUpdateCheck(request, env, helpers) {
   const { jsonResp } = helpers;
   const url = new URL(request.url);
   const lang = (url.searchParams.get("lang") || "ar").toLowerCase().slice(0, 2);
+  const clientVc = parseInt(url.searchParams.get("vc") || url.searchParams.get("version_code") || "0", 10) || 0;
   const { map, latestUpdatedAt, latestUpdatedBy } = await loadAppConfigMap(env.DB);
   const cfg = buildStructuredConfig(map, latestUpdatedAt, latestUpdatedBy, false);
-  const localized = resolveLocalizedConfig(cfg, lang);
+  const localized = resolveLocalizedConfig(cfg, lang, clientVc);
   return jsonResp({
     status: "success",
     source: "reyzo-api-d1",
@@ -1301,6 +1316,8 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
       if (body.latest_version_name !== undefined) setKey("latest_version_name", body.latest_version_name.toString().trim().slice(0, 40));
       if (body.force_update !== undefined) setKey("force_update", body.force_update ? "true" : "false");
       if (body.update_url !== undefined) setKey("update_url", body.update_url.toString().trim().slice(0, 500));
+      if (body.bridge_apk_url !== undefined) setKey("bridge_apk_url", body.bridge_apk_url.toString().trim().slice(0, 500));
+      if (body.bridge_version_code !== undefined) setKey("bridge_version_code", Math.max(0, parseInt(body.bridge_version_code, 10) || 0));
       if (body.full_apk_sha256 !== undefined) setKey("full_apk_sha256", body.full_apk_sha256.toString().trim().toLowerCase().slice(0, 128));
       if (body.full_apk_size_bytes !== undefined) setKey("full_apk_size_bytes", Math.max(0, parseInt(body.full_apk_size_bytes, 10) || 0));
       if (body.patch_url !== undefined) setKey("patch_url", body.patch_url.toString().trim().slice(0, 500));
