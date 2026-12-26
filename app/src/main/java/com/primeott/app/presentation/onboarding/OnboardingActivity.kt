@@ -165,20 +165,20 @@ class OnboardingActivity : AppCompatActivity() {
         }
         ambientBackdrop.addView(ambientHalo)
 
-        // Soft warm pearl/rose refraction orb behind mid-lower cards so translucent Liquid Glass shines!
+        // Warm moody crimson-wine ambient blur orbs behind dark smoked frosted cards
         val midOrb = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 gradientType = GradientDrawable.RADIAL_GRADIENT
-                gradientRadius = dpF(165f)
+                gradientRadius = dpF(175f)
                 colors = intArrayOf(
-                    Color.parseColor("#22FFFFFF"),
-                    Color.parseColor("#18E50914"),
+                    Color.parseColor("#2EE50914"),
+                    Color.parseColor("#14991B26"),
                     Color.TRANSPARENT
                 )
             }
-            layoutParams = FrameLayout.LayoutParams(dp(330), dp(330), Gravity.CENTER_VERTICAL or Gravity.END).apply {
-                marginEnd = -dp(95)
+            layoutParams = FrameLayout.LayoutParams(dp(350), dp(350), Gravity.CENTER_VERTICAL or Gravity.END).apply {
+                marginEnd = -dp(110)
             }
         }
         ambientBackdrop.addView(midOrb)
@@ -187,16 +187,16 @@ class OnboardingActivity : AppCompatActivity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 gradientType = GradientDrawable.RADIAL_GRADIENT
-                gradientRadius = dpF(150f)
+                gradientRadius = dpF(160f)
                 colors = intArrayOf(
-                    Color.parseColor("#24FF2E43"),
-                    Color.parseColor("#10FFFFFF"),
+                    Color.parseColor("#29C8102E"),
+                    Color.parseColor("#0F7C1D2A"),
                     Color.TRANSPARENT
                 )
             }
-            layoutParams = FrameLayout.LayoutParams(dp(300), dp(300), Gravity.BOTTOM or Gravity.START).apply {
-                marginStart = -dp(105)
-                bottomMargin = dp(40)
+            layoutParams = FrameLayout.LayoutParams(dp(320), dp(320), Gravity.BOTTOM or Gravity.START).apply {
+                marginStart = -dp(115)
+                bottomMargin = dp(35)
             }
         }
         ambientBackdrop.addView(lowerLeftOrb)
@@ -540,12 +540,12 @@ class OnboardingActivity : AppCompatActivity() {
                 }
             }
 
-            // Crisp Official Circular Country Flag inside glowing glass halo
+            // Crisp Official Circular Country Flag inside dark smoked obsidian halo
             val flagPod = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(if (isSel) Color.parseColor("#38FFFFFF") else Color.parseColor("#22FFFFFF"))
-                    setStroke(dp(1).coerceAtLeast(2), if (isSel) Color.parseColor("#CCFF6B73") else Color.parseColor("#55FFFFFF"))
+                    setColor(if (isSel) Color.parseColor("#4DE50914") else Color.parseColor("#80161318"))
+                    setStroke(dp(1).coerceAtLeast(1), if (isSel) Color.parseColor("#B8FF4D57") else Color.parseColor("#29FFFFFF"))
                 }
                 setPadding(dp(3), dp(3), dp(3), dp(3))
                 layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply {
@@ -750,8 +750,8 @@ class OnboardingActivity : AppCompatActivity() {
                 background = GradientDrawable().apply {
                     shape = if (s.showCcBadge) GradientDrawable.OVAL else GradientDrawable.RECTANGLE
                     if (!s.showCcBadge) cornerRadius = dpF(13f)
-                    setColor(if (isSel) Color.parseColor("#38FFFFFF") else Color.parseColor("#24FFFFFF"))
-                    setStroke(dp(1).coerceAtLeast(1), if (isSel) Color.parseColor("#B8FF7580") else Color.parseColor("#52FFFFFF"))
+                    setColor(if (isSel) Color.parseColor("#4DE50914") else Color.parseColor("#80161318"))
+                    setStroke(dp(1).coerceAtLeast(1), if (isSel) Color.parseColor("#B8FF4D57") else Color.parseColor("#29FFFFFF"))
                 }
                 setPadding(dp(if (s.showCcBadge) 3 else 6), dp(if (s.showCcBadge) 3 else 6), dp(if (s.showCcBadge) 3 else 6), dp(if (s.showCcBadge) 3 else 6))
                 layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER)
@@ -1189,8 +1189,8 @@ class OnboardingActivity : AppCompatActivity() {
         val pod = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dpF(14f)
-                setColor(if (selected) Color.parseColor("#38FFFFFF") else Color.parseColor("#24FFFFFF"))
-                setStroke(dp(1).coerceAtLeast(1), if (selected) Color.parseColor("#99FF7A85") else Color.parseColor("#4DFFFFFF"))
+                setColor(if (selected) Color.parseColor("#4DE50914") else Color.parseColor("#80161318"))
+                setStroke(dp(1).coerceAtLeast(1), if (selected) Color.parseColor("#B8FF4D57") else Color.parseColor("#26FFFFFF"))
             }
             setPadding(dp(padDp), dp(padDp), dp(padDp), dp(padDp))
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply {

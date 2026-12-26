@@ -751,6 +751,19 @@
 
 ---
 
+## REYZO v3.5.5 (`versionCode = 50`) — Dark Smoked Frosted Blur UI & Compact Matte-Velvet Studio Platform Tiles COMPLETED ✅
+- **Date:** 2026-12-26
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.5/REYZO-v3.5.5-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.5/REYZO-v3.5.5-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.5/REYZO-v3.5.5.apk`
+- [x] **1. استبدال الـ Liquid Glass الفاتح بتصميم داكن مدخّن ومموّه أنيق (`LiquidGlassDrawable.kt`, `OnboardingActivity.kt`):**
+  - إزالة اللمعة البيضاء الفاتحة بالكامل واستبدالها ببطاقات داكنة مدخّنة شفافة (`Dark Smoked Frosted Blur`) فوق خلفية ضبابية قرمزية دافئة مع حواف رفيعة هادئة وتباين سينمائي فائق لبطاقات الترحيب والدخول والتسجيل.
+- [x] **2. بطاقات المنصات المخملية المدمجة بدون تأثير زجاجي (`StreamingPlatformHub.kt`):**
+  - تصغير بطاقات المنصات الـ 15 في الرئيسية إلى مقاس أنيق متوازن (`122×56dp` بحواف `16dp`) وتحويلها من الزجاج الفاتح إلى بطاقات مخملية داكنة (`Matte Velvet Studio Tiles`) مع الحفاظ على الشعارات الرسمية العريضة الأصلية من TMDB بوضوح تام وهالة لونية ناعمة لكل منصة.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

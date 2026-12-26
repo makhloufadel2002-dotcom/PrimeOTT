@@ -17,49 +17,45 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * LiquidGlassDrawable — محرك زجاج سائل فاخر خفيف الوزن (iOS 26 / VisionOS Liquid Glass)
- * مرسوم بالكامل على GPU Canvas مع تخزين مؤقت للـ Shaders بدون أي بطء أو استهلاك للذاكرة على الهاتف والتلفاز.
+ * LiquidGlassDrawable — محرك أسطح سينمائية داكنة فاخرة خفيفة الوزن (GPU Canvas، صفر بطء):
+ * • FROSTED_LIGHT: زجاج مدخّن داكن مموّه فاخر (Dark Smoked Frosted Blur) بدون بياض فاقع ولا زروقية
+ * • CRIMSON_ACTIVE / AI_ACTIVE: توهج قرمزي / بنفسجي مخملي داكن للعناصر المختارة
+ * • STUDIO_STAGE: بطاقة استوديو سينمائية مخملية داكنة بدون لمعة زجاجية (Matte Velvet Cinema Tile)
+ * • AUTH_SHEET: بطاقة دخول داكنة مدخّنة مموّهة بحواف فائقة النعومة
  */
 class LiquidGlassDrawable(
     private val cornerRadiusPx: Float,
     private val style: Style = Style.FROSTED_LIGHT,
     private val accentColor: Int = Color.parseColor("#E50914"),
     private val ambientColor: Int = Color.parseColor("#4C0810"),
-    private val strokeWidthPx: Float = 2.6f,
+    private val strokeWidthPx: Float = 2.0f,
     private val showBottomGlowBar: Boolean = false
 ) : Drawable() {
 
     enum class Style {
-        /** زجاج سائل فاتح شفاف متعادل (بدون أي زروقية داكنة) يبرز لمعان الخلفية */
+        /** بطاقة داكنة مدخّنة شفافة ومموّهة (Dark Smoked Frosted Blur — بدون أي بياض فاقع أو زروقية) */
         FROSTED_LIGHT,
-        /** زجاج سائل قرمزي متوهج للعناصر المختارة */
+        /** بطاقة مختارة بتوهج قرمزي مخملي داكن أنيق */
         CRIMSON_ACTIVE,
-        /** زجاج سائل متوهج بلون بنفسجي/قرمزي لعناصر الذكاء الاصطناعي */
+        /** بطاقة ذكاء اصطناعي بتوهج بنفسجي-قرمزي مخملي */
         AI_ACTIVE,
-        /** زجاج سائل سينمائي فاخر لبطاقات المنصات العالمية مع هالة لونية لكل منصة */
+        /** بطاقة استوديو مخملية داكنة (Matte Velvet Studio Tile — بدون أي زجاج أو لمعة بيضاء) */
         STUDIO_STAGE,
-        /** زجاج سائل فاتح أنيق للبطاقات الرئيسية كبطاقة تسجيل الدخول */
+        /** بطاقة شاشات الدخول والتسجيل الداكنة المدخّنة */
         AUTH_SHEET
     }
 
     private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-    private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         this.style = Paint.Style.STROKE
         strokeWidth = strokeWidthPx
-    }
-    private val innerRimPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
-        this.style = Paint.Style.STROKE
-        strokeWidth = (strokeWidthPx * 0.55f).coerceAtLeast(1f)
     }
     private val glowBarPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
 
     private val rectF = RectF()
     private val strokeRectF = RectF()
-    private val innerStrokeRectF = RectF()
     private val clipPath = Path()
-    private val sheenPath = Path()
     private val glowBarRect = RectF()
 
     override fun onBoundsChange(bounds: Rect) {
@@ -71,114 +67,74 @@ class LiquidGlassDrawable(
         rectF.set(0f, 0f, w, h)
         val halfStroke = strokeWidthPx * 0.5f
         strokeRectF.set(halfStroke, halfStroke, w - halfStroke, h - halfStroke)
-        val innerInset = strokeWidthPx + 0.8f
-        innerStrokeRectF.set(innerInset, innerInset, w - innerInset, h - innerInset)
 
         clipPath.reset()
         clipPath.addRoundRect(rectF, r, r, Path.Direction.CW)
 
-        // Curved liquid-glass upper specular meniscus reflection
-        sheenPath.reset()
-        sheenPath.moveTo(0f, 0f)
-        sheenPath.lineTo(w, 0f)
-        sheenPath.lineTo(w, h * 0.34f)
-        sheenPath.quadTo(w * 0.50f, h * 0.52f, 0f, h * 0.36f)
-        sheenPath.close()
-
         when (style) {
             Style.FROSTED_LIGHT -> {
-                // Pure neutral luminous crystal liquid glass (ZERO bluish tint!)
+                // Dark smoked translucent frosted obsidian (rich blurred depth, zero bright white, zero blue!)
                 bodyPaint.shader = LinearGradient(
-                    0f, 0f, w * 0.25f, h,
+                    0f, 0f, 0f, h,
                     intArrayOf(
-                        Color.parseColor("#3BFFFFFF"),
-                        Color.parseColor("#21FFFFFF"),
-                        Color.parseColor("#16FFFFFF")
-                    ),
-                    floatArrayOf(0f, 0.48f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                auraPaint.shader = RadialGradient(
-                    w * 0.16f, 0f, max(w, h) * 0.72f,
-                    intArrayOf(
-                        Color.parseColor("#24FFFFFF"),
-                        Color.TRANSPARENT
-                    ),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
-                sheenPaint.shader = LinearGradient(
-                    0f, 0f, 0f, h * 0.50f,
-                    intArrayOf(
-                        Color.parseColor("#33FFFFFF"),
-                        Color.parseColor("#0CFFFFFF"),
-                        Color.TRANSPARENT
-                    ),
-                    floatArrayOf(0f, 0.55f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                rimPaint.shader = LinearGradient(
-                    0f, 0f, w * 0.2f, h,
-                    intArrayOf(
-                        Color.parseColor("#A8FFFFFF"),
-                        Color.parseColor("#38FFFFFF"),
-                        Color.parseColor("#5CFFFFFF")
+                        Color.parseColor("#8A151216"),
+                        Color.parseColor("#9C0D0B0E"),
+                        Color.parseColor("#A8080709")
                     ),
                     floatArrayOf(0f, 0.52f, 1f),
                     Shader.TileMode.CLAMP
                 )
-                innerRimPaint.shader = LinearGradient(
-                    0f, 0f, 0f, h * 0.45f,
-                    intArrayOf(Color.parseColor("#40FFFFFF"), Color.TRANSPARENT),
+                auraPaint.shader = RadialGradient(
+                    w * 0.50f, 0f, max(w, h) * 0.72f,
+                    intArrayOf(
+                        Color.parseColor("#14FFFFFF"),
+                        Color.TRANSPARENT
+                    ),
                     null,
+                    Shader.TileMode.CLAMP
+                )
+                rimPaint.shader = LinearGradient(
+                    0f, 0f, 0f, h,
+                    intArrayOf(
+                        Color.parseColor("#33FFFFFF"),
+                        Color.parseColor("#18FFFFFF"),
+                        Color.parseColor("#10FFFFFF")
+                    ),
+                    floatArrayOf(0f, 0.5f, 1f),
                     Shader.TileMode.CLAMP
                 )
             }
 
             Style.CRIMSON_ACTIVE -> {
+                // Deep velvety smoked ruby glow
                 bodyPaint.shader = LinearGradient(
-                    0f, 0f, w * 0.35f, h,
+                    0f, 0f, w * 0.45f, h,
                     intArrayOf(
-                        Color.parseColor("#6EE50914"),
-                        Color.parseColor("#3EE50914"),
-                        Color.parseColor("#26FFFFFF")
+                        Color.parseColor("#B524080E"),
+                        Color.parseColor("#A817060A"),
+                        Color.parseColor("#B80D0608")
                     ),
-                    floatArrayOf(0f, 0.58f, 1f),
+                    floatArrayOf(0f, 0.55f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 auraPaint.shader = RadialGradient(
-                    w * 0.18f, h * 0.15f, max(w, h) * 0.75f,
+                    w * 0.16f, h * 0.25f, max(w, h) * 0.78f,
                     intArrayOf(
-                        Color.parseColor("#54FF3B47"),
+                        Color.parseColor("#4CE50914"),
+                        Color.parseColor("#1CE50914"),
                         Color.TRANSPARENT
                     ),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
-                sheenPaint.shader = LinearGradient(
-                    0f, 0f, 0f, h * 0.48f,
-                    intArrayOf(
-                        Color.parseColor("#42FFFFFF"),
-                        Color.parseColor("#12FFFFFF"),
-                        Color.TRANSPARENT
-                    ),
-                    floatArrayOf(0f, 0.55f, 1f),
+                    floatArrayOf(0f, 0.5f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 rimPaint.shader = LinearGradient(
-                    0f, 0f, w * 0.2f, h,
+                    0f, 0f, w * 0.35f, h,
                     intArrayOf(
-                        Color.parseColor("#E0FF8A92"),
+                        Color.parseColor("#EBFF3B47"),
                         Color.parseColor("#CCE50914"),
-                        Color.parseColor("#99FF6B73")
+                        Color.parseColor("#70E50914")
                     ),
                     floatArrayOf(0f, 0.55f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                innerRimPaint.shader = LinearGradient(
-                    0f, 0f, 0f, h * 0.45f,
-                    intArrayOf(Color.parseColor("#55FFFFFF"), Color.TRANSPARENT),
-                    null,
                     Shader.TileMode.CLAMP
                 )
             }
@@ -187,114 +143,75 @@ class LiquidGlassDrawable(
                 bodyPaint.shader = LinearGradient(
                     0f, 0f, w, h,
                     intArrayOf(
-                        Color.parseColor("#687C3AED"),
-                        Color.parseColor("#4CE50914"),
-                        Color.parseColor("#28FFFFFF")
+                        Color.parseColor("#BA211036"),
+                        Color.parseColor("#B0260B1E"),
+                        Color.parseColor("#BA110918")
                     ),
                     floatArrayOf(0f, 0.58f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 auraPaint.shader = RadialGradient(
-                    w * 0.5f, 0f, max(w, h) * 0.7f,
-                    intArrayOf(Color.parseColor("#45C084FC"), Color.TRANSPARENT),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
-                sheenPaint.shader = LinearGradient(
-                    0f, 0f, 0f, h * 0.48f,
-                    intArrayOf(Color.parseColor("#3DFFFFFF"), Color.TRANSPARENT),
+                    w * 0.5f, 0f, max(w, h) * 0.72f,
+                    intArrayOf(Color.parseColor("#458B5CF6"), Color.TRANSPARENT),
                     null,
                     Shader.TileMode.CLAMP
                 )
                 rimPaint.shader = LinearGradient(
                     0f, 0f, w, h,
                     intArrayOf(
-                        Color.parseColor("#D8E9D5FF"),
+                        Color.parseColor("#CCA78BFA"),
                         Color.parseColor("#B8EC4899"),
-                        Color.parseColor("#88FFFFFF")
+                        Color.parseColor("#757C3AED")
                     ),
                     floatArrayOf(0f, 0.55f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                innerRimPaint.shader = LinearGradient(
-                    0f, 0f, 0f, h * 0.45f,
-                    intArrayOf(Color.parseColor("#4AFFFFFF"), Color.TRANSPARENT),
-                    null,
                     Shader.TileMode.CLAMP
                 )
             }
 
             Style.STUDIO_STAGE -> {
-                val topGlass = ColorUtils.blendARGB(
-                    Color.parseColor("#34FFFFFF"),
-                    ColorUtils.setAlphaComponent(accentColor, 95),
-                    0.34f
-                )
-                val midGlass = ColorUtils.blendARGB(
-                    Color.parseColor("#1DFFFFFF"),
-                    ColorUtils.setAlphaComponent(ambientColor, 175),
-                    0.58f
-                )
-                val botGlass = ColorUtils.blendARGB(
-                    Color.parseColor("#16FFFFFF"),
-                    Color.parseColor("#B80A0A0F"),
-                    0.62f
-                )
+                // Sleek Matte-Velvet Cinema Studio Plaque (NO glass sheen, NO white glare!)
+                val topMatte = ColorUtils.blendARGB(Color.parseColor("#141418"), ambientColor, 0.44f)
+                val midMatte = ColorUtils.blendARGB(Color.parseColor("#0D0D11"), ambientColor, 0.24f)
+                val botMatte = ColorUtils.blendARGB(Color.parseColor("#09090C"), ambientColor, 0.12f)
                 bodyPaint.shader = LinearGradient(
                     0f, 0f, w * 0.35f, h,
-                    intArrayOf(topGlass, midGlass, botGlass),
-                    floatArrayOf(0f, 0.50f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                // Studio aura spotlight glowing directly behind the official logo
-                auraPaint.shader = RadialGradient(
-                    w * 0.50f, h * 0.56f, max(w, h) * 0.62f,
-                    intArrayOf(
-                        ColorUtils.setAlphaComponent(accentColor, 118),
-                        ColorUtils.setAlphaComponent(accentColor, 36),
-                        Color.TRANSPARENT
-                    ),
-                    floatArrayOf(0f, 0.52f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                sheenPaint.shader = LinearGradient(
-                    0f, 0f, 0f, h * 0.52f,
-                    intArrayOf(
-                        Color.parseColor("#3EFFFFFF"),
-                        Color.parseColor("#12FFFFFF"),
-                        Color.TRANSPARENT
-                    ),
+                    intArrayOf(topMatte, midMatte, botMatte),
                     floatArrayOf(0f, 0.54f, 1f),
                     Shader.TileMode.CLAMP
                 )
-                val brightAccent = ColorUtils.blendARGB(accentColor, Color.WHITE, 0.35f)
-                rimPaint.shader = LinearGradient(
-                    0f, 0f, w * 0.45f, h,
+                // Soft moody brand spotlight glowing gently behind the official studio logo
+                auraPaint.shader = RadialGradient(
+                    w * 0.50f, h * 0.52f, max(w, h) * 0.60f,
                     intArrayOf(
-                        Color.parseColor("#B8FFFFFF"),
-                        ColorUtils.setAlphaComponent(brightAccent, 130),
-                        ColorUtils.setAlphaComponent(accentColor, 200)
+                        ColorUtils.setAlphaComponent(accentColor, 62),
+                        ColorUtils.setAlphaComponent(accentColor, 18),
+                        Color.TRANSPARENT
                     ),
                     floatArrayOf(0f, 0.52f, 1f),
                     Shader.TileMode.CLAMP
                 )
-                innerRimPaint.shader = LinearGradient(
-                    0f, 0f, 0f, h * 0.45f,
-                    intArrayOf(Color.parseColor("#4DFFFFFF"), Color.TRANSPARENT),
-                    null,
+                // Refined matte studio-tinted hairline border
+                rimPaint.shader = LinearGradient(
+                    0f, 0f, w * 0.4f, h,
+                    intArrayOf(
+                        ColorUtils.setAlphaComponent(accentColor, 95),
+                        ColorUtils.setAlphaComponent(accentColor, 46),
+                        Color.parseColor("#1FFFFFFF")
+                    ),
+                    floatArrayOf(0f, 0.55f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 if (showBottomGlowBar) {
-                    val barW = w * 0.52f
-                    val barH = (h * 0.045f).coerceIn(3f, 6f)
+                    val barW = w * 0.38f
+                    val barH = (h * 0.042f).coerceIn(2.5f, 4.5f)
                     val bx = (w - barW) * 0.5f
-                    val by = h - barH - strokeWidthPx * 0.8f
+                    val by = h - barH - strokeWidthPx
                     glowBarRect.set(bx, by, bx + barW, by + barH)
                     glowBarPaint.shader = LinearGradient(
                         bx, by, bx + barW, by,
                         intArrayOf(
                             Color.TRANSPARENT,
-                            ColorUtils.setAlphaComponent(brightAccent, 235),
+                            ColorUtils.setAlphaComponent(accentColor, 175),
                             Color.TRANSPARENT
                         ),
                         floatArrayOf(0f, 0.5f, 1f),
@@ -304,42 +221,31 @@ class LiquidGlassDrawable(
             }
 
             Style.AUTH_SHEET -> {
+                // Deep smoked translucent obsidian sheet for Login & Register
                 bodyPaint.shader = LinearGradient(
-                    0f, 0f, w * 0.2f, h,
+                    0f, 0f, 0f, h,
                     intArrayOf(
-                        Color.parseColor("#2BFFFFFF"),
-                        Color.parseColor("#17FFFFFF"),
-                        Color.parseColor("#12FFFFFF")
+                        Color.parseColor("#C8120E12"),
+                        Color.parseColor("#D90A090C"),
+                        Color.parseColor("#E6060608")
                     ),
-                    floatArrayOf(0f, 0.46f, 1f),
+                    floatArrayOf(0f, 0.48f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 auraPaint.shader = RadialGradient(
-                    w * 0.5f, 0f, max(w, h) * 0.55f,
-                    intArrayOf(Color.parseColor("#26E50914"), Color.TRANSPARENT),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
-                sheenPaint.shader = LinearGradient(
-                    0f, 0f, 0f, h * 0.22f,
-                    intArrayOf(Color.parseColor("#26FFFFFF"), Color.TRANSPARENT),
+                    w * 0.5f, 0f, max(w, h) * 0.52f,
+                    intArrayOf(Color.parseColor("#24E50914"), Color.TRANSPARENT),
                     null,
                     Shader.TileMode.CLAMP
                 )
                 rimPaint.shader = LinearGradient(
                     0f, 0f, 0f, h,
                     intArrayOf(
-                        Color.parseColor("#88FFFFFF"),
-                        Color.parseColor("#2BFFFFFF"),
-                        Color.parseColor("#42FFFFFF")
+                        Color.parseColor("#33FFFFFF"),
+                        Color.parseColor("#1AFFFFFF"),
+                        Color.parseColor("#12FFFFFF")
                     ),
                     floatArrayOf(0f, 0.5f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                innerRimPaint.shader = LinearGradient(
-                    0f, 0f, 0f, h * 0.25f,
-                    intArrayOf(Color.parseColor("#30FFFFFF"), Color.TRANSPARENT),
-                    null,
                     Shader.TileMode.CLAMP
                 )
             }
@@ -355,35 +261,27 @@ class LiquidGlassDrawable(
         val save = canvas.save()
         canvas.clipPath(clipPath)
 
-        // 1. Translucent frosted glass fill
+        // 1. Rich dark smoked / matte velvet fill
         canvas.drawRoundRect(rectF, r, r, bodyPaint)
 
-        // 2. Ambient luminous glow / studio aura
+        // 2. Soft moody ambient glow
         canvas.drawRect(rectF, auraPaint)
 
-        // 3. Curved top liquid-glass specular sheen
-        canvas.drawPath(sheenPath, sheenPaint)
-
-        // 4. Optional glowing studio horizon bar at bottom
+        // 3. Optional subtle studio accent whisper line at bottom
         if (showBottomGlowBar && style == Style.STUDIO_STAGE) {
             canvas.drawRoundRect(glowBarRect, 999f, 999f, glowBarPaint)
         }
 
         canvas.restoreToCount(save)
 
-        // 5. Crisp inner glass top highlight
-        canvas.drawRoundRect(innerStrokeRectF, (r - strokeWidthPx).coerceAtLeast(1f), (r - strokeWidthPx).coerceAtLeast(1f), innerRimPaint)
-
-        // 6. Prismatic outer liquid-glass rim border
+        // 4. Clean hairline border
         canvas.drawRoundRect(strokeRectF, r, r, rimPaint)
     }
 
     override fun setAlpha(alpha: Int) {
         bodyPaint.alpha = alpha
         auraPaint.alpha = alpha
-        sheenPaint.alpha = alpha
         rimPaint.alpha = alpha
-        innerRimPaint.alpha = alpha
         glowBarPaint.alpha = alpha
     }
 

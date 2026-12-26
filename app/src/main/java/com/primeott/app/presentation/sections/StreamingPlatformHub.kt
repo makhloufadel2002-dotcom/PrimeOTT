@@ -98,8 +98,8 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "8",
             watchRegion = "US",
             minVoteCount = 30,
-            widePadH = 18,
-            widePadV = 20
+            widePadH = 15,
+            widePadV = 15
         ),
         StreamingPlatform(
             id = "hbomax",
@@ -113,8 +113,8 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "1899|384",
             watchRegion = "US",
             minVoteCount = 20,
-            widePadH = 14,
-            widePadV = 21
+            widePadH = 12,
+            widePadV = 16
         ),
         StreamingPlatform(
             id = "disney",
@@ -128,8 +128,8 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "337",
             watchRegion = "US",
             minVoteCount = 15,
-            widePadH = 18,
-            widePadV = 11
+            widePadH = 16,
+            widePadV = 9
         ),
         StreamingPlatform(
             id = "prime",
@@ -143,8 +143,8 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "9|119",
             watchRegion = "US",
             minVoteCount = 15,
-            widePadH = 14,
-            widePadV = 16
+            widePadH = 12,
+            widePadV = 12
         ),
         StreamingPlatform(
             id = "appletv",
@@ -152,15 +152,15 @@ object StreamingPlatformsCatalog {
             shortLabel = "Apple TV+",
             logoResId = R.drawable.ic_platform_appletv,
             wideLogoResId = R.drawable.ic_platform_wide_appletv,
-            accentColor = Color.parseColor("#E2E8F0"),
-            ambientTopColor = Color.parseColor("#2B303B"),
+            accentColor = Color.parseColor("#CBD5E1"),
+            ambientTopColor = Color.parseColor("#242830"),
             activeTabTextColor = Color.parseColor("#090B10"),
             tmdbNetworkIds = "2552",
             tmdbProviderIds = "350",
             watchRegion = "US",
             minVoteCount = 10,
-            widePadH = 22,
-            widePadV = 15
+            widePadH = 19,
+            widePadV = 12
         ),
         StreamingPlatform(
             id = "paramount",
@@ -174,8 +174,8 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "531|2303|582|1853",
             watchRegion = "US",
             minVoteCount = 10,
-            widePadH = 18,
-            widePadV = 10
+            widePadH = 16,
+            widePadV = 8
         ),
         StreamingPlatform(
             id = "hulu",
@@ -190,8 +190,8 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "15",
             watchRegion = "US",
             minVoteCount = 15,
-            widePadH = 24,
-            widePadV = 18
+            widePadH = 21,
+            widePadV = 14
         ),
         StreamingPlatform(
             id = "shahid",
@@ -207,8 +207,8 @@ object StreamingPlatformsCatalog {
             watchRegion = "SA",
             excludeTalkAndKids = false,
             minVoteCount = 0,
-            widePadH = 16,
-            widePadV = 17
+            widePadH = 14,
+            widePadV = 13
         ),
         StreamingPlatform(
             id = "crunchyroll",
@@ -224,8 +224,8 @@ object StreamingPlatformsCatalog {
             useProviderOnlyForTv = true,
             excludeTalkAndKids = true,
             minVoteCount = 10,
-            widePadH = 13,
-            widePadV = 22
+            widePadH = 11,
+            widePadV = 17
         ),
         StreamingPlatform(
             id = "canalplus",
@@ -240,8 +240,8 @@ object StreamingPlatformsCatalog {
             watchRegion = "FR",
             excludeTalkAndKids = true,
             minVoteCount = 10,
-            widePadH = 16,
-            widePadV = 22
+            widePadH = 14,
+            widePadV = 17
         ),
         StreamingPlatform(
             id = "osn",
@@ -257,8 +257,8 @@ object StreamingPlatformsCatalog {
             useProviderOnlyForTv = true,
             excludeTalkAndKids = false,
             minVoteCount = 5,
-            widePadH = 26,
-            widePadV = 14
+            widePadH = 22,
+            widePadV = 11
         ),
         StreamingPlatform(
             id = "peacock",
@@ -273,8 +273,8 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "386|387",
             watchRegion = "US",
             minVoteCount = 10,
-            widePadH = 15,
-            widePadV = 18
+            widePadH = 13,
+            widePadV = 14
         ),
         StreamingPlatform(
             id = "starz",
@@ -289,8 +289,8 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "43|1855",
             watchRegion = "US",
             minVoteCount = 10,
-            widePadH = 18,
-            widePadV = 20
+            widePadH = 16,
+            widePadV = 16
         ),
         StreamingPlatform(
             id = "amc",
@@ -305,8 +305,8 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "526|528",
             watchRegion = "US",
             minVoteCount = 10,
-            widePadH = 22,
-            widePadV = 14
+            widePadH = 19,
+            widePadV = 11
         ),
         StreamingPlatform(
             id = "showtime",
@@ -320,8 +320,8 @@ object StreamingPlatformsCatalog {
             tmdbProviderIds = "1853|1773",
             watchRegion = "US",
             minVoteCount = 10,
-            widePadH = 15,
-            widePadV = 15
+            widePadH = 13,
+            widePadV = 12
         )
     )
 
@@ -388,8 +388,8 @@ class PlatformAmbientBackgroundDrawable(
 }
 
 /**
- * بطاقات منصات البث العالمية بأسلوب Liquid Glass السينمائي الفاخر (Disney+ / Apple TV+ Studio Plaques)
- * تعرض الشعار الرسمي الأصلي العريض لكل منصة بحجم كبير واضح ووهج لوني زجاجي لامع بدون أي قص للنص
+ * بطاقات منصات البث العالمية بأسلوب سينمائي مخملي داكن وأنيق (Matte Velvet Studio Tiles — بدون زجاج)
+ * مقاس مدمج ومتوازن (122×56dp) يعرض الشعار الرسمي الأصلي العريض لكل منصة بوضوح تام ووهج لوني ناعم
  */
 class StreamingPlatformsRowAdapter(
     private val platforms: List<StreamingPlatform>,
@@ -408,9 +408,9 @@ class StreamingPlatformsRowAdapter(
 
         val root = FrameLayout(ctx).apply {
             clipToOutline = true
-            elevation = 6f * d
-            layoutParams = RecyclerView.LayoutParams(dp(146), dp(74)).apply {
-                marginEnd = dp(11)
+            elevation = 4f * d
+            layoutParams = RecyclerView.LayoutParams(dp(122), dp(56)).apply {
+                marginEnd = dp(10)
             }
         }
 
@@ -430,7 +430,7 @@ class StreamingPlatformsRowAdapter(
         DeviceDisplayUtils.attachTvFocusEffect(
             view = root,
             scaleOnFocus = 1.07f,
-            cornerRadiusDp = 20f,
+            cornerRadiusDp = 16f,
             makeFocusable = true
         )
         return VH(root, logoView)
@@ -444,11 +444,11 @@ class StreamingPlatformsRowAdapter(
         fun dp(v: Int) = (v * d).toInt()
 
         holder.root.background = LiquidGlassDrawable(
-            cornerRadiusPx = 20f * d,
+            cornerRadiusPx = 16f * d,
             style = LiquidGlassDrawable.Style.STUDIO_STAGE,
             accentColor = platform.accentColor,
             ambientColor = platform.ambientTopColor,
-            strokeWidthPx = (1.3f * d).coerceAtLeast(2f),
+            strokeWidthPx = (1.05f * d).coerceAtLeast(1.5f),
             showBottomGlowBar = true
         )
 
