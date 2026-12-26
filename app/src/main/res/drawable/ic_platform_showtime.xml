@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#DC2626"
+        android:pathData="M24,2A22,22 0,1 1,2 24,22 22,0 0,1 24,2Z" />
+    <!-- Iconic SHOWTIME red circle + crisp S emblem -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M19.5,24.9C16.7,24.1 15.1,22.5 15.1,19.8C15.1,16.5 17.9,14.2 22.4,14.2C25.5,14.2 28.0,15.3 29.8,17.0L27.5,19.7C26.1,18.4 24.4,17.7 22.3,17.7C20.2,17.7 19.0,18.5 19.0,19.6C19.0,20.7 20.0,21.3 22.6,22.0L25.0,22.6C28.3,23.5 30.2,25.1 30.2,28.1C30.2,31.6 27.3,34.0 22.3,34.0C18.8,34.0 15.9,32.7 13.8,30.6L16.3,27.8C17.9,29.3 20.0,30.3 22.4,30.3C24.7,30.3 26.2,29.4 26.2,28.1C26.2,27.0 25.2,26.4 22.7,25.7L19.5,24.9Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33.2,20.5a3.5,3.5 0,1 0,0.01 0Z" />
+</vector>

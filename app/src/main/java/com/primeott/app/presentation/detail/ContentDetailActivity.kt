@@ -456,11 +456,14 @@ class ContentDetailActivity : AppCompatActivity() {
                     withContext(Dispatchers.Main) {
                         moviePlayerController.updateAvailableSubtitles(merged)
                     }
-                    // إذا وُجدت ترجمة عربية مدمجة في البث أو لم يتم تحميل ترجمة بعد، نفعّلها تلقائياً
-                    val preferredEmbedded = embeddedTracks.firstOrNull { it.languageCode == "ar" }
+                    val prefSubLang = com.primeott.app.data.local.UserPreferencesManager.getPreferredSubtitleLang(this@ContentDetailActivity)
+                    if (prefSubLang == "off") return@launch
+                    val targetLang = prefSubLang.ifBlank { SessionManager.getLanguage(this@ContentDetailActivity) }
+                    val preferredEmbedded = embeddedTracks.firstOrNull { it.languageCode.startsWith(targetLang, true) }
+                        ?: embeddedTracks.firstOrNull { it.languageCode == "ar" }
                         ?: embeddedTracks.firstOrNull()
                     if (preferredEmbedded != null &&
-                        (preferredEmbedded.languageCode == "ar" || moviePlayerController.getActiveSubtitleCues().isEmpty()) &&
+                        (preferredEmbedded.languageCode.startsWith(targetLang, true) || moviePlayerController.getActiveSubtitleCues().isEmpty()) &&
                         moviePlayerController.getSelectedSubtitleId() != "NONE"
                     ) {
                         val cues = OttRepository.downloadAndParseSubtitles(
@@ -3116,8 +3119,10 @@ class ContentDetailActivity : AppCompatActivity() {
     private suspend fun autoSelectPreferredSubtitle(subs: List<SubtitleTrack>) {
         if (subs.isEmpty()) return
         if (moviePlayerController.getSelectedSubtitleId() == "NONE") return
-        val appLang = SessionManager.getLanguage(this)
-        val primaryLangTracks = subs.filter { it.languageCode.startsWith(appLang, true) }
+        val prefSubLang = com.primeott.app.data.local.UserPreferencesManager.getPreferredSubtitleLang(this)
+        if (prefSubLang == "off") return
+        val targetLang = prefSubLang.ifBlank { SessionManager.getLanguage(this) }
+        val primaryLangTracks = subs.filter { it.languageCode.startsWith(targetLang, true) }
         val arabicTracks = subs.filter { it.languageCode.startsWith("ar", true) }
         val candidates = when {
             primaryLangTracks.isNotEmpty() -> primaryLangTracks

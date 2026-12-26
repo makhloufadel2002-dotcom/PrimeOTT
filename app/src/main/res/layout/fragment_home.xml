@@ -18,7 +18,7 @@
         android:orientation="vertical"
         android:paddingBottom="90dp">
 
-        <!-- 1. Top Header: Clean REYZO ▶ TV Brand Wordmark + Search Icon -->
+        <!-- 1. Top Header: Sculpted 3D R Logo + EYZO TV Luxury Wordmark + AI & Search -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="56dp"
@@ -28,38 +28,53 @@
             android:orientation="horizontal"
             android:paddingHorizontal="18dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/product_sans_bold"
-                android:letterSpacing="0.06"
-                android:text="REYZO"
-                android:textColor="#E50914"
-                android:textSize="23sp" />
-
-            <FrameLayout
-                android:layout_width="28dp"
-                android:layout_height="22dp"
-                android:layout_marginHorizontal="7dp"
-                android:background="@drawable/bg_hero_play_badge_red">
-
-                <ImageView
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_play_watch_now"
-                    app:tint="#FFFFFF" />
-            </FrameLayout>
-
-            <TextView
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:fontFamily="@font/product_sans_bold"
-                android:letterSpacing="0.04"
-                android:text="TV"
-                android:textColor="#FFFFFF"
-                android:textSize="23sp" />
+                android:gravity="center_vertical"
+                android:layoutDirection="ltr"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="35dp"
+                    android:layout_height="27dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="R"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_reyzo_r_wordmark" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="-1dp"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.08"
+                    android:shadowColor="#66E50914"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="8"
+                    android:text="EYZO"
+                    android:textColor="#FFFFFF"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_reyzo_tv_badge"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.10"
+                    android:paddingHorizontal="6.5dp"
+                    android:text="TV"
+                    android:textColor="#FF4B55"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/btnHomeAi"

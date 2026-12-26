@@ -97,7 +97,7 @@ class RegisterActivity : AppCompatActivity() {
         val cbAgreeTerms = findViewById<CheckBox>(R.id.cbAgreeTerms)
 
         val btnCreateAccountSubmit = findViewById<Button>(R.id.btnCreateAccountSubmit)
-        val btnRegGoogleSignIn = findViewById<Button>(R.id.btnRegGoogleSignIn)
+        val btnRegGoogleSignIn = findViewById<View>(R.id.btnRegGoogleSignIn)
         val tvAlreadyHaveAccountLogin = findViewById<TextView>(R.id.tvAlreadyHaveAccountLogin)
         val btnTopBackToLogin = findViewById<TextView>(R.id.btnTopBackToLogin)
         val tvContactSupport = findViewById<TextView>(R.id.tvContactSupport)

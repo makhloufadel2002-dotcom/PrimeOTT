@@ -261,8 +261,10 @@ object ReyzoAiRepository {
                         }
                     })
                 }
-                if (favorites.isNotEmpty()) {
-                    put("favorites", JSONArray().apply { favorites.take(12).forEach { put(it) } })
+                val tasteSignals = com.primeott.app.data.local.UserPreferencesManager.buildAiTasteSignals(context)
+                val mergedFavorites = (favorites + tasteSignals).distinct().take(12)
+                if (mergedFavorites.isNotEmpty()) {
+                    put("favorites", JSONArray().apply { mergedFavorites.forEach { put(it) } })
                 }
                 if (recent.isNotEmpty()) {
                     put("recent", JSONArray().apply { recent.take(10).forEach { put(it) } })
@@ -272,7 +274,7 @@ object ReyzoAiRepository {
             val reqBuilder = Request.Builder()
                 .url("${baseUrl()}/api/ai/chat")
                 .post(payload.toString().toRequestBody(JSON_MEDIA))
-                .header("User-Agent", "REYZO-App/3.4")
+                .header("User-Agent", "REYZO-App/3.5")
             val jwt = readJwt(context)
             if (jwt.isNotBlank()) reqBuilder.header("Authorization", "Bearer $jwt")
 
@@ -329,7 +331,7 @@ object ReyzoAiRepository {
             val reqBuilder = Request.Builder()
                 .url("${baseUrl()}/api/ai/detail-summary")
                 .post(payload.toString().toRequestBody(JSON_MEDIA))
-                .header("User-Agent", "REYZO-App/3.4")
+                .header("User-Agent", "REYZO-App/3.5")
             val jwt = readJwt(context)
             if (jwt.isNotBlank()) reqBuilder.header("Authorization", "Bearer $jwt")
 
@@ -367,9 +369,18 @@ object ReyzoAiRepository {
         }
     }
 
+    fun invalidateForYouCache(context: Context) {
+        context.getSharedPreferences(PREF_AI_CACHE, Context.MODE_PRIVATE)
+            .edit()
+            .remove("for_you_fp")
+            .remove("for_you_ts")
+            .remove("for_you_json")
+            .apply()
+    }
+
     /**
      * Personalized "AI Picked For You" for Home screen:
-     * Reads user's My List favorites + recent watch history locally, caches results for 2h per taste fingerprint.
+     * Combines VIP onboarding AI taste signals + user's My List favorites + recent watch history.
      */
     suspend fun fetchPersonalizedForYou(
         context: Context,
@@ -379,7 +390,10 @@ object ReyzoAiRepository {
         val lang = SessionManager.getLanguage(context)
         val favTitles = SessionManager.getFavoriteVodList(context).map { it.title }.filter { it.isNotBlank() }.take(8)
         val recentTitles = SessionManager.getRecentEntries(context).map { it.second }.filter { it.isNotBlank() }.take(6)
-        val fingerprint = "$lang|${favTitles.joinToString(",")}|${recentTitles.joinToString(",")}".hashCode().toString()
+        val onboardingTaste = com.primeott.app.data.local.UserPreferencesManager.buildAiTasteSignals(context)
+        val combinedFavs = (onboardingTaste + favTitles).distinct().take(12)
+        val tasteFp = com.primeott.app.data.local.UserPreferencesManager.getTasteFingerprint(context)
+        val fingerprint = "$lang|$tasteFp|${favTitles.joinToString(",")}|${recentTitles.joinToString(",")}".hashCode().toString()
 
         val prefs = context.getSharedPreferences(PREF_AI_CACHE, Context.MODE_PRIVATE)
         if (!forceRefresh) {
@@ -399,7 +413,7 @@ object ReyzoAiRepository {
             context = context,
             mode = "for_you",
             message = "",
-            favorites = favTitles,
+            favorites = combinedFavs,
             recent = recentTitles
         )
         if (res.success && res.recommendations.isNotEmpty()) {

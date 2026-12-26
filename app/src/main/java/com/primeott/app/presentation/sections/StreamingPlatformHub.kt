@@ -195,6 +195,83 @@ object StreamingPlatformsCatalog {
             useProviderOnlyForTv = true,
             excludeTalkAndKids = true,
             minVoteCount = 10
+        ),
+        StreamingPlatform(
+            id = "canalplus",
+            displayName = "CANAL+",
+            shortLabel = "CANAL+",
+            logoResId = R.drawable.ic_platform_canalplus,
+            accentColor = Color.parseColor("#E50914"),
+            ambientTopColor = Color.parseColor("#38070D"),
+            tmdbNetworkIds = "285",
+            tmdbProviderIds = "381",
+            watchRegion = "FR",
+            excludeTalkAndKids = true,
+            minVoteCount = 10
+        ),
+        StreamingPlatform(
+            id = "osn",
+            displayName = "OSN+",
+            shortLabel = "OSN+",
+            logoResId = R.drawable.ic_platform_osn,
+            accentColor = Color.parseColor("#F43F5E"),
+            ambientTopColor = Color.parseColor("#4C0A24"),
+            tmdbNetworkIds = "3747",
+            tmdbProviderIds = "629",
+            watchRegion = "AE",
+            excludeTalkAndKids = false,
+            minVoteCount = 5
+        ),
+        StreamingPlatform(
+            id = "peacock",
+            displayName = "Peacock",
+            shortLabel = "Peacock",
+            logoResId = R.drawable.ic_platform_peacock,
+            accentColor = Color.parseColor("#FACC15"),
+            ambientTopColor = Color.parseColor("#473505"),
+            activeTabTextColor = Color.parseColor("#0B0D14"),
+            tmdbNetworkIds = "3353",
+            tmdbProviderIds = "386|387",
+            watchRegion = "US",
+            minVoteCount = 10
+        ),
+        StreamingPlatform(
+            id = "starz",
+            displayName = "STARZ",
+            shortLabel = "STARZ",
+            logoResId = R.drawable.ic_platform_starz,
+            accentColor = Color.parseColor("#38BDF8"),
+            ambientTopColor = Color.parseColor("#08334E"),
+            activeTabTextColor = Color.parseColor("#06131E"),
+            tmdbNetworkIds = "318",
+            tmdbProviderIds = "43|1855",
+            watchRegion = "US",
+            minVoteCount = 10
+        ),
+        StreamingPlatform(
+            id = "amc",
+            displayName = "AMC+",
+            shortLabel = "AMC+",
+            logoResId = R.drawable.ic_platform_amc,
+            accentColor = Color.parseColor("#22D3EE"),
+            ambientTopColor = Color.parseColor("#063B44"),
+            activeTabTextColor = Color.parseColor("#05161A"),
+            tmdbNetworkIds = "174",
+            tmdbProviderIds = "526|528",
+            watchRegion = "US",
+            minVoteCount = 10
+        ),
+        StreamingPlatform(
+            id = "showtime",
+            displayName = "SHOWTIME",
+            shortLabel = "SHOWTIME",
+            logoResId = R.drawable.ic_platform_showtime,
+            accentColor = Color.parseColor("#EF4444"),
+            ambientTopColor = Color.parseColor("#540B0E"),
+            tmdbNetworkIds = "67",
+            tmdbProviderIds = "37|1825",
+            watchRegion = "US",
+            minVoteCount = 10
         )
     )
 
@@ -261,7 +338,7 @@ class PlatformAmbientBackgroundDrawable(
 }
 
 /**
- * صف المنصات الدائرية أسفل بانر الصفحة الرئيسية بشعاراتها الأصلية الحقيقية من TMDB
+ * صف المنصات العريض الفاخر بحواف دائرية وتوهج لوني حسب هوية كل منصة أسفل بانر الصفحة الرئيسية
  */
 class StreamingPlatformsRowAdapter(
     private val platforms: List<StreamingPlatform>,
@@ -269,62 +346,106 @@ class StreamingPlatformsRowAdapter(
 ) : RecyclerView.Adapter<StreamingPlatformsRowAdapter.VH>() {
 
     class VH(
-        val root: LinearLayout,
+        val root: FrameLayout,
+        val contentRow: LinearLayout,
         val logoView: ImageView,
-        val labelView: TextView
+        val labelView: TextView,
+        val accentStrip: View
     ) : RecyclerView.ViewHolder(root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val ctx = parent.context
         val d = ctx.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val fontReg = runCatching { ResourcesCompat.getFont(ctx, R.font.product_sans_egular) }.getOrNull()
+        val fontBold = runCatching { ResourcesCompat.getFont(ctx, R.font.product_sans_bold) }.getOrNull()
 
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(4), dp(2), dp(4), dp(2))
-            layoutParams = RecyclerView.LayoutParams(dp(74), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = dp(8)
+        val root = FrameLayout(ctx).apply {
+            clipToOutline = true
+            layoutParams = RecyclerView.LayoutParams(dp(138), dp(54)).apply {
+                marginEnd = dp(10)
             }
+        }
+
+        val contentRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(6), dp(12), dp(6))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
         }
 
         val logoView = ImageView(ctx).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(64), dp(64))
-        }
-
-        val labelView = TextView(ctx).apply {
-            setTextColor(Color.parseColor("#E2E8F0"))
-            textSize = 11.5f
-            typeface = fontReg ?: Typeface.DEFAULT
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(7)
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                marginEnd = dp(9)
             }
         }
 
-        root.addView(logoView)
-        root.addView(labelView)
+        val labelView = TextView(ctx).apply {
+            setTextColor(Color.WHITE)
+            textSize = 12.5f
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            letterSpacing = 0.02f
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+        }
+
+        val accentStrip = View(ctx).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                dp(38),
+                dp(2.5f.toInt()).coerceAtLeast((2 * d).toInt()),
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                bottomMargin = dp(2)
+            }
+        }
+
+        contentRow.addView(logoView)
+        contentRow.addView(labelView)
+        root.addView(contentRow)
+        root.addView(accentStrip)
+
         AnimUtils.attachPressBounce(root)
         DeviceDisplayUtils.attachTvFocusEffect(
             view = root,
-            scaleOnFocus = 1.08f,
+            scaleOnFocus = 1.06f,
             cornerRadiusDp = 16f,
             makeFocusable = true
         )
-        return VH(root, logoView, labelView)
+        return VH(root, contentRow, logoView, labelView, accentStrip)
     }
 
     override fun getItemCount(): Int = platforms.size
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val platform = platforms[position]
+        val d = holder.root.resources.displayMetrics.density
+
+        val topBlend = ColorUtils.blendARGB(Color.parseColor("#11131B"), platform.ambientTopColor, 0.58f)
+        val bottomBlend = ColorUtils.blendARGB(Color.parseColor("#0A0B10"), platform.ambientTopColor, 0.22f)
+        val strokeColor = ColorUtils.setAlphaComponent(platform.accentColor, 120)
+
+        holder.root.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(topBlend, bottomBlend)
+        ).apply {
+            cornerRadius = 16f * d
+            setStroke((1.15f * d).toInt().coerceAtLeast(1), strokeColor)
+        }
+
+        holder.accentStrip.background = GradientDrawable().apply {
+            cornerRadius = 999f
+            setColor(ColorUtils.setAlphaComponent(platform.accentColor, 210))
+        }
+
         holder.logoView.setImageResource(platform.logoResId)
         holder.labelView.text = platform.shortLabel
         holder.root.setOnClickListener { onPlatformClick(platform) }

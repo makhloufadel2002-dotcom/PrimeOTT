@@ -711,6 +711,26 @@
 
 ---
 
+## REYZO v3.5.3 (`versionCode = 48`) — Sculpted R+EYZO TV Wordmark, Wide Studio Platform Cards (+6 Studios), Official Google Auth & VIP AI Onboarding COMPLETED ✅
+- **Date:** 2026-12-26
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.3/REYZO-v3.5.3-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.3/REYZO-v3.5.3-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.5.3/REYZO-v3.5.3.apk`
+- [x] **1. شعار `R` ثلاثي الأبعاد مع `EYZO TV` في الشاشة الرئيسية (`fragment_home.xml`, `ic_reyzo_r_wordmark.webp`, `bg_reyzo_tv_badge.xml`):**
+  - تحويل الشعار المرفق `R` إلى WebP خفيف عالي الدقة (`14 KB`) ودمجه مباشرة كحرف أول في عنوان الرئيسية `R`+`EYZO` متبوعاً بشارة `TV` قرمزية زجاجية متناسقة.
+- [x] **2. بطاقات المنصات العريضة بحواف دائرية + 6 منصات عالمية وعربية جديدة (`StreamingPlatformHub.kt`, `ic_platform_*.xml`):**
+  - تحويل صف المنصات في الرئيسية من الدوائر إلى بطاقات استوديو عريضة (`138×54dp` بحواف دائرية `16dp`) بتدرّج زجاجي وإطار مضيء بلون هوية كل منصة.
+  - إضافة 6 منصات جديدة (`CANAL+`, `OSN+`, `Peacock`, `STARZ`, `AMC+`, `SHOWTIME`) بمعرّفات TMDB الأصلية ليرتفع الإجمالي إلى **15 منصة بث عالمية**.
+- [x] **3. شاشات الدخول وإنشاء الحساب بخلفية Watch Together/Live وشعار Google الرسمي (`activity_login_royal.xml`, `activity_register_royal.xml`, `ic_google_official.xml`, `wt_bg_auth_sheet_card.xml`, `LoginActivity.kt`, `RegisterActivity.kt`):**
+  - استبدال الخلفية القديمة بـ `@drawable/wt_bg_screen` (الأسود OLED + التوهج القرمزي) وتوحيد بطاقة الدخول الزجاجية.
+  - إضافة شعار Google الرسمي الملوّن بـ 4 ألوان (`ic_google_official.xml`) داخل أزرار المتابعة بحساب Google.
+- [x] **4. تجربة الترحيب الفاخرة VIP Onboarding المربوطة مباشرة بـ `REYZO AI` والترجمة (`OnboardingActivity.kt`, `UserPreferencesManager.kt`, `SplashActivity.kt`, `ReyzoAiRepository.kt`, `ContentDetailActivity.kt`, `AndroidManifest.xml`, `proguard-rules.pro`):**
+  - إطلاق شاشة ترحيب تفاعلية من 5 خطوات فور انتهاء `SplashActivity` قبل شاشة الدخول للمستخدمين الجدد: (1) اختيار اللغة بأسلوب VIP مع تحديث حي فوري (`AR / FR / EN`)، (2) تحديد الاهتمامات (أفلام، مسلسلات، بث مباشر، أنمي، سهرات جماعية)، (3) لغة الترجمة المفضلة وأجواء المشاهدة، (4) تعليم `✦ REYZO AI` أنواع الأفلام وأسلوب التوصيات، (5) ملخص الملف الشخصي الذكي.
+  - تغذية إشارات الذوق مباشرة في `ReyzoAiRepository.fetchPersonalizedForYou` و`sendChat` لتخصيص صف `✦ AI Picked For You` في الشاشة الرئيسية من أول ثانية، وتطبيق لغة الترجمة المختارة تلقائياً في `ContentDetailActivity`.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

@@ -274,7 +274,11 @@ class SplashActivity : AppCompatActivity() {
         val hasSession = prefs.getBoolean("session_active", false) &&
             !prefs.getString("current_user", "").isNullOrEmpty()
 
-        val targetCls = if (hasSession) MainActivity::class.java else LoginActivity::class.java
+        val targetCls = when {
+            hasSession -> MainActivity::class.java
+            !com.primeott.app.data.local.UserPreferencesManager.isOnboardingCompleted(this) -> OnboardingActivity::class.java
+            else -> LoginActivity::class.java
+        }
         val nextIntent = Intent(this, targetCls).apply {
             if (hasSession) {
                 putExtra("logged_username", prefs.getString("current_user", "") ?: "")

@@ -76,7 +76,7 @@ class LoginActivity : AppCompatActivity() {
         val tvForgotPassword = findViewById<TextView>(R.id.tvForgotPassword)
 
         val btnLoginSubmit = findViewById<Button>(R.id.btnLoginSubmit)
-        val btnGoogleSignIn = findViewById<Button>(R.id.btnGoogleSignIn)
+        val btnGoogleSignIn = findViewById<View>(R.id.btnGoogleSignIn)
         val btnContinueAsGuest = findViewById<Button>(R.id.btnContinueAsGuest)
         val btnOpenCreateAccount = findViewById<TextView>(R.id.btnOpenCreateAccount)
 

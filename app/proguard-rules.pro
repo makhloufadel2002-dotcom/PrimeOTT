@@ -20,6 +20,7 @@
 # 1. Explicit Class.forName targets & Activities/Services/Receivers
 -keep class com.primeott.app.MainActivity { *; }
 -keep class com.primeott.app.PrimeOttApp { *; }
+-keep class com.primeott.app.presentation.onboarding.OnboardingActivity { *; }
 
 # 2. Native JNI Delta Patch Engine (libreyzopatch.so)
 -keep class com.primeott.app.presentation.common.DeltaPatchEngine { *; }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#0B0D14"
+        android:pathData="M24,2A22,22 0,1 1,2 24,22 22,0 0,1 24,2Z" />
+    <!-- Iconic Peacock 6-color feathers -->
+    <path android:fillColor="#FACC15" android:pathData="M15,17m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+    <path android:fillColor="#FB923C" android:pathData="M15,24m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+    <path android:fillColor="#EF4444" android:pathData="M15,31m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+    <path android:fillColor="#A855F7" android:pathData="M33,17m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+    <path android:fillColor="#3B82F6" android:pathData="M33,24m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+    <path android:fillColor="#22C55E" android:pathData="M33,31m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M21.5,14.5H26.2C29.4,14.5 31.4,16.4 31.4,19.4C31.4,22.4 29.4,24.4 26.2,24.4H24.2V33.5H21.5V14.5ZM26.0,21.9C27.6,21.9 28.6,20.9 28.6,19.4C28.6,17.9 27.6,17.0 26.0,17.0H24.2V21.9H26.0Z" />
+</vector>
