@@ -2340,7 +2340,7 @@ class WatchTogetherController(
         if (isDirectMovie || passedUrl.isNotEmpty() || passedStreamId.isNotEmpty()) {
             val titleToUse = passedTitle.ifEmpty { hostContext.getString(R.string.wt_choose_media_prompt) }
             val rName = passedRoomName.ifEmpty { hostContext.getString(R.string.wt_default_room_name, localUserName) }
-            val isDirectValid = passedUrl.isNotEmpty() && streamSniffer.isLikelyDirectStreamUrl(passedUrl)
+            val isDirectValid = passedUrl.isNotEmpty() && (isLiveChannel || streamSniffer.isLikelyDirectStreamUrl(passedUrl))
             val myHandle = com.primeott.app.presentation.friends.FriendsManager.getCurrentUserKey(hostContext)
             val resolvedContentType = if (isLiveChannel) "LIVE" else "VOD"
 

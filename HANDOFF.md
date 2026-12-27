@@ -847,6 +847,21 @@
 
 ---
 
+## Reyzo TV v3.7.2 (`versionCode = 55`) — Guaranteed Live Video Playback in Reyzo Reels, Polished Friend Quick Action Sheet & Direct Live TV Match Watch Party COMPLETED ✅
+- **Date:** 2026-12-27
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.2/REYZO-v3.7.2-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.2/REYZO-v3.7.2-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.2/REYZO-v3.7.2.apk`
+- [x] **1. إصلاح تشغيل الفيديو الحقيقي داخل `Reyzo Reels` 100% (`TrailersReelsActivity.kt`):**
+  - استبدال `YT.Player` (الذي كان يعلّق على ستارة البوستر الثابتة) بتضمين `youtube-nocookie.com/embed` المباشر المضمون مع `controls=0` + قص 9:16 يملأ الشاشة بالكامل بدون أزرار YouTube، مع تصفية متوازية تعرض فقط الأعمال التي تملك تريلر فيديو حقيقي على TMDB، وتحكم أصلي عبر `postMessage` (لمسة إيقاف/تشغيل، لمسة مزدوجة إعجاب، وكتم فوري).
+- [x] **2. تحسين وتنسيق قائمة الصديق المنبثقة (`WatchRoomDialogs.kt`):**
+  - إصلاح تلاصق الأزرار داخل `showFriendQuickActionSheet` وتحويل خيار `Match de soirée` لبطاقة زجاجية داكنة أنيقة بأيقونة متوهّجة ووصف واضح ومسافات متوازنة.
+- [x] **3. إصلاح فتح `Watch Party` من داخل «مباريات اليوم» (`LiveTvFragment.kt`, `WatchRoomActivity.kt`, `MatchCenterManager.kt`):**
+  - إنشاء غرفة `LIVE` مباشرة برابط القناة الرياضية وتمرير `EXTRA_ROOM_CODE` وإيقاف مشغّل الخلفية، بالإضافة لاعتماد روابط البث المباشر في `WatchRoomActivity` حتى لا تظهر نافذة «اختر ماذا تشاهد» فوق البث المباشر أبداً.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

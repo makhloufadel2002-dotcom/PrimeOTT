@@ -855,16 +855,49 @@ class LiveTvFragment : Fragment() {
                     playChannelInline(ch)
                 },
                 onStartWatchParty = { ch, matchTitle ->
-                    val url = ch.namedSources.firstOrNull()?.url ?: ch.streamUrls.firstOrNull() ?: ""
-                    startActivity(
-                        Intent(requireContext(), com.primeott.app.presentation.watch.WatchRoomActivity::class.java).apply {
-                            putExtra(com.primeott.app.presentation.watch.WatchRoomActivity.EXTRA_STREAM_URL, url)
-                            putExtra(com.primeott.app.presentation.watch.WatchRoomActivity.EXTRA_CHANNEL_NAME, matchTitle)
-                            putExtra(com.primeott.app.presentation.watch.WatchRoomActivity.EXTRA_STREAM_TITLE, matchTitle)
-                            putExtra("is_live_channel", true)
-                            putExtra(com.primeott.app.presentation.watch.WatchRoomActivity.EXTRA_IS_HOST, true)
+                    val ctx = requireContext()
+                    if (com.primeott.app.presentation.watch.WatchRoomUtils.isGuestUser(ctx)) {
+                        startActivity(Intent(ctx, WatchRoomActivity::class.java))
+                    } else {
+                        val url = ch.namedSources.firstOrNull()?.url ?: ch.streamUrls.firstOrNull() ?: ""
+                        val displayName = com.primeott.app.presentation.friends.FriendsManager.getCurrentDisplayName(ctx)
+                            .ifBlank { SessionManager.getUserName(ctx) }
+                        val userHandle = com.primeott.app.presentation.friends.FriendsManager.getCurrentUserKey(ctx)
+                        val userRoomName = getString(R.string.wt_default_room_name, displayName)
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            val (ok, code) = OttRepository.createWatchRoom(
+                                deviceId = SessionManager.getDeviceId(ctx),
+                                userName = displayName,
+                                roomName = userRoomName,
+                                roomIcon = "📺",
+                                isPrivate = false,
+                                password = "",
+                                allowGuestsControl = false,
+                                contentType = "LIVE",
+                                streamId = ch.id,
+                                contentTitle = "$matchTitle • ${ch.name}",
+                                contentPoster = PrimePlayerEngine.sanitizeImageUrl(ch.logoUrl),
+                                streamUrl = url,
+                                userHandle = userHandle
+                            )
+                            if (ok && code.isNotBlank()) {
+                                if (isInlineFullscreen) setFullscreenMode(false)
+                                livePlayerEngine?.pauseAndReleaseSocket()
+                                startActivity(Intent(ctx, WatchRoomActivity::class.java).apply {
+                                    putExtra(WatchRoomActivity.EXTRA_ROOM_CODE, code)
+                                })
+                            } else {
+                                startActivity(Intent(ctx, WatchRoomActivity::class.java).apply {
+                                    putExtra(WatchRoomActivity.EXTRA_STREAM_URL, url)
+                                    putExtra("stream_id", ch.id)
+                                    putExtra(WatchRoomActivity.EXTRA_CHANNEL_NAME, "$matchTitle • ${ch.name}")
+                                    putExtra(WatchRoomActivity.EXTRA_STREAM_TITLE, "$matchTitle • ${ch.name}")
+                                    putExtra("is_live_channel", true)
+                                    putExtra(WatchRoomActivity.EXTRA_IS_HOST, true)
+                                })
+                            }
                         }
-                    )
+                    }
                 }
             )
         }

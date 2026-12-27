@@ -1045,41 +1045,78 @@ class WatchRoomDialogs(
             makePrimaryButton(hostContext.getString(R.string.wt_friend_quick_invite_btn, firstName)) {
                 sheet.dismiss()
                 onInviteToNewRoom()
+            }.apply {
+                (layoutParams as? LinearLayout.LayoutParams)?.bottomMargin = dp(10)
             }
         )
 
         if (onStartMovieMatch != null) {
             val lang = com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)
-            val matchLabel = when (lang) {
+            val matchTitle = when (lang) {
                 "fr" -> "Match de soirée avec $firstName"
                 "en" -> "Movie Night Match with $firstName"
                 else -> "اختر فيلم السهرة مع $firstName"
             }
-            val matchBtn = LinearLayout(hostContext).apply {
+            val matchSub = when (lang) {
+                "fr" -> "Choisir un film ensemble • sans code"
+                "en" -> "Pick a movie together • no code needed"
+                else -> "اختر فيلم السهرة معاً تلقائياً بدون كود"
+            }
+            val matchCard = LinearLayout(hostContext).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                setBackgroundResource(R.drawable.bg_ai_pill_glow)
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
-                    bottomMargin = dp(10)
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.wt_bg_glass_card)
+                setPadding(dp(12), dp(11), dp(12), dp(11))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(2)
                 }
-                addView(ImageView(hostContext).apply {
-                    setImageResource(R.drawable.ic_match_flame)
-                    setColorFilter(Color.WHITE)
-                    layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(8) }
-                })
-                addView(TextView(hostContext).apply {
-                    text = matchLabel
-                    setTextColor(Color.WHITE)
-                    textSize = 14f
-                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                })
+
+                val iconWrap = FrameLayout(hostContext).apply {
+                    setBackgroundResource(R.drawable.bg_ai_pill_glow)
+                    layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(12) }
+                    addView(ImageView(hostContext).apply {
+                        setImageResource(R.drawable.ic_match_flame)
+                        setColorFilter(Color.WHITE)
+                        layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
+                    })
+                }
+                val textCol = LinearLayout(hostContext).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    addView(TextView(hostContext).apply {
+                        text = matchTitle
+                        setTextColor(Color.WHITE)
+                        textSize = 13.5f
+                        typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                        maxLines = 1
+                    })
+                    addView(TextView(hostContext).apply {
+                        text = matchSub
+                        setTextColor(Color.parseColor("#94A3B8"))
+                        textSize = 11f
+                        typeface = fontRegular ?: Typeface.DEFAULT
+                        maxLines = 1
+                        setPadding(0, dp(2), 0, 0)
+                    })
+                }
+                val chevron = ImageView(hostContext).apply {
+                    setImageResource(R.drawable.ic_auth_chevron_left)
+                    setColorFilter(Color.parseColor("#94A3B8"))
+                    layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginStart = dp(8) }
+                }
+                addView(iconWrap)
+                addView(textCol)
+                addView(chevron)
                 setOnClickListener {
                     sheet.dismiss()
                     onStartMovieMatch()
                 }
             }
-            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(matchBtn)
-            root.addView(matchBtn)
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(matchCard)
+            root.addView(matchCard)
         }
 
         root.addView(

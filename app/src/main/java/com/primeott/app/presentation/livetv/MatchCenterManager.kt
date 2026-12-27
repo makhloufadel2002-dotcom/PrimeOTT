@@ -167,11 +167,14 @@ object MatchCenterManager {
     }
 
     private fun formatLeagueName(slug: String): String {
-        if (slug.isBlank()) return "Football"
+        if (slug.isBlank()) return "Football Live"
         val cleaned = slug
             .replace(Regex("^\\d{4}(-\\d{2,4})?-"), "")
             .replace("-", " ")
             .trim()
+        if (cleaned.equals("regular season", ignoreCase = true) || cleaned.isBlank()) {
+            return "Football Live"
+        }
         return cleaned.split(" ")
             .filter { it.isNotBlank() }
             .joinToString(" ") { w ->
@@ -179,7 +182,7 @@ object MatchCenterManager {
                     "uefa", "caf", "fifa", "afcon" -> w.uppercase(Locale.US)
                     else -> w.replaceFirstChar { it.uppercase() }
                 }
-            }.ifBlank { "Football" }
+            }.ifBlank { "Football Live" }
     }
 
     fun findBestSportsChannel(allChannels: List<Channel>, match: FootballMatchItem): Channel? {
