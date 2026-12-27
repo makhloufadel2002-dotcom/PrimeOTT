@@ -958,6 +958,16 @@
 
 ---
 
+## Reyzo TV Official Auto-Updating Download Website (`reyzo-web/` → Cloudflare Pages) COMPLETED ✅
+- **Date:** 2026-12-27
+- **Live Shareable URL:** `https://reyzo-tv.pages.dev` (Cloudflare Pages project `reyzo-tv`)
+- **Source Directory:** `reyzo-web/` (`index.html`, `styles.css`, `app.js`, `_headers`, `assets/`)
+- **Auto-Sync Architecture (Zero Manual Updates Forever):**
+  - يجلب الموقع تلقائياً آخر إصدار من **مصدرين متوازيين**: `GitHub Releases Latest API` + `reyzo-api /api/app/config?vc=9999`؛ بمجرد نشر أي إصدار جديد (`v3.8.1` وما بعدها)، تتحدّث تلقائياً شارة الإصدار، روابط ملفات APK الثلاثة (`arm64-v8a` / `armeabi-v7a` / `Universal`)، الأحجام بالميغابايت، سجل التغييرات المترجم (AR/FR/EN)، ورابط قناة تيليغرام والدعم بدون أي تعديل يدوي على الموقع.
+  - واجهة سينمائية داكنة متجاوبة بالكامل مع دعم 3 لغات (**AR / FR / EN**) + بطاقة معاينة غنية عند مشاركة الرابط في واتساب وتيليغرام (`og:image`) + زر مشاركة مباشر + نافذة **QR Code** للتحميل السريع على الهاتف أو التلفاز + دليل تثبيت مختصر في 3 خطوات.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).
