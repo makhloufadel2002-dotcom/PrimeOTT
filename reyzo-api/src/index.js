@@ -536,20 +536,23 @@ export class RoomHubDO {
       try {
         const body = await request.json();
         const uKey = cleanKey(body.username);
-        if (!uKey) return jsonResp({ success: false }, 400);
+        const aliasKey = cleanKey(body.aliasUsername || "");
+        if (!uKey && !aliasKey) return jsonResp({ success: false }, 400);
         const now = Date.now();
-        this.presenceMap.set(uKey, {
-          username: uKey,
-          displayName: (body.displayName || uKey).toString().trim(),
+        const entry = {
+          username: uKey || aliasKey,
+          displayName: (body.displayName || uKey || aliasKey).toString().trim(),
           email: cleanEmail(body.email),
           lastSeenAt: now,
           activeRoomCode: (body.activeRoomCode || "").toString().toUpperCase().trim(),
           activeRoomTitle: (body.activeRoomTitle || "").toString().trim()
-        });
-        // Periodically prune stale entries (> 3 min)
-        if (this.presenceMap.size > 150) {
+        };
+        if (uKey) this.presenceMap.set(uKey, entry);
+        if (aliasKey && aliasKey !== uKey) this.presenceMap.set(aliasKey, entry);
+        // Periodically prune stale entries (> 4 min)
+        if (this.presenceMap.size > 200) {
           for (const [k, v] of this.presenceMap.entries()) {
-            if (now - (v.lastSeenAt || 0) > 180000) this.presenceMap.delete(k);
+            if (now - (v.lastSeenAt || 0) > 240000) this.presenceMap.delete(k);
           }
         }
         return jsonResp({ success: true });
@@ -562,7 +565,9 @@ export class RoomHubDO {
       try {
         const body = await request.json();
         const uKey = cleanKey(body.username);
+        const aliasKey = cleanKey(body.aliasUsername || "");
         if (uKey) this.presenceMap.delete(uKey);
+        if (aliasKey) this.presenceMap.delete(aliasKey);
         return jsonResp({ success: true });
       } catch (e) {
         return jsonResp({ success: false }, 400);
@@ -577,11 +582,12 @@ export class RoomHubDO {
         const result = {};
         for (const u of users) {
           const k = cleanKey(u);
+          if (!k) continue;
           const p = this.presenceMap.get(k);
-          if (p && (now - (p.lastSeenAt || 0)) < 180000) {
+          if (p && (now - (p.lastSeenAt || 0)) < 240000) {
             result[k] = {
               ...p,
-              isOnline: (now - (p.lastSeenAt || 0)) < 22000
+              isOnline: (now - (p.lastSeenAt || 0)) < 75000
             };
           }
         }
@@ -593,17 +599,21 @@ export class RoomHubDO {
 
     if (path === "/internal/presence/stats" && request.method === "GET") {
       const now = Date.now();
+      const seenUsers = new Set();
       const onlineUsers = [];
       for (const [k, v] of this.presenceMap.entries()) {
         const age = now - (v.lastSeenAt || 0);
-        if (age > 180000) {
+        if (age > 240000) {
           this.presenceMap.delete(k);
           continue;
         }
-        if (age < 22000) {
+        if (age < 75000) {
+          const canon = cleanKey(v.username || k);
+          if (seenUsers.has(canon)) continue;
+          seenUsers.add(canon);
           onlineUsers.push({
-            username: v.username,
-            displayName: v.displayName || v.username,
+            username: v.username || k,
+            displayName: v.displayName || v.username || k,
             email: v.email || "",
             activeRoomCode: v.activeRoomCode || "",
             activeRoomTitle: v.activeRoomTitle || "",
@@ -1990,14 +2000,22 @@ export default {
     if (path === "/friends/offline" && request.method === "POST") {
       try {
         const body = await request.json();
-        const uKey = cleanKey(body.username);
-        if (uKey && env.ROOM_HUB) {
+        const rawKey = cleanKey(body.username);
+        const email = cleanEmail(body.email || "");
+        let canonical = rawKey;
+        if (email || rawKey) {
+          const uRow = await env.DB.prepare(
+            "SELECT username FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1"
+          ).bind(rawKey || "", email || rawKey || "").first();
+          if (uRow && uRow.username) canonical = cleanKey(uRow.username);
+        }
+        if ((canonical || rawKey) && env.ROOM_HUB) {
           const pId = env.ROOM_HUB.idFromName("__PRESENCE_HUB__");
           const pStub = env.ROOM_HUB.get(pId);
           await pStub.fetch("https://internal/internal/presence/offline", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username: uKey })
+            body: JSON.stringify({ username: canonical, aliasUsername: rawKey })
           });
         }
         return jsonResp({ success: true });
@@ -2061,30 +2079,42 @@ export default {
     if (path === "/friends/heartbeat" && request.method === "POST") {
       try {
         const body = await request.json();
-        const uKey = cleanKey(body.username);
-        const email = cleanEmail(body.email || "");
+        const claims = await extractAuthClaims(request, env);
+        const rawKey = cleanKey(body.username);
+        const claimKey = cleanKey(claims?.username || "");
+        const email = cleanEmail(body.email || claims?.email || "");
         const deviceId = cleanKey(body.deviceId || body.device_id || "");
         const lang = (body.lang || "ar").toString().toLowerCase().slice(0, 2);
-        const isGuest = !!body.isGuest || !uKey || uKey === "زائر" || uKey.startsWith("user_");
+        let uKey = claimKey || rawKey;
+        const isGuest = !!body.isGuest || (!uKey && !email) || uKey === "زائر" || uKey.startsWith("user_");
         const isBackgroundPoll = !!body.backgroundPoll;
 
         let uStatus = null;
-        if (!isGuest && uKey) {
+        if (!isGuest && (uKey || email)) {
           uStatus = await env.DB.prepare(
-            "SELECT is_banned, ban_reason, role FROM users WHERE username = ? OR email = ? LIMIT 1"
-          ).bind(uKey, email || uKey).first();
+            "SELECT username, email, full_name, is_banned, ban_reason, role FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1"
+          ).bind(uKey || "", email || uKey || "").first();
           if (uStatus && uStatus.is_banned) {
             return bannedResponse(uStatus, jsonResp);
           }
+          if (uStatus && uStatus.username) {
+            uKey = cleanKey(uStatus.username);
+          }
 
           // Update pure in-memory Durable Object Presence Hub only when app is in foreground!
-          if (!isBackgroundPoll && env.ROOM_HUB) {
+          if (!isBackgroundPoll && env.ROOM_HUB && uKey) {
             const pId = env.ROOM_HUB.idFromName("__PRESENCE_HUB__");
             const pStub = env.ROOM_HUB.get(pId);
             await pStub.fetch("https://internal/internal/presence/heartbeat", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(body)
+              body: JSON.stringify({
+                ...body,
+                username: uKey,
+                aliasUsername: (rawKey && rawKey !== uKey) ? rawKey : "",
+                displayName: body.displayName || (uStatus && uStatus.full_name) || uKey,
+                email: email || (uStatus && uStatus.email) || ""
+              })
             });
           }
         }
@@ -2094,13 +2124,13 @@ export default {
           (!isGuest && uKey)
             ? env.DB.prepare(
                 `SELECT invite_id, from_user_key, from_display_name, room_code, room_name, stream_title, created_at
-                 FROM room_invites WHERE to_user_key = ? AND created_at > ? ORDER BY created_at DESC LIMIT 10`
+                 FROM room_invites WHERE LOWER(to_user_key) = ? AND created_at > ? ORDER BY created_at DESC LIMIT 10`
               ).bind(uKey, cutoff).all()
             : Promise.resolve({ results: [] }),
           (!isGuest && uKey)
             ? env.DB.prepare(
                 `SELECT from_user_key, from_display_name, from_email, created_at
-                 FROM friend_requests WHERE to_user_key = ? ORDER BY created_at DESC LIMIT 10`
+                 FROM friend_requests WHERE LOWER(to_user_key) = ? ORDER BY created_at DESC LIMIT 10`
               ).bind(uKey).all()
             : Promise.resolve({ results: [] }),
           loadAppConfigMap(env.DB),
@@ -2239,25 +2269,33 @@ export default {
     }
 
     if (path === "/friends/list" && request.method === "GET") {
-      let uKey = cleanKey(url.searchParams.get("user"));
-      const emailParam = cleanEmail(url.searchParams.get("email"));
-      if (!uKey && emailParam) {
-        const uRow = await env.DB.prepare("SELECT username FROM users WHERE email = ?").bind(emailParam).first();
-        if (uRow) uKey = uRow.username;
+      const claims = await extractAuthClaims(request, env);
+      let uKey = cleanKey(claims?.username || url.searchParams.get("user"));
+      const emailParam = cleanEmail(claims?.email || url.searchParams.get("email"));
+      if (uKey || emailParam) {
+        const uRow = await env.DB.prepare(
+          "SELECT username FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1"
+        ).bind(uKey || "", emailParam || uKey || "").first();
+        if (uRow && uRow.username) uKey = cleanKey(uRow.username);
       }
       if (!uKey) return jsonResp({ success: false, friends: [], requests: [], invites: [] }, 400);
 
-      // Single JOIN query gets friends + real displayName + real compressed avatar!
+      // Single JOIN query gets friends + real username + displayName + real compressed avatar!
       const fRows = await env.DB.prepare(
         `SELECT f.friend_key, f.friend_display_name, f.friend_email,
-                u.full_name AS real_name, u.email AS real_email, u.avatar_b64 AS avatar_b64
+                u.username AS real_username, u.full_name AS real_name, u.email AS real_email, u.avatar_b64 AS avatar_b64
          FROM friendships f
-         LEFT JOIN users u ON u.username = f.friend_key
-         WHERE f.user_key = ?
+         LEFT JOIN users u ON LOWER(u.username) = LOWER(f.friend_key) OR (f.friend_email != '' AND LOWER(u.email) = LOWER(f.friend_email))
+         WHERE LOWER(f.user_key) = ?
          ORDER BY f.created_at DESC`
       ).bind(uKey).all();
 
-      const friendKeys = (fRows.results || []).map(r => r.friend_key);
+      const lookupKeys = new Set();
+      for (const r of (fRows.results || [])) {
+        if (r.friend_key) lookupKeys.add(cleanKey(r.friend_key));
+        if (r.real_username) lookupKeys.add(cleanKey(r.real_username));
+      }
+      const friendKeys = Array.from(lookupKeys).filter(Boolean);
       let presenceMap = {};
       if (friendKeys.length > 0 && env.ROOM_HUB) {
         try {
@@ -2276,10 +2314,12 @@ export default {
       }
 
       const enrichedFriends = (fRows.results || []).map(r => {
-        const p = presenceMap[r.friend_key];
+        const fkClean = cleanKey(r.friend_key);
+        const realClean = cleanKey(r.real_username || "");
+        const p = presenceMap[fkClean] || (realClean ? presenceMap[realClean] : null);
         const isOnline = !!(p && p.isOnline);
         return {
-          username: r.friend_key,
+          username: r.real_username || r.friend_key,
           displayName: (p && p.displayName) || r.real_name || r.friend_display_name || r.friend_key,
           email: (p && p.email) || r.real_email || r.friend_email || "",
           isOnline,
@@ -2292,13 +2332,13 @@ export default {
 
       const reqRows = await env.DB.prepare(
         `SELECT from_user_key, from_display_name, from_email, created_at
-         FROM friend_requests WHERE to_user_key = ? ORDER BY created_at DESC LIMIT 50`
+         FROM friend_requests WHERE LOWER(to_user_key) = ? ORDER BY created_at DESC LIMIT 50`
       ).bind(uKey).all();
 
       const cutoff = Date.now() - 15 * 60 * 1000;
       const invRows = await env.DB.prepare(
         `SELECT invite_id, from_user_key, from_display_name, room_code, room_name, stream_title, created_at
-         FROM room_invites WHERE to_user_key = ? AND created_at > ? ORDER BY created_at DESC LIMIT 10`
+         FROM room_invites WHERE LOWER(to_user_key) = ? AND created_at > ? ORDER BY created_at DESC LIMIT 10`
       ).bind(uKey, cutoff).all();
 
       return jsonResp({

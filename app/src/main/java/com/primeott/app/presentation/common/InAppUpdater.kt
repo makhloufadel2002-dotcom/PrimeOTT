@@ -913,62 +913,106 @@ object InAppUpdater {
         }
     }
 
+    fun hasVerifiedSilentReadyApk(context: Context): Boolean = findVerifiedSilentReadyApk(context) != null
+
     /**
-     * يجهّز التحديث الخفيف (Delta Patch ~3MB) صامتاً 100% في الخلفية بدون أي نافذة منبثقة
-     * أو إزعاج أثناء المشاهدة؛ وبمجرد ضغط المستخدم على «تحديث» ينتقل مباشرة للتثبيت في 0.1 ثانية!
+     * يجهّز التحديث صامتاً 100% في الخلفية بدون أي إزعاج أثناء المشاهدة:
+     * 1. يفضّل Delta Patch الخفيف (~2-4MB) عبر bspatch الأصلي.
+     * 2. إذا كان المستخدم متأخراً بأكثر من نسخة، يحمّل الـ APK الخفيف المطابق لمعمارية الجهاز صامتاً ويتحقق من SHA-256.
+     * 3. فور اكتمال التحقق يستدعي [onReady] لعرض تنبيه «التحديث جاهز» ليُثبّت في 0.1 ثانية!
      */
-    fun prefetchSilentUpdateInBackground(context: Context) {
-        if (silentPrefetchRunning || isUpdateFlowActive()) return
+    fun prefetchSilentUpdateInBackground(
+        context: Context,
+        onReady: (() -> Unit)? = null
+    ) {
         val appCtx = context.applicationContext
         val targetVc = SessionManager.MIN_VERSION_CODE
         if (targetVc <= BuildConfig.VERSION_CODE) return
 
+        // If already silently verified on disk, notify immediately!
+        if (findVerifiedSilentReadyApk(appCtx) != null) {
+            if (onReady != null) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { onReady() } }
+            }
+            return
+        }
+
+        if (silentPrefetchRunning || isUpdateFlowActive()) return
         silentPrefetchRunning = true
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                // Already silently patched & verified on disk
-                if (findVerifiedSilentReadyApk(appCtx) != null) return@launch
+                if (findVerifiedSilentReadyApk(appCtx) != null) {
+                    if (onReady != null) {
+                        withContext(Dispatchers.Main) { runCatching { onReady() } }
+                    }
+                    return@launch
+                }
 
-                val plan = checkDeltaEligibility(appCtx) ?: return@launch
                 val updatesDir = File(appCtx.cacheDir, UPDATES_DIR_NAME).apply { mkdirs() }
-                val patchFile = File(updatesDir, "reyzo_silent.patch")
-                val tempOut = File(updatesDir, "reyzo_silent_tmp.apk")
                 val finalOut = File(updatesDir, SILENT_READY_APK_NAME)
+                val tempOut = File(updatesDir, "reyzo_silent_tmp.apk")
 
-                val dl = downloadFileWithProgress(
-                    url = plan.patchUrl,
-                    outFile = patchFile,
-                    onProgress = { _, _, _ -> }
-                ) ?: return@launch
-
-                if (!dl.exists() || dl.length() < 32L) {
+                // Path 1: Ultra-light Binary Delta Patch (~2-4 MB)
+                val plan = checkDeltaEligibility(appCtx)
+                if (plan != null) {
+                    val patchFile = File(updatesDir, "reyzo_silent.patch")
+                    val dl = downloadFileWithProgress(
+                        url = plan.patchUrl,
+                        outFile = patchFile,
+                        onProgress = { _, _, _ -> }
+                    )
+                    if (dl != null && dl.exists() && dl.length() >= 32L) {
+                        val patchSha = DeltaPatchEngine.computeFileSha256(patchFile)
+                        if (patchSha.equals(plan.patchSha256, ignoreCase = true)) {
+                            val applied = DeltaPatchEngine.applyPatch(plan.baseApkFile, patchFile, tempOut)
+                            runCatching { patchFile.delete() }
+                            if (applied && tempOut.exists() && tempOut.length() >= 100_000L) {
+                                val actualFullSha = DeltaPatchEngine.computeFileSha256(tempOut)
+                                if (actualFullSha.equals(plan.fullApkSha256, ignoreCase = true)) {
+                                    runCatching { finalOut.delete() }
+                                    if (!tempOut.renameTo(finalOut)) {
+                                        tempOut.copyTo(finalOut, overwrite = true)
+                                        runCatching { tempOut.delete() }
+                                    }
+                                    if (onReady != null) {
+                                        withContext(Dispatchers.Main) { runCatching { onReady() } }
+                                    }
+                                    return@launch
+                                }
+                            }
+                        }
+                    }
                     runCatching { patchFile.delete() }
-                    return@launch
-                }
-
-                val patchSha = DeltaPatchEngine.computeFileSha256(patchFile)
-                if (!patchSha.equals(plan.patchSha256, ignoreCase = true)) {
-                    runCatching { patchFile.delete() }
-                    return@launch
-                }
-
-                val applied = DeltaPatchEngine.applyPatch(plan.baseApkFile, patchFile, tempOut)
-                runCatching { patchFile.delete() }
-                if (!applied || !tempOut.exists() || tempOut.length() < 100_000L) {
                     runCatching { tempOut.delete() }
-                    return@launch
                 }
 
-                val actualFullSha = DeltaPatchEngine.computeFileSha256(tempOut)
-                if (!actualFullSha.equals(plan.fullApkSha256, ignoreCase = true)) {
-                    runCatching { tempOut.delete() }
-                    return@launch
-                }
-
-                runCatching { finalOut.delete() }
-                if (!tempOut.renameTo(finalOut)) {
-                    tempOut.copyTo(finalOut, overwrite = true)
-                    runCatching { tempOut.delete() }
+                // Path 2: Silent Lean Per-ABI APK Fallback (when user skipped >1 version or delta ineligible)
+                val fullUrl = SessionManager.REMOTE_UPDATE_URL.trim()
+                val expectedSha = SessionManager.FULL_APK_SHA256.trim().lowercase(Locale.US)
+                if (fullUrl.startsWith("http") && fullUrl.lowercase(Locale.US).endsWith(".apk") && expectedSha.length == 64) {
+                    val freeBytes = runCatching { updatesDir.usableSpace }.getOrDefault(0L)
+                    if (freeBytes >= MIN_PATCH_FREE_BYTES) {
+                        val dlFull = downloadFileWithProgress(
+                            url = fullUrl,
+                            outFile = tempOut,
+                            onProgress = { _, _, _ -> }
+                        )
+                        if (dlFull != null && dlFull.exists() && dlFull.length() >= 1_000_000L) {
+                            val actualSha = DeltaPatchEngine.computeFileSha256(dlFull)
+                            if (actualSha.equals(expectedSha, ignoreCase = true)) {
+                                runCatching { finalOut.delete() }
+                                if (!tempOut.renameTo(finalOut)) {
+                                    tempOut.copyTo(finalOut, overwrite = true)
+                                    runCatching { tempOut.delete() }
+                                }
+                                if (onReady != null) {
+                                    withContext(Dispatchers.Main) { runCatching { onReady() } }
+                                }
+                                return@launch
+                            }
+                        }
+                        runCatching { tempOut.delete() }
+                    }
                 }
             } catch (_: Exception) {
             } finally {

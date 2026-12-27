@@ -1129,13 +1129,20 @@ object OttRepository {
                 val remoteVc = root.optInt("version_code", 0)
                 val remoteVer = root.optString("version_name", "").trim()
                 val localVc = com.primeott.app.BuildConfig.VERSION_CODE
-                if (remoteVc <= localVc || remoteVc <= SessionManager.MIN_VERSION_CODE) return@runCatching
+                if (remoteVc <= localVc || remoteVc < SessionManager.MIN_VERSION_CODE) return@runCatching
 
                 val abisObj = root.optJSONObject("abis")
                 val abiEntry = abisObj?.optJSONObject(deviceAbi) ?: root
 
                 val fullUrl = abiEntry.optString("full_apk_url", "").ifBlank { root.optString("full_apk_url", "") }
                 if (fullUrl.isBlank()) return@runCatching
+
+                val manifestPatchUrl = abiEntry.optString("patch_url", "").trim()
+                val needsMerge = remoteVc > SessionManager.MIN_VERSION_CODE ||
+                    SessionManager.REMOTE_UPDATE_URL != fullUrl ||
+                    (SessionManager.PATCH_URL.isBlank() && manifestPatchUrl.isNotBlank()) ||
+                    SessionManager.FULL_APK_SHA256.isBlank()
+                if (!needsMerge) return@runCatching
 
                 SessionManager.MIN_VERSION_CODE = remoteVc
                 SessionManager.REMOTE_UPDATE_VERSION = remoteVc

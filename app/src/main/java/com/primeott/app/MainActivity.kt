@@ -36,6 +36,7 @@ import com.primeott.app.presentation.sections.VodFragment
 import com.primeott.app.presentation.watch.WatchRoomActivity
 import com.primeott.app.presentation.profile.ProfileFragment
 import com.primeott.app.presentation.watch.WatchRoomsFragment
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -56,9 +57,28 @@ class MainActivity : AppCompatActivity() {
     private var lastHomeHeroColor: Int = Color.parseColor("#1B2838")
     private var lastMoviesHeroColor: Int = Color.parseColor("#1B2838")
     private var lastSeriesHeroColor: Int = Color.parseColor("#1B2838")
+    private val fabAiAnimators = mutableListOf<android.animation.Animator>()
+    private var promptedSilentReadyVersionCode: Int = 0
+
+    private val liveConfigListener: () -> Unit = {
+        if (!isFinishing && !isDestroyed) {
+            runCatching {
+                ensureBottomNavState()
+                enforceRemoteGates()
+                triggerSilentUpdatePrefetch()
+            }
+        }
+    }
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(com.primeott.app.presentation.common.LocaleHelper.applyLocale(newBase))
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (activeTag.isNotBlank()) {
+            outState.putString("reyzo_active_tab", activeTag)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,6 +102,7 @@ class MainActivity : AppCompatActivity() {
         binding.floatingBottomBar.background = bottomBarGlassDrawable
         binding.liveTvCircleBg.background = activePillGlowDrawable
         applyResponsiveBottomNavLayout()
+        setupFloatingAiOrb()
         com.primeott.app.presentation.common.KeyboardInsetsHelper.attachImeListener(
             targetView = binding.root,
             applySafeBottomPadding = false
@@ -89,6 +110,7 @@ class MainActivity : AppCompatActivity() {
             if (imeVisible) {
                 binding.floatingBottomBar.visibility = View.GONE
                 binding.bottomNavVignette.visibility = View.GONE
+                binding.fabReyzoAiContainer.visibility = View.GONE
             } else {
                 ensureBottomNavState()
             }
@@ -107,18 +129,28 @@ class MainActivity : AppCompatActivity() {
         com.primeott.app.data.remote.SessionManager.getLanguage(this)
         com.primeott.app.data.remote.SessionManager.CURRENT_USER_ROLE =
             royalAuthPrefs.getString("current_role", "USER") ?: "USER"
+        com.primeott.app.data.remote.SessionManager.addLiveConfigListener(liveConfigListener)
 
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-            OttRepository.syncWithCloudflare(com.primeott.app.data.remote.SessionManager.getLanguage(this@MainActivity))
-            enforceRemoteGates()
-            if (!remoteGateDialogShown && !isUpdateDialogShowing &&
-                !com.primeott.app.presentation.common.InAppUpdater.isUpdateFlowActive()
-            ) {
-                com.primeott.app.presentation.common.InAppNotificationManager.checkAndShowNext(this@MainActivity)
+        lifecycleScope.launch {
+            runCatching {
+                OttRepository.syncWithCloudflare(com.primeott.app.data.remote.SessionManager.getLanguage(this@MainActivity))
+                if (isFinishing || isDestroyed) return@runCatching
+                enforceRemoteGates()
+                triggerSilentUpdatePrefetch()
+                if (!remoteGateDialogShown && !isUpdateDialogShowing &&
+                    !com.primeott.app.presentation.common.InAppUpdater.isUpdateFlowActive()
+                ) {
+                    com.primeott.app.presentation.common.InAppNotificationManager.checkAndShowNext(this@MainActivity)
+                }
             }
         }
 
-        if (savedInstanceState == null) {
+        val restoredTab = savedInstanceState?.getString("reyzo_active_tab").orEmpty()
+        if (restoredTab.isNotBlank() && tabOrder.contains(restoredTab)) {
+            switchToTab(restoredTab, animate = false)
+        } else if (savedInstanceState == null) {
+            switchToTab("HOME", animate = false)
+        } else {
             switchToTab("HOME", animate = false)
         }
 
@@ -166,13 +198,149 @@ class MainActivity : AppCompatActivity() {
 
         handleIncomingDeepLink(intent)
         startFriendsPresenceLoop()
-        com.primeott.app.data.remote.SessionManager.checkDueRemindersAndNotify(this)
-        com.primeott.app.data.remote.SessionManager.scheduleCloudLibraryPush(this)
+        runCatching { com.primeott.app.data.remote.SessionManager.checkDueRemindersAndNotify(this) }
+        runCatching { com.primeott.app.data.remote.SessionManager.scheduleCloudLibraryPush(this) }
         window.decorView.postDelayed({
             if (!isFinishing && !isDestroyed) {
-                com.primeott.app.presentation.common.InAppUpdater.prefetchSilentUpdateInBackground(this)
+                triggerSilentUpdatePrefetch()
             }
-        }, 4500L)
+        }, 3000L)
+    }
+
+    private fun setupFloatingAiOrb() {
+        val d = resources.displayMetrics.density
+        com.primeott.app.presentation.common.AnimUtils.attachPressBounce(binding.btnFloatingAi)
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
+            view = binding.btnFloatingAi,
+            scaleOnFocus = 1.12f,
+            cornerRadiusDp = 27f,
+            makeFocusable = true
+        )
+        binding.btnFloatingAi.setOnClickListener {
+            startActivity(com.primeott.app.presentation.ai.ReyzoAiActivity.createIntent(this))
+        }
+
+        // Lively breathing neon halo aura
+        val auraAnim = android.animation.ObjectAnimator.ofPropertyValuesHolder(
+            binding.fabAiOuterAura,
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.88f, 1.18f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.88f, 1.18f),
+            android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.38f, 0.90f)
+        ).apply {
+            duration = 2000L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = FastOutSlowInInterpolator()
+            start()
+        }
+        fabAiAnimators.add(auraAnim)
+
+        // Gentle floating levitation on the orb itself
+        val floatAnim = android.animation.ObjectAnimator.ofFloat(
+            binding.btnFloatingAi,
+            View.TRANSLATION_Y,
+            0f,
+            -4f * d
+        ).apply {
+            duration = 2300L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = FastOutSlowInInterpolator()
+            start()
+        }
+        fabAiAnimators.add(floatAnim)
+
+        // Subtle sparkle twinkle on the ✦ glyph
+        val sparkleAnim = android.animation.ObjectAnimator.ofPropertyValuesHolder(
+            binding.tvFloatingAiSparkle,
+            android.animation.PropertyValuesHolder.ofFloat(View.ROTATION, -10f, 10f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.92f, 1.12f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.92f, 1.12f)
+        ).apply {
+            duration = 1900L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = FastOutSlowInInterpolator()
+            start()
+        }
+        fabAiAnimators.add(sparkleAnim)
+    }
+
+    private fun triggerSilentUpdatePrefetch() {
+        if (isFinishing || isDestroyed) return
+        val sm = com.primeott.app.data.remote.SessionManager
+        if (sm.MIN_VERSION_CODE <= BuildConfig.VERSION_CODE) return
+        com.primeott.app.presentation.common.InAppUpdater.prefetchSilentUpdateInBackground(this) {
+            if (isFinishing || isDestroyed) return@prefetchSilentUpdateInBackground
+            showSilentUpdateReadyPromptIfNeeded()
+        }
+    }
+
+    private fun showSilentUpdateReadyPromptIfNeeded() {
+        if (isFinishing || isDestroyed) return
+        val sm = com.primeott.app.data.remote.SessionManager
+        val updater = com.primeott.app.presentation.common.InAppUpdater
+        if (sm.MIN_VERSION_CODE <= BuildConfig.VERSION_CODE) return
+        if (sm.FORCE_UPDATE) {
+            enforceRemoteGates()
+            return
+        }
+        if (promptedSilentReadyVersionCode >= sm.MIN_VERSION_CODE) return
+        if (remoteGateDialogShown || isUpdateDialogShowing || updater.isUpdateFlowActive()) return
+        if (!updater.hasVerifiedSilentReadyApk(this)) return
+
+        promptedSilentReadyVersionCode = sm.MIN_VERSION_CODE
+        val verLabel = sm.LATEST_VERSION_NAME.ifBlank { "v${sm.MIN_VERSION_CODE}" }
+        val lang = sm.getLanguage(this)
+        val title = when (lang) {
+            "fr" -> "Mise à jour prête ($verLabel)"
+            "en" -> "Update Ready ($verLabel)"
+            else -> "التحديث جاهز للتثبيت ($verLabel)"
+        }
+        val body = when (lang) {
+            "fr" -> "La nouvelle version a été préparée silencieusement en arrière-plan. Installez-la instantanément en un clic !"
+            "en" -> "The new version was prepared silently in the background. Install it instantly in one tap!"
+            else -> "تم تجهيز الإصدار الجديد صامتاً في الخلفية. يمكنك تثبيته الآن بلمسة واحدة خلال لحظات!"
+        }
+        val installBtn = when (lang) {
+            "fr" -> "Installer maintenant"
+            "en" -> "Install Now"
+            else -> "تثبيت الآن"
+        }
+        val laterBtn = getString(R.string.common_later)
+        val updateUrl = sm.REMOTE_UPDATE_URL.ifBlank {
+            "https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/latest"
+        }
+
+        showRemoteGateDialog(
+            iconRes = R.drawable.ic_updater_bolt,
+            accentHex = "#10B981",
+            title = title,
+            message = body,
+            primaryLabel = installBtn,
+            secondaryLabel = laterBtn,
+            onPrimary = {
+                isDownloadingUpdate = true
+                isUpdateDialogShowing = true
+                runCatching { activeGateDialog?.dismiss() }
+                activeGateDialog = null
+                activeGateType = ""
+                remoteGateDialogShown = false
+                updater.startUpdate(
+                    activity = this,
+                    rawUrl = updateUrl,
+                    versionLabel = verLabel,
+                    isForce = false,
+                    onDismissOrCancel = {
+                        isDownloadingUpdate = false
+                        isUpdateDialogShowing = false
+                    }
+                )
+            },
+            onSecondary = {
+                dismissActiveGateDialog()
+            }
+        )
     }
 
     private fun applyResponsiveBottomNavLayout() {
@@ -523,36 +691,39 @@ class MainActivity : AppCompatActivity() {
     private val presenceRunnable = object : Runnable {
         override fun run() {
             if (!isPulseRunning || isFinishing || isDestroyed) return
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                val pulse = com.primeott.app.presentation.friends.FriendsManager.sendLivePulse(this@MainActivity)
-                if (isFinishing || isDestroyed) return@launch
+            lifecycleScope.launch {
+                runCatching {
+                    val pulse = com.primeott.app.presentation.friends.FriendsManager.sendLivePulse(this@MainActivity)
+                    if (isFinishing || isDestroyed) return@runCatching
 
-                // Live enforcement of Ban, Maintenance Mode (including auto-dismiss!), and Force Update
-                enforceRemoteGates()
-                if (remoteGateDialogShown || isUpdateDialogShowing ||
-                    com.primeott.app.presentation.common.InAppUpdater.isUpdateFlowActive()
-                ) return@launch
+                    // Live enforcement of Ban, Maintenance Mode (including auto-dismiss!), and Force Update
+                    enforceRemoteGates()
+                    triggerSilentUpdatePrefetch()
+                    if (remoteGateDialogShown || isUpdateDialogShowing ||
+                        com.primeott.app.presentation.common.InAppUpdater.isUpdateFlowActive()
+                    ) return@runCatching
 
-                val fresh = pulse.invites.firstOrNull { !shownInviteIds.contains(it.inviteId) }
-                if (fresh != null) {
-                    shownInviteIds.add(fresh.inviteId)
-                    com.primeott.app.presentation.common.ReyzoNotificationCenter.markInviteSeen(this@MainActivity, fresh.inviteId)
-                    showIncomingRoomInvitePopup(fresh)
-                } else {
-                    com.primeott.app.presentation.common.InAppNotificationManager.showFromPulse(
-                        this@MainActivity,
-                        pulse.notifications
-                    )
-                }
-
-                for (req in pulse.friendRequests) {
-                    val key = "${req.fromUsername}_${req.createdAt}"
-                    if (shownFriendReqKeys.add(key)) {
-                        com.primeott.app.presentation.common.ReyzoNotificationCenter.markFriendRequestSeen(
+                    val fresh = pulse.invites.firstOrNull { !shownInviteIds.contains(it.inviteId) }
+                    if (fresh != null) {
+                        shownInviteIds.add(fresh.inviteId)
+                        com.primeott.app.presentation.common.ReyzoNotificationCenter.markInviteSeen(this@MainActivity, fresh.inviteId)
+                        showIncomingRoomInvitePopup(fresh)
+                    } else {
+                        com.primeott.app.presentation.common.InAppNotificationManager.showFromPulse(
                             this@MainActivity,
-                            req.fromUsername,
-                            req.createdAt
+                            pulse.notifications
                         )
+                    }
+
+                    for (req in pulse.friendRequests) {
+                        val key = "${req.fromUsername}_${req.createdAt}"
+                        if (shownFriendReqKeys.add(key)) {
+                            com.primeott.app.presentation.common.ReyzoNotificationCenter.markFriendRequestSeen(
+                                this@MainActivity,
+                                req.fromUsername,
+                                req.createdAt
+                            )
+                        }
                     }
                 }
             }
@@ -813,6 +984,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         bottomBarScrollHandler.removeCallbacks(expandBottomBarRunnable)
+        fabAiAnimators.forEach { runCatching { it.cancel() } }
+        fabAiAnimators.clear()
+        com.primeott.app.data.remote.SessionManager.removeLiveConfigListener(liveConfigListener)
         stopFriendsPresenceLoop()
         dismissActiveGateDialog()
         super.onDestroy()
@@ -844,6 +1018,8 @@ class MainActivity : AppCompatActivity() {
         bar.pivotX = (bar.width / 2f).coerceAtLeast(1f)
         bar.pivotY = bar.height.toFloat().coerceAtLeast(1f)
         bar.animate().cancel()
+        val aiFab = binding.fabReyzoAiContainer
+        aiFab.animate().cancel()
         if (compact) {
             bar.animate()
                 .scaleX(0.74f)
@@ -853,6 +1029,16 @@ class MainActivity : AppCompatActivity() {
                 .setDuration(210L)
                 .setInterpolator(FastOutSlowInInterpolator())
                 .start()
+            if (aiFab.visibility == View.VISIBLE) {
+                aiFab.animate()
+                    .scaleX(0.86f)
+                    .scaleY(0.86f)
+                    .translationY(14f * d)
+                    .alpha(0.76f)
+                    .setDuration(210L)
+                    .setInterpolator(FastOutSlowInInterpolator())
+                    .start()
+            }
         } else {
             bar.animate()
                 .scaleX(1f)
@@ -862,6 +1048,16 @@ class MainActivity : AppCompatActivity() {
                 .setDuration(250L)
                 .setInterpolator(DecelerateInterpolator(1.6f))
                 .start()
+            if (aiFab.visibility == View.VISIBLE) {
+                aiFab.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .translationY(0f)
+                    .alpha(1f)
+                    .setDuration(250L)
+                    .setInterpolator(DecelerateInterpolator(1.6f))
+                    .start()
+            }
         }
     }
 
@@ -919,6 +1115,7 @@ class MainActivity : AppCompatActivity() {
     fun setBottomNavVisible(visible: Boolean) {
         bottomBarScrollHandler.removeCallbacks(expandBottomBarRunnable)
         isBottomBarCompact = false
+        val showAiFab = visible && com.primeott.app.data.remote.SessionManager.AI_ENABLED
         if (visible) {
             binding.bottomNavVignette.visibility = View.VISIBLE
             binding.floatingBottomBar.animate().cancel()
@@ -939,6 +1136,17 @@ class MainActivity : AppCompatActivity() {
             binding.floatingBottomBar.scaleY = 1f
             binding.floatingBottomBar.translationY = 0f
             binding.floatingBottomBar.isEnabled = false
+        }
+        binding.fabReyzoAiContainer.animate().cancel()
+        if (showAiFab) {
+            binding.fabReyzoAiContainer.visibility = View.VISIBLE
+            binding.fabReyzoAiContainer.alpha = 1f
+            binding.fabReyzoAiContainer.scaleX = 1f
+            binding.fabReyzoAiContainer.scaleY = 1f
+            binding.fabReyzoAiContainer.translationY = 0f
+            binding.fabReyzoAiContainer.bringToFront()
+        } else {
+            binding.fabReyzoAiContainer.visibility = View.GONE
         }
     }
 

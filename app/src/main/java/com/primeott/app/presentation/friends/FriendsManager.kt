@@ -181,13 +181,17 @@ object FriendsManager {
         val rawUserKey = getCurrentUserKey(context)
         val rawEmail = getCurrentEmail(context)
         try {
+            val authPrefs = context.getSharedPreferences("royal_auth_prefs", Context.MODE_PRIVATE)
+            val jwt = authPrefs.getString("auth_jwt_token", "").orEmpty()
             val userKey = URLEncoder.encode(rawUserKey, "UTF-8")
             val emailParam = if (rawEmail.isNotEmpty()) "&email=${URLEncoder.encode(rawEmail, "UTF-8")}" else ""
-            val req = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url("$baseUrl/friends/list?user=$userKey$emailParam")
                 .get()
-                .build()
-            OttRepository.okHttpClient.newCall(req).execute().use { res ->
+            if (jwt.isNotBlank()) {
+                reqBuilder.header("Authorization", "Bearer $jwt")
+            }
+            OttRepository.okHttpClient.newCall(reqBuilder.build()).execute().use { res ->
                 val raw = res.body?.string().orEmpty()
                 if (!res.isSuccessful || !raw.trim().startsWith("{")) {
                     return@withContext loadCachedSnapshot(cachePrefs, rawUserKey)

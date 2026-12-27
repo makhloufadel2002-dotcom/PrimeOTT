@@ -177,6 +177,36 @@ export function bannedResponse(row, jsonResp) {
   }, 403);
 }
 
+let ghAutoSyncLastCheckMs = 0;
+let ghAutoSyncCachedManifest = null;
+const GH_MANIFEST_URL = "https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/latest/download/update-manifest.json";
+
+async function fetchLiveGithubManifestCached() {
+  const now = Date.now();
+  if (ghAutoSyncCachedManifest && (now - ghAutoSyncLastCheckMs) < 180_000) {
+    return ghAutoSyncCachedManifest;
+  }
+  if (!ghAutoSyncCachedManifest && (now - ghAutoSyncLastCheckMs) < 45_000) {
+    return null;
+  }
+  ghAutoSyncLastCheckMs = now;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
+    const resp = await fetch(GH_MANIFEST_URL, {
+      headers: { "User-Agent": "ReyzoAPI-AutoSync/1.0", "Accept": "application/json" },
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!resp.ok) return ghAutoSyncCachedManifest;
+    const data = await resp.json();
+    if (data && Number(data.version_code) > 0 && data.full_apk_url) {
+      ghAutoSyncCachedManifest = data;
+    }
+  } catch (_) {}
+  return ghAutoSyncCachedManifest;
+}
+
 export async function loadAppConfigMap(db) {
   const map = {};
   let latestUpdatedAt = 0;
@@ -191,6 +221,55 @@ export async function loadAppConfigMap(db) {
       }
     }
   } catch (_) {}
+
+  // Zero-Panel Automatic GitHub Release Sync: automatically picks up latest GitHub update-manifest.json
+  // without needing to manually open Admin Panel and click "Fetch from GitHub"!
+  try {
+    const manifest = await fetchLiveGithubManifestCached();
+    if (manifest && Number(manifest.version_code) > 0) {
+      const mVc = Number(manifest.version_code);
+      const curVc = parseInt(map.min_version_code || "1", 10) || 1;
+      const curUrl = (map.update_url || "").trim();
+      const needsSync = mVc > curVc ||
+        (mVc === curVc && (!curUrl || curUrl !== manifest.full_apk_url || !map.abi_updates_json || map.abi_updates_json === "{}"));
+
+      if (needsSync) {
+        const updates = {
+          min_version_code: String(mVc),
+          latest_version_name: String(manifest.version_name || map.latest_version_name || ""),
+          update_url: String(manifest.full_apk_url || curUrl),
+          full_apk_sha256: String(manifest.full_apk_sha256 || "").trim().toLowerCase(),
+          full_apk_size_bytes: String(Number(manifest.full_apk_size_bytes || 0)),
+          patch_url: String(manifest.patch_url || "").trim(),
+          patch_from_version_code: String(Number(manifest.patch_from_version_code || 0)),
+          patch_sha256: String(manifest.patch_sha256 || "").trim().toLowerCase(),
+          patch_base_sha256: String(manifest.patch_base_sha256 || "").trim().toLowerCase(),
+          patch_size_bytes: String(Number(manifest.patch_size_bytes || 0)),
+          abi_updates_json: JSON.stringify(manifest.abis || {})
+        };
+        const now = Date.now();
+        for (const [k, v] of Object.entries(updates)) {
+          map[k] = v;
+        }
+        latestUpdatedAt = Math.max(latestUpdatedAt, now);
+        latestUpdatedBy = "github_auto_sync";
+        // Persist seamlessly to D1 so Admin Panel & all isolates stay 100% synced
+        if (db) {
+          try {
+            const stmts = Object.entries(updates).map(([k, v]) =>
+              db.prepare(
+                `INSERT INTO app_config (key, value, updated_at, updated_by)
+                 VALUES (?, ?, ?, 'github_auto_sync')
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
+              ).bind(k, v, now)
+            );
+            await db.batch(stmts);
+          } catch (_) {}
+        }
+      }
+    }
+  } catch (_) {}
+
   return { map, latestUpdatedAt, latestUpdatedBy };
 }
 

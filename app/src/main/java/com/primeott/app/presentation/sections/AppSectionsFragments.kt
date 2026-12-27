@@ -700,20 +700,13 @@ class HomeFragment : Fragment() {
 
         AnimUtils.attachPressBounce(binding.btnHomeReels)
         com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
-            binding.btnHomeReels, scaleOnFocus = 1.08f, cornerRadiusDp = 23f, makeFocusable = true
+            binding.btnHomeReels, scaleOnFocus = 1.08f, cornerRadiusDp = 18f, makeFocusable = true
         )
         binding.btnHomeReels.setOnClickListener {
             val activeHero = if (heroItems.isNotEmpty()) heroItems[binding.heroViewPager.currentItem % heroItems.size] else null
             startActivity(com.primeott.app.presentation.reels.TrailersReelsActivity.createIntent(ctx, activeHero))
         }
 
-        binding.btnHomeAi.visibility = if (SessionManager.AI_ENABLED) View.VISIBLE else View.GONE
-        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
-            binding.btnHomeAi, scaleOnFocus = 1.07f, cornerRadiusDp = 18f, makeFocusable = true
-        )
-        binding.btnHomeAi.setOnClickListener {
-            startActivity(com.primeott.app.presentation.ai.ReyzoAiActivity.createIntent(ctx))
-        }
         binding.btnRefreshAiForYou.setOnClickListener {
             loadAiForYouSection(binding, forceRefresh = true)
         }

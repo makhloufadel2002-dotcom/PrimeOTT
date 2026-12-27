@@ -252,6 +252,8 @@ object WatchPartyMatchSheet {
                 setPadding(0, 0, 0, dp(14))
             })
 
+            var selectedWinner = winner
+
             val posterWrap = FrameLayout(context).apply {
                 outlineProvider = object : ViewOutlineProvider() {
                     override fun getOutline(view: View, outline: Outline) {
@@ -260,33 +262,97 @@ object WatchPartyMatchSheet {
                 }
                 clipToOutline = true
                 elevation = dpF(10f)
-                layoutParams = LinearLayout.LayoutParams(dp(156), dp(226)).apply { bottomMargin = dp(14) }
+                layoutParams = LinearLayout.LayoutParams(dp(136), dp(196)).apply { bottomMargin = dp(10) }
             }
             val ivWin = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             }
-            Glide.with(ivWin).load(winner.posterUrl).diskCacheStrategy(DiskCacheStrategy.ALL).centerCrop().into(ivWin)
             posterWrap.addView(ivWin)
             winCol.addView(posterWrap)
 
-            winCol.addView(TextView(context).apply {
-                text = winner.title
+            val tvWinTitle = TextView(context).apply {
                 setTextColor(Color.WHITE)
-                textSize = 20f
+                textSize = 18.5f
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
-            })
+            }
+            winCol.addView(tvWinTitle)
 
-            winCol.addView(TextView(context).apply {
-                text = "★ ${winner.rating.ifBlank { "8.0" }}  •  ${winner.year.ifBlank { "2026" }}"
+            val tvWinMeta = TextView(context).apply {
                 setTextColor(Color.parseColor("#CBD5E1"))
-                textSize = 12.5f
+                textSize = 12f
                 typeface = fontReg ?: Typeface.DEFAULT
-                setPadding(0, dp(4), 0, dp(20))
-            })
+                setPadding(0, dp(3), 0, dp(10))
+            }
+            winCol.addView(tvWinMeta)
+
+            val miniPickFrames = mutableListOf<Pair<MediaStreamOption, FrameLayout>>()
+
+            fun bindSelectedWinner(choice: MediaStreamOption) {
+                selectedWinner = choice
+                Glide.with(ivWin).load(choice.posterUrl).diskCacheStrategy(DiskCacheStrategy.ALL).centerCrop().into(ivWin)
+                tvWinTitle.text = choice.title
+                tvWinMeta.text = "★ ${choice.rating.ifBlank { "8.0" }}  •  ${choice.year.ifBlank { "2026" }}"
+                miniPickFrames.forEach { (item, frame) ->
+                    val isSelected = item.id == choice.id
+                    frame.alpha = if (isSelected) 1f else 0.58f
+                    frame.scaleX = if (isSelected) 1.06f else 0.96f
+                    frame.scaleY = if (isSelected) 1.06f else 0.96f
+                    frame.background = GradientDrawable().apply {
+                        cornerRadius = dpF(10f)
+                        setColor(Color.TRANSPARENT)
+                        setStroke(
+                            dp(if (isSelected) 2 else 1),
+                            if (isSelected) Color.parseColor("#FF2E3B") else Color.parseColor("#33FFFFFF")
+                        )
+                    }
+                }
+            }
+
+            if (likedMovies.size > 1) {
+                val picksRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(12) }
+                }
+                likedMovies.distinctBy { it.id }.forEach { pick ->
+                    val thumbWrap = FrameLayout(context).apply {
+                        setPadding(dp(2), dp(2), dp(2), dp(2))
+                        layoutParams = LinearLayout.LayoutParams(dp(44), dp(62)).apply {
+                            marginStart = dp(5)
+                            marginEnd = dp(5)
+                        }
+                        setOnClickListener { bindSelectedWinner(pick) }
+                    }
+                    val thumbImg = ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        outlineProvider = object : ViewOutlineProvider() {
+                            override fun getOutline(view: View, outline: Outline) {
+                                outline.setRoundRect(0, 0, view.width, view.height, dpF(8f))
+                            }
+                        }
+                        clipToOutline = true
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    }
+                    Glide.with(thumbImg).load(pick.posterUrl).diskCacheStrategy(DiskCacheStrategy.ALL).centerCrop().into(thumbImg)
+                    thumbWrap.addView(thumbImg)
+                    AnimUtils.attachPressBounce(thumbWrap)
+                    miniPickFrames.add(pick to thumbWrap)
+                    picksRow.addView(thumbWrap)
+                }
+                winCol.addView(picksRow)
+            }
+
+            bindSelectedWinner(selectedWinner)
 
             val btnLaunch = TextView(context).apply {
                 text = if (friendDisplayName != null) {
@@ -299,12 +365,12 @@ object WatchPartyMatchSheet {
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
-                    bottomMargin = dp(10)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
+                    bottomMargin = dp(8)
                 }
                 setOnClickListener {
                     dialog.dismiss()
-                    onLaunchParty(winner)
+                    onLaunchParty(selectedWinner)
                 }
             }
             AnimUtils.attachPressBounce(btnLaunch)
@@ -316,7 +382,7 @@ object WatchPartyMatchSheet {
                 textSize = 12.5f
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setPadding(dp(14), dp(8), dp(14), dp(8))
+                setPadding(dp(14), dp(6), dp(14), dp(6))
                 setOnClickListener {
                     activeSeed += 7
                     deck = deck.shuffled(Random(activeSeed))
@@ -330,18 +396,25 @@ object WatchPartyMatchSheet {
             stageFrame.addView(winCol)
         }
 
+        fun pickFairWinner(picks: List<MediaStreamOption>): MediaStreamOption {
+            if (picks.size <= 1) return picks.first()
+            // Fair unbiased random choice across ALL liked movies (never hardcoded to .last()!)
+            val rng = Random(System.currentTimeMillis() xor (activeSeed.toLong() shl 16) xor picks.size.toLong())
+            return picks[rng.nextInt(picks.size)]
+        }
+
         fun advanceCard(liked: Boolean) {
             val current = deck.getOrNull(currentIndex) ?: return
             if (liked) {
                 likedMovies.add(current)
                 if (likedMovies.size >= 3) {
-                    showWinnerView(likedMovies.last())
+                    showWinnerView(pickFairWinner(likedMovies))
                     return
                 }
             }
             currentIndex++
             if (currentIndex >= deck.size) {
-                val best = likedMovies.lastOrNull() ?: deck.first()
+                val best = if (likedMovies.isNotEmpty()) pickFairWinner(likedMovies) else deck.first()
                 showWinnerView(best)
             } else {
                 renderCurrentCard()

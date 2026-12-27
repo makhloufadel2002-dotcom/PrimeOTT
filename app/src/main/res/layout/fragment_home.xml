@@ -84,21 +84,36 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/btnHomeAi"
+            <LinearLayout
+                android:id="@+id/btnHomeReels"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"
                 android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_ai_pill_glow"
+                android:background="@drawable/bg_reels_header_pill"
                 android:clickable="true"
                 android:elevation="3dp"
                 android:focusable="true"
-                android:fontFamily="@font/product_sans_bold"
                 android:gravity="center"
-                android:paddingHorizontal="13dp"
-                android:text="@string/ai_btn_short"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp" />
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp">
+
+                <ImageView
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_marginEnd="6dp"
+                    android:contentDescription="Reels"
+                    android:src="@drawable/ic_reels_clapper"
+                    app:tint="#FF4B55" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:includeFontPadding="false"
+                    android:text="Reels"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12.5sp" />
+            </LinearLayout>
 
             <ImageView
                 android:id="@+id/btnHomeSearch"
@@ -215,19 +230,6 @@
                 android:focusable="true"
                 android:padding="12dp"
                 android:src="@drawable/ic_heart_outline" />
-
-            <ImageView
-                android:id="@+id/btnHomeReels"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/bg_btn_favorite_glass"
-                android:clickable="true"
-                android:contentDescription="Reels"
-                android:focusable="true"
-                android:padding="12dp"
-                android:src="@drawable/ic_reels_clapper"
-                app:tint="#FF4B55" />
         </LinearLayout>
 
         <!-- 3b. Streaming Platforms Hub (NETFLIX / HBO Max / Disney+ / Prime / Apple TV+ / ...) -->

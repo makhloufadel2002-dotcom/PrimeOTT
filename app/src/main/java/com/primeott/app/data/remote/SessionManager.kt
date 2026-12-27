@@ -205,21 +205,38 @@ object SessionManager {
                 }
             }
         }
+        var updateMetaChanged = false
         root.optJSONObject("update")?.let { u ->
             FORCE_UPDATE = u.optBoolean("force", false)
-            MIN_VERSION_CODE = u.optInt("min_version_code", 1)
-            REMOTE_UPDATE_VERSION = MIN_VERSION_CODE
-            LATEST_VERSION_NAME = u.optString("latest_version_name", "")
-            REMOTE_UPDATE_URL = u.optString("full_apk_url", "").ifBlank { u.optString("url", "") }
+            val incomingVc = u.optInt("min_version_code", 1)
+            val incomingUrl = u.optString("full_apk_url", "").ifBlank { u.optString("url", "") }
+            // Never let a stale D1 payload downgrade a newer release already discovered from GitHub manifest!
+            if (incomingVc >= MIN_VERSION_CODE || REMOTE_UPDATE_URL.isBlank()) {
+                if (incomingVc != MIN_VERSION_CODE || incomingUrl != REMOTE_UPDATE_URL) {
+                    updateMetaChanged = true
+                }
+                MIN_VERSION_CODE = incomingVc
+                REMOTE_UPDATE_VERSION = incomingVc
+                val incomingVerName = u.optString("latest_version_name", "").trim()
+                if (incomingVerName.isNotEmpty()) LATEST_VERSION_NAME = incomingVerName
+                if (incomingUrl.isNotBlank()) REMOTE_UPDATE_URL = incomingUrl
+                val incomingSha = u.optString("full_apk_sha256", "").trim().lowercase()
+                if (incomingSha.isNotEmpty()) FULL_APK_SHA256 = incomingSha
+                val incomingSize = u.optLong("full_apk_size_bytes", 0L).coerceAtLeast(0L)
+                if (incomingSize > 0L) FULL_APK_SIZE_BYTES = incomingSize
+                val incomingPatchUrl = u.optString("patch_url", "").trim()
+                val incomingPatchFrom = u.optInt("patch_from_version_code", 0).coerceAtLeast(0)
+                if (incomingPatchUrl.isNotEmpty() || incomingVc > MIN_VERSION_CODE) {
+                    PATCH_URL = incomingPatchUrl
+                    PATCH_FROM_VERSION_CODE = incomingPatchFrom
+                    PATCH_SHA256 = u.optString("patch_sha256", "").trim().lowercase()
+                    PATCH_BASE_SHA256 = u.optString("patch_base_sha256", "").trim().lowercase()
+                    PATCH_SIZE_BYTES = u.optLong("patch_size_bytes", 0L).coerceAtLeast(0L)
+                }
+            }
             REMOTE_UPDATE_MSG = u.optString("message", "")
-            REMOTE_UPDATE_CHANGELOG = u.optString("changelog", "").trim()
-            FULL_APK_SHA256 = u.optString("full_apk_sha256", "").trim().lowercase()
-            FULL_APK_SIZE_BYTES = u.optLong("full_apk_size_bytes", 0L).coerceAtLeast(0L)
-            PATCH_URL = u.optString("patch_url", "").trim()
-            PATCH_FROM_VERSION_CODE = u.optInt("patch_from_version_code", 0).coerceAtLeast(0)
-            PATCH_SHA256 = u.optString("patch_sha256", "").trim().lowercase()
-            PATCH_BASE_SHA256 = u.optString("patch_base_sha256", "").trim().lowercase()
-            PATCH_SIZE_BYTES = u.optLong("patch_size_bytes", 0L).coerceAtLeast(0L)
+            val incomingLog = u.optString("changelog", "").trim()
+            if (incomingLog.isNotEmpty()) REMOTE_UPDATE_CHANGELOG = incomingLog
         }
         if (root.has("announcement_text")) {
             ANNOUNCEMENT_TEXT = root.optString("announcement_text", "")
@@ -261,7 +278,7 @@ object SessionManager {
             GUEST_MODE_ENABLED = ff.optBoolean("guest_mode_enabled", true)
             GOOGLE_SIGNIN_ENABLED = ff.optBoolean("google_signin_enabled", true)
         }
-        if (sectionMaintenanceChanged) {
+        if (sectionMaintenanceChanged || updateMetaChanged) {
             notifyLiveConfigListeners()
         }
     }

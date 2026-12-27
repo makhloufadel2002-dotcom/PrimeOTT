@@ -862,6 +862,33 @@
 
 ---
 
+## Reyzo TV v3.7.3 (`versionCode = 56`) — Instant TikTok-Style Reels (16:9 Default, Clean Chrome & Auto-Skip), Floating AI Orb, Zero-Panel Silent Auto-Updates, Online Friends Presence & Stability COMPLETED ✅
+- **Date:** 2026-12-27
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.3/REYZO-v3.7.3-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.3/REYZO-v3.7.3-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.3/REYZO-v3.7.3.apk`
+- **Verified Original Keystore SHA-1:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73`
+- [x] **1. ترقية شاملة لـ `Reyzo Reels` (`TrailersReelsActivity.kt` v4):**
+  - جعل حجم **`16:9`** هو الأساسي والافتراضي و**`9:16`** اختياري عبر زر التبديل.
+  - إزالة كاملة لأيقونات YouTube الوسطى (`|< || >|`) والمقبض الأبيض السفلي (`___`) باستخدام YouTube IFrame API + تأخير كشف الفيديو حتى يبدأ الإطار الفعلي (`>0.28s`) + قص دقيق لإطار الفيديو + غطاء نظيف عند الإيقاف المؤقت.
+  - حذف تلقائي واستباقي للفيديوهات المعطلة أو المحجوبة جغرافياً (فحص `oEmbed` المتوازي + حذف فوري عند `onError` للأكواد `100/101/150/2/5` أو انتهاء مهلة التشغيل `5.8s`).
+  - سحب سلس وفوري مثل TikTok عبر **Dual Warm WebView Pool** يجهّز الفيديو التالي صامتاً في الخلفية ليبدأ لحظياً عند السحب.
+- [x] **2. تبديل مواقع أزرار `Reels` و`✦ REYZO AI` (`fragment_home.xml`, `activity_main.xml`, `MainActivity.kt`, `AppSectionsFragments.kt`):**
+  - نقل زر **`Reels`** بأسلوب زجاجي قرمزي إلى أعلى الصفحة الرئيسية مكان زر الذكاء الاصطناعي.
+  - تحويل **`✦ AI`** إلى زر عائم حيوي وأنيق في الأسفل على اليمين (`fabReyzoAiContainer`) بهالة متوهّجة نابضة وحركة طفو ناعمة ودعم D-Pad، يختفي تلقائياً مع الكيبورد وملء الشاشة.
+- [x] **3. إصلاح التحديث الصامت التلقائي بدون الحاجة للبانل (`reyzo-api/src/admin.js`, `OttRepository.kt`, `SessionManager.kt`, `InAppUpdater.kt`, `MainActivity.kt`):**
+  - مزامنة تلقائية في `reyzo-api` مع `update-manifest.json` من GitHub Releases وتحديث D1 تلقائياً كل 3 دقائق بدون فتح لوحة التحكم.
+  - حماية بيانات الإصدار الأحدث في `SessionManager` وتطوير `InAppUpdater.prefetchSilentUpdateInBackground` ليدعم Delta Patch + fallback للـ APK الخفيف وإشعار فوري عند جاهزية التثبيت (`0.1s`).
+- [x] **4. إصلاح إعادة تشغيل التطبيق والخروج المفاجئ (`SplashActivity.kt`, `PrimeOttApp.kt`, `MainActivity.kt`, `AndroidManifest.xml`):**
+  - إضافة حارس `!isTaskRoot` في `SplashActivity` لمنع إعادة تشغيل التطبيق عند العودة من الخلفية عبر الأيقونة، ومنع استدعاء `setApplicationLocales` غير الضروري في `PrimeOttApp`، وحفظ/استعادة التبويب النشط في `MainActivity`، وتوسيع `configChanges`، وتحويل coroutines إلى `lifecycleScope` محمي بـ `runCatching`.
+- [x] **5. إصلاح لعبة `Match de soirée` (`WatchPartyMatchSheet.kt`):**
+  - إلغاء اختيار العنصر الأخير دائماً (`likedMovies.last()`) واستبداله باختيار عشوائي عادل من بين الإعجابات، مع شريط مصغّر أسفل الفائز يسمح بالتبديل بين جميع الأفلام التي أعجب بها المستخدم بضغطة واحدة.
+- [x] **6. إصلاح ظهور الأصدقاء المتصلين (Online Friends) (`reyzo-api/src/index.js`, `PrimeOttApp.kt`, `FriendsManager.kt`):**
+  - نقل نبض الحضور إلى `PrimeOttApp` ليبقى المستخدم Online أثناء تصفح كل الشاشات والأفلام والريلز، وتوسيع مهلة الحضور في `PresenceHubDO` من `22s` إلى `75s` مع مطابقة case-insensitive لأسماء المستخدمين وربط JWT في `/friends/heartbeat` و`/friends/list`، ونشر `reyzo-api` على Cloudflare Workers.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

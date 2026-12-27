@@ -187,4 +187,61 @@
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>
+
+    <!-- Lively Floating REYZO AI Orb (Bottom-Right, above Floating Nav Bar) -->
+    <FrameLayout
+        android:id="@+id/fabReyzoAiContainer"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_gravity="bottom|right"
+        android:layout_marginRight="10dp"
+        android:layout_marginBottom="78dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="26dp">
+
+        <!-- Breathing Neon Halo Aura -->
+        <View
+            android:id="@+id/fabAiOuterAura"
+            android:layout_width="70dp"
+            android:layout_height="70dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_floating_ai_aura" />
+
+        <!-- Interactive Glowing AI Orb -->
+        <LinearLayout
+            android:id="@+id/btnFloatingAi"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_floating_ai_orb"
+            android:clickable="true"
+            android:contentDescription="@string/ai_title"
+            android:elevation="8dp"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvFloatingAiSparkle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="✦"
+                android:textColor="#FFFFFF"
+                android:textSize="18sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="-3dp"
+                android:fontFamily="@font/product_sans_bold"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.06"
+                android:text="AI"
+                android:textColor="#F8FAFC"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>
