@@ -172,9 +172,27 @@
         <activity
             android:name=".presentation.reels.TrailersReelsActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
-            android:exported="false"
+            android:exported="true"
             android:hardwareAccelerated="true"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="primeott"
+                    android:host="reel" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="reyzo-api.reyzo-app.workers.dev"
+                    android:pathPrefix="/reel" />
+            </intent-filter>
+        </activity>
 
         <service
             android:name=".presentation.player.MovieDownloadService"

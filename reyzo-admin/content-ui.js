@@ -41,6 +41,7 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
     subtab: "categories",
     categories: [],
     channels: [],
+    availableServers: [],
     chPage: 1,
     chTotalPages: 1,
     vods: [],
@@ -164,6 +165,7 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
         limit: 30
       });
       cState.channels = res.channels || [];
+      cState.availableServers = Array.isArray(res.availableServers) ? res.availableServers : [];
       cState.chTotalPages = res.totalPages || 1;
       renderChannels(res);
     } catch (err) {
@@ -185,6 +187,9 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
         const healthHtml = health
           ? `<span class="test-result-pill ${health.ok ? "ok" : "fail"}" style="margin-top:4px">${health.ok ? `✓ ${health.status} • ${health.latencyMs}ms` : `✕ ${health.status || "ERR"}`}</span>`
           : "";
+        const prefHtml = ch.preferredServer
+          ? `<div class="pref-server-pill">★ ${escapeHtml(ch.preferredServer)}</div>`
+          : "";
         return `
           <tr>
             <td data-label="${escapeHtml(t("col_ch_name"))}">
@@ -198,11 +203,14 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
               </div>
             </td>
             <td data-label="${escapeHtml(t("col_ch_cat"))}">${escapeHtml(ch.categoryName || ch.categoryId)}</td>
-            <td data-label="${escapeHtml(t("col_ch_sources"))}" class="mono">${(() => {
-              const srcs = ch.sources || [];
-              const qCount = srcs.reduce((acc, s) => acc + (Array.isArray(s.qualities) ? s.qualities.length : 0), 0);
-              return qCount > 0 ? `${srcs.length} (${qCount}Q)` : String(srcs.length);
-            })()}</td>
+            <td data-label="${escapeHtml(t("col_ch_sources"))}" class="mono">
+              <div>${(() => {
+                const srcs = ch.sources || [];
+                const qCount = srcs.reduce((acc, s) => acc + (Array.isArray(s.qualities) ? s.qualities.length : 0), 0);
+                return qCount > 0 ? `${srcs.length} (${qCount}Q)` : String(srcs.length);
+              })()}</div>
+              ${prefHtml}
+            </td>
             <td data-label="${escapeHtml(t("col_status"))}"><span class="status-badge ${badgeClass}">${escapeHtml(badgeText)}</span></td>
             <td data-label="${escapeHtml(t("col_actions"))}">
               <div class="actions-cell">
@@ -241,6 +249,85 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
     document.body.appendChild(dl);
   }
 
+  function syncPreferredServerUi(explicitPreferred = null) {
+    const sel = $("chPreferredServerSelect");
+    const list = $("chSourcesList");
+    if (!sel || !list) return;
+
+    const currentPref = explicitPreferred !== null
+      ? String(explicitPreferred || "").trim()
+      : String(sel.value || "").trim();
+    const currentPrefLower = currentPref.toLowerCase();
+
+    const cards = Array.from(list.querySelectorAll(".source-card"));
+    const channelLabels = [];
+    const seenLower = new Set();
+
+    cards.forEach((card, idx) => {
+      const lbl = (card.querySelector(".src-label")?.value || "").trim() || `Server ${idx + 1}`;
+      const u = (card.querySelector(".src-url")?.value || "").trim();
+      const qLabels = Array.from(card.querySelectorAll(".qual-label"))
+        .map((i) => i.value.trim())
+        .filter(Boolean);
+      const keyLower = lbl.toLowerCase();
+      if (!seenLower.has(keyLower)) {
+        seenLower.add(keyLower);
+        channelLabels.push({ label: lbl, url: u, qLabels });
+      }
+    });
+
+    const otherAppServers = (cState.availableServers || []).filter(
+      (srv) => srv && !seenLower.has(String(srv).trim().toLowerCase())
+    );
+
+    const optParts = [`<option value="">${escapeHtml(t("opt_preferred_auto"))}</option>`];
+
+    if (channelLabels.length > 0) {
+      optParts.push(`<optgroup label="${escapeHtml(t("grp_channel_servers"))}">`);
+      channelLabels.forEach((item) => {
+        const suffix = item.qLabels.length > 0 ? ` (${item.qLabels.join(", ")})` : "";
+        optParts.push(`<option value="${escapeHtml(item.label)}">★ ${escapeHtml(item.label)}${escapeHtml(suffix)}</option>`);
+      });
+      optParts.push("</optgroup>");
+    }
+
+    if (otherAppServers.length > 0) {
+      optParts.push(`<optgroup label="${escapeHtml(t("grp_all_app_servers"))}">`);
+      otherAppServers.forEach((srv) => {
+        optParts.push(`<option value="${escapeHtml(srv)}">${escapeHtml(srv)}</option>`);
+      });
+      optParts.push("</optgroup>");
+    }
+
+    // Preserve a previously saved custom value even if not in the list above
+    const allOptionValues = new Set([
+      "",
+      ...channelLabels.map((c) => c.label.toLowerCase()),
+      ...otherAppServers.map((s) => String(s).trim().toLowerCase())
+    ]);
+    if (currentPref && !allOptionValues.has(currentPrefLower)) {
+      optParts.push(`<option value="${escapeHtml(currentPref)}">★ ${escapeHtml(currentPref)}</option>`);
+    }
+
+    sel.innerHTML = optParts.join("");
+    const exactMatch = Array.from(sel.options).find(
+      (o) => o.value.trim().toLowerCase() === currentPrefLower
+    );
+    sel.value = exactMatch ? exactMatch.value : "";
+
+    const activeLower = sel.value.trim().toLowerCase();
+    cards.forEach((card, idx) => {
+      const lbl = ((card.querySelector(".src-label")?.value || "").trim() || `Server ${idx + 1}`).toLowerCase();
+      const isPref = !!activeLower && lbl === activeLower;
+      card.classList.toggle("is-preferred", isPref);
+      const starBtn = card.querySelector(".btn-set-preferred");
+      if (starBtn) {
+        starBtn.classList.toggle("active", isPref);
+        starBtn.textContent = isPref ? t("btn_is_first_choice") : t("btn_set_first_choice");
+      }
+    });
+  }
+
   function addSourceQualityRow(qListEl, qLabel = "FHD", qUrl = "") {
     ensureQualityDatalist();
     const qRow = document.createElement("div");
@@ -250,7 +337,11 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
       <input type="url" class="qual-url" dir="ltr" placeholder="${escapeHtml(t("ph_quality_url"))}" value="${escapeHtml(qUrl)}" />
       <button type="button" class="icon-btn btn-remove-qual" aria-label="Remove quality">✕</button>
     `;
-    qRow.querySelector(".btn-remove-qual").addEventListener("click", () => qRow.remove());
+    qRow.querySelector(".btn-remove-qual").addEventListener("click", () => {
+      qRow.remove();
+      syncPreferredServerUi();
+    });
+    qRow.querySelector(".qual-label").addEventListener("input", () => syncPreferredServerUi());
     qListEl.appendChild(qRow);
   }
 
@@ -263,6 +354,7 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
     card.innerHTML = `
       <div class="source-card-head">
         <input type="text" class="src-label" placeholder="${escapeHtml(t("ph_source_name"))}" value="${escapeHtml(label || `Server ${nextIdx}`)}" />
+        <button type="button" class="btn-set-preferred">${escapeHtml(t("btn_set_first_choice"))}</button>
         <button type="button" class="icon-btn btn-remove-src" aria-label="Remove">✕</button>
       </div>
       <input type="url" class="src-url" dir="ltr" placeholder="${escapeHtml(t("ph_source_default_url"))}" value="${escapeHtml(url)}" />
@@ -275,12 +367,24 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
       </div>
     `;
     const qList = card.querySelector(".source-qualities-list");
-    card.querySelector(".btn-remove-src").addEventListener("click", () => card.remove());
+    const labelInput = card.querySelector(".src-label");
+    labelInput.addEventListener("input", () => syncPreferredServerUi());
+    card.querySelector(".btn-set-preferred").addEventListener("click", () => {
+      const myLabel = (labelInput.value || "").trim() || `Server ${nextIdx}`;
+      const sel = $("chPreferredServerSelect");
+      const alreadySelected = sel && sel.value.trim().toLowerCase() === myLabel.toLowerCase();
+      syncPreferredServerUi(alreadySelected ? "" : myLabel);
+    });
+    card.querySelector(".btn-remove-src").addEventListener("click", () => {
+      card.remove();
+      syncPreferredServerUi();
+    });
     card.querySelector(".btn-add-quality").addEventListener("click", () => {
       const presets = ["4K", "FHD", "HD", "SD", "LOW"];
       const used = new Set(Array.from(qList.querySelectorAll(".qual-label")).map((i) => i.value.trim().toUpperCase()));
       const nextPreset = presets.find((p) => !used.has(p)) || "HD";
       addSourceQualityRow(qList, nextPreset, "");
+      syncPreferredServerUi();
     });
     if (Array.isArray(qualities) && qualities.length > 0) {
       qualities.forEach((q) => {
@@ -290,6 +394,7 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
       });
     }
     container.appendChild(card);
+    syncPreferredServerUi();
   }
 
   function openChannelModal(ch = null) {
@@ -313,6 +418,7 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
       ? ch.sources
       : [{ label: "Server 1", url: "", qualities: [] }];
     sources.forEach((s) => addChannelSourceRow(s.label || "", s.url || "", Array.isArray(s.qualities) ? s.qualities : []));
+    syncPreferredServerUi(ch ? (ch.preferredServer || "") : "");
     openModal("channelModal");
   }
 
@@ -645,6 +751,10 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
       }
     });
 
+    $("chPreferredServerSelect")?.addEventListener("change", () => {
+      syncPreferredServerUi($("chPreferredServerSelect")?.value || "");
+    });
+
     $("channelForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const editId = $("chEditId").value.trim();
@@ -674,6 +784,7 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
         sortOrder: parseInt($("chOrderInput").value, 10) || 0,
         isHidden: $("chHiddenInput").checked,
         isBroken: $("chBrokenInput").checked,
+        preferredServer: $("chPreferredServerSelect")?.value?.trim() || "",
         sources
       };
       try {

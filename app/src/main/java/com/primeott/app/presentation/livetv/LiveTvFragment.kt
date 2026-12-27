@@ -1699,7 +1699,7 @@ class LiveTvFragment : Fragment() {
         val isFav = OttRepository.isChannelFavorite(ch.id)
         updateCurrentChannelFavoriteIcons(isFav)
 
-        currentSources = if (ch.namedSources.isNotEmpty()) {
+        val rawSources = if (ch.namedSources.isNotEmpty()) {
             ch.namedSources
         } else {
             ch.streamUrls.mapIndexed { idx, u ->
@@ -1712,6 +1712,7 @@ class LiveTvFragment : Fragment() {
                 StreamSource(lbl, u)
             }
         }
+        currentSources = OttRepository.prioritizeChannelSources(rawSources, ch.preferredServer)
 
         val firstUrl = currentSources.firstOrNull()?.url.orEmpty()
         SessionManager.addRecentChannel(requireContext(), ch.id, ch.name, firstUrl)

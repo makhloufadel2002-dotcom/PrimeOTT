@@ -95,6 +95,57 @@ function normalizeVodSubtitles(rawSubs) {
   return out;
 }
 
+let _preferredServerColChecked = false;
+async function ensurePreferredServerColumn(db) {
+  if (_preferredServerColChecked || !db) return;
+  _preferredServerColChecked = true;
+  try {
+    await db.prepare("ALTER TABLE live_channels ADD COLUMN preferred_server TEXT NOT NULL DEFAULT ''").run();
+  } catch (_) {
+    // Column already exists
+  }
+}
+
+function prioritizePreferredSource(sources, preferredServer) {
+  if (!Array.isArray(sources) || sources.length <= 1) return Array.isArray(sources) ? sources : [];
+  const pref = String(preferredServer || "").trim();
+  if (!pref) return sources;
+  const prefLower = pref.toLowerCase();
+  let matchIdx = sources.findIndex(s => s && String(s.label || "").trim().toLowerCase() === prefLower);
+  if (matchIdx === -1) {
+    matchIdx = sources.findIndex(s => s && String(s.url || "").trim().toLowerCase() === prefLower);
+  }
+  if (matchIdx === -1) {
+    matchIdx = sources.findIndex(s => {
+      if (!s) return false;
+      const lbl = String(s.label || "").trim().toLowerCase();
+      const u = String(s.url || "").trim().toLowerCase();
+      return (lbl && lbl.includes(prefLower)) || (u && u.includes(prefLower));
+    });
+  }
+  if (matchIdx <= 0) return sources;
+  return [sources[matchIdx], ...sources.filter((_, idx) => idx !== matchIdx)];
+}
+
+async function collectAvailableServerNames(db) {
+  const names = new Set();
+  try {
+    const res = await db.prepare("SELECT sources_json, preferred_server FROM live_channels LIMIT 2000").all();
+    for (const r of (res.results || [])) {
+      const pref = String(r.preferred_server || "").trim();
+      if (pref) names.add(pref);
+      const srcs = safeJsonParse(r.sources_json, []);
+      if (Array.isArray(srcs)) {
+        for (const s of srcs) {
+          const lbl = String(s?.label || "").trim();
+          if (lbl) names.add(lbl);
+        }
+      }
+    }
+  } catch (_) {}
+  return Array.from(names).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+}
+
 export async function getCatalogVersion(db) {
   try {
     const row = await db.prepare("SELECT value, updated_at FROM app_config WHERE key = 'catalog_version' LIMIT 1").first();
@@ -138,12 +189,13 @@ export async function handlePublicContentRoutes(request, env, url, path, helpers
   // 1. GET /api/v2/catalog (100% direct from D1 reyzo-db — zero stale cache)
   if (path === "/api/v2/catalog" && request.method === "GET") {
     try {
+      await ensurePreferredServerColumn(env.DB);
       const [catsRes, chRes, ver] = await Promise.all([
         env.DB.prepare(
           "SELECT id, name, icon_url, sort_order FROM live_categories WHERE is_hidden = 0 ORDER BY sort_order ASC, name ASC"
         ).all(),
         env.DB.prepare(
-          `SELECT c.id, c.category_id, c.name, c.logo_url, c.sources_json, c.sort_order,
+          `SELECT c.id, c.category_id, c.name, c.logo_url, c.sources_json, c.preferred_server, c.sort_order,
                   cat.name AS category_name, cat.is_hidden AS cat_hidden
            FROM live_channels c
            LEFT JOIN live_categories cat ON cat.id = c.category_id
@@ -161,14 +213,17 @@ export async function handlePublicContentRoutes(request, env, url, path, helpers
       }));
 
       const channels = (chRes.results || []).map(r => {
-        const sources = safeJsonParse(r.sources_json, []);
+        const rawSources = safeJsonParse(r.sources_json, []);
+        const preferredServer = String(r.preferred_server || "").trim();
+        const orderedSources = prioritizePreferredSource(Array.isArray(rawSources) ? rawSources : [], preferredServer);
         return {
           id: r.id,
           category_id: r.category_id,
           category_name: r.category_name || "",
           name: r.name,
           logo_url: r.logo_url || "",
-          sources: Array.isArray(sources) ? sources : []
+          preferred_server: preferredServer,
+          sources: orderedSources
         };
       }).filter(c => c.sources.length > 0);
 
@@ -490,18 +545,22 @@ export async function handleAdminContentRoutes(request, env, url, path, helpers)
       where.push("c.is_broken = 1");
     }
 
+    await ensurePreferredServerColumn(env.DB);
     const whereSql = where.length ? ("WHERE " + where.join(" AND ")) : "";
     const countRow = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM live_channels c ${whereSql}`).bind(...params).first();
     const total = Number(countRow?.cnt || 0);
 
-    const rows = await env.DB.prepare(
-      `SELECT c.*, cat.name AS category_name
-       FROM live_channels c
-       LEFT JOIN live_categories cat ON cat.id = c.category_id
-       ${whereSql}
-       ORDER BY COALESCE(cat.sort_order, 9999) ASC, c.sort_order ASC, c.name ASC
-       LIMIT ? OFFSET ?`
-    ).bind(...params, limit, offset).all();
+    const [rows, availableServers] = await Promise.all([
+      env.DB.prepare(
+        `SELECT c.*, cat.name AS category_name
+         FROM live_channels c
+         LEFT JOIN live_categories cat ON cat.id = c.category_id
+         ${whereSql}
+         ORDER BY COALESCE(cat.sort_order, 9999) ASC, c.sort_order ASC, c.name ASC
+         LIMIT ? OFFSET ?`
+      ).bind(...params, limit, offset).all(),
+      collectAvailableServerNames(env.DB)
+    ]);
 
     return jsonResp({
       success: true,
@@ -509,6 +568,7 @@ export async function handleAdminContentRoutes(request, env, url, path, helpers)
       page,
       limit,
       totalPages: Math.max(1, Math.ceil(total / limit)),
+      availableServers,
       channels: (rows.results || []).map(r => ({
         id: r.id,
         categoryId: r.category_id,
@@ -516,6 +576,7 @@ export async function handleAdminContentRoutes(request, env, url, path, helpers)
         name: r.name,
         logoUrl: r.logo_url || "",
         sources: safeJsonParse(r.sources_json, []),
+        preferredServer: String(r.preferred_server || "").trim(),
         sortOrder: Number(r.sort_order || 0),
         isHidden: !!r.is_hidden,
         isBroken: !!r.is_broken,
@@ -529,6 +590,7 @@ export async function handleAdminContentRoutes(request, env, url, path, helpers)
     const auth = await requireAdmin(request, env, "ADMIN", helpers);
     if (auth.error) return auth.error;
     try {
+      await ensurePreferredServerColumn(env.DB);
       const body = await request.json();
       const name = (body.name || "").toString().trim();
       const categoryId = (body.categoryId ?? body.category_id ?? "").toString().trim();
@@ -538,22 +600,23 @@ export async function handleAdminContentRoutes(request, env, url, path, helpers)
 
       const id = (body.id || "").toString().trim() || genId("ch");
       const logoUrl = (body.logoUrl ?? body.logo_url ?? "").toString().trim();
+      const preferredServer = (body.preferredServer ?? body.preferred_server ?? "").toString().trim();
       const sortOrder = parseInt(body.sortOrder ?? body.sort_order ?? "0", 10) || 0;
       const isHidden = body.isHidden || body.is_hidden ? 1 : 0;
       const isBroken = body.isBroken || body.is_broken ? 1 : 0;
       const now = Date.now();
 
       await env.DB.prepare(
-        `INSERT INTO live_channels (id, category_id, name, logo_url, sources_json, sort_order, is_hidden, is_broken, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(id, categoryId, name, logoUrl, JSON.stringify(sources), sortOrder, isHidden, isBroken, now, now).run();
+        `INSERT INTO live_channels (id, category_id, name, logo_url, sources_json, preferred_server, sort_order, is_hidden, is_broken, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(id, categoryId, name, logoUrl, JSON.stringify(sources), preferredServer, sortOrder, isHidden, isBroken, now, now).run();
 
       const catalogVersion = await bumpCatalogVersion(env, auth.user.email);
-      await logAudit(env, auth.user, "CHANNEL_CREATED", "CHANNEL", id, { name, categoryId, sourcesCount: sources.length }, request);
+      await logAudit(env, auth.user, "CHANNEL_CREATED", "CHANNEL", id, { name, categoryId, sourcesCount: sources.length, preferredServer }, request);
       return jsonResp({
         success: true,
         catalog_version: catalogVersion,
-        channel: { id, categoryId, name, logoUrl, sources, sortOrder, isHidden: !!isHidden, isBroken: !!isBroken, createdAt: now, updatedAt: now }
+        channel: { id, categoryId, name, logoUrl, sources, preferredServer, sortOrder, isHidden: !!isHidden, isBroken: !!isBroken, createdAt: now, updatedAt: now }
       });
     } catch (e) {
       return jsonResp({ success: false, message: e.message }, 400);
@@ -600,6 +663,7 @@ export async function handleAdminContentRoutes(request, env, url, path, helpers)
     if (request.method === "PATCH") {
       const auth = await requireAdmin(request, env, "ADMIN", helpers);
       if (auth.error) return auth.error;
+      await ensurePreferredServerColumn(env.DB);
       const existing = await env.DB.prepare("SELECT * FROM live_channels WHERE id = ?").bind(chId).first();
       if (!existing) return jsonResp({ success: false, message: "القناة غير موجودة" }, 404);
       try {
@@ -608,18 +672,21 @@ export async function handleAdminContentRoutes(request, env, url, path, helpers)
         const categoryId = (body.categoryId ?? body.category_id) !== undefined ? (body.categoryId ?? body.category_id).toString().trim() : existing.category_id;
         const logoUrl = (body.logoUrl ?? body.logo_url) !== undefined ? (body.logoUrl ?? body.logo_url).toString().trim() : existing.logo_url;
         const sourcesJson = body.sources !== undefined ? JSON.stringify(normalizeSources(body.sources)) : existing.sources_json;
+        const preferredServer = (body.preferredServer ?? body.preferred_server) !== undefined
+          ? String(body.preferredServer ?? body.preferred_server ?? "").trim()
+          : String(existing.preferred_server || "").trim();
         const sortOrder = (body.sortOrder ?? body.sort_order) !== undefined ? (parseInt(body.sortOrder ?? body.sort_order, 10) || 0) : existing.sort_order;
         const isHidden = (body.isHidden ?? body.is_hidden) !== undefined ? ((body.isHidden ?? body.is_hidden) ? 1 : 0) : existing.is_hidden;
         const isBroken = (body.isBroken ?? body.is_broken) !== undefined ? ((body.isBroken ?? body.is_broken) ? 1 : 0) : existing.is_broken;
         const now = Date.now();
 
         await env.DB.prepare(
-          `UPDATE live_channels SET category_id = ?, name = ?, logo_url = ?, sources_json = ?,
+          `UPDATE live_channels SET category_id = ?, name = ?, logo_url = ?, sources_json = ?, preferred_server = ?,
            sort_order = ?, is_hidden = ?, is_broken = ?, updated_at = ? WHERE id = ?`
-        ).bind(categoryId || existing.category_id, name || existing.name, logoUrl, sourcesJson, sortOrder, isHidden, isBroken, now, chId).run();
+        ).bind(categoryId || existing.category_id, name || existing.name, logoUrl, sourcesJson, preferredServer, sortOrder, isHidden, isBroken, now, chId).run();
 
         const catalogVersion = await bumpCatalogVersion(env, auth.user.email);
-        await logAudit(env, auth.user, "CHANNEL_UPDATED", "CHANNEL", chId, { name, isHidden: !!isHidden, isBroken: !!isBroken }, request);
+        await logAudit(env, auth.user, "CHANNEL_UPDATED", "CHANNEL", chId, { name, preferredServer, isHidden: !!isHidden, isBroken: !!isBroken }, request);
         return jsonResp({
           success: true,
           catalog_version: catalogVersion,
@@ -629,6 +696,7 @@ export async function handleAdminContentRoutes(request, env, url, path, helpers)
             name: name || existing.name,
             logoUrl,
             sources: safeJsonParse(sourcesJson, []),
+            preferredServer,
             sortOrder,
             isHidden: !!isHidden,
             isBroken: !!isBroken,

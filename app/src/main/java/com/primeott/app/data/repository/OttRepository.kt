@@ -1105,16 +1105,23 @@ object OttRepository {
                 .ifBlank { ch.optString("logo", "") }
                 .trim()
 
-            if (sources.isNotEmpty()) {
+            val preferredServer = ch.optString("preferred_server", "")
+                .ifBlank { ch.optString("preferredServer", "") }
+                .trim()
+
+            val orderedSources = prioritizeChannelSources(sources, preferredServer)
+
+            if (orderedSources.isNotEmpty()) {
                 chList.add(
                     Channel(
                         id = chId,
                         categoryId = catId,
                         name = ch.optString("name", "Channel"),
                         logoUrl = chLogo,
-                        streamUrls = sources.map { it.url },
+                        streamUrls = orderedSources.map { it.url },
                         isFavorite = favoriteChannelIds.contains(chId),
-                        namedSources = sources
+                        namedSources = orderedSources,
+                        preferredServer = preferredServer
                     )
                 )
             }
@@ -1128,6 +1135,27 @@ object OttRepository {
         cachedCustomChannels = chList
         cachedCategories = catList
         return catList
+    }
+
+    /**
+     * يضع السيرفر المفضّل المحدّد للقناة من لوحة التحكم في المرتبة الأولى (#1 First Choice)
+     * مع الإبقاء على باقي السيرفرات كاحتياطي تلقائي. إذا كان فارغاً يحافظ على الترتيب التلقائي الحالي.
+     */
+    fun prioritizeChannelSources(
+        sources: List<StreamSource>,
+        preferredServer: String
+    ): List<StreamSource> {
+        val pref = preferredServer.trim()
+        if (pref.isEmpty() || sources.size <= 1) return sources
+        val matchIdx = sources.indexOfFirst { it.label.trim().equals(pref, ignoreCase = true) }
+            .takeIf { it >= 0 }
+            ?: sources.indexOfFirst { it.url.trim().equals(pref, ignoreCase = true) }
+                .takeIf { it >= 0 }
+            ?: sources.indexOfFirst {
+                it.label.contains(pref, ignoreCase = true) || it.url.contains(pref, ignoreCase = true)
+            }
+        if (matchIdx <= 0) return sources
+        return listOf(sources[matchIdx]) + sources.filterIndexed { idx, _ -> idx != matchIdx }
     }
 
     /**

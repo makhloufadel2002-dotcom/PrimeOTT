@@ -179,6 +179,52 @@ class TrailersReelsActivity : AppCompatActivity() {
         buildUi()
         setContentView(rootFrame)
         initDualWebViewPool()
+
+        val deepLinkUri = intent?.data
+        if (initialStartVod == null && deepLinkUri != null) {
+            val segments = deepLinkUri.pathSegments ?: emptyList()
+            val deepType = when {
+                segments.size >= 2 && segments[0].equals("reel", true) -> segments[1]
+                else -> deepLinkUri.getQueryParameter("type").orEmpty()
+            }.lowercase()
+            val deepId = when {
+                segments.size >= 3 && segments[0].equals("reel", true) -> segments[2]
+                else -> deepLinkUri.getQueryParameter("id").orEmpty()
+            }.filter { it.isDigit() }
+
+            if (deepId.isNotEmpty()) {
+                val isTv = deepType == "tv" || deepType == "series"
+                val stub = VodItem(
+                    id = deepId,
+                    title = deepLinkUri.getQueryParameter("t").orEmpty().ifBlank { "REYZO TV" },
+                    category = if (isTv) "Series" else "Movie",
+                    rating = "",
+                    year = deepLinkUri.getQueryParameter("y").orEmpty(),
+                    posterUrl = "",
+                    streamUrls = emptyList(),
+                    isSeries = isTv,
+                    description = ""
+                )
+                lifecycleScope.launch {
+                    val details = withContext(Dispatchers.IO) {
+                        runCatching { OttRepository.fetchMovieOrSeriesFullDetails(stub) }.getOrNull()
+                    }
+                    val resolvedVod = if (details != null) {
+                        stub.copy(
+                            title = details.title.ifBlank { stub.title },
+                            rating = details.rating.ifBlank { stub.rating },
+                            year = details.year.ifBlank { stub.year },
+                            posterUrl = details.posterUrl.ifBlank { stub.posterUrl },
+                            backdropUrl = details.backdropUrl.ifBlank { stub.backdropUrl },
+                            description = details.overview.ifBlank { stub.description }
+                        )
+                    } else stub
+                    loadCategory(ReelCategory.TRENDING, prependVod = resolvedVod)
+                }
+                return
+            }
+        }
+
         loadCategory(ReelCategory.TRENDING, prependVod = initialStartVod)
     }
 
@@ -1614,13 +1660,18 @@ class TrailersReelsActivity : AppCompatActivity() {
                 Toast.makeText(this@TrailersReelsActivity, msg, Toast.LENGTH_SHORT).show()
             }
             holder.btnShare.setOnClickListener {
+                val mediaType = if (vod.isSeries) "tv" else "movie"
+                val cleanId = vod.id.filter { it.isDigit() }.ifBlank { vod.id }
+                val baseApi = com.primeott.app.core.AppConfig.REYZO_API_URL.trimEnd('/')
+                val shareUrl = "$baseApi/reel/$mediaType/$cleanId"
                 val shareMsg = tr(
-                    "شاهد «${vod.title}» (${yearText}) بجودة عالية على تطبيق Reyzo TV!",
-                    "Regarde « ${vod.title} » (${yearText}) en HD sur Reyzo TV !",
-                    "Watch \"${vod.title}\" (${yearText}) in HD on Reyzo TV!"
+                    "شاهد «${vod.title}» (${yearText}) على REYZO TV:\n$shareUrl",
+                    "Regarde « ${vod.title} » (${yearText}) sur REYZO TV :\n$shareUrl",
+                    "Watch \"${vod.title}\" (${yearText}) on REYZO TV:\n$shareUrl"
                 )
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, vod.title)
                     putExtra(Intent.EXTRA_TEXT, shareMsg)
                 }, vod.title))
             }

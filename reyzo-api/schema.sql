@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS live_channels (
   name TEXT NOT NULL,
   logo_url TEXT NOT NULL DEFAULT '',
   sources_json TEXT NOT NULL DEFAULT '[]',
+  preferred_server TEXT NOT NULL DEFAULT '',
   sort_order INTEGER NOT NULL DEFAULT 0,
   is_hidden INTEGER NOT NULL DEFAULT 0,
   is_broken INTEGER NOT NULL DEFAULT 0,

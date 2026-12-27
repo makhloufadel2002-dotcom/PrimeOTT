@@ -52,7 +52,8 @@ data class Channel(
     val logoUrl: String,
     val streamUrls: List<String>,
     val isFavorite: Boolean = false,
-    val namedSources: List<StreamSource> = emptyList()
+    val namedSources: List<StreamSource> = emptyList(),
+    val preferredServer: String = ""
 ) : Parcelable
 
 @Parcelize
