@@ -1092,12 +1092,12 @@
                 android:textSize="11.5sp"
                 android:visibility="gone" />
 
-            <!-- Collapsible Quick Emoji Reaction Strip -->
+            <!-- Collapsible Quick 3D Reaction Strip (Zero raw emojis) -->
             <HorizontalScrollView
                 android:id="@+id/emojiReactionStrip"
                 android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:background="#CC0D121E"
+                android:layout_height="46dp"
+                android:background="#D9100E12"
                 android:scrollbars="none"
                 android:visibility="gone">
 
@@ -1108,14 +1108,14 @@
                     android:orientation="horizontal"
                     android:paddingHorizontal="10dp">
 
-                    <TextView android:id="@+id/btnEmojiFire" android:layout_width="40dp" android:layout_height="36dp" android:gravity="center" android:text="🔥" android:textSize="20sp" />
-                    <TextView android:id="@+id/btnEmojiHeart" android:layout_width="40dp" android:layout_height="36dp" android:gravity="center" android:text="❤️" android:textSize="20sp" />
-                    <TextView android:id="@+id/btnEmojiLaugh" android:layout_width="40dp" android:layout_height="36dp" android:gravity="center" android:text="😂" android:textSize="20sp" />
-                    <TextView android:id="@+id/btnEmojiClap" android:layout_width="40dp" android:layout_height="36dp" android:gravity="center" android:text="👏" android:textSize="20sp" />
-                    <TextView android:id="@+id/btnEmojiPopcorn" android:layout_width="40dp" android:layout_height="36dp" android:gravity="center" android:text="🍿" android:textSize="20sp" />
-                    <TextView android:id="@+id/btnEmojiCinema" android:layout_width="40dp" android:layout_height="36dp" android:gravity="center" android:text="🎬" android:textSize="20sp" />
-                    <TextView android:id="@+id/btnEmojiShock" android:layout_width="40dp" android:layout_height="36dp" android:gravity="center" android:text="😱" android:textSize="20sp" />
-                    <TextView android:id="@+id/btnEmojiParty" android:layout_width="40dp" android:layout_height="36dp" android:gravity="center" android:text="🎉" android:textSize="20sp" />
+                    <ImageView android:id="@+id/btnEmojiFire" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_react_fire" android:contentDescription="Fire" />
+                    <ImageView android:id="@+id/btnEmojiHeart" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_react_heart" android:contentDescription="Heart" />
+                    <ImageView android:id="@+id/btnEmojiLaugh" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_react_laugh" android:contentDescription="Laugh" />
+                    <ImageView android:id="@+id/btnEmojiClap" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_react_clap" android:contentDescription="Clap" />
+                    <ImageView android:id="@+id/btnEmojiPopcorn" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_onb_3d_solo" android:contentDescription="Popcorn" />
+                    <ImageView android:id="@+id/btnEmojiCinema" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_onb_3d_movies" android:contentDescription="Cinema" />
+                    <ImageView android:id="@+id/btnEmojiShock" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_react_shock" android:contentDescription="Shock" />
+                    <ImageView android:id="@+id/btnEmojiParty" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_onb_3d_friends" android:contentDescription="Party" />
                 </LinearLayout>
             </HorizontalScrollView>
 

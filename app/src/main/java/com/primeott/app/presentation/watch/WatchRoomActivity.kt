@@ -475,8 +475,8 @@ class WatchTogetherController(
             },
             onAdminBroadcastReceived = { text ->
                 if (currentRoom != null && text.isNotBlank()) {
-                    appendSystemChat("📢 REYZO Admin: $text")
-                    Toast.makeText(hostContext, "📢 $text", Toast.LENGTH_LONG).show()
+                    appendSystemChat("REYZO Admin: $text")
+                    Toast.makeText(hostContext, text, Toast.LENGTH_LONG).show()
                 }
             },
             onUserKickedReceived = { reason ->
@@ -821,9 +821,9 @@ class WatchTogetherController(
         }
         tv.visibility = View.VISIBLE
         tv.text = if (names.size == 1) {
-            "✍️ " + hostContext.getString(R.string.wt_typing_single, names.first())
+            hostContext.getString(R.string.wt_typing_single, names.first())
         } else {
-            "✍️ " + hostContext.getString(R.string.wt_typing_multi, names.take(3).joinToString(", "))
+            hostContext.getString(R.string.wt_typing_multi, names.take(3).joinToString(", "))
         }
     }
 
@@ -1933,25 +1933,41 @@ class WatchTogetherController(
         syncClient.broadcastRoomEvent(room.roomCode, "EMOJI", JSONObject().put("emoji", emoji))
     }
 
+    private fun resolveReactionDrawable(token: String): Int = when (token.trim()) {
+        "🔥", "FIRE" -> R.drawable.ic_react_fire
+        "❤️", "❤", "HEART" -> R.drawable.ic_react_heart
+        "😂", "LAUGH" -> R.drawable.ic_react_laugh
+        "👏", "CLAP" -> R.drawable.ic_react_clap
+        "🍿", "POPCORN" -> R.drawable.ic_onb_3d_solo
+        "🎬", "CINEMA" -> R.drawable.ic_onb_3d_movies
+        "😱", "SHOCK" -> R.drawable.ic_react_shock
+        "🎉", "PARTY" -> R.drawable.ic_onb_3d_friends
+        else -> R.drawable.ic_react_fire
+    }
+
     private fun spawnFloatingEmoji(emoji: String) {
-        val tv = TextView(hostContext).apply {
-            text = emoji
-            textSize = 24f
-            setTextColor(Color.WHITE)
+        val d = hostContext.resources.displayMetrics.density
+        val sizePx = (36 * d).toInt()
+        val iv = android.widget.ImageView(hostContext).apply {
+            setImageResource(resolveReactionDrawable(emoji))
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            scaleX = 0.65f
+            scaleY = 0.65f
         }
-        val params = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
+        val params = FrameLayout.LayoutParams(sizePx, sizePx).apply {
             gravity = Gravity.BOTTOM or Gravity.START
             marginStart = Random.nextInt(30, (emojiFloatingOverlay.width.coerceAtLeast(260) - 60).coerceAtLeast(80))
-            bottomMargin = 14
+            bottomMargin = (14 * d).toInt()
         }
-        emojiFloatingOverlay.addView(tv, params)
-        val animY = ObjectAnimator.ofFloat(tv, "translationY", 0f, -380f).apply { duration = 1900L }
-        val animAlpha = ObjectAnimator.ofFloat(tv, "alpha", 1f, 0f).apply { duration = 1900L }
+        emojiFloatingOverlay.addView(iv, params)
+        iv.animate().scaleX(1.12f).scaleY(1.12f).setDuration(260L).start()
+        val animY = ObjectAnimator.ofFloat(iv, "translationY", 0f, -380f).apply { duration = 1900L }
+        val animAlpha = ObjectAnimator.ofFloat(iv, "alpha", 1f, 0f).apply {
+            startDelay = 300L
+            duration = 1600L
+        }
         animY.addListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: Animator) { emojiFloatingOverlay.removeView(tv) }
+            override fun onAnimationEnd(animation: Animator) { emojiFloatingOverlay.removeView(iv) }
         })
         animY.start()
         animAlpha.start()

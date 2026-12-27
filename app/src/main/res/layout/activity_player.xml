@@ -68,7 +68,7 @@
             android:background="#E50914"
             android:gravity="center"
             android:paddingHorizontal="14dp"
-            android:text="🖥️ Servers"
+            android:text="Servers"
             android:textColor="#FFFFFF"
             android:textSize="12.5sp"
             android:textStyle="bold" />
@@ -114,14 +114,14 @@
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/btnWatchPartyFull"
                 android:layout_width="40dp"
                 android:layout_height="36dp"
-                android:gravity="center"
-                android:text="👥"
-                android:textColor="#FFFFFF"
-                android:textSize="18sp" />
+                android:contentDescription="Watch Together"
+                android:padding="7dp"
+                android:src="@drawable/ic_wt_people"
+                app:tint="#FFFFFF" />
         </LinearLayout>
 
         <!-- Bottom Bar -->

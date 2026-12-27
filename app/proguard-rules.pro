@@ -22,6 +22,7 @@
 -keep class com.primeott.app.PrimeOttApp { *; }
 -keep class com.primeott.app.presentation.onboarding.OnboardingActivity { *; }
 -keep class com.primeott.app.presentation.onboarding.WelcomeMagicActivity { *; }
+-keep class com.primeott.app.presentation.downloads.DownloadsActivity { *; }
 
 # 2. Native JNI Delta Patch Engine (libreyzopatch.so)
 -keep class com.primeott.app.presentation.common.DeltaPatchEngine { *; }

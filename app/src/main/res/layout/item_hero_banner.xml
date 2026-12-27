@@ -2,10 +2,10 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:layout_marginHorizontal="4dp"
-    app:cardBackgroundColor="#12141C"
-    app:cardCornerRadius="20dp"
-    app:cardElevation="6dp">
+    android:layout_marginHorizontal="5dp"
+    app:cardBackgroundColor="#101015"
+    app:cardCornerRadius="22dp"
+    app:cardElevation="8dp">
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -20,14 +20,14 @@
         <!-- تدرج علوي ناعم لإبراز التقييم والسنة -->
         <View
             android:layout_width="match_parent"
-            android:layout_height="72dp"
+            android:layout_height="76dp"
             android:layout_gravity="top"
             android:background="@drawable/bg_banner_top_vignette" />
 
-        <!-- تدرج سفلي سينمائي لظهور العنوان بوضوح تام -->
+        <!-- تدرج سفلي سينمائي لظهور الشعار الأصلي للفيلم بوضوح فائق -->
         <View
             android:layout_width="match_parent"
-            android:layout_height="150dp"
+            android:layout_height="172dp"
             android:layout_gravity="bottom"
             android:background="@drawable/bg_card_bottom_fade" />
 
@@ -35,7 +35,7 @@
         <TextView
             android:id="@+id/tvHeroRating"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
+            android:layout_height="30dp"
             android:layout_gravity="top|start"
             android:layout_margin="12dp"
             android:background="@drawable/bg_rating_pill_dark"
@@ -43,46 +43,59 @@
             android:drawablePadding="5dp"
             android:fontFamily="@font/product_sans_bold"
             android:gravity="center"
-            android:paddingHorizontal="10dp"
+            android:paddingHorizontal="11dp"
             android:text="7.5"
             android:textColor="#FFC107"
-            android:textSize="12.5sp" />
+            android:textSize="13sp" />
 
         <!-- شارة السنة أعلى اليمين -->
         <TextView
             android:id="@+id/tvHeroYear"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
+            android:layout_height="30dp"
             android:layout_gravity="top|end"
             android:layout_margin="12dp"
             android:background="@drawable/bg_year_pill_dark"
             android:fontFamily="@font/product_sans_bold"
             android:gravity="center"
-            android:paddingHorizontal="11dp"
+            android:paddingHorizontal="12dp"
             android:text="2026"
             android:textColor="#FFFFFF"
-            android:textSize="12.5sp" />
+            android:textSize="13sp" />
 
-        <!-- اسم الفيلم أو المسلسل أسفل البطاقة بمحاذاة البداية مثل التصميم المرجعي -->
+        <!-- الشعار الأصلي الرسمي للفيلم/المسلسل من TMDB (يُعرض تلقائياً مكان النص العادي) -->
+        <ImageView
+            android:id="@+id/ivHeroLogo"
+            android:layout_width="match_parent"
+            android:layout_height="74dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginHorizontal="22dp"
+            android:layout_marginBottom="16dp"
+            android:adjustViewBounds="true"
+            android:contentDescription="Title Logo"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <!-- نص احتياطي متوسّط في حال لم يتوفر شعار أصلي على TMDB -->
         <TextView
             android:id="@+id/tvHeroTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
-            android:layout_marginHorizontal="14dp"
-            android:layout_marginBottom="16dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginHorizontal="18dp"
+            android:layout_marginBottom="18dp"
             android:ellipsize="end"
             android:fontFamily="@font/product_sans_bold"
-            android:gravity="start"
+            android:gravity="center"
             android:letterSpacing="0.01"
             android:maxLines="1"
             android:shadowColor="#000000"
             android:shadowDx="0"
             android:shadowDy="3"
-            android:shadowRadius="10"
+            android:shadowRadius="12"
             android:text="Movie Title"
             android:textColor="#FFFFFF"
-            android:textSize="22sp" />
+            android:textSize="23sp" />
 
     </FrameLayout>
 

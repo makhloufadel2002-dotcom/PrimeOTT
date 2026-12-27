@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">REYZO</string>
+    <string name="app_name">Reyzo TV</string>
     <string name="common_back">Retour</string>
     <string name="common_cancel">Annuler</string>
     <string name="common_close">Fermer</string>
@@ -31,7 +31,7 @@
     <string name="auth_google_btn">Compte Google</string>
     <string name="auth_signing_in_with">Connexion en cours avec</string>
     <string name="auth_guest_btn">Mode invité</string>
-    <string name="auth_new_user">Nouveau ici ? </string>
+    <string name="auth_new_user">Nouveau ici ?</string>
     <string name="auth_create_now">Créer un compte</string>
     <string name="auth_support">Support</string>
     <string name="auth_privacy">Confidentialité</string>
@@ -461,9 +461,9 @@
     <string name="live_empty_recent">Aucune chaîne regardée récemment</string>
     <string name="live_servers_quality_title">Serveurs et qualité du flux</string>
     <string name="home_my_favorites">Mes favoris</string>
-    <string name="fav_added">Ajouté aux favoris ♥</string>
+    <string name="fav_added">Ajouté aux favoris</string>
     <string name="fav_removed">Retiré des favoris</string>
-    <string name="fav_empty_list">Aucun favori — appuyez sur le cœur ♥ sur un film ou une série pour l\'enregistrer</string>
+    <string name="fav_empty_list">Aucun favori — appuyez sur le cœur sur un film ou une série pour l\'enregistrer</string>
     <string name="profile_sec_downloads">Téléchargements (Hors ligne)</string>
     <string name="profile_sec_downloads_sub">Films et épisodes enregistrés sur l\'appareil</string>
     <string name="dl_select_quality_title">Choisir la qualité</string>
@@ -517,11 +517,11 @@
     <string name="wt_quick_live_title">Matchs &amp; Chaînes en direct</string>
     <string name="wt_quick_live_badge">● DIRECT</string>
     <string name="wt_room_already_friends">✓ Déjà amis</string>
-    <string name="wt_room_friend_pending">⏳ Demande envoyée</string>
-    <string name="wt_room_add_friend_btn">➕ Ajouter aux amis</string>
+    <string name="wt_room_friend_pending">Demande envoyée</string>
+    <string name="wt_room_add_friend_btn">Ajouter aux amis</string>
     <string name="wt_friend_status_online">En ligne</string>
     <string name="wt_friend_status_offline">Hors ligne</string>
-    <string name="wt_friend_quick_invite_btn">🎬 Inviter %1$s dans un nouveau salon</string>
+    <string name="wt_friend_quick_invite_btn">Inviter %1$s dans un nouveau salon</string>
     <string name="wt_friend_quick_manage_btn">Gérer mes amis</string>
     <string name="wt_creating_and_inviting_toast">Création du salon et invitation de %1$s...</string>
     <string name="wt_invite_sent_to_friend">✓ Invitation envoyée à %1$s</string>
@@ -534,8 +534,8 @@
     <!-- v3.3.7 Public Rooms Visibility, Inline Add Friend & Room Kick/Ban -->
     <string name="wt_public_rooms_section">Salles publiques ouvertes</string>
     <string name="wt_add_short_btn">Ajouter</string>
-    <string name="wt_kick_short_btn">🚪 Expulser</string>
-    <string name="wt_ban_from_room_btn">🚫 Bannir</string>
+    <string name="wt_kick_short_btn">Expulser</string>
+    <string name="wt_ban_from_room_btn">Bannir</string>
     <string name="wt_room_banned_msg">Vous avez été banni de cette salle par l\'hôte</string>
     <string name="wt_kicked_reason">Vous avez été expulsé de la salle par l\'hôte</string>
     <string name="wt_system_user_kicked">%1$s a été expulsé de la salle</string>
@@ -557,31 +557,31 @@
     <string name="ai_input_hint">Décrivez un film ou votre humeur...</string>
     <string name="ai_thinking">REYZO AI prépare vos recommandations...</string>
     <string name="ai_quota_left">%1$d / %2$d</string>
-    <string name="ai_mood_twist">🤯 Fin choquante</string>
+    <string name="ai_mood_twist">Fin choquante</string>
     <string name="ai_mood_twist_prompt">Recommande-moi des films avec une fin choquante et inoubliable</string>
-    <string name="ai_mood_party">🔥 Soirée entre amis</string>
+    <string name="ai_mood_party">Soirée entre amis</string>
     <string name="ai_mood_party_prompt">Recommande-moi des films géniaux et captivants pour une soirée entre amis</string>
-    <string name="ai_mood_comedy">😂 Léger &amp; drôle</string>
+    <string name="ai_mood_comedy">Léger &amp; drôle</string>
     <string name="ai_mood_comedy_prompt">Je veux un film drôle et léger pour passer un bon moment</string>
-    <string name="ai_mood_horror">😱 Vraie horreur</string>
+    <string name="ai_mood_horror">Vraie horreur</string>
     <string name="ai_mood_horror_prompt">Recommande-moi les meilleurs films d\'horreur vraiment effrayants</string>
-    <string name="ai_mood_gems">💎 Pépites cachées</string>
+    <string name="ai_mood_gems">Pépites cachées</string>
     <string name="ai_mood_gems_prompt">Recommande-moi des pépites cachées et films sous-estimés</string>
-    <string name="ai_mood_describe">🔎 Décrire un film</string>
-    <string name="ai_mood_live">📺 Chaînes sport</string>
+    <string name="ai_mood_describe">Décrire un film</string>
+    <string name="ai_mood_live">Chaînes sport</string>
     <string name="ai_mood_live_prompt">Montre-moi les chaînes de sport et beIN en direct disponibles</string>
     <string name="ai_btn_watch_now">▶ Regarder</string>
-    <string name="ai_btn_watch_together">🎉 Soirée</string>
+    <string name="ai_btn_watch_together">Soirée</string>
     <string name="ai_btn_watch_live">▶ Direct</string>
     <string name="ai_detail_btn">✦ Résumé sans spoiler &amp; similaires</string>
     <string name="ai_detail_sheet_title">✦ Analyse REYZO AI sans spoiler</string>
     <string name="ai_detail_loading">Génération du résumé sans spoiler et des films similaires...</string>
     <string name="ai_detail_summary_label">Résumé sans spoiler</string>
     <string name="ai_detail_similar_label">Films similaires à découvrir</string>
-    <string name="ai_family_yes">✅ Adapté à la famille</string>
-    <string name="ai_family_moderate">⚠️ Ados / Modéré (+13)</string>
-    <string name="ai_family_no">🔞 Public averti</string>
-    <string name="ai_wt_party_pick_btn">✨ Suggérer un film de soirée</string>
+    <string name="ai_family_yes">Adapté à la famille</string>
+    <string name="ai_family_moderate">Ados / Modéré (+13)</string>
+    <string name="ai_family_no">Public averti</string>
+    <string name="ai_wt_party_pick_btn">Suggérer un film de soirée</string>
     <string name="ai_wt_party_loading">Sélection de 3 films parfaits pour votre soirée...</string>
     <string name="ai_for_you_header">✦ Sélectionné pour vous par l\'IA</string>
     <string name="ai_disabled_msg">REYZO AI est temporairement désactivé par l\'administration.</string>
@@ -589,7 +589,7 @@
     <string name="ai_describe_hint">Décrivez une scène ou l\'histoire du film oublié et je le retrouve !</string>
     <string name="ai_new_chat">Nouvelle discussion</string>
     <string name="ai_peek_label">Résumé IA</string>
-    <string name="ai_more_picks">✨ Plus de choix</string>
+    <string name="ai_more_picks">Plus de choix</string>
     <string name="ai_more_picks_prompt">Propose-moi 3 autres super films différents dans la même ambiance</string>
     <string name="ai_copied">Copié ✓</string>
     <string name="settings_cat_preferences">Préférences</string>
@@ -599,7 +599,7 @@
     <string name="settings_ai_card_sub">Demandez des films, séries ou chaînes en direct</string>
     <string name="ai_voice_hint">Parlez maintenant à REYZO AI…</string>
     <string name="ai_voice_unavailable">La saisie vocale n\'est pas disponible sur cet appareil</string>
-    <string name="ai_more_thriller">🔥 Plus intense</string>
+    <string name="ai_more_thriller">Plus intense</string>
     <string name="ai_more_thriller_prompt">Propose-moi 3 films encore plus intenses avec un gros twist</string>
     <string name="ai_voice_listening">Écoute en cours…</string>
     <string name="ai_voice_transcribing">Transcription vocale…</string>
@@ -607,8 +607,8 @@
     <string name="ai_voice_tap_stop">Envoyer ✓</string>
 
     <!-- v3.5.0 Delta Patch Updates & Per-Screen Maintenance -->
-    <string name="updater_delta_badge">⚡ Mise à jour intelligente Delta</string>
-    <string name="updater_delta_badge_size">⚡ Mise à jour rapide • %1$s Mo seulement</string>
+    <string name="updater_delta_badge">Mise à jour intelligente Delta</string>
+    <string name="updater_delta_badge_size">Mise à jour rapide • %1$s Mo seulement</string>
     <string name="updater_downloading_patch">Téléchargement du patch intelligent...</string>
     <string name="updater_applying_patch">Application du patch sur votre appareil...</string>
     <string name="updater_verifying_sha">Vérification d\'intégrité (SHA-256)...</string>

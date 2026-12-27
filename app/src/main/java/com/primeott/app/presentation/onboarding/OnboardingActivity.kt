@@ -1070,9 +1070,9 @@ class OnboardingActivity : AppCompatActivity() {
         }
 
         val langLabel = when (selectedLang) {
-            "ar" -> "العربية 🇩🇿"
-            "fr" -> "Français 🇫🇷"
-            else -> "English 🇬🇧"
+            "ar" -> "العربية"
+            "fr" -> "Français"
+            else -> "English"
         }
         val subLabel = when (selectedSubLang) {
             "ar" -> tr("العربية (تلقائي)", "Arabe (auto)", "Arabic (auto)")

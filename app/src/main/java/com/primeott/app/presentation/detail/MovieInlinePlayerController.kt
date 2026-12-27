@@ -1260,7 +1260,7 @@ class MovieInlinePlayerController(
                 }
             }
             val nameTv = TextView(activity).apply {
-                text = if (srv.isDirectStream) "${srv.label}  ⚡" else srv.label
+                text = if (srv.isDirectStream) "${srv.label}  " else srv.label
                 setTextColor(if (isSel) Color.WHITE else "#CBD5E1".toColorInt())
                 textSize = 13.5f
                 typeface = fontBold
@@ -1862,7 +1862,7 @@ class MovieInlinePlayerController(
 
                     if (isStreamSynced) {
                         val badge = TextView(activity).apply {
-                            text = "⚡ SYNC"
+                            text = "SYNC"
                             setTextColor("#FFE066".toColorInt())
                             textSize = 9.5f
                             typeface = fontBold

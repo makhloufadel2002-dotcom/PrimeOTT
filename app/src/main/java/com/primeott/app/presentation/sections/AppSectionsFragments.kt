@@ -523,6 +523,9 @@ class HomeFragment : Fragment() {
     private var heroItems: List<VodItem> = emptyList()
     private var extraSectionsContainer: LinearLayout? = null
     private var lastUserSwipeTimeMs: Long = 0L
+    private var homeCatalogLoaded: Boolean = false
+    private var homeCatalogLoading: Boolean = false
+    private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         return inflater.inflate(R.layout.fragment_home, container, false)
@@ -532,7 +535,9 @@ class HomeFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         val binding = FragmentHomeBinding.bind(view)
         _binding = binding
-        (activity as? MainActivity)?.attachBottomBarScrollBehavior(view)
+        (activity as? MainActivity)?.attachBottomBarScrollBehavior(binding.homeOnlineScrollView)
+        setupOfflineOverlay(binding)
+        registerHomeNetworkCallback(binding)
 
         val ctx = requireContext()
         val d = resources.displayMetrics.density
@@ -572,16 +577,22 @@ class HomeFragment : Fragment() {
             parentLinear.addView(extraSectionsContainer)
         }
 
-        // إعداد الـ Hero Banner بتأثير ثلاثي الأبعاد مائل ناعم (واحد بالوسط وواحد يمين ويسار) وسحب سهل بالإصبع
-        val sidePeekPadding = (64 * d).toInt()
+        // إعداد الـ Hero Banner مطابقاً لتصميم الكوفر المرجعي: بطاقة وسطى عريضة مع بطاقتين جانبيتين مستقيمتين وقريبتين
+        val screenWidthDp = (resources.displayMetrics.widthPixels / d).toInt()
+        val sidePeekDp = if (screenWidthDp >= 600) {
+            ((screenWidthDp - 330) / 2).coerceAtLeast(48)
+        } else {
+            46
+        }
+        val sidePeekPadding = (sidePeekDp * d).toInt()
         binding.heroViewPager.layoutParams = binding.heroViewPager.layoutParams.apply {
-            height = (384 * d).toInt()
+            height = (408 * d).toInt()
         }
         binding.heroViewPager.apply {
             clipToPadding = false
             clipChildren = false
             offscreenPageLimit = 3
-            setPadding(sidePeekPadding, (6 * d).toInt(), sidePeekPadding, (10 * d).toInt())
+            setPadding(sidePeekPadding, (4 * d).toInt(), sidePeekPadding, (8 * d).toInt())
             (getChildAt(0) as? RecyclerView)?.apply {
                 clipToPadding = false
                 clipChildren = false
@@ -619,21 +630,19 @@ class HomeFragment : Fragment() {
                 val absPos = abs(clamped)
                 val focus = (1f - absPos.coerceAtMost(1f))
 
-                page.cameraDistance = 16000f * d
                 page.pivotX = page.width * 0.5f
-                page.pivotY = page.height * 0.55f
+                page.pivotY = page.height * 0.5f
 
-                // تأثير مائل سينمائي للبطاقتين اليمنى واليسرى مع إبراز البطاقة الوسطى
-                page.rotation = clamped * 6.5f
-                page.rotationY = -clamped * 14f
-                page.translationY = absPos * (14f * d)
-                page.translationX = -clamped * (16f * d)
+                // كوفر سابق وقادم مستقيم وأنيق بجوار البطاقة الوسطى تماماً مثل التصميم المرجعي
+                page.rotation = 0f
+                page.rotationY = 0f
+                page.translationY = absPos * (6f * d)
+                page.translationX = -clamped * (4f * d)
 
-                val scale = 0.85f + (focus * 0.15f)
-                page.scaleX = scale
-                page.scaleY = scale
-                page.alpha = (0.50f + focus * 0.50f).coerceIn(0.46f, 1f)
-                page.translationZ = focus * (16f * d)
+                page.scaleX = 0.94f + (focus * 0.06f)
+                page.scaleY = 0.88f + (focus * 0.12f)
+                page.alpha = (0.60f + focus * 0.40f).coerceIn(0.55f, 1f)
+                page.translationZ = focus * (14f * d)
             }
             registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
                 override fun onPageScrollStateChanged(state: Int) {
@@ -727,44 +736,7 @@ class HomeFragment : Fragment() {
             showSeeAllInfiniteDialog("Popular Movies", false, "")
         }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            val sections = OttRepository.fetchHomeSections()
-
-            heroItems = (sections.heroItems + sections.trendingToday.take(8))
-                .distinctBy { it.id }
-                .filter { it.posterUrl.isNotEmpty() }
-
-            if (heroItems.isNotEmpty()) {
-                binding.heroViewPager.adapter = HeroBannerAdapter(heroItems) { vod ->
-                    openVodDetail(vod)
-                }
-                val midStart = (Int.MAX_VALUE / 2) - ((Int.MAX_VALUE / 2) % heroItems.size)
-                binding.heroViewPager.setCurrentItem(midStart, false)
-                updateHeroFavoriteButtonIcon(binding)
-                syncHeroPosterAmbientColor(midStart)
-                preloadNeighborHeroColors(midStart)
-                startHeroAutoSlider(binding)
-            }
-
-            binding.rvHomeChannels.adapter = VodGridAdapter(sections.trendingToday, isGrid = false) { vod ->
-                openVodDetail(vod)
-            }
-
-            binding.rvHomeSeries.adapter = VodGridAdapter(sections.popularMovies, isGrid = false) { vod ->
-                openVodDetail(vod)
-            }
-
-            extraSectionsContainer?.removeAllViews()
-            addHomeRowSection(getString(R.string.home_popular_tv), sections.popularTvShows, true, "")
-            addHomeRowSection(getString(R.string.home_top_movies), sections.topRatedMovies, false, "TOP_MOVIE")
-            addHomeRowSection(getString(R.string.home_top_tv), sections.topRatedTv, true, "TOP_TV")
-            addHomeRowSection(getString(R.string.home_turkish), sections.turkishDrama, true, "TR")
-            addHomeRowSection(getString(R.string.home_korean), sections.koreanDrama, true, "KR")
-            addHomeRowSection(getString(R.string.home_action), sections.actionMovies, false, "ACTION")
-            addHomeRowSection(getString(R.string.home_anime), sections.animeShows, true, "ANIME")
-            addHomeRowSection(getString(R.string.home_scifi), sections.sciFiMovies, false, "SCIFI")
-            addHomeRowSection(getString(R.string.home_docs), sections.documentaries, false, "DOC")
-        }
+        loadHomeCatalog(binding)
 
         binding.btnWatchFeatured.setOnClickListener {
             if (heroItems.isNotEmpty()) {
@@ -1343,6 +1315,356 @@ class HomeFragment : Fragment() {
         dialog.show()
     }
 
+    private fun homeTr(ar: String, fr: String, en: String): String {
+        val ctx = context ?: return en
+        return when (SessionManager.getLanguage(ctx)) {
+            "ar" -> ar
+            "fr" -> fr
+            else -> en
+        }
+    }
+
+    private fun isNetworkOnline(ctx: Context): Boolean {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            ?: return true
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val active = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(active) ?: return false
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) ||
+                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN))
+        } else {
+            @Suppress("DEPRECATION")
+            cm.activeNetworkInfo?.isConnected == true
+        }
+    }
+
+    private fun setupOfflineOverlay(binding: FragmentHomeBinding) {
+        val ctx = requireContext()
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+
+        val screenWidthDp = (resources.displayMetrics.widthPixels / d).toInt()
+        if (screenWidthDp >= 540) {
+            binding.homeOfflineCard.layoutParams =
+                (binding.homeOfflineCard.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = dp(440)
+                }
+        }
+
+        binding.tvOfflineStatusPill.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(14).toFloat()
+            setColor(Color.parseColor("#2BE50914"))
+            setStroke(dp(1), Color.parseColor("#7CE50914"))
+        }
+
+        binding.homeOfflineCard.background = com.primeott.app.presentation.common.LiquidGlassDrawable(
+            cornerRadiusPx = dp(26).toFloat(),
+            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.AUTH_SHEET,
+            strokeWidthPx = (1.15f * d).coerceAtLeast(1.5f)
+        )
+
+        binding.homeOfflineIconPod.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = dp(44).toFloat()
+            colors = intArrayOf(
+                Color.parseColor("#47E50914"),
+                Color.parseColor("#1CE50914"),
+                Color.parseColor("#14FFFFFF")
+            )
+            setStroke((1.1f * d).toInt().coerceAtLeast(2), Color.parseColor("#59FF525B"))
+        }
+
+        binding.offlineReadyPreviewBox.background = com.primeott.app.presentation.common.LiquidGlassDrawable(
+            cornerRadiusPx = dp(16).toFloat(),
+            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.FROSTED_LIGHT,
+            strokeWidthPx = (1.0f * d).coerceAtLeast(1.2f)
+        )
+
+        binding.btnOfflineGoDownloads.setBackgroundResource(R.drawable.bg_btn_watch_now_luxury)
+        binding.btnOfflineRetry.background = com.primeott.app.presentation.common.LiquidGlassDrawable(
+            cornerRadiusPx = dp(16).toFloat(),
+            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.FROSTED_LIGHT,
+            strokeWidthPx = (1.05f * d).coerceAtLeast(1.3f)
+        )
+
+        AnimUtils.attachPressBounce(binding.btnOfflineGoDownloads)
+        AnimUtils.attachPressBounce(binding.btnOfflineRetry)
+        AnimUtils.attachPressBounce(binding.offlineReadyPreviewBox)
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
+            binding.btnOfflineGoDownloads, scaleOnFocus = 1.04f, cornerRadiusDp = 16f, makeFocusable = true
+        )
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
+            binding.btnOfflineRetry, scaleOnFocus = 1.04f, cornerRadiusDp = 16f, makeFocusable = true
+        )
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
+            binding.offlineReadyPreviewBox, scaleOnFocus = 1.03f, cornerRadiusDp = 16f, makeFocusable = true
+        )
+
+        val openDownloads: (View) -> Unit = {
+            startActivity(com.primeott.app.presentation.downloads.DownloadsActivity.createIntent(requireContext()))
+        }
+        binding.btnOfflineGoDownloads.setOnClickListener(openDownloads)
+        binding.offlineReadyPreviewBox.setOnClickListener(openDownloads)
+
+        binding.btnOfflineRetry.setOnClickListener {
+            if (isNetworkOnline(requireContext())) {
+                hideOfflineOverlay(binding)
+                loadHomeCatalog(binding, forceReload = true)
+                loadAiForYouSection(binding, forceRefresh = false)
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    runCatching { OttRepository.syncWithCloudflare(SessionManager.getLanguage(requireContext())) }
+                }
+            } else {
+                // Subtle feedback pulse when still offline
+                binding.homeOfflineIconPod.animate()
+                    .scaleX(0.90f).scaleY(0.90f).setDuration(90L)
+                    .withEndAction {
+                        binding.homeOfflineIconPod.animate()
+                            .scaleX(1f).scaleY(1f).setDuration(180L).start()
+                    }.start()
+                Toast.makeText(
+                    requireContext(),
+                    homeTr(
+                        "لا يوجد اتصال بالإنترنت بعد — يمكنك مشاهدة تحميلاتك الآن",
+                        "Toujours hors ligne — profitez de vos téléchargements",
+                        "Still offline — you can watch your Downloads anytime"
+                    ),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private fun refreshOfflineOverlayContent(binding: FragmentHomeBinding) {
+        val ctx = context ?: return
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+
+        binding.tvOfflineStatusPill.text = homeTr("بدون إنترنت", "HORS LIGNE", "OFFLINE")
+        binding.tvOfflineTitle.text = homeTr(
+            "لا يوجد اتصال بالإنترنت",
+            "Aucune connexion Internet",
+            "No Internet Connection"
+        )
+        binding.tvOfflineGoDownloads.text = homeTr(
+            "الذهاب إلى التحميلات",
+            "Aller aux téléchargements",
+            "Go to Downloads"
+        )
+        binding.tvOfflineRetry.text = homeTr(
+            "إعادة المحاولة",
+            "Réessayer",
+            "Try Again"
+        )
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            val playable = withContext(Dispatchers.IO) {
+                SessionManager.getDownloadedMovies(ctx)
+                    .filter { com.primeott.app.presentation.player.MovieDownloadManager.isRecordPlayable(ctx, it) }
+            }
+            if (!isAdded || _binding == null) return@launch
+
+            val count = playable.size
+            if (count > 0) {
+                val totalBytes = playable.sumOf { it.fileSizeBytes.coerceAtLeast(0L) }
+                val sizeLabel = com.primeott.app.presentation.player.MovieDownloadManager.formatBytes(totalBytes)
+                binding.tvOfflineSubtitle.text = homeTr(
+                    "أنت الآن غير متصل بالإنترنت، لكن لديك $count عمل محمّل جاهز للمشاهدة فوراً بدون إنترنت.",
+                    "Vous êtes hors ligne, mais $count titres téléchargés sont prêts à regarder sans connexion.",
+                    "You are offline right now, but $count downloaded titles are ready to watch with no internet."
+                )
+                binding.offlineReadyPreviewBox.visibility = View.VISIBLE
+                binding.tvOfflineReadyTitle.text = homeTr(
+                    "$count جاهز للمشاهدة بدون إنترنت",
+                    "$count prêt(s) hors ligne",
+                    "$count Ready Offline"
+                )
+                binding.tvOfflineReadyMeta.text = homeTr(
+                    "مساحة التحميلات: $sizeLabel • اضغط للفتح",
+                    "Stockage : $sizeLabel • Appuyez pour ouvrir",
+                    "Storage: $sizeLabel • Tap to open"
+                )
+
+                binding.offlinePostersStrip.removeAllViews()
+                playable.take(3).forEachIndexed { idx, rec ->
+                    val card = CardView(ctx).apply {
+                        radius = dp(8).toFloat()
+                        cardElevation = dp(4).toFloat()
+                        setCardBackgroundColor(Color.parseColor("#181C26"))
+                        layoutParams = LinearLayout.LayoutParams(dp(34), dp(48)).apply {
+                            if (idx > 0) marginStart = -dp(10)
+                        }
+                    }
+                    val iv = ImageView(ctx).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    }
+                    val localFile = rec.localPosterPath.takeIf { it.isNotBlank() }?.let { java.io.File(it) }
+                    val source: Any = if (localFile != null && localFile.exists() && localFile.length() > 1024L) {
+                        localFile
+                    } else {
+                        rec.posterUrl
+                    }
+                    Glide.with(this@HomeFragment)
+                        .load(source)
+                        .onlyRetrieveFromCache(source is String)
+                        .placeholder(R.drawable.ic_ui_download_cinema)
+                        .error(R.drawable.ic_ui_download_cinema)
+                        .into(iv)
+                    card.addView(iv)
+                    binding.offlinePostersStrip.addView(card)
+                }
+            } else {
+                binding.tvOfflineSubtitle.text = homeTr(
+                    "لا يوجد اتصال بالإنترنت حالياً. اذهب إلى صفحة التحميلات لمشاهدة أفلامك ومسلسلاتك المحفوظة أو أعد المحاولة لاحقاً.",
+                    "Pas de connexion Internet. Ouvrez vos téléchargements pour regarder hors ligne ou réessayez.",
+                    "You have no internet connection right now. Go to Downloads to watch saved movies & series offline."
+                )
+                binding.offlineReadyPreviewBox.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun showOfflineOverlay(binding: FragmentHomeBinding) {
+        refreshOfflineOverlayContent(binding)
+        if (binding.homeOfflineOverlay.visibility != View.VISIBLE) {
+            binding.homeOfflineOverlay.alpha = 0f
+            binding.homeOfflineOverlay.visibility = View.VISIBLE
+            binding.homeOfflineOverlay.animate().alpha(1f).setDuration(240L).start()
+        }
+        binding.homeOnlineScrollView.visibility = View.INVISIBLE
+    }
+
+    private fun hideOfflineOverlay(binding: FragmentHomeBinding) {
+        binding.homeOnlineScrollView.visibility = View.VISIBLE
+        if (binding.homeOfflineOverlay.visibility == View.VISIBLE) {
+            binding.homeOfflineOverlay.animate()
+                .alpha(0f)
+                .setDuration(220L)
+                .withEndAction {
+                    _binding?.homeOfflineOverlay?.visibility = View.GONE
+                    _binding?.homeOfflineOverlay?.alpha = 1f
+                }.start()
+        }
+    }
+
+    private fun loadHomeCatalog(binding: FragmentHomeBinding, forceReload: Boolean = false) {
+        if (homeCatalogLoading) return
+        if (homeCatalogLoaded && !forceReload) {
+            hideOfflineOverlay(binding)
+            return
+        }
+        val ctx = context ?: return
+        if (!isNetworkOnline(ctx)) {
+            showOfflineOverlay(binding)
+            return
+        }
+
+        homeCatalogLoading = true
+        hideOfflineOverlay(binding)
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val sections = OttRepository.fetchHomeSections()
+                if (!isAdded || _binding == null) return@launch
+
+                val mergedHero = (sections.heroItems + sections.trendingToday.take(8))
+                    .distinctBy { it.id }
+                    .filter { it.posterUrl.isNotEmpty() }
+
+                val totalItems = mergedHero.size + sections.trendingToday.size + sections.popularMovies.size
+                if (totalItems == 0) {
+                    showOfflineOverlay(binding)
+                    return@launch
+                }
+
+                homeCatalogLoaded = true
+                heroItems = mergedHero
+
+                if (heroItems.isNotEmpty()) {
+                    // التسخين المتوازي للشعارات الأصلية الرسمية من TMDB لأول 6 أعمال في البانر
+                    heroItems.take(6).forEach { vod ->
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            OttRepository.fetchHeroArtwork(vod)
+                        }
+                    }
+                    binding.heroViewPager.adapter = HeroBannerAdapter(heroItems, viewLifecycleOwner.lifecycleScope) { vod ->
+                        openVodDetail(vod)
+                    }
+                    val midStart = (Int.MAX_VALUE / 2) - ((Int.MAX_VALUE / 2) % heroItems.size)
+                    binding.heroViewPager.setCurrentItem(midStart, false)
+                    updateHeroFavoriteButtonIcon(binding)
+                    syncHeroPosterAmbientColor(midStart)
+                    preloadNeighborHeroColors(midStart)
+                    startHeroAutoSlider(binding)
+                }
+
+                binding.rvHomeChannels.adapter = VodGridAdapter(sections.trendingToday, isGrid = false) { vod ->
+                    openVodDetail(vod)
+                }
+
+                binding.rvHomeSeries.adapter = VodGridAdapter(sections.popularMovies, isGrid = false) { vod ->
+                    openVodDetail(vod)
+                }
+
+                extraSectionsContainer?.removeAllViews()
+                addHomeRowSection(getString(R.string.home_popular_tv), sections.popularTvShows, true, "")
+                addHomeRowSection(getString(R.string.home_top_movies), sections.topRatedMovies, false, "TOP_MOVIE")
+                addHomeRowSection(getString(R.string.home_top_tv), sections.topRatedTv, true, "TOP_TV")
+                addHomeRowSection(getString(R.string.home_turkish), sections.turkishDrama, true, "TR")
+                addHomeRowSection(getString(R.string.home_korean), sections.koreanDrama, true, "KR")
+                addHomeRowSection(getString(R.string.home_action), sections.actionMovies, false, "ACTION")
+                addHomeRowSection(getString(R.string.home_anime), sections.animeShows, true, "ANIME")
+                addHomeRowSection(getString(R.string.home_scifi), sections.sciFiMovies, false, "SCIFI")
+                addHomeRowSection(getString(R.string.home_docs), sections.documentaries, false, "DOC")
+            } catch (_: Exception) {
+                if (isAdded && _binding != null && !homeCatalogLoaded) {
+                    showOfflineOverlay(binding)
+                }
+            } finally {
+                homeCatalogLoading = false
+            }
+        }
+    }
+
+    private fun registerHomeNetworkCallback(binding: FragmentHomeBinding) {
+        val ctx = context ?: return
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return
+        runCatching {
+            val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    view?.post {
+                        val b = _binding ?: return@post
+                        if (isAdded && b.homeOfflineOverlay.visibility == View.VISIBLE) {
+                            hideOfflineOverlay(b)
+                            loadHomeCatalog(b, forceReload = true)
+                            loadAiForYouSection(b, forceRefresh = false)
+                            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                                runCatching { OttRepository.syncWithCloudflare(SessionManager.getLanguage(requireContext())) }
+                            }
+                        }
+                    }
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                cm.registerDefaultNetworkCallback(cb)
+            } else {
+                val req = android.net.NetworkRequest.Builder()
+                    .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build()
+                cm.registerNetworkCallback(req, cb)
+            }
+            networkCallback = cb
+        }
+    }
+
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
         if (!hidden) {
@@ -1351,6 +1673,14 @@ class HomeFragment : Fragment() {
                 loadRecentHistorySection(it)
                 loadFavoritesSection(it)
                 updateHeroFavoriteButtonIcon(it)
+                if (it.homeOfflineOverlay.visibility == View.VISIBLE) {
+                    if (isNetworkOnline(requireContext())) {
+                        hideOfflineOverlay(it)
+                        loadHomeCatalog(it, forceReload = true)
+                    } else {
+                        refreshOfflineOverlayContent(it)
+                    }
+                }
             }
         }
     }
@@ -1362,19 +1692,31 @@ class HomeFragment : Fragment() {
             loadRecentHistorySection(it)
             loadFavoritesSection(it)
             updateHeroFavoriteButtonIcon(it)
+            if (it.homeOfflineOverlay.visibility == View.VISIBLE) {
+                if (isNetworkOnline(requireContext())) {
+                    hideOfflineOverlay(it)
+                    loadHomeCatalog(it, forceReload = true)
+                } else {
+                    refreshOfflineOverlayContent(it)
+                }
+            } else if (!homeCatalogLoaded && !isNetworkOnline(requireContext())) {
+                showOfflineOverlay(it)
+            }
         }
     }
 
     fun scrollToTop() {
-        val root = view ?: return
-        when (root) {
-            is androidx.core.widget.NestedScrollView -> root.smoothScrollTo(0, 0)
-            is android.widget.ScrollView -> root.smoothScrollTo(0, 0)
-            else -> root.scrollTo(0, 0)
-        }
+        _binding?.homeOnlineScrollView?.smoothScrollTo(0, 0)
     }
 
     override fun onDestroyView() {
+        networkCallback?.let { cb ->
+            runCatching {
+                val cm = context?.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+                cm?.unregisterNetworkCallback(cb)
+            }
+        }
+        networkCallback = null
         autoSlideJob?.cancel()
         extraSectionsContainer = null
         _binding = null
@@ -1559,10 +1901,13 @@ class RecentLandscapeAdapter(
 
 class HeroBannerAdapter(
     private val items: List<VodItem>,
+    private val scope: kotlinx.coroutines.CoroutineScope,
     private val onClick: (VodItem) -> Unit
 ) : RecyclerView.Adapter<HeroBannerAdapter.VH>() {
 
-    class VH(val binding: ItemHeroBannerBinding) : RecyclerView.ViewHolder(binding.root)
+    class VH(val binding: ItemHeroBannerBinding) : RecyclerView.ViewHolder(binding.root) {
+        var boundVodId: String = ""
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val binding = ItemHeroBannerBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -1576,6 +1921,7 @@ class HeroBannerAdapter(
         if (items.isEmpty()) return
         val item = items[position % items.size]
         val ctx = holder.itemView.context
+        holder.boundVodId = item.id
 
         holder.binding.tvHeroTitle.text = item.title
         holder.binding.tvHeroRating.text = item.rating
@@ -1587,17 +1933,81 @@ class HeroBannerAdapter(
             else PrimeSkeletonHelper.MediaSkeletonType.MOVIE
         )
 
-        if (item.posterUrl.isNotEmpty()) {
-            Glide.with(ctx)
-                .load(item.posterUrl)
-                .diskCacheStrategy(DiskCacheStrategy.ALL)
-                .placeholder(placeholder)
-                .error(placeholder)
-                .transition(DrawableTransitionOptions.withCrossFade(240))
-                .centerCrop()
-                .into(holder.binding.ivHeroPoster)
+        fun applyArtwork(art: com.primeott.app.data.repository.HeroArtwork) {
+            if (holder.boundVodId != item.id) return
+            val posterToShow = art.cleanPosterUrl.ifEmpty { item.posterUrl }
+            if (posterToShow.isNotEmpty()) {
+                Glide.with(ctx)
+                    .load(posterToShow)
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .placeholder(holder.binding.ivHeroPoster.drawable ?: placeholder)
+                    .error(placeholder)
+                    .transition(DrawableTransitionOptions.withCrossFade(220))
+                    .centerCrop()
+                    .into(holder.binding.ivHeroPoster)
+            }
+            if (art.logoUrl.isNotEmpty()) {
+                holder.binding.ivHeroLogo.visibility = View.VISIBLE
+                holder.binding.tvHeroTitle.visibility = View.GONE
+                Glide.with(ctx)
+                    .load(art.logoUrl)
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .transition(DrawableTransitionOptions.withCrossFade(200))
+                    .listener(object : com.bumptech.glide.request.RequestListener<Drawable> {
+                        override fun onLoadFailed(
+                            e: com.bumptech.glide.load.engine.GlideException?,
+                            model: Any?,
+                            target: com.bumptech.glide.request.target.Target<Drawable>,
+                            isFirstResource: Boolean
+                        ): Boolean {
+                            if (holder.boundVodId == item.id) {
+                                holder.binding.ivHeroLogo.visibility = View.GONE
+                                holder.binding.tvHeroTitle.visibility = View.VISIBLE
+                            }
+                            return false
+                        }
+
+                        override fun onResourceReady(
+                            resource: Drawable,
+                            model: Any,
+                            target: com.bumptech.glide.request.target.Target<Drawable>?,
+                            dataSource: com.bumptech.glide.load.DataSource,
+                            isFirstResource: Boolean
+                        ): Boolean = false
+                    })
+                    .fitCenter()
+                    .into(holder.binding.ivHeroLogo)
+            } else {
+                holder.binding.ivHeroLogo.visibility = View.GONE
+                holder.binding.tvHeroTitle.visibility = View.VISIBLE
+            }
+        }
+
+        val cachedArt = OttRepository.getCachedHeroArtwork(item.id)
+        if (cachedArt != null) {
+            applyArtwork(cachedArt)
         } else {
-            holder.binding.ivHeroPoster.setImageDrawable(placeholder)
+            // Immediate placeholder/poster & fallback title while official TMDB logo resolves in milliseconds
+            holder.binding.ivHeroLogo.visibility = View.GONE
+            holder.binding.tvHeroTitle.visibility = View.VISIBLE
+            if (item.posterUrl.isNotEmpty()) {
+                Glide.with(ctx)
+                    .load(item.posterUrl)
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .placeholder(placeholder)
+                    .error(placeholder)
+                    .transition(DrawableTransitionOptions.withCrossFade(200))
+                    .centerCrop()
+                    .into(holder.binding.ivHeroPoster)
+            } else {
+                holder.binding.ivHeroPoster.setImageDrawable(placeholder)
+            }
+            scope.launch {
+                val art = OttRepository.fetchHeroArtwork(item)
+                if (holder.boundVodId == item.id && (art.logoUrl.isNotEmpty() || art.cleanPosterUrl.isNotEmpty())) {
+                    applyArtwork(art)
+                }
+            }
         }
         holder.binding.root.setOnClickListener { onClick(item) }
     }

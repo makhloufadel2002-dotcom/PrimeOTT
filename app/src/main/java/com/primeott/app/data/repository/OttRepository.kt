@@ -48,6 +48,11 @@ data class RoomSyncResult(
     val requirePassword: Boolean = false
 )
 
+data class HeroArtwork(
+    val logoUrl: String = "",
+    val cleanPosterUrl: String = ""
+)
+
 object OttRepository {
 
     private const val TMDB_API_KEY = com.primeott.app.core.AppConfig.TMDB_API_KEY
@@ -68,6 +73,91 @@ object OttRepository {
     private val channelCategoryNameMap = HashMap<String, String>()
     private var cachedMatches = listOf<MatchFixture>()
     private var cachedHomeSections: HomeCatalogSections? = null
+    private val heroArtworkCache = java.util.concurrent.ConcurrentHashMap<String, HeroArtwork>()
+
+    fun getCachedHeroArtwork(vodId: String): HeroArtwork? = heroArtworkCache[vodId]
+
+    /**
+     * جلب الشعار الرسمي الأصلي للفيلم/المسلسل (Transparent Title Logo PNG) + بوستر نظيف بدون نص مكرر من TMDB
+     */
+    suspend fun fetchHeroArtwork(vod: VodItem): HeroArtwork = withContext(Dispatchers.IO) {
+        heroArtworkCache[vod.id]?.let { return@withContext it }
+        val cleanId = vod.id
+            .replace("tmdb_movie_", "")
+            .replace("tmdb_tv_", "")
+            .replace("tmdb_", "")
+            .trim()
+        if (cleanId.isEmpty() || !cleanId.all { it.isDigit() }) {
+            return@withContext HeroArtwork()
+        }
+        val mediaType = if (vod.isSeries) "tv" else "movie"
+        val url = "https://api.themoviedb.org/3/$mediaType/$cleanId/images?api_key=$TMDB_API_KEY&include_image_language=en,null"
+        val result = try {
+            val raw = fastGet(url)
+            if (raw.isBlank()) {
+                HeroArtwork()
+            } else {
+                val root = JSONObject(raw)
+                val logosArr = root.optJSONArray("logos")
+                var bestLogoPath = ""
+                var bestLogoScore = -1.0
+                if (logosArr != null) {
+                    for (i in 0 until logosArr.length()) {
+                        val obj = logosArr.optJSONObject(i) ?: continue
+                        val fp = obj.optString("file_path", "").trim()
+                        if (fp.isEmpty()) continue
+                        val lang = obj.optString("iso_639_1", "")
+                        val width = obj.optInt("width", 0)
+                        val ratio = obj.optDouble("aspect_ratio", 1.5)
+                        val votes = obj.optInt("vote_count", 0)
+                        val avg = obj.optDouble("vote_average", 0.0)
+                        val isPng = fp.endsWith(".png", ignoreCase = true)
+                        var score = (avg * 10.0) + (votes * 2.5) + (if (isPng) 25.0 else 5.0)
+                        if (lang.equals("en", ignoreCase = true)) score += 60.0
+                        else if (lang.isEmpty() || lang == "null") score += 25.0
+                        if (ratio in 1.15..6.5) score += 20.0
+                        if (width >= 300) score += 10.0
+                        if (score > bestLogoScore) {
+                            bestLogoScore = score
+                            bestLogoPath = fp.replace(".svg", ".png", ignoreCase = true)
+                        }
+                    }
+                }
+
+                // Prefer a clean textless poster (iso_639_1 == null) ONLY when we have an official title logo
+                var bestCleanPosterPath = ""
+                if (bestLogoPath.isNotEmpty()) {
+                    val postersArr = root.optJSONArray("posters")
+                    var bestPosterScore = -1.0
+                    if (postersArr != null) {
+                        for (i in 0 until postersArr.length()) {
+                            val obj = postersArr.optJSONObject(i) ?: continue
+                            val lang = obj.optString("iso_639_1", "")
+                            if (lang.isNotEmpty() && lang != "null") continue
+                            val fp = obj.optString("file_path", "").trim()
+                            if (fp.isEmpty()) continue
+                            val votes = obj.optInt("vote_count", 0)
+                            val avg = obj.optDouble("vote_average", 0.0)
+                            val score = avg * 10.0 + votes * 2.0
+                            if (score > bestPosterScore) {
+                                bestPosterScore = score
+                                bestCleanPosterPath = fp
+                            }
+                        }
+                    }
+                }
+
+                HeroArtwork(
+                    logoUrl = if (bestLogoPath.isNotEmpty()) "$TMDB_POSTER_BASE$bestLogoPath" else "",
+                    cleanPosterUrl = if (bestCleanPosterPath.isNotEmpty()) "$TMDB_POSTER_BASE$bestCleanPosterPath" else ""
+                )
+            }
+        } catch (_: Exception) {
+            HeroArtwork()
+        }
+        heroArtworkCache[vod.id] = result
+        result
+    }
 
     fun isVodHidden(tmdbId: String, isSeries: Boolean): Boolean {
         val clean = tmdbId.replace("tmdb_movie_", "").replace("tmdb_tv_", "").replace("tmdb_", "").trim()

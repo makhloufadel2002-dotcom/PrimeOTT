@@ -857,7 +857,7 @@ class LiveTvFragment : Fragment() {
             b.tvLiveSizeHud.removeCallbacks(hideSizeHudRunnable)
             b.tvLiveSizeHud.animate().cancel()
             b.tvLiveSizeHud.alpha = 1f
-            b.tvLiveSizeHud.text = "⛶  ${getString(mode.labelResId)}"
+            b.tvLiveSizeHud.text = getString(mode.labelResId)
             b.tvLiveSizeHud.visibility = View.VISIBLE
             b.tvLiveSizeHud.postDelayed(hideSizeHudRunnable, 1150L)
         }

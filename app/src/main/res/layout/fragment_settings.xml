@@ -14,7 +14,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="14dp"
-            android:text="⚙️ الملف الشخصي والإعدادات"
+            android:text="الملف الشخصي والإعدادات"
             android:textColor="#FFFFFF"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -30,7 +30,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="👤 الاسم المستعار في غرف Watch Together"
+                android:text="الاسم المستعار في غرف Watch Together"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -50,7 +50,7 @@
                 android:layout_height="40dp"
                 android:layout_marginTop="8dp"
                 android:backgroundTint="#10B981"
-                android:text="💾 حفظ الاسم"
+                android:text="حفظ الاسم"
                 android:textColor="#FFFFFF" />
         </LinearLayout>
 
@@ -111,7 +111,7 @@
             android:layout_width="match_parent"
             android:layout_height="44dp"
             android:backgroundTint="#1E2433"
-            android:text="🌐 تغيير لغة التطبيق (العربية / Français / English)"
+            android:text="تغيير لغة التطبيق (العربية / Français / English)"
             android:textColor="#FFFFFF" />
 
         <Button
@@ -120,7 +120,7 @@
             android:layout_height="44dp"
             android:layout_marginTop="8dp"
             android:backgroundTint="#1E2433"
-            android:text="🎙️ فحص وتفعيل صلاحية الميكروفون للدردشة الصوتية"
+            android:text="فحص وتفعيل صلاحية الميكروفون للدردشة الصوتية"
             android:textColor="#38BDF8" />
     </LinearLayout>
 </ScrollView>

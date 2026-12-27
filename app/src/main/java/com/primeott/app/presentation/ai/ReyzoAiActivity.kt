@@ -836,13 +836,13 @@ class ReyzoAiActivity : AppCompatActivity() {
             }
         })
 
-        // 2x2 Luxury Bento Starter Cards
-        data class BentoCard(val emoji: String, val titleRes: Int, val promptRes: Int, val mode: String, val accentHex: String)
+        // 2x2 Luxury Bento Starter Cards (Real 3D icons — zero raw emojis)
+        data class BentoCard(@androidx.annotation.DrawableRes val iconRes: Int, val titleRes: Int, val promptRes: Int, val mode: String, val accentHex: String)
         val cards = listOf(
-            BentoCard("🤯", R.string.ai_mood_twist, R.string.ai_mood_twist_prompt, "mood", "#9333EA"),
-            BentoCard("🔥", R.string.ai_mood_party, R.string.ai_mood_party_prompt, "party", "#E50914"),
-            BentoCard("🔎", R.string.ai_mood_describe, 0, "describe", "#3B82F6"),
-            BentoCard("📺", R.string.ai_mood_live, R.string.ai_mood_live_prompt, "chat", "#10B981")
+            BentoCard(R.drawable.ic_ai_3d_mind, R.string.ai_mood_twist, R.string.ai_mood_twist_prompt, "mood", "#9333EA"),
+            BentoCard(R.drawable.ic_react_fire, R.string.ai_mood_party, R.string.ai_mood_party_prompt, "party", "#E50914"),
+            BentoCard(R.drawable.ic_ai_3d_search, R.string.ai_mood_describe, 0, "describe", "#3B82F6"),
+            BentoCard(R.drawable.ic_onb_3d_series, R.string.ai_mood_live, R.string.ai_mood_live_prompt, "chat", "#10B981")
         )
 
         fun buildBentoRow(left: BentoCard, right: BentoCard): LinearLayout {
@@ -880,16 +880,28 @@ class ReyzoAiActivity : AppCompatActivity() {
                         }
                     }
                 }
-                card.addView(TextView(this).apply {
-                    text = item.emoji
-                    textSize = 20f
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(6) }
+                val iconWrap = FrameLayout(this).apply {
+                    background = GradientDrawable().apply {
+                        cornerRadius = dpF(11f)
+                        setColor(Color.parseColor("#59141218"))
+                        setStroke(dp(1), strokeAlpha)
+                    }
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+                        bottomMargin = dp(8)
+                    }
+                }
+                iconWrap.addView(ImageView(this).apply {
+                    setImageResource(item.iconRes)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
                 })
+                card.addView(iconWrap)
                 card.addView(TextView(this).apply {
-                    text = getString(item.titleRes).replace(item.emoji, "").trim()
+                    text = getString(item.titleRes).trim()
                     setTextColor(Color.WHITE)
                     textSize = if (isCompactPhone) 12.5f else 13.5f
                     typeface = fontBold ?: Typeface.DEFAULT_BOLD

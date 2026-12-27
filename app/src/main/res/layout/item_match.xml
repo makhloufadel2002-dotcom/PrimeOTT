@@ -28,7 +28,7 @@
                 android:background="#262932"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="3dp"
-                android:text="🔴 مباشر"
+                android:text="مباشر"
                 android:textColor="#FF4757"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -39,7 +39,7 @@
                 android:layout_height="28dp"
                 android:layout_marginStart="6dp"
                 android:gravity="center"
-                android:text="🔔"
+                android:text=""
                 android:textSize="14sp" />
 
             <TextView
@@ -57,7 +57,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="end"
-                android:text="🏆 دوري أبطال أوروبا"
+                android:text="دوري أبطال أوروبا"
                 android:textColor="#94A3B8"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -190,7 +190,7 @@
                 android:layout_weight="1"
                 android:gravity="end"
                 android:paddingStart="8dp"
-                android:text="📺 beIN SPORTS 1 FHD | 🎙️ عصام الشوالي"
+                android:text="beIN SPORTS 1 FHD | عصام الشوالي"
                 android:textColor="#CBD5E1"
                 android:textSize="11.5sp" />
         </LinearLayout>

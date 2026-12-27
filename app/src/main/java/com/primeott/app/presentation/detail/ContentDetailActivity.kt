@@ -522,8 +522,15 @@ class ContentDetailActivity : AppCompatActivity() {
         val offlineUri = intent.getStringExtra("offline_local_uri").orEmpty()
         if (offlineUri.isNotBlank()) {
             val offlineLabel = intent.getStringExtra("offline_quality_label").orEmpty().ifBlank { "Offline" }
+            val offlineSubPath = intent.getStringExtra("offline_subtitle_path").orEmpty()
+            val offSeason = intent.getIntExtra("offline_season", selectedSeason)
+            val offEp = intent.getIntExtra("offline_episode", selectedEpisode)
+            if (item.isSeries) {
+                selectedSeason = offSeason
+                selectedEpisode = offEp
+            }
             btnDownloadBox.post {
-                playDownloadedLocalVideo(offlineUri, offlineLabel)
+                playDownloadedLocalVideo(offlineUri, offlineLabel, offlineSubPath)
             }
         }
     }
@@ -1359,8 +1366,12 @@ class ContentDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun playDownloadedLocalVideo(localUriOrPath: String, qualityLabel: String) {
-        val vod = currentVod ?: return
+    private fun playDownloadedLocalVideo(
+        localUriOrPath: String,
+        qualityLabel: String,
+        localSubtitlePath: String = ""
+    ) {
+        currentVod ?: return
         stopAllSniffersSafely()
         hasLockedPrimaryStream = true
         val offlineSource = StreamSource(
@@ -1381,6 +1392,12 @@ class ContentDetailActivity : AppCompatActivity() {
             pendingResumePositionMs,
             autoPlay = true
         )
+        if (localSubtitlePath.isNotBlank()) {
+            val subFile = java.io.File(localSubtitlePath)
+            if (subFile.exists() && subFile.length() > 32L) {
+                moviePlayerController.loadExternalSubtitleFromUri(Uri.fromFile(subFile))
+            }
+        }
         Toast.makeText(this, getString(R.string.dl_playing_offline), Toast.LENGTH_SHORT).show()
     }
 
@@ -1389,7 +1406,7 @@ class ContentDetailActivity : AppCompatActivity() {
         val key = currentDownloadKey()
         val activeState = com.primeott.app.presentation.player.MovieDownloadManager.getStateForKey(key)
 
-        // 1) إذا كان الفيلم قيد التحميل حالياً، نعرض نافذة التقدم الحي مع زر الإلغاء
+        // 1) إذا كان الفيلم قيد التحميل حالياً، نعرض نافذة التقدم الحي مع زر فتح صفحة التحميلات أو الإلغاء
         if (activeState != null && (
                 activeState.status == com.primeott.app.presentation.player.DownloadStatus.PREPARING ||
                     activeState.status == com.primeott.app.presentation.player.DownloadStatus.DOWNLOADING ||
@@ -1400,7 +1417,7 @@ class ContentDetailActivity : AppCompatActivity() {
             return
         }
 
-        // 2) إذا كان محمّلاً مسبقاً على الجهاز، نعرض خيار التشغيل الفوري بدون إنترنت أو الحذف أو إعادة التحميل
+        // 2) إذا كان محمّلاً مسبقاً على الجهاز، نعرض خيار التشغيل الفوري بدون إنترنت أو فتح صفحة التحميلات أو الحذف
         val savedRecord = SessionManager.findDownloadedMovie(this, vod.id, vod.isSeries, selectedSeason, selectedEpisode)
             ?.takeIf { com.primeott.app.presentation.player.MovieDownloadManager.isRecordPlayable(this, it) }
         if (savedRecord != null) {
@@ -1408,8 +1425,74 @@ class ContentDetailActivity : AppCompatActivity() {
             return
         }
 
-        // 3) بدء تجهيز روابط وجودات التحميل الحقيقية (مع انتظار تلقائي إذا كان الاستخراج ما زال جارياً)
+        // 3) بدء تجهيز روابط وجودات التحميل الحقيقية بواجهة Netflix الداكنة المدخّنة
         openDownloadQualityPickerFlow(vod)
+    }
+
+    private fun dlTr(ar: String, fr: String, en: String): String = when (SessionManager.getLanguage(this)) {
+        "ar" -> ar
+        "fr" -> fr
+        else -> en
+    }
+
+    private fun makeDownloadSheetContainer(widthPx: Int): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = com.primeott.app.presentation.common.LiquidGlassDrawable(
+            cornerRadiusPx = dp(22).toFloat(),
+            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.AUTH_SHEET,
+            strokeWidthPx = (1.1f * resources.displayMetrics.density).coerceAtLeast(1.5f)
+        )
+        setPadding(dp(20), dp(18), dp(20), dp(18))
+        layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun makeSheetPosterHeader(posterUrl: String, title: String, subtitle: String): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
+        }
+        val iv = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor("#1A1820".toColorInt())
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(10).toFloat())
+                }
+            }
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(dp(50), dp(72)).apply { marginEnd = dp(13) }
+        }
+        if (posterUrl.isNotBlank()) {
+            val f = java.io.File(posterUrl)
+            if (f.exists()) Glide.with(this).load(f).centerCrop().into(iv)
+            else Glide.with(this).load(posterUrl).centerCrop().into(iv)
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        col.addView(TextView(this).apply {
+            text = title
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            typeface = fontProductBold
+        })
+        col.addView(TextView(this).apply {
+            text = subtitle
+            setTextColor("#94A3B8".toColorInt())
+            textSize = 12f
+            typeface = fontProductRegular
+            setPadding(0, dp(3), 0, 0)
+        })
+        row.addView(iv)
+        row.addView(col)
+        return row
     }
 
     private fun showActiveDownloadProgressSheet(downloadKey: String) {
@@ -1417,48 +1500,68 @@ class ContentDetailActivity : AppCompatActivity() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
-        val widthPx = (resources.displayMetrics.widthPixels * 0.88).toInt().coerceAtMost(dp(360))
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = makeRoundedBg("#F50E1119".toColorInt(), 20f, "#2EFFFFFF".toColorInt(), 1f)
-            setPadding(dp(20), dp(18), dp(20), dp(18))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        val tvTitle = TextView(this).apply {
-            text = getString(R.string.dl_downloading_title)
-            setTextColor(Color.WHITE)
-            textSize = 16.5f
-            typeface = fontProductBold
-        }
+        val widthPx = (resources.displayMetrics.widthPixels * 0.90).toInt().coerceAtMost(dp(380))
+        val root = makeDownloadSheetContainer(widthPx)
+        val vod = currentVod
+
+        val headerSub = dlTr("جاري التحميل للمشاهدة بدون إنترنت", "Téléchargement hors ligne", "Downloading for offline playback")
+        root.addView(makeSheetPosterHeader(vod?.posterUrl.orEmpty(), vod?.title ?: getString(R.string.dl_downloading_title), headerSub))
+
         val tvStatus = TextView(this).apply {
-            setTextColor("#94A3B8".toColorInt())
-            textSize = 13f
-            typeface = fontProductRegular
-            setPadding(0, dp(6), 0, dp(12))
+            setTextColor("#E2E8F0".toColorInt())
+            textSize = 12.5f
+            typeface = fontProductBold
+            setPadding(0, 0, 0, dp(10))
         }
         val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)).apply {
+            progressTintList = android.content.res.ColorStateList.valueOf("#E50914".toColorInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf("#2EFFFFFF".toColorInt())
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(7)).apply {
                 bottomMargin = dp(16)
             }
         }
-        val btnCancelDl = TextView(this).apply {
-            text = getString(R.string.dl_cancel_btn)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        val btnOpenCenter = TextView(this).apply {
+            text = dlTr("صفحة التحميلات", "Mes téléchargements", "Open Downloads")
             setTextColor(Color.WHITE)
             textSize = 13.5f
             typeface = fontProductBold
             gravity = Gravity.CENTER
-            background = makeRoundedBg("#33E50914".toColorInt(), 12f, "#80FF4D57".toColorInt(), 1f)
-            setPadding(dp(14), dp(11), dp(14), dp(11))
+            background = makeRoundedBg("#E50914".toColorInt(), 12f, "#88FF5C66".toColorInt(), 1f)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener {
+                dialog.dismiss()
+                startActivity(com.primeott.app.presentation.downloads.DownloadsActivity.createIntent(this@ContentDetailActivity))
+            }
+        }
+        val btnCancelDl = TextView(this).apply {
+            text = getString(R.string.dl_cancel_btn)
+            setTextColor("#FCA5A5".toColorInt())
+            textSize = 13f
+            typeface = fontProductBold
+            gravity = Gravity.CENTER
+            background = makeRoundedBg("#24E50914".toColorInt(), 12f, "#66FF4D57".toColorInt(), 1f)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f)
             setOnClickListener {
                 com.primeott.app.presentation.player.MovieDownloadManager.cancelDownload(downloadKey)
                 dialog.dismiss()
             }
         }
-        root.addView(tvTitle)
+        btnRow.addView(btnOpenCenter)
+        btnRow.addView(btnCancelDl)
+
         root.addView(tvStatus)
         root.addView(progressBar)
-        root.addView(btnCancelDl)
+        root.addView(btnRow)
 
         val collectJob = lifecycleScope.launch {
             com.primeott.app.presentation.player.MovieDownloadManager.activeDownloads.collect { map ->
@@ -1467,11 +1570,14 @@ class ContentDetailActivity : AppCompatActivity() {
                     if (dialog.isShowing) dialog.dismiss()
                     return@collect
                 }
+                progressBar.isIndeterminate = st.status == com.primeott.app.presentation.player.DownloadStatus.PREPARING
                 progressBar.progress = st.progressPercent
                 val bytesInfo = if (st.downloadedBytes > 0L) {
                     val dlStr = com.primeott.app.presentation.player.MovieDownloadManager.formatBytes(st.downloadedBytes)
                     val totStr = if (st.totalBytes > 0L) " / ${com.primeott.app.presentation.player.MovieDownloadManager.formatBytes(st.totalBytes)}" else ""
-                    " ($dlStr$totStr)"
+                    val spd = com.primeott.app.presentation.player.MovieDownloadManager.formatSpeed(st.speedBytesPerSec)
+                    val spdPart = if (spd.isNotBlank()) "  •  $spd" else ""
+                    "  •  $dlStr$totStr$spdPart"
                 } else ""
                 tvStatus.text = "${st.qualityLabel}  •  ${st.progressPercent}%$bytesInfo"
                 if (st.status == com.primeott.app.presentation.player.DownloadStatus.COMPLETED) {
@@ -1494,35 +1600,24 @@ class ContentDetailActivity : AppCompatActivity() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
-        val widthPx = (resources.displayMetrics.widthPixels * 0.88).toInt().coerceAtMost(dp(360))
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = makeRoundedBg("#F50E1119".toColorInt(), 20f, "#2EFFFFFF".toColorInt(), 1f)
-            setPadding(dp(20), dp(18), dp(20), dp(18))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        root.addView(TextView(this).apply {
-            text = "✓  ${record.title}"
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            typeface = fontProductBold
-        })
-        root.addView(TextView(this).apply {
-            text = "${record.qualityLabel}  •  ${com.primeott.app.presentation.player.MovieDownloadManager.formatBytes(record.fileSizeBytes)}"
-            setTextColor("#34D399".toColorInt())
-            textSize = 12.5f
-            typeface = fontProductRegular
-            setPadding(0, dp(4), 0, dp(14))
-        })
+        val widthPx = (resources.displayMetrics.widthPixels * 0.90).toInt().coerceAtMost(dp(380))
+        val root = makeDownloadSheetContainer(widthPx)
 
-        fun addActionBtn(label: String, bgHex: String, strokeHex: String, onClick: () -> Unit) {
-            root.addView(TextView(this).apply {
-                text = label
-                setTextColor(Color.WHITE)
-                textSize = 14f
-                typeface = fontProductBold
+        val subNote = if (record.localSubtitlePath.isNotBlank() && java.io.File(record.localSubtitlePath).exists()) "  •  CC" else ""
+        val metaLine = "${record.qualityLabel}  •  ${com.primeott.app.presentation.player.MovieDownloadManager.formatBytes(record.fileSizeBytes)}$subNote"
+        root.addView(makeSheetPosterHeader(record.localPosterPath.ifBlank { record.posterUrl }, record.title, metaLine))
+
+        fun addActionBtn(
+            label: String,
+            iconRes: Int?,
+            bgHex: String,
+            strokeHex: String,
+            onClick: () -> Unit
+        ) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                background = makeRoundedBg(bgHex.toColorInt(), 12f, strokeHex.toColorInt(), 1f)
+                background = makeRoundedBg(bgHex.toColorInt(), 13f, strokeHex.toColorInt(), 1f)
                 setPadding(dp(14), dp(12), dp(14), dp(12))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1532,17 +1627,34 @@ class ContentDetailActivity : AppCompatActivity() {
                     dialog.dismiss()
                     onClick()
                 }
+            }
+            if (iconRes != null) {
+                row.addView(ImageView(this).apply {
+                    setImageResource(iconRes)
+                    setColorFilter(Color.WHITE)
+                    layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) }
+                })
+            }
+            row.addView(TextView(this).apply {
+                text = label
+                setTextColor(Color.WHITE)
+                textSize = 14f
+                typeface = fontProductBold
             })
+            root.addView(row)
         }
 
-        addActionBtn("▶  ${getString(R.string.dl_play_offline)}", "#E50914", "#80FF6B73") {
+        addActionBtn(getString(R.string.dl_play_offline), R.drawable.ic_ui_play_filled, "#E50914", "#88FF6B73") {
             val uri = com.primeott.app.presentation.player.MovieDownloadManager.getPlayableUriForRecord(this, record)
-            if (uri != null) playDownloadedLocalVideo(uri, record.qualityLabel)
+            if (uri != null) playDownloadedLocalVideo(uri, record.qualityLabel, record.localSubtitlePath)
         }
-        addActionBtn(getString(R.string.dl_redownload_other), "#1EFFFFFF", "#33FFFFFF") {
+        addActionBtn(dlTr("فتح صفحة التحميلات", "Ouvrir mes téléchargements", "Open Downloads Page"), R.drawable.ic_ui_download_cinema, "#24FFFFFF", "#33FFFFFF") {
+            startActivity(com.primeott.app.presentation.downloads.DownloadsActivity.createIntent(this))
+        }
+        addActionBtn(getString(R.string.dl_redownload_other), null, "#18FFFFFF", "#26FFFFFF") {
             currentVod?.let { openDownloadQualityPickerFlow(it) }
         }
-        addActionBtn(getString(R.string.common_delete), "#28E50914", "#55FF4D57") {
+        addActionBtn(getString(R.string.common_delete), R.drawable.ic_ui_trash, "#26E50914", "#55FF4D57") {
             com.primeott.app.presentation.player.MovieDownloadManager.deleteDownloadedRecord(this, record)
             refreshDownloadButtonVisualState(null)
             Toast.makeText(this, getString(R.string.dl_deleted_ok), Toast.LENGTH_SHORT).show()
@@ -1558,25 +1670,55 @@ class ContentDetailActivity : AppCompatActivity() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
-        val widthPx = (resources.displayMetrics.widthPixels * 0.90).toInt().coerceAtMost(dp(370))
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = makeRoundedBg("#F50E1119".toColorInt(), 20f, "#2EFFFFFF".toColorInt(), 1f)
-            setPadding(dp(20), dp(18), dp(20), dp(18))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val widthPx = (resources.displayMetrics.widthPixels * 0.92).toInt().coerceAtMost(dp(390))
+        val root = makeDownloadSheetContainer(widthPx)
+
+        val epSuffix = if (vod.isSeries) " • S${selectedSeason}E${selectedEpisode}" else ""
+        root.addView(
+            makeSheetPosterHeader(
+                vod.posterUrl,
+                "${vod.title}$epSuffix",
+                getString(R.string.dl_select_quality_title)
+            )
+        )
+
+        // Subtle offline subtitle bundling notice
+        val prefSub = com.primeott.app.data.local.UserPreferencesManager.getPreferredSubtitleLang(this)
+        if (!prefSub.equals("off", ignoreCase = true)) {
+            val subInfoRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = makeRoundedBg("#1A10B981".toColorInt(), 11f, "#4410B981".toColorInt(), 1f)
+                setPadding(dp(11), dp(8), dp(11), dp(8))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(12) }
+            }
+            subInfoRow.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_ui_subtitles_cc)
+                setColorFilter("#34D399".toColorInt())
+                layoutParams = LinearLayout.LayoutParams(dp(17), dp(17)).apply { marginEnd = dp(8) }
+            })
+            subInfoRow.addView(TextView(this).apply {
+                text = dlTr(
+                    "سيتم حفظ الترجمة المفضلة مع الفيديو تلقائياً للمشاهدة بدون إنترنت",
+                    "Les sous-titres préférés seront enregistrés automatiquement hors ligne",
+                    "Preferred subtitles will be bundled automatically for offline viewing"
+                )
+                setTextColor("#A7F3D0".toColorInt())
+                textSize = 11.5f
+                typeface = fontProductRegular
+            })
+            root.addView(subInfoRow)
         }
-        root.addView(TextView(this).apply {
-            text = getString(R.string.dl_select_quality_title)
-            setTextColor(Color.WHITE)
-            textSize = 17f
-            typeface = fontProductBold
-        })
+
         val tvSub = TextView(this).apply {
             text = getString(R.string.dl_preparing)
             setTextColor("#94A3B8".toColorInt())
-            textSize = 12.5f
+            textSize = 12f
             typeface = fontProductRegular
-            setPadding(0, dp(4), 0, dp(12))
+            setPadding(0, 0, 0, dp(10))
         }
         root.addView(tvSub)
 
@@ -1585,9 +1727,10 @@ class ContentDetailActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
         val spinner = ProgressBar(this).apply {
+            indeterminateTintList = android.content.res.ColorStateList.valueOf("#E50914".toColorInt())
             layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
                 topMargin = dp(8)
-                bottomMargin = dp(12)
+                bottomMargin = dp(14)
             }
         }
         optionsCol.addView(spinner)
@@ -1600,16 +1743,45 @@ class ContentDetailActivity : AppCompatActivity() {
         val fetchJob = lifecycleScope.launch {
             var activeSrc = playerEngine.getActiveStreamSource() ?: resolvedDirectStreams.firstOrNull()
             if (activeSrc == null) {
+                // First try cached direct stream or fast direct API extraction (PrimeVodExtractor) before falling back to headless sniffer
+                val directFast = runCatching {
+                    val cached = com.primeott.app.data.repository.PrimeVodExtractor.getCachedDirectStream(
+                        vod.id, vod.isSeries, selectedSeason, selectedEpisode
+                    )
+                    if (cached != null && isLikelyPlayableStreamUrl(cached.url)) {
+                        cached
+                    } else {
+                        val sel = com.primeott.app.data.repository.PrimeVodExtractor.fetchSmartPanelSelection(
+                            tmdbId = vod.id,
+                            imdbId = fullDetails?.imdbId.orEmpty(),
+                            title = vod.title,
+                            isSeries = vod.isSeries,
+                            season = selectedSeason,
+                            episode = selectedEpisode
+                        )
+                        sel.servers.firstOrNull { it.isDirectStream && isLikelyPlayableStreamUrl(it.url) }
+                            ?: sel.servers.firstOrNull { isLikelyPlayableStreamUrl(it.url) }
+                    }
+                }.getOrNull()
+                if (directFast != null) {
+                    activeSrc = directFast
+                }
+            }
+            if (activeSrc == null) {
                 ensureSnifferReady()
                 if (providerTargets.isNotEmpty() && !hasLockedPrimaryStream) {
                     loadProviderInHeadlessSniffer(currentProviderIndex)
                 } else if (providerTargets.isEmpty()) {
                     startStreamExtractionForEpisodeOrMovie(vod, selectedSeason, selectedEpisode, runWebViewNow = true)
                 }
-                // ننتظر تلقائياً حتى 8 ثوانٍ لحين التقاط رابط السيرفر
-                repeat(32) {
+                // Wait up to 9s while switching to next server midway if first is slow
+                repeat(36) { tick ->
                     activeSrc = playerEngine.getActiveStreamSource() ?: resolvedDirectStreams.firstOrNull()
                     if (activeSrc != null) return@repeat
+                    if (tick == 16 && providerTargets.size > 1 && !hasLockedPrimaryStream) {
+                        val nextIdx = (currentProviderIndex + 1) % providerTargets.size
+                        loadProviderInHeadlessSniffer(nextIdx)
+                    }
                     delay(250L)
                 }
             }
@@ -1633,17 +1805,25 @@ class ContentDetailActivity : AppCompatActivity() {
 
             if (!dialog.isShowing || isDestroyed || isFinishing) return@launch
             optionsCol.removeAllViews()
-            tvSub.text = "${vod.title}  •  ${resolvedSource.label}"
+            tvSub.text = dlTr(
+                "اختر الجودة للتحميل عبر ${resolvedSource.label}",
+                "Choisissez la qualité via ${resolvedSource.label}",
+                "Choose quality via ${resolvedSource.label}"
+            )
 
             qualities.forEachIndexed { idx, opt ->
+                val isTop = idx == 0
                 val row = LinearLayout(this@ContentDetailActivity).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    background = makeRoundedBg(
-                        if (idx == 0) "#33E50914".toColorInt() else "#1CFFFFFF".toColorInt(),
-                        12f,
-                        if (idx == 0) "#99FF4D57".toColorInt() else "#2EFFFFFF".toColorInt(),
-                        1f
+                    background = com.primeott.app.presentation.common.LiquidGlassDrawable(
+                        cornerRadiusPx = dp(14).toFloat(),
+                        style = if (isTop) {
+                            com.primeott.app.presentation.common.LiquidGlassDrawable.Style.CRIMSON_ACTIVE
+                        } else {
+                            com.primeott.app.presentation.common.LiquidGlassDrawable.Style.FROSTED_LIGHT
+                        },
+                        strokeWidthPx = (1.1f * resources.displayMetrics.density).coerceAtLeast(1.5f)
                     )
                     setPadding(dp(14), dp(13), dp(14), dp(13))
                     layoutParams = LinearLayout.LayoutParams(
@@ -1651,14 +1831,18 @@ class ContentDetailActivity : AppCompatActivity() {
                         ViewGroup.LayoutParams.WRAP_CONTENT
                     ).apply { bottomMargin = dp(8) }
                 }
-                val tvLabel = TextView(this@ContentDetailActivity).apply {
-                    text = "⬇  ${opt.label}"
+                row.addView(ImageView(this@ContentDetailActivity).apply {
+                    setImageResource(R.drawable.ic_ui_download_cinema)
+                    setColorFilter(if (isTop) "#FF6B73".toColorInt() else Color.WHITE)
+                    layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(11) }
+                })
+                row.addView(TextView(this@ContentDetailActivity).apply {
+                    text = opt.label
                     setTextColor(Color.WHITE)
                     textSize = 14f
                     typeface = fontProductBold
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                }
-                row.addView(tvLabel)
+                })
                 if (opt.estimatedSizeText.isNotBlank()) {
                     row.addView(TextView(this@ContentDetailActivity).apply {
                         text = opt.estimatedSizeText
@@ -1688,21 +1872,46 @@ class ContentDetailActivity : AppCompatActivity() {
                 optionsCol.addView(row)
             }
 
-            // زر نسخ الرابط لمن يفضّل استخدام برنامج تحميل خارجي (ADM / 1DM)
-            optionsCol.addView(TextView(this@ContentDetailActivity).apply {
+            // Bottom utility row: Open Downloads Center + Copy Direct Link
+            val utilRow = LinearLayout(this@ContentDetailActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6) }
+            }
+            val btnCenter = TextView(this@ContentDetailActivity).apply {
+                text = dlTr("صفحة التحميلات", "Mes téléchargements", "My Downloads")
+                setTextColor("#E2E8F0".toColorInt())
+                textSize = 12.5f
+                typeface = fontProductBold
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(9), dp(12), dp(6))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener {
+                    dialog.dismiss()
+                    startActivity(com.primeott.app.presentation.downloads.DownloadsActivity.createIntent(this@ContentDetailActivity))
+                }
+            }
+            val btnCopy = TextView(this@ContentDetailActivity).apply {
                 text = getString(R.string.dl_copy_link)
                 setTextColor("#93C5FD".toColorInt())
                 textSize = 12.5f
                 typeface = fontProductBold
                 gravity = Gravity.CENTER
-                setPadding(dp(12), dp(10), dp(12), dp(6))
+                setPadding(dp(12), dp(9), dp(12), dp(6))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener {
                     val cb = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    cb.setPrimaryClip(android.content.ClipData.newPlainText("REYZO Stream", resolvedSource.url))
+                    cb.setPrimaryClip(android.content.ClipData.newPlainText("Reyzo TV Stream", resolvedSource.url))
                     Toast.makeText(this@ContentDetailActivity, getString(R.string.dl_link_copied), Toast.LENGTH_SHORT).show()
                     dialog.dismiss()
                 }
-            })
+            }
+            utilRow.addView(btnCenter)
+            utilRow.addView(btnCopy)
+            optionsCol.addView(utilRow)
         }
         dialog.setOnDismissListener { fetchJob.cancel() }
     }
@@ -2052,7 +2261,7 @@ class ContentDetailActivity : AppCompatActivity() {
                                 com.primeott.app.presentation.player.SubtitleEngine.containsArabic(cue.text)
                             }
                             val finalCode = if (hasArabicScript) "ar" else urlCode
-                            val finalLabel = "${com.primeott.app.presentation.player.SubtitleEngine.getCleanShortLangName(finalCode)} • ⚡"
+                            val finalLabel = "${com.primeott.app.presentation.player.SubtitleEngine.getCleanShortLangName(finalCode)} • Sync"
                             val verifiedTrack = tempTrack.copy(languageCode = finalCode, languageLabel = finalLabel)
                             withContext(Dispatchers.Main) {
                                 val existing = moviePlayerController.getAvailableSubtitles()

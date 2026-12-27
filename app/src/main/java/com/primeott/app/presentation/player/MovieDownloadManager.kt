@@ -76,15 +76,25 @@ data class ActiveDownloadState(
     val downloadedBytes: Long,
     val totalBytes: Long,
     val status: DownloadStatus,
-    val errorMessage: String = ""
+    val errorMessage: String = "",
+    val posterUrl: String = "",
+    val isSeries: Boolean = false,
+    val season: Int = 1,
+    val episode: Int = 1,
+    val speedBytesPerSec: Long = 0L
+)
+
+data class StorageStats(
+    val reyzoDownloadsBytes: Long,
+    val freeBytes: Long,
+    val totalBytes: Long
 )
 
 /**
- * محرك تحميل حقيقي مدمج داخل REYZO:
- * - يدعم تحميل روابط MP4/MKV المباشرة مع كافة الترويسات (Referer / Origin / User-Agent / Cookie)
- * - يدعم تحميل قوائم HLS (.m3u8) متعددة الجودات (1080p / 720p / 480p) مع تحميل متوازٍ (4 عمال)،
- *   وفك تشفير AES-128 تلقائياً، ودمج المقاطع في ملف فيديو واحد قابل للتشغيل بدون إنترنت
- * - يحفظ الملفات مباشرة في مجلد Downloads/REYZO عبر MediaStore (Android 10+) بدون أي أذونات إضافية
+ * محرك تحميل حقيقي مدمج داخل Reyzo TV:
+ * - يكتشف تلقائياً روابط MP4/MKV المباشرة وكذلك روابط HLS (.m3u8) حتى لو كانت مخفية خلف Proxy بدون امتداد .m3u8
+ * - تحميل متوازٍ سريع للمقاطع مع فك تشفير AES-128 ودمجها في ملف فيديو واحد قابل للتشغيل 100% بدون إنترنت
+ * - يحفظ البوستر والترجمة المفضلة للمستخدم محلياً للعرض والتشغيل أوفلاين بالكامل
  */
 object MovieDownloadManager {
 
@@ -111,6 +121,33 @@ object MovieDownloadManager {
             String.format(Locale.US, "%.2f GB", mb / 1024.0)
         } else {
             String.format(Locale.US, "%.1f MB", mb)
+        }
+    }
+
+    fun formatSpeed(bytesPerSec: Long): String {
+        if (bytesPerSec <= 0L) return ""
+        val mbps = bytesPerSec / (1024.0 * 1024.0)
+        return if (mbps >= 1.0) {
+            String.format(Locale.US, "%.1f MB/s", mbps)
+        } else {
+            String.format(Locale.US, "%.0f KB/s", bytesPerSec / 1024.0)
+        }
+    }
+
+    fun getStorageStats(context: Context): StorageStats {
+        val reyzoBytes = SessionManager.getDownloadedMovies(context)
+            .filter { isRecordPlayable(context, it) }
+            .sumOf { it.fileSizeBytes.coerceAtLeast(0L) }
+        return try {
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+            val stat = android.os.StatFs(dir.absolutePath)
+            StorageStats(
+                reyzoDownloadsBytes = reyzoBytes,
+                freeBytes = stat.availableBytes,
+                totalBytes = stat.totalBytes
+            )
+        } catch (_: Exception) {
+            StorageStats(reyzoBytes, 0L, 0L)
         }
     }
 
@@ -158,6 +195,12 @@ object MovieDownloadManager {
             if (record.localPath.isNotBlank()) File(record.localPath).delete()
         }
         runCatching {
+            if (record.localPosterPath.isNotBlank()) File(record.localPosterPath).delete()
+        }
+        runCatching {
+            if (record.localSubtitlePath.isNotBlank()) File(record.localSubtitlePath).delete()
+        }
+        runCatching {
             if (record.contentUri.isNotBlank()) {
                 context.contentResolver.delete(Uri.parse(record.contentUri), null, null)
             }
@@ -174,8 +217,51 @@ object MovieDownloadManager {
         }
     }
 
+    private fun sniffUrlAsHlsOrDirect(url: String, headers: Map<String, String>): Pair<Boolean, String> {
+        val lower = url.lowercase(Locale.ROOT)
+        val urlLooksHls = lower.contains(".m3u8") ||
+            lower.contains("/playlist/") ||
+            lower.contains("master.txt") ||
+            lower.contains("index.txt") ||
+            lower.contains("m3u8-proxy") ||
+            lower.contains("/hls/")
+        if (urlLooksHls) {
+            return true to fetchText(url, headers)
+        }
+        // Probe first 2KB + Content-Type so obfuscated proxy URLs serving #EXTM3U are detected accurately!
+        return try {
+            val req = Request.Builder()
+                .url(url)
+                .header("Accept", "*/*")
+                .header("Range", "bytes=0-2047")
+                .apply { headers.forEach { (k, v) -> if (v.isNotBlank()) header(k, v) } }
+                .build()
+            PrimePlayerEngine.vodOkHttpClient.newCall(req).execute().use { resp ->
+                val ct = resp.header("Content-Type").orEmpty().lowercase(Locale.ROOT)
+                val isCtHls = ct.contains("mpegurl") || ct.contains("m3u8")
+                val sampleBytes = resp.body?.byteStream()?.let { inp ->
+                    val buf = ByteArray(2048)
+                    val n = inp.read(buf)
+                    if (n > 0) String(buf, 0, n, Charsets.UTF_8) else ""
+                }.orEmpty()
+                if (isCtHls || sampleBytes.trimStart().startsWith("#EXTM3U", ignoreCase = true)) {
+                    val fullText = if (sampleBytes.contains("#EXT-X-ENDLIST") || sampleBytes.length < 1800) {
+                        sampleBytes
+                    } else {
+                        fetchText(url, headers)
+                    }
+                    true to fullText
+                } else {
+                    false to ""
+                }
+            }
+        } catch (_: Exception) {
+            false to ""
+        }
+    }
+
     /**
-     * فحص رابط البث واستخراج جميع الجودات المتاحة للتحميل (1080p / 720p / 480p / MP4)
+     * فحص رابط البث واستخراج جميع الجودات المتاحة للتحميل (4K / 1080p / 720p / 480p / MP4)
      */
     suspend fun inspectDownloadQualities(
         source: StreamSource,
@@ -186,19 +272,14 @@ object MovieDownloadManager {
         if (cleanUrl.isEmpty()) return@withContext emptyList()
 
         val effectiveHeaders = buildHeaders(source, headers)
-        val lower = cleanUrl.lowercase(Locale.ROOT)
-        val looksHls = lower.contains(".m3u8") ||
-            lower.contains("/playlist/") ||
-            lower.contains("master.txt") ||
-            lower.contains("index.txt") ||
-            lower.contains("m3u8-proxy")
+        val (isHls, playlistText) = sniffUrlAsHlsOrDirect(cleanUrl, effectiveHeaders)
 
-        if (!looksHls) {
+        if (!isHls) {
             val sizeBytes = probeDirectContentLength(cleanUrl, effectiveHeaders)
             val sizeStr = if (sizeBytes > 0L) formatBytes(sizeBytes) else ""
             return@withContext listOf(
                 DownloadQualityOption(
-                    label = "Original MP4 (HD/FHD)",
+                    label = "Full HD MP4",
                     url = cleanUrl,
                     height = 1080,
                     bandwidthBps = 0L,
@@ -208,11 +289,10 @@ object MovieDownloadManager {
             )
         }
 
-        val playlistText = fetchText(cleanUrl, effectiveHeaders)
         if (playlistText.isBlank() || !playlistText.contains("#EXTM3U", ignoreCase = true)) {
             return@withContext listOf(
                 DownloadQualityOption(
-                    label = "Auto Quality (HLS)",
+                    label = "Auto Quality (HD)",
                     url = cleanUrl,
                     height = 720,
                     bandwidthBps = 0L,
@@ -308,7 +388,7 @@ object MovieDownloadManager {
         if (runningJobs[key]?.isActive == true) return key
 
         val displayTitle = if (vod.isSeries) {
-            "${vod.title} S${season}E${episode}"
+            "${vod.title} • S${season}E${episode}"
         } else {
             vod.title
         }
@@ -325,7 +405,12 @@ object MovieDownloadManager {
                 progressPercent = 0,
                 downloadedBytes = 0L,
                 totalBytes = 0L,
-                status = DownloadStatus.PREPARING
+                status = DownloadStatus.PREPARING,
+                posterUrl = vod.posterUrl,
+                isSeries = vod.isSeries,
+                season = season,
+                episode = episode,
+                speedBytesPerSec = 0L
             )
         )
         postProgressNotification(appCtx, notifId, displayTitle, 0, indeterminate = true, finished = false)
@@ -336,11 +421,17 @@ object MovieDownloadManager {
                 if (workDir.exists()) workDir.deleteRecursively()
                 workDir.mkdirs()
 
+                // Fetch offline poster + preferred offline subtitle in parallel with video download!
+                val posterJob = async(Dispatchers.IO) { cachePosterLocally(appCtx, key, vod.posterUrl) }
+                val subJob = async(Dispatchers.IO) { downloadPreferredSubtitleLocally(appCtx, key, vod, season, episode) }
+
                 val (mergedTempFile, mimeType, fileExt) = if (option.isHls) {
                     downloadHlsToTempFile(
                         appCtx = appCtx,
                         key = key,
-                        vodId = vod.id,
+                        vod = vod,
+                        season = season,
+                        episode = episode,
                         displayTitle = displayTitle,
                         qualityLabel = option.label,
                         playlistUrl = option.url,
@@ -352,7 +443,9 @@ object MovieDownloadManager {
                     downloadDirectFileToTemp(
                         appCtx = appCtx,
                         key = key,
-                        vodId = vod.id,
+                        vod = vod,
+                        season = season,
+                        episode = episode,
                         displayTitle = displayTitle,
                         qualityLabel = option.label,
                         fileUrl = option.url,
@@ -373,7 +466,12 @@ object MovieDownloadManager {
                         progressPercent = 99,
                         downloadedBytes = mergedTempFile.length(),
                         totalBytes = mergedTempFile.length(),
-                        status = DownloadStatus.MERGING
+                        status = DownloadStatus.MERGING,
+                        posterUrl = vod.posterUrl,
+                        isSeries = vod.isSeries,
+                        season = season,
+                        episode = episode,
+                        speedBytesPerSec = 0L
                     )
                 )
 
@@ -388,10 +486,13 @@ object MovieDownloadManager {
                     mimeType = mimeType
                 )
 
+                val localPoster = runCatching { posterJob.await() }.getOrDefault("")
+                val (localSub, subLang) = runCatching { subJob.await() }.getOrDefault("" to "")
+
                 val record = DownloadedVodRecord(
                     key = key,
                     vodId = vod.id,
-                    title = displayTitle,
+                    title = if (vod.isSeries) vod.title else displayTitle,
                     posterUrl = vod.posterUrl,
                     backdropUrl = vod.backdropUrl.ifEmpty { vod.posterUrl },
                     rating = vod.rating,
@@ -403,7 +504,10 @@ object MovieDownloadManager {
                     localPath = savedPath,
                     contentUri = savedUri,
                     fileSizeBytes = finalSize,
-                    downloadedAt = System.currentTimeMillis()
+                    downloadedAt = System.currentTimeMillis(),
+                    localPosterPath = localPoster,
+                    localSubtitlePath = localSub,
+                    subtitleLang = subLang
                 )
                 SessionManager.saveDownloadedMovie(appCtx, record)
 
@@ -416,7 +520,12 @@ object MovieDownloadManager {
                         progressPercent = 100,
                         downloadedBytes = finalSize,
                         totalBytes = finalSize,
-                        status = DownloadStatus.COMPLETED
+                        status = DownloadStatus.COMPLETED,
+                        posterUrl = vod.posterUrl,
+                        isSeries = vod.isSeries,
+                        season = season,
+                        episode = episode,
+                        speedBytesPerSec = 0L
                     )
                 )
                 postProgressNotification(appCtx, notifId, displayTitle, 100, indeterminate = false, finished = true)
@@ -431,7 +540,11 @@ object MovieDownloadManager {
                         progressPercent = 0,
                         downloadedBytes = 0L,
                         totalBytes = 0L,
-                        status = DownloadStatus.CANCELED
+                        status = DownloadStatus.CANCELED,
+                        posterUrl = vod.posterUrl,
+                        isSeries = vod.isSeries,
+                        season = season,
+                        episode = episode
                     )
                 )
                 throw ce
@@ -448,7 +561,11 @@ object MovieDownloadManager {
                         downloadedBytes = 0L,
                         totalBytes = 0L,
                         status = DownloadStatus.FAILED,
-                        errorMessage = e.message ?: "Download error"
+                        errorMessage = e.message ?: "Download error",
+                        posterUrl = vod.posterUrl,
+                        isSeries = vod.isSeries,
+                        season = season,
+                        episode = episode
                     )
                 )
             } finally {
@@ -460,10 +577,80 @@ object MovieDownloadManager {
         return key
     }
 
+    private fun cachePosterLocally(appCtx: Context, key: String, posterUrl: String): String {
+        if (posterUrl.isBlank()) return ""
+        return try {
+            val dir = File(appCtx.filesDir, "reyzo_dl_posters").apply { if (!exists()) mkdirs() }
+            val dest = File(dir, "poster_${key.hashCode() and 0x7FFFFFFF}.jpg")
+            val req = Request.Builder()
+                .url(posterUrl)
+                .header("User-Agent", "Mozilla/5.0")
+                .build()
+            PrimePlayerEngine.vodOkHttpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return ""
+                val bytes = resp.body?.bytes() ?: return ""
+                if (bytes.size < 1024) return ""
+                FileOutputStream(dest).use { it.write(bytes) }
+                dest.absolutePath
+            }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private suspend fun downloadPreferredSubtitleLocally(
+        appCtx: Context,
+        key: String,
+        vod: VodItem,
+        season: Int,
+        episode: Int
+    ): Pair<String, String> {
+        return try {
+            val prefLang = com.primeott.app.data.local.UserPreferencesManager.getPreferredSubtitleLang(appCtx)
+            if (prefLang.equals("off", ignoreCase = true)) return "" to ""
+
+            val tracks = SubtitleEngine.fetchSubtitlesParallel(
+                tmdbId = vod.id,
+                isSeries = vod.isSeries,
+                season = season,
+                episode = episode
+            )
+            if (tracks.isEmpty()) return "" to ""
+
+            val targetCode = prefLang.lowercase(Locale.ROOT)
+            val picked = tracks.firstOrNull {
+                it.languageCode.equals(targetCode, ignoreCase = true) ||
+                    (targetCode == "ar" && (it.languageCode.startsWith("ar", true) || it.languageLabel.contains("arab", true) || it.languageLabel.contains("عرب"))) ||
+                    (targetCode == "fr" && (it.languageCode.startsWith("fr", true) || it.languageLabel.contains("fren", true) || it.languageLabel.contains("fran", true))) ||
+                    (targetCode == "en" && (it.languageCode.startsWith("en", true) || it.languageLabel.contains("eng", true)))
+            } ?: tracks.firstOrNull { it.languageCode.startsWith("ar", true) }
+                ?: tracks.firstOrNull { it.languageCode.startsWith("en", true) }
+                ?: tracks.first()
+
+            if (picked.url.isBlank()) return "" to ""
+            val req = Request.Builder().url(picked.url).header("User-Agent", "Mozilla/5.0").build()
+            PrimePlayerEngine.vodOkHttpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return "" to ""
+                val raw = resp.body?.string().orEmpty()
+                if (raw.length < 40) return "" to ""
+                val dir = File(appCtx.filesDir, "reyzo_dl_subs").apply { if (!exists()) mkdirs() }
+                val ext = if (raw.trimStart().startsWith("WEBVTT", ignoreCase = true)) "vtt" else "srt"
+                val dest = File(dir, "sub_${key.hashCode() and 0x7FFFFFFF}.$ext")
+                dest.writeText(raw, Charsets.UTF_8)
+                val code = picked.languageCode.ifBlank { targetCode }.uppercase(Locale.ROOT).take(2)
+                dest.absolutePath to code
+            }
+        } catch (_: Exception) {
+            "" to ""
+        }
+    }
+
     private suspend fun downloadDirectFileToTemp(
         appCtx: Context,
         key: String,
-        vodId: String,
+        vod: VodItem,
+        season: Int,
+        episode: Int,
         displayTitle: String,
         qualityLabel: String,
         fileUrl: String,
@@ -473,42 +660,84 @@ object MovieDownloadManager {
     ): Triple<File, String, String> = withContext(Dispatchers.IO) {
         val outFile = File(workDir, "video.mp4")
         val req = buildOkHttpRequest(fileUrl, headers)
+        var redirectToHls = false
+
         PrimePlayerEngine.vodOkHttpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+            val ct = resp.header("Content-Type").orEmpty().lowercase(Locale.ROOT)
             val body = resp.body ?: throw IllegalStateException("Empty stream")
-            val total = body.contentLength().coerceAtLeast(0L)
-            val buffer = ByteArray(64 * 1024)
-            var downloaded = 0L
-            var lastNotifyMs = 0L
-            body.byteStream().use { input ->
-                BufferedOutputStream(FileOutputStream(outFile), 64 * 1024).use { output ->
-                    while (true) {
-                        ensureActive()
-                        val read = input.read(buffer)
-                        if (read == -1) break
-                        output.write(buffer, 0, read)
-                        downloaded += read
-                        val now = System.currentTimeMillis()
-                        if (now - lastNotifyMs >= 350L) {
-                            lastNotifyMs = now
-                            val pct = if (total > 0L) ((downloaded * 98L) / total).toInt().coerceIn(1, 98) else 0
-                            updateState(
-                                ActiveDownloadState(
-                                    key = key,
-                                    vodId = vodId,
-                                    title = displayTitle,
-                                    qualityLabel = qualityLabel,
-                                    progressPercent = pct,
-                                    downloadedBytes = downloaded,
-                                    totalBytes = total,
-                                    status = DownloadStatus.DOWNLOADING
+            if (ct.contains("mpegurl") || ct.contains("m3u8")) {
+                redirectToHls = true
+            } else {
+                val total = body.contentLength().coerceAtLeast(0L)
+                val buffer = ByteArray(64 * 1024)
+                var downloaded = 0L
+                var lastBytes = 0L
+                var lastNotifyMs = System.currentTimeMillis()
+                var checkedFirstChunk = false
+                body.byteStream().use { input ->
+                    BufferedOutputStream(FileOutputStream(outFile), 64 * 1024).use { output ->
+                        while (true) {
+                            ensureActive()
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            if (!checkedFirstChunk) {
+                                checkedFirstChunk = true
+                                val headStr = String(buffer, 0, read.coerceAtMost(64), Charsets.UTF_8).trimStart()
+                                if (headStr.startsWith("#EXTM3U", ignoreCase = true)) {
+                                    redirectToHls = true
+                                    break
+                                }
+                            }
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            val now = System.currentTimeMillis()
+                            val dt = now - lastNotifyMs
+                            if (dt >= 400L) {
+                                val speed = ((downloaded - lastBytes) * 1000L) / dt.coerceAtLeast(1L)
+                                lastBytes = downloaded
+                                lastNotifyMs = now
+                                val pct = if (total > 0L) ((downloaded * 98L) / total).toInt().coerceIn(1, 98) else 0
+                                updateState(
+                                    ActiveDownloadState(
+                                        key = key,
+                                        vodId = vod.id,
+                                        title = displayTitle,
+                                        qualityLabel = qualityLabel,
+                                        progressPercent = pct,
+                                        downloadedBytes = downloaded,
+                                        totalBytes = total,
+                                        status = DownloadStatus.DOWNLOADING,
+                                        posterUrl = vod.posterUrl,
+                                        isSeries = vod.isSeries,
+                                        season = season,
+                                        episode = episode,
+                                        speedBytesPerSec = speed
+                                    )
                                 )
-                            )
-                            postProgressNotification(appCtx, notifId, displayTitle, pct, indeterminate = total <= 0L, finished = false)
+                                postProgressNotification(appCtx, notifId, displayTitle, pct, indeterminate = total <= 0L, finished = false)
+                            }
                         }
                     }
                 }
             }
+        }
+
+        if (redirectToHls) {
+            runCatching { outFile.delete() }
+            return@withContext downloadHlsToTempFile(
+                appCtx = appCtx,
+                key = key,
+                vod = vod,
+                season = season,
+                episode = episode,
+                displayTitle = displayTitle,
+                qualityLabel = qualityLabel,
+                playlistUrl = fileUrl,
+                headers = headers,
+                workDir = workDir,
+                notifId = notifId
+            )
         }
         Triple(outFile, "video/mp4", "mp4")
     }
@@ -524,7 +753,9 @@ object MovieDownloadManager {
     private suspend fun downloadHlsToTempFile(
         appCtx: Context,
         key: String,
-        vodId: String,
+        vod: VodItem,
+        season: Int,
+        episode: Int,
         displayTitle: String,
         qualityLabel: String,
         playlistUrl: String,
@@ -614,6 +845,7 @@ object MovieDownloadManager {
         val totalCount = segments.size
         val completedCount = AtomicInteger(0)
         val downloadedBytes = AtomicLong(0L)
+        val startedAtMs = System.currentTimeMillis()
         val lastNotifyMs = AtomicLong(0L)
         val semaphore = Semaphore(PARALLEL_SEGMENTS)
 
@@ -639,20 +871,27 @@ object MovieDownloadManager {
                     val done = completedCount.incrementAndGet()
                     val bytesNow = downloadedBytes.addAndGet(finalBytes.size.toLong())
                     val now = System.currentTimeMillis()
-                    if (now - lastNotifyMs.get() >= 300L || done == totalCount) {
+                    if (now - lastNotifyMs.get() >= 350L || done == totalCount) {
                         lastNotifyMs.set(now)
+                        val elapsedMs = (now - startedAtMs).coerceAtLeast(250L)
+                        val speed = (bytesNow * 1000L) / elapsedMs
                         val pct = ((done * 97L) / totalCount).toInt().coerceIn(1, 97)
                         val estTotal = if (done > 0) (bytesNow * totalCount) / done else 0L
                         updateState(
                             ActiveDownloadState(
                                 key = key,
-                                vodId = vodId,
+                                vodId = vod.id,
                                 title = displayTitle,
                                 qualityLabel = qualityLabel,
                                 progressPercent = pct,
                                 downloadedBytes = bytesNow,
                                 totalBytes = estTotal,
-                                status = DownloadStatus.DOWNLOADING
+                                status = DownloadStatus.DOWNLOADING,
+                                posterUrl = vod.posterUrl,
+                                isSeries = vod.isSeries,
+                                season = season,
+                                episode = episode,
+                                speedBytesPerSec = speed
                             )
                         )
                         postProgressNotification(appCtx, notifId, displayTitle, pct, indeterminate = false, finished = false)
@@ -666,13 +905,18 @@ object MovieDownloadManager {
         updateState(
             ActiveDownloadState(
                 key = key,
-                vodId = vodId,
+                vodId = vod.id,
                 title = displayTitle,
                 qualityLabel = qualityLabel,
                 progressPercent = 98,
                 downloadedBytes = downloadedBytes.get(),
                 totalBytes = downloadedBytes.get(),
-                status = DownloadStatus.MERGING
+                status = DownloadStatus.MERGING,
+                posterUrl = vod.posterUrl,
+                isSeries = vod.isSeries,
+                season = season,
+                episode = episode,
+                speedBytesPerSec = 0L
             )
         )
 

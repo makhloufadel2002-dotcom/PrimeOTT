@@ -244,9 +244,9 @@ object SubtitleEngine {
                     val langCode = normalizeLangCode(rawLang)
                     val rawName = attrs["NAME"]?.trim().orEmpty()
                     val displayLabel = if (rawName.isNotEmpty()) {
-                        "${getCleanShortLangName(langCode, rawName)} • ⚡"
+                        "${getCleanShortLangName(langCode, rawName)} • "
                     } else {
-                        "${formatLangDisplayName(langCode)} • ⚡"
+                        "${formatLangDisplayName(langCode)} • "
                     }
                     tracks.add(
                         SubtitleTrack(

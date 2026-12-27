@@ -169,7 +169,7 @@ class PlayerActivity : AppCompatActivity() {
         currentSourceIndex = index.coerceIn(0, sourcesList.lastIndex)
         val src = sourcesList[currentSourceIndex]
         binding.btnQualityBadge.text = src.label
-        binding.btnWebServers.text = "🖥️ ${src.label} ▾"
+        binding.btnWebServers.text = "${src.label} ▾"
 
         if (isEmbedUrl(src.url)) {
             isWebEmbedMode = true

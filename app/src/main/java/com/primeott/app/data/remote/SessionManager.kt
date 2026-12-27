@@ -23,7 +23,10 @@ data class DownloadedVodRecord(
     val localPath: String,
     val contentUri: String,
     val fileSizeBytes: Long,
-    val downloadedAt: Long
+    val downloadedAt: Long,
+    val localPosterPath: String = "",
+    val localSubtitlePath: String = "",
+    val subtitleLang: String = ""
 )
 
 object SessionManager {
@@ -50,7 +53,7 @@ object SessionManager {
     var AD_URL = "https://www.google.com"
     var ADS_ENABLED = true
     var AD_SECONDS = 10
-    var BANNER_BADGE = "🔥 LIVE"
+    var BANNER_BADGE = "LIVE"
     var BANNER_TITLE = "Real Madrid VS Barcelona"
     var BANNER_STREAM_ID = "6171"
     var ANNOUNCEMENT_TEXT = ""
@@ -497,7 +500,10 @@ object SessionManager {
                         localPath = o.optString("localPath", ""),
                         contentUri = o.optString("contentUri", ""),
                         fileSizeBytes = o.optLong("fileSizeBytes", 0L),
-                        downloadedAt = o.optLong("downloadedAt", 0L)
+                        downloadedAt = o.optLong("downloadedAt", 0L),
+                        localPosterPath = o.optString("localPosterPath", ""),
+                        localSubtitlePath = o.optString("localSubtitlePath", ""),
+                        subtitleLang = o.optString("subtitleLang", "")
                     )
                 )
             }
@@ -548,6 +554,9 @@ object SessionManager {
                     put("contentUri", r.contentUri)
                     put("fileSizeBytes", r.fileSizeBytes)
                     put("downloadedAt", r.downloadedAt)
+                    put("localPosterPath", r.localPosterPath)
+                    put("localSubtitlePath", r.localSubtitlePath)
+                    put("subtitleLang", r.subtitleLang)
                 }
             )
         }

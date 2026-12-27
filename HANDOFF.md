@@ -764,6 +764,25 @@
 
 ---
 
+## Reyzo TV v3.6.0 (`versionCode = 51`) — Official TMDB Hero Logos, Zero-Emoji 3D/Vector Redesign, Full-Screen Netflix Downloads Center & Smart Offline Mode COMPLETED ✅
+- **Date:** 2026-12-27
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.6.0/REYZO-v3.6.0-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.6.0/REYZO-v3.6.0-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.6.0/REYZO-v3.6.0.apk`
+- [x] **1. شعارات الأفلام والمسلسلات الرسمية في البانر الرئيسي + تأطير الغلاف المرجعي (`OttRepository.kt`, `item_hero_banner.xml`, `fragment_home.xml`, `AppSectionsFragments.kt`):**
+  - جلب الشعار الرسمي الأصلي لكل فيلم ومسلسل مباشرة من TMDB (`/{movie|tv}/{id}/images`) وعرضه فوق البانر الرئيسي فقط مع تسخين متوازٍ لأول 6 أعمال واختيار الغلاف النظيف تلقائياً عند توفر الشعار، وتعديل تأطير البطاقات الجانبية لتصبح مستقيمة وقريبة تماماً مثل التصميم المرجعي.
+- [x] **2. إزالة كاملة للإيموجيات في كامل التطبيق واستبدالها بأيقونات 3D وVector احترافية (`WatchRoomActivity.kt`, `activity_watch_room.xml`, `ReyzoAiActivity.kt`, `activity_player.xml`, `strings.xml`):**
+  - استبدال تفاعلات المشاهدة الجماعية الثمانية والتفاعلات الطائرة بأيقونات ثلاثية الأبعاد حقيقية عالية الدقة (`ic_react_*.webp`, `ic_onb_3d_*.webp`) مع توافق كامل للـ WebSocket، وتنظيف شامل للنصوص والأزرار في جميع الواجهات واللغات الثلاث (AR/FR/EN) واستبدالها بـ 13 أيقونة Vector حادة (`ic_ui_*.xml`).
+- [x] **3. مركز التحميلات الكامل بأسلوب Netflix + محرك تحميل حقيقي موثوق (`DownloadsActivity.kt`, `MovieDownloadManager.kt`, `SessionManager.kt`, `ContentDetailActivity.kt`, `ProfileSettingsActivity.kt`):**
+  - بناء شاشة كاملة للتحميلات (`DownloadsActivity`) بخلفية التطبيق الموحدة (`wt_bg_screen`) وبطاقات Dark Smoked Frosted: شريط مساحة تخزين ثلاثي الأجزاء، تبويبات (الكل / أفلام / مسلسلات / قيد التحميل)، تجميع ذكي لحلقات المسلسلات بأسلوب Netflix (`S01 • E01`)، عرض سرعة وتقدّم التحميل الحقيقي، حفظ تلقائي للبوستر والترجمة المفضلة للعمل بدون إنترنت، وتحديث نافذة التحميل داخل الفيلم بدعم الكشف التلقائي لروابط HLS المخفية ومحاولة السيرفرات المتعددة.
+- [x] **4. واجهة انقطاع الإنترنت الذكية في الرئيسية (`fragment_home.xml`, `AppSectionsFragments.kt`):**
+  - عند فتح التطبيق بدون إنترنت تظهر شاشة أنيقة موحدة الخلفية تخبر المستخدم بعدم وجود اتصال مع معاينة فورية للأفلام المحمّلة الجاهزة وزر مباشر **"الذهاب إلى التحميلات"** وزر إعادة المحاولة، بالإضافة لاستعادة تلقائية فورية للرئيسية بمجرد عودة الإنترنت عبر `ConnectivityManager.NetworkCallback`.
+- [x] **5. الاسم الخارجي الرسمي للتطبيق (`AndroidManifest.xml`, `values*/strings.xml`):**
+  - توحيد اسم التطبيق الخارجي على الهاتف والتلفاز بالكامل إلى **`Reyzo TV`** في جميع اللغات.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+<ScrollView
+    android:id="@+id/homeOnlineScrollView"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/transparent"
@@ -117,12 +125,12 @@
             android:paddingVertical="8dp"
             android:visibility="gone">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:text="📢"
-                android:textSize="13sp" />
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="9dp"
+                android:contentDescription="Announcement"
+                android:src="@drawable/ic_ui_megaphone" />
 
             <TextView
                 android:id="@+id/tvHomeAnnouncementText"
@@ -135,30 +143,30 @@
                 android:textColor="#F8FAFC"
                 android:textSize="12.5sp" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/btnDismissAnnouncement"
                 android:layout_width="26dp"
                 android:layout_height="26dp"
                 android:layout_marginStart="6dp"
                 android:clickable="true"
+                android:contentDescription="Close"
                 android:focusable="true"
-                android:gravity="center"
-                android:text="✕"
-                android:textColor="#94A3B8"
-                android:textSize="13sp" />
+                android:padding="5dp"
+                android:src="@drawable/ic_ui_close_x"
+                app:tint="#94A3B8" />
         </LinearLayout>
 
-        <!-- 2. Smooth 3D Tilted Hero Banner Carousel (واحد في الوسط وواحد يمين ويسار مائل بسحب ناعم بالإصبع) -->
+        <!-- 2. Upright Cinema Hero Banner Carousel (مطابق تماماً لتصميم الكوفر المرجعي مع الشعار الرسمي للفيلم) -->
         <androidx.viewpager2.widget.ViewPager2
             android:id="@+id/heroViewPager"
             android:layout_width="match_parent"
-            android:layout_height="384dp"
+            android:layout_height="408dp"
             android:layout_marginTop="4dp"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:paddingHorizontal="64dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="10dp" />
+            android:paddingHorizontal="46dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp" />
 
         <!-- 3. Watch Now Button + Glass Favorite Button (نفس تصميمك الأصلي بالضبط) -->
         <LinearLayout
@@ -339,18 +347,17 @@
                 android:textSize="18.5sp"
                 android:textStyle="bold" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/btnRefreshAiForYou"
                 android:layout_width="32dp"
                 android:layout_height="28dp"
                 android:background="@drawable/wt_bg_btn_glass"
                 android:clickable="true"
+                android:contentDescription="Refresh"
                 android:focusable="true"
-                android:fontFamily="@font/product_sans_bold"
-                android:gravity="center"
-                android:text="↻"
-                android:textColor="#F8FAFC"
-                android:textSize="14sp" />
+                android:padding="6dp"
+                android:src="@drawable/ic_ui_refresh"
+                app:tint="#F8FAFC" />
         </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView
@@ -448,3 +455,270 @@
 
     </LinearLayout>
 </ScrollView>
+
+<!-- Smart Netflix-Style Home Offline Mode Overlay (shows automatically when opening Reyzo TV without internet) -->
+<ScrollView
+    android:id="@+id/homeOfflineOverlay"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/wt_bg_screen"
+    android:clickable="true"
+    android:fillViewport="true"
+    android:focusable="true"
+    android:overScrollMode="never"
+    android:scrollbars="none"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="104dp">
+
+        <!-- Top Brand Wordmark + Offline Status Pill -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:gravity="center_vertical"
+            android:layoutDirection="ltr"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="33dp"
+                android:layout_height="25dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="R"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_reyzo_r_wordmark" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-1dp"
+                android:fontFamily="@font/product_sans_bold"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.08"
+                android:text="EYZO"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_reyzo_tv_badge"
+                android:fontFamily="@font/product_sans_bold"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.10"
+                android:paddingHorizontal="6dp"
+                android:text="TV"
+                android:textColor="#FF4B55"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/tvOfflineStatusPill"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:fontFamily="@font/product_sans_bold"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:text="OFFLINE"
+                android:textColor="#FF6B73"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:minHeight="24dp" />
+
+        <!-- Centered Dark-Smoked Frosted Offline Cinema Card -->
+        <LinearLayout
+            android:id="@+id/homeOfflineCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingHorizontal="24dp"
+            android:paddingTop="32dp"
+            android:paddingBottom="26dp">
+
+            <!-- Sculpted Vector Wi-Fi Off Pod -->
+            <FrameLayout
+                android:id="@+id/homeOfflineIconPod"
+                android:layout_width="82dp"
+                android:layout_height="82dp"
+                android:gravity="center">
+
+                <ImageView
+                    android:id="@+id/ivOfflineWifiIcon"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="No Internet"
+                    android:src="@drawable/ic_ui_wifi_off"
+                    app:tint="#FF525B" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvOfflineTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:fontFamily="@font/product_sans_bold"
+                android:gravity="center"
+                android:text="No Internet Connection"
+                android:textColor="#FFFFFF"
+                android:textSize="21sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvOfflineSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:fontFamily="@font/product_sans_egular"
+                android:gravity="center"
+                android:lineSpacingMultiplier="1.25"
+                android:text="Check your connection or enjoy your downloaded movies and series offline."
+                android:textColor="#AEB8CC"
+                android:textSize="13.5sp" />
+
+            <!-- Ready Offline Downloads Strip (auto-populated when downloaded titles exist) -->
+            <LinearLayout
+                android:id="@+id/offlineReadyPreviewBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="12dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/offlinePostersStrip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvOfflineReadyTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13.5sp" />
+
+                    <TextView
+                        android:id="@+id/tvOfflineReadyMeta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="@font/product_sans_egular"
+                        android:textColor="#94A3B8"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:contentDescription="Open"
+                    android:src="@drawable/ic_arrow_right"
+                    app:tint="#E2E8F0" />
+            </LinearLayout>
+
+            <!-- Primary Crimson CTA: Go to Downloads -->
+            <LinearLayout
+                android:id="@+id/btnOfflineGoDownloads"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="22dp"
+                android:clickable="true"
+                android:elevation="4dp"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="18dp">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="10dp"
+                    android:contentDescription="Downloads"
+                    android:src="@drawable/ic_ui_download_cinema"
+                    app:tint="#FFFFFF" />
+
+                <TextView
+                    android:id="@+id/tvOfflineGoDownloads"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:text="Go to Downloads"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Secondary Dark Smoked Button: Retry Connection -->
+            <LinearLayout
+                android:id="@+id/btnOfflineRetry"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="11dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="18dp">
+
+                <ImageView
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_marginEnd="8dp"
+                    android:contentDescription="Retry"
+                    android:src="@drawable/ic_ui_refresh"
+                    app:tint="#E2E8F0" />
+
+                <TextView
+                    android:id="@+id/tvOfflineRetry"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:text="Try Again"
+                    android:textColor="#E2E8F0"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:minHeight="24dp" />
+    </LinearLayout>
+</ScrollView>
+</FrameLayout>

@@ -698,7 +698,7 @@ class LobbyInstantSearchAdapter(
         val m = items[position]
         holder.tvTitle.text = m.title
         if (m.isMovie) {
-            holder.tvSub.text = "🎬 ${m.subtitle.ifBlank { context.getString(R.string.wt_badge_movie) }}"
+            holder.tvSub.text = m.subtitle.ifBlank { context.getString(R.string.wt_badge_movie) }
             holder.tvSub.setTextColor(Color.parseColor("#FCA5A5"))
             if (m.posterUrl.isNotBlank()) {
                 holder.ivThumb.setPadding(0, 0, 0, 0)
@@ -1279,7 +1279,7 @@ class ParticipantsAdapter(
                     holder.btnFriendInline.setOnClickListener { onItemClick(p) }
                 }
                 "pending" -> {
-                    holder.btnFriendInline.text = "⏳"
+                    holder.btnFriendInline.text = "..."
                     holder.btnFriendInline.setTextColor(Color.parseColor("#FDE68A"))
                     holder.btnFriendInline.background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
@@ -1299,7 +1299,7 @@ class ParticipantsAdapter(
                     }
                     holder.btnFriendInline.setOnClickListener {
                         onAddFriendClick.invoke(p)
-                        holder.btnFriendInline.text = "⏳"
+                        holder.btnFriendInline.text = "..."
                         holder.btnFriendInline.setTextColor(Color.parseColor("#FDE68A"))
                         holder.btnFriendInline.background = GradientDrawable().apply {
                             shape = GradientDrawable.RECTANGLE

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">REYZO</string>
+    <string name="app_name">Reyzo TV</string>
     <string name="common_back">رجوع</string>
     <string name="common_cancel">إلغاء</string>
     <string name="common_close">إغلاق</string>
@@ -31,7 +31,7 @@
     <string name="auth_google_btn">حساب Google</string>
     <string name="auth_signing_in_with">جاري تسجيل الدخول باستخدام</string>
     <string name="auth_guest_btn">دخول كزائر</string>
-    <string name="auth_new_user">مستخدم جديد؟ </string>
+    <string name="auth_new_user">مستخدم جديد؟</string>
     <string name="auth_create_now">أنشئ حساباً الآن</string>
     <string name="auth_support">الدعم الفني</string>
     <string name="auth_privacy">سياسة الخصوصية</string>
@@ -461,9 +461,9 @@
     <string name="live_empty_recent">لم تشاهد أي قناة بعد — ستظهر القنوات الأخيرة هنا</string>
     <string name="live_servers_quality_title">السيرفرات وجودة البث</string>
     <string name="home_my_favorites">المفضلة</string>
-    <string name="fav_added">تمت الإضافة إلى المفضلة ♥</string>
+    <string name="fav_added">تمت الإضافة إلى المفضلة</string>
     <string name="fav_removed">تمت الإزالة من المفضلة</string>
-    <string name="fav_empty_list">قائمة المفضلة فارغة — اضغط على القلب ♥ في أي فيلم أو مسلسل لحفظه هنا</string>
+    <string name="fav_empty_list">قائمة المفضلة فارغة — اضغط على القلب في أي فيلم أو مسلسل لحفظه هنا</string>
     <string name="profile_sec_downloads">التحميلات (بدون إنترنت)</string>
     <string name="profile_sec_downloads_sub">أفلامك ومسلسلاتك المحمّلة على الجهاز</string>
     <string name="dl_select_quality_title">اختر جودة التحميل</string>
@@ -517,11 +517,11 @@
     <string name="wt_quick_live_title">قنوات ومباريات مباشرة</string>
     <string name="wt_quick_live_badge">● بث حي</string>
     <string name="wt_room_already_friends">✓ أنتما أصدقاء بالفعل</string>
-    <string name="wt_room_friend_pending">⏳ تم إرسال طلب الصداقة</string>
-    <string name="wt_room_add_friend_btn">➕ إضافة إلى الأصدقاء</string>
+    <string name="wt_room_friend_pending">تم إرسال طلب الصداقة</string>
+    <string name="wt_room_add_friend_btn">إضافة إلى الأصدقاء</string>
     <string name="wt_friend_status_online">متصل الآن</string>
     <string name="wt_friend_status_offline">غير متصل</string>
-    <string name="wt_friend_quick_invite_btn">🎬 دعوة %1$s إلى غرفة جديدة</string>
+    <string name="wt_friend_quick_invite_btn">دعوة %1$s إلى غرفة جديدة</string>
     <string name="wt_friend_quick_manage_btn">إدارة قائمة الأصدقاء</string>
     <string name="wt_creating_and_inviting_toast">جاري إنشاء الغرفة ودعوة %1$s...</string>
     <string name="wt_invite_sent_to_friend">✓ تم إرسال الدعوة إلى %1$s</string>
@@ -534,8 +534,8 @@
     <!-- v3.3.7 Public Rooms Visibility, Inline Add Friend & Room Kick/Ban -->
     <string name="wt_public_rooms_section">الغرف العامة المفتوحة</string>
     <string name="wt_add_short_btn">إضافة</string>
-    <string name="wt_kick_short_btn">🚪 طرد</string>
-    <string name="wt_ban_from_room_btn">🚫 باند</string>
+    <string name="wt_kick_short_btn">طرد</string>
+    <string name="wt_ban_from_room_btn">باند</string>
     <string name="wt_room_banned_msg">تم حظرك من دخول هذه الغرفة من طرف المضيف</string>
     <string name="wt_kicked_reason">تم طردك من الغرفة من طرف المضيف</string>
     <string name="wt_system_user_kicked">تم طرد %1$s من الغرفة</string>
@@ -557,31 +557,31 @@
     <string name="ai_input_hint">اكتب مزاجك أو صف فيلماً نسيت اسمه...</string>
     <string name="ai_thinking">REYZO AI يبحث لك عن أفضل الخيارات...</string>
     <string name="ai_quota_left">%1$d / %2$d</string>
-    <string name="ai_mood_twist">🤯 نهاية صادمة</string>
+    <string name="ai_mood_twist">نهاية صادمة</string>
     <string name="ai_mood_twist_prompt">اقترح لي أفلاماً ذات نهاية صادمة ومفاجئة لا تُنسى</string>
-    <string name="ai_mood_party">🔥 سهرة مع الأصدقاء</string>
+    <string name="ai_mood_party">سهرة مع الأصدقاء</string>
     <string name="ai_mood_party_prompt">اقترح لي أفلاماً حماسية وممتعة لسهرة جماعية مع الأصدقاء</string>
-    <string name="ai_mood_comedy">😂 خفيف ومضحك</string>
+    <string name="ai_mood_comedy">خفيف ومضحك</string>
     <string name="ai_mood_comedy_prompt">أريد فيلماً كوميدياً خفيفاً ومضحكاً جداً لتغيير الجو</string>
-    <string name="ai_mood_horror">😱 رعب حقيقي</string>
+    <string name="ai_mood_horror">رعب حقيقي</string>
     <string name="ai_mood_horror_prompt">اقترح لي أقوى أفلام الرعب الحقيقي والتشويق</string>
-    <string name="ai_mood_gems">💎 جواهر مخفية</string>
+    <string name="ai_mood_gems">جواهر مخفية</string>
     <string name="ai_mood_gems_prompt">اقترح لي جواهر مخفية وأفلاماً رائعة لم تأخذ حقها من الشهرة</string>
-    <string name="ai_mood_describe">🔎 صف فيلم نسيت اسمه</string>
-    <string name="ai_mood_live">📺 قنوات الرياضة</string>
+    <string name="ai_mood_describe">صف فيلم نسيت اسمه</string>
+    <string name="ai_mood_live">قنوات الرياضة</string>
     <string name="ai_mood_live_prompt">اعطيني قنوات الرياضة المباشرة beIN المتوفرة الآن</string>
     <string name="ai_btn_watch_now">▶ شاهد الآن</string>
-    <string name="ai_btn_watch_together">🎉 سهرة جماعية</string>
+    <string name="ai_btn_watch_together">سهرة جماعية</string>
     <string name="ai_btn_watch_live">▶ شاهد البث</string>
     <string name="ai_detail_btn">✦ ملخص بدون حرق وأفلام مشابهة</string>
     <string name="ai_detail_sheet_title">✦ تحليل REYZO AI بدون حرق</string>
     <string name="ai_detail_loading">جاري إعداد ملخص بدون حرق واقتراح أفلام مشابهة...</string>
     <string name="ai_detail_summary_label">ملخص بدون حرق</string>
     <string name="ai_detail_similar_label">أفلام مشابهة ستعجبك</string>
-    <string name="ai_family_yes">✅ مناسب للعائلة</string>
-    <string name="ai_family_moderate">⚠️ مناسب للمراهقين (+13)</string>
-    <string name="ai_family_no">🔞 للبالغين فقط</string>
-    <string name="ai_wt_party_pick_btn">✨ اقترح فيلم للسهرة</string>
+    <string name="ai_family_yes">مناسب للعائلة</string>
+    <string name="ai_family_moderate">مناسب للمراهقين (+13)</string>
+    <string name="ai_family_no">للبالغين فقط</string>
+    <string name="ai_wt_party_pick_btn">اقترح فيلم للسهرة</string>
     <string name="ai_wt_party_loading">جاري اختيار 3 أفلام قوية لسهرتكم...</string>
     <string name="ai_for_you_header">✦ مختار لك بالذكاء الاصطناعي</string>
     <string name="ai_disabled_msg">ميزة REYZO AI متوقفة مؤقتاً من قِبل الإدارة.</string>
@@ -589,7 +589,7 @@
     <string name="ai_describe_hint">صف مشهدًا أو قصة الفيلم الذي نسيت اسمه وسأجده لك فوراً!</string>
     <string name="ai_new_chat">محادثة جديدة</string>
     <string name="ai_peek_label">ملخص بدون حرق</string>
-    <string name="ai_more_picks">✨ اقترح المزيد</string>
+    <string name="ai_more_picks">اقترح المزيد</string>
     <string name="ai_more_picks_prompt">اقترح لي 3 خيارات أخرى مختلفة بنفس المستوى الرائع</string>
     <string name="ai_copied">تم النسخ ✓</string>
     <string name="settings_cat_preferences">التفضيلات والمشاهدة</string>
@@ -599,7 +599,7 @@
     <string name="settings_ai_card_sub">اسأل بالدارجة أو العربية أو الفرنسية لاكتشاف الأفلام والقنوات</string>
     <string name="ai_voice_hint">تحدّث الآن لـ REYZO AI…</string>
     <string name="ai_voice_unavailable">البحث الصوتي غير متاح على هذا الجهاز</string>
-    <string name="ai_more_thriller">🔥 أكثر تشويقاً</string>
+    <string name="ai_more_thriller">أكثر تشويقاً</string>
     <string name="ai_more_thriller_prompt">اقترح لي 3 أفلام أكثر تشويقاً وإثارة بنهاية مفاجئة</string>
     <string name="ai_voice_listening">جاري الاستماع…</string>
     <string name="ai_voice_transcribing">جاري تحويل الصوت إلى نص…</string>
@@ -607,8 +607,8 @@
     <string name="ai_voice_tap_stop">إرسال ✓</string>
 
     <!-- v3.5.0 Delta Patch Updates & Per-Screen Maintenance -->
-    <string name="updater_delta_badge">⚡ تحديث ذكي بالفروقات</string>
-    <string name="updater_delta_badge_size">⚡ تحديث ذكي سريع • %1$s MB فقط</string>
+    <string name="updater_delta_badge">تحديث ذكي بالفروقات</string>
+    <string name="updater_delta_badge_size">تحديث ذكي سريع • %1$s MB فقط</string>
     <string name="updater_downloading_patch">جاري تحميل التحديث السريع (الفروقات)...</string>
     <string name="updater_applying_patch">جاري دمج التحديث الذكي على جهازك...</string>
     <string name="updater_verifying_sha">جاري التحقق من سلامة الملف (SHA-256)...</string>
