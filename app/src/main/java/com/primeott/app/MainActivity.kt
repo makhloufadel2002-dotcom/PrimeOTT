@@ -168,6 +168,11 @@ class MainActivity : AppCompatActivity() {
         startFriendsPresenceLoop()
         com.primeott.app.data.remote.SessionManager.checkDueRemindersAndNotify(this)
         com.primeott.app.data.remote.SessionManager.scheduleCloudLibraryPush(this)
+        window.decorView.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                com.primeott.app.presentation.common.InAppUpdater.prefetchSilentUpdateInBackground(this)
+            }
+        }, 4500L)
     }
 
     private fun applyResponsiveBottomNavLayout() {

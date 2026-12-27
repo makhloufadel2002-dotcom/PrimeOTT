@@ -830,6 +830,23 @@
 
 ---
 
+## Reyzo TV v3.7.1 (`versionCode = 54`) — Chromeless Full-Bleed Cinema Reels, Clean Home Reels Strip + Hero Button, Fixed Full-Screen Match de Soirée inside Friend Menu & Silent Background Delta Pre-Patching COMPLETED ✅
+- **Date:** 2026-12-27
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.1/REYZO-v3.7.1-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.1/REYZO-v3.7.1-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.1/REYZO-v3.7.1.apk`
+- [x] **1. إعادة تصميم كاملة لـ `Reyzo Reels` بدون أي أزرار أو شعارات YouTube (`TrailersReelsActivity.kt`):**
+  - تحويل التريلرات لعرض عمودي سينمائي **9:16 يملأ الشاشة بالكامل (Edge-to-Edge)** مع خيار تبديل سريع لـ `16:9` نظيف، قص ذكي يخفي شريط وعنوان وشعار واقتراحات YouTube نهائياً، ستارة بوستر تتلاشى لحظة بدء الفيديو فعلياً، لمسة واحدة للإيقاف/التشغيل، لمسة مزدوجة للإعجاب مع نبضة قلب، وشريط تقدّم قرمزي نحيف في الأسفل.
+- [x] **2. نقل زر Reels لمكان فخم ونظيف في الرئيسية (`fragment_home.xml`, `HomeShowcaseSections.kt`, `AppSectionsFragments.kt`):**
+  - تنظيف الهيدر العلوي للرئيسية بالكامل، ونقل زر Reels لدائرة زجاجية متناغمة بجانب زر القلب في البانر الرئيسي + إضافة **شريط قصص Reels عمودية (9:16)** داخل الرئيسية يفتح أي تريلر مباشرة بضغطة واحدة.
+- [x] **3. إصلاح كامل لـ `Match de soirée` ودمجه مباشرة داخل قائمة الصديق بدون كود (`WatchPartyMatchSheet.kt`, `WatchRoomDialogs.kt`, `WatchLobbyManager.kt`):**
+  - تحويل Match de soirée لنافذة OLED كاملة بدون أي تعارض سحب، مع تحميل تلقائي للكتالوج، وإضافته مباشرة داخل القائمة التي تظهر عند الضغط على أيقونة أي صديق في أعلى المشاهدة الجماعية بمزامنة تلقائية يومية وإرسال دعوة فورية للغرفة بمجرد اختيار الفيلم (بدون إدخال أي كود).
+- [x] **4. التجهيز الصامت للتحديثات في الخلفية + المزامنة المباشرة من GitHub بدون الحاجة للوحة التحكم (`InAppUpdater.kt`, `OttRepository.kt`, `MainActivity.kt`):**
+  - إضافة `prefetchSilentUpdateInBackground` لتنزيل ملف الفرق الصغير (`~3 MB`) ودمجه عبر Native `bspatch` والتحقق من `SHA-256` صامتاً في الخلفية بدون أي إزعاج، ليصبح التثبيت فورياً (`0.1s`) بضغطة واحدة، بالإضافة لاكتشاف الإصدارات الجديدة تلقائياً مباشرة من `update-manifest.json` على GitHub Releases.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

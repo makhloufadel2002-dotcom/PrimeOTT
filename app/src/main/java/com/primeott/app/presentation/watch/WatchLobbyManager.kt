@@ -705,6 +705,16 @@ class WatchLobbyManager(
                         friend = friend,
                         avatarDrawable = buildFriendAvatarGradient(seedKey),
                         onInviteToNewRoom = { createRoomAndInviteFriend(friend) },
+                        onStartMovieMatch = {
+                            val pool = if (allCatalogMovies.isNotEmpty()) allCatalogMovies else quickPicksItems
+                            WatchPartyMatchSheet.show(
+                                context = hostContext,
+                                catalog = pool,
+                                partnerFriend = friend
+                            ) { winner ->
+                                createQuickMoviePartyRoom(winner, inviteFriend = friend)
+                            }
+                        },
                         onOpenFriendsHub = { openFriendsHub() }
                     )
                 }
@@ -990,7 +1000,7 @@ class WatchLobbyManager(
     /**
      * 1-Tap Watch Party launch directly from a "Tonight's Picks" movie poster or search result!
      */
-    private fun createQuickMoviePartyRoom(movie: MediaStreamOption) {
+    private fun createQuickMoviePartyRoom(movie: MediaStreamOption, inviteFriend: FriendEntry? = null) {
         if (isLaunchingQuickParty) return
         isLaunchingQuickParty = true
         Toast.makeText(
@@ -1022,6 +1032,27 @@ class WatchLobbyManager(
 
                 val finalCode = if (ok && serverCode.isNotEmpty()) serverCode else generateRoomCode()
                 markCodeAsOwnOrDismissed(finalCode)
+
+                if (inviteFriend != null) {
+                    val friendFirstName = inviteFriend.displayName.ifBlank { inviteFriend.username }.substringBefore(" ")
+                    scope.launch {
+                        val (invOk, _) = FriendsManager.sendRoomInvite(
+                            context = hostContext,
+                            toUsername = inviteFriend.username,
+                            roomCode = finalCode,
+                            roomName = roomTitle,
+                            streamTitle = movie.title
+                        )
+                        if (invOk) {
+                            Toast.makeText(
+                                hostContext,
+                                hostContext.getString(R.string.wt_invite_sent_to_friend, friendFirstName),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+
                 val newRoom = WatchRoomModel(
                     roomId = finalCode,
                     roomCode = finalCode,

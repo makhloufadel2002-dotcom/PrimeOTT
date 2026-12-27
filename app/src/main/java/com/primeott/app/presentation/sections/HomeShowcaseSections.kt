@@ -44,6 +44,153 @@ object HomeShowcaseSections {
     }
 
     /**
+     * شريط قصص Reyzo Reels العمودية (9:16) داخل الرئيسية — يفتح التريلر مباشرة عند الضغط على أي بطاقة
+     */
+    fun buildReelsStripView(
+        context: Context,
+        items: List<VodItem>,
+        onReelClick: (VodItem) -> Unit
+    ): View {
+        val reels = items.filter { it.posterUrl.isNotBlank() }.distinctBy { it.id }.take(10)
+        val fontBold = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_bold) }.getOrNull()
+            ?: Typeface.create("sans-serif-condensed", Typeface.BOLD)
+
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LocaleHelper.layoutDirection(context)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(context, 18) }
+        }
+
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(context, 16), 0, dp(context, 16), dp(context, 10))
+        }
+        header.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_reels_clapper)
+            setColorFilter(Color.parseColor("#FF3B47"))
+            layoutParams = LinearLayout.LayoutParams(dp(context, 18), dp(context, 18)).apply {
+                marginEnd = dp(context, 8)
+            }
+        })
+        header.addView(TextView(context).apply {
+            text = tr(context, "تريلرات سريعة • Reels", "Bandes-annonces • Reels", "Quick Trailers • Reels")
+            setTextColor(Color.WHITE)
+            textSize = 16.5f
+            typeface = fontBold
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(TextView(context).apply {
+            text = tr(context, "تصفح الكل", "Voir tout", "Explore")
+            setTextColor(Color.parseColor("#FF6B74"))
+            textSize = 12f
+            typeface = fontBold
+            setOnClickListener { reels.firstOrNull()?.let(onReelClick) }
+        })
+        root.addView(header)
+
+        val rv = RecyclerView(context).apply {
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setPadding(dp(context, 14), 0, dp(context, 14), dp(context, 4))
+            layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+                override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                    val ctx = parent.context
+                    val card = FrameLayout(ctx).apply {
+                        background = GradientDrawable().apply {
+                            cornerRadius = dpF(ctx, 16f)
+                            setColor(Color.parseColor("#16141C"))
+                            setStroke(dp(ctx, 1), Color.parseColor("#44FF3B47"))
+                        }
+                        outlineProvider = object : ViewOutlineProvider() {
+                            override fun getOutline(view: View, outline: Outline) {
+                                outline.setRoundRect(0, 0, view.width, view.height, dpF(ctx, 16f))
+                            }
+                        }
+                        clipToOutline = true
+                        layoutParams = RecyclerView.LayoutParams(dp(ctx, 102), dp(ctx, 164)).apply {
+                            marginEnd = dp(ctx, 10)
+                        }
+                    }
+                    val iv = ImageView(ctx).apply {
+                        id = android.R.id.icon
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    }
+                    card.addView(iv)
+                    card.addView(View(ctx).apply {
+                        background = GradientDrawable(
+                            GradientDrawable.Orientation.TOP_BOTTOM,
+                            intArrayOf(Color.parseColor("#22000000"), Color.TRANSPARENT, Color.parseColor("#E607060A"))
+                        )
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    })
+                    val playBadge = FrameLayout(ctx).apply {
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(Color.parseColor("#AA0B0A10"))
+                            setStroke(dp(ctx, 1), Color.parseColor("#66FFFFFF"))
+                        }
+                        layoutParams = FrameLayout.LayoutParams(dp(ctx, 34), dp(ctx, 34), Gravity.CENTER)
+                    }
+                    playBadge.addView(ImageView(ctx).apply {
+                        setImageResource(R.drawable.ic_wt_play)
+                        setColorFilter(Color.WHITE)
+                        layoutParams = FrameLayout.LayoutParams(dp(ctx, 14), dp(ctx, 14), Gravity.CENTER)
+                    })
+                    card.addView(playBadge)
+
+                    val tvName = TextView(ctx).apply {
+                        id = android.R.id.text1
+                        setTextColor(Color.WHITE)
+                        textSize = 11f
+                        typeface = fontBold
+                        maxLines = 2
+                        ellipsize = TextUtils.TruncateAt.END
+                        setPadding(dp(ctx, 8), dp(ctx, 4), dp(ctx, 8), dp(ctx, 8))
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            Gravity.BOTTOM
+                        )
+                    }
+                    card.addView(tvName)
+                    AnimUtils.attachPressBounce(card)
+                    DeviceDisplayUtils.attachTvFocusEffect(card, 1.05f, 16f, true)
+                    return object : RecyclerView.ViewHolder(card) {}
+                }
+
+                override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                    val vod = reels[position]
+                    val iv = holder.itemView.findViewById<ImageView>(android.R.id.icon)
+                    val tv = holder.itemView.findViewById<TextView>(android.R.id.text1)
+                    tv.text = vod.title
+                    Glide.with(iv).load(vod.posterUrl).diskCacheStrategy(DiskCacheStrategy.ALL).centerCrop().into(iv)
+                    holder.itemView.setOnClickListener { onReelClick(vod) }
+                }
+
+                override fun getItemCount(): Int = reels.size
+            }
+        }
+        root.addView(rv)
+        return root
+    }
+
+    /**
      * بناء صف Top 10 بأرقام ضخمة سينمائية متداخلة على البوسترات بأسلوب Netflix
      */
     fun buildTop10SectionView(

@@ -88,9 +88,12 @@ object InAppUpdater {
         if (isUpdateFlowActive() && keepFile == null) return
         runCatching {
             val updatesDir = File(context.cacheDir, UPDATES_DIR_NAME)
+            val validSilent = if (keepFile == null) findVerifiedSilentReadyApk(context) else null
             if (updatesDir.exists() && updatesDir.isDirectory) {
                 updatesDir.listFiles()?.forEach { f ->
-                    if (keepFile == null || f.absolutePath != keepFile.absolutePath) {
+                    val isKept = (keepFile != null && f.absolutePath == keepFile.absolutePath) ||
+                        (validSilent != null && f.absolutePath == validSilent.absolutePath)
+                    if (!isKept) {
                         runCatching { f.delete() }
                     }
                 }
@@ -453,6 +456,18 @@ object InAppUpdater {
             downloadJob?.cancel()
             downloadJob = CoroutineScope(Dispatchers.Main).launch {
                 try {
+                    // ==================== 0. INSTANT PATH: ALREADY SILENTLY PRE-PATCHED ====================
+                    val prePatched = withContext(Dispatchers.IO) { findVerifiedSilentReadyApk(activity) }
+                    if (!isActive || activity.isFinishing || activity.isDestroyed) {
+                        isDownloadingUpdate = false
+                        return@launch
+                    }
+                    if (prePatched != null) {
+                        applyUpdaterVisualMode(isDelta = true)
+                        showReadyToInstall(prePatched, triggerImmediately = true)
+                        return@launch
+                    }
+
                     // ==================== 1. FAST PATH: DELTA PATCH UPDATE ====================
                     val deltaPlan = withContext(Dispatchers.IO) { checkDeltaEligibility(activity) }
                     if (!isActive || activity.isFinishing || activity.isDestroyed) {
@@ -870,5 +885,95 @@ object InAppUpdater {
         val d = activeDialog
         activeDialog = null
         runCatching { d?.dismiss() }
+    }
+
+    // =========================================================================
+    // Silent Background Delta Pre-Patching (تجهيز التحديث صامتاً في الخلفية)
+    // =========================================================================
+    private const val SILENT_READY_APK_NAME = "reyzo_silent_ready.apk"
+
+    @Volatile
+    private var silentPrefetchRunning = false
+
+    private fun findVerifiedSilentReadyApk(context: Context): File? {
+        return try {
+            val expectedSha = SessionManager.FULL_APK_SHA256.trim().lowercase(Locale.US)
+            if (expectedSha.length != 64) return null
+            val readyFile = File(File(context.cacheDir, UPDATES_DIR_NAME), SILENT_READY_APK_NAME)
+            if (!readyFile.exists() || readyFile.length() < 100_000L) return null
+            val actualSha = DeltaPatchEngine.computeFileSha256(readyFile)
+            if (actualSha.equals(expectedSha, ignoreCase = true)) {
+                readyFile
+            } else {
+                runCatching { readyFile.delete() }
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * يجهّز التحديث الخفيف (Delta Patch ~3MB) صامتاً 100% في الخلفية بدون أي نافذة منبثقة
+     * أو إزعاج أثناء المشاهدة؛ وبمجرد ضغط المستخدم على «تحديث» ينتقل مباشرة للتثبيت في 0.1 ثانية!
+     */
+    fun prefetchSilentUpdateInBackground(context: Context) {
+        if (silentPrefetchRunning || isUpdateFlowActive()) return
+        val appCtx = context.applicationContext
+        val targetVc = SessionManager.MIN_VERSION_CODE
+        if (targetVc <= BuildConfig.VERSION_CODE) return
+
+        silentPrefetchRunning = true
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                // Already silently patched & verified on disk
+                if (findVerifiedSilentReadyApk(appCtx) != null) return@launch
+
+                val plan = checkDeltaEligibility(appCtx) ?: return@launch
+                val updatesDir = File(appCtx.cacheDir, UPDATES_DIR_NAME).apply { mkdirs() }
+                val patchFile = File(updatesDir, "reyzo_silent.patch")
+                val tempOut = File(updatesDir, "reyzo_silent_tmp.apk")
+                val finalOut = File(updatesDir, SILENT_READY_APK_NAME)
+
+                val dl = downloadFileWithProgress(
+                    url = plan.patchUrl,
+                    outFile = patchFile,
+                    onProgress = { _, _, _ -> }
+                ) ?: return@launch
+
+                if (!dl.exists() || dl.length() < 32L) {
+                    runCatching { patchFile.delete() }
+                    return@launch
+                }
+
+                val patchSha = DeltaPatchEngine.computeFileSha256(patchFile)
+                if (!patchSha.equals(plan.patchSha256, ignoreCase = true)) {
+                    runCatching { patchFile.delete() }
+                    return@launch
+                }
+
+                val applied = DeltaPatchEngine.applyPatch(plan.baseApkFile, patchFile, tempOut)
+                runCatching { patchFile.delete() }
+                if (!applied || !tempOut.exists() || tempOut.length() < 100_000L) {
+                    runCatching { tempOut.delete() }
+                    return@launch
+                }
+
+                val actualFullSha = DeltaPatchEngine.computeFileSha256(tempOut)
+                if (!actualFullSha.equals(plan.fullApkSha256, ignoreCase = true)) {
+                    runCatching { tempOut.delete() }
+                    return@launch
+                }
+
+                runCatching { finalOut.delete() }
+                if (!tempOut.renameTo(finalOut)) {
+                    tempOut.copyTo(finalOut, overwrite = true)
+                    runCatching { tempOut.delete() }
+                }
+            } catch (_: Exception) {
+            } finally {
+                silentPrefetchRunning = false
+            }
+        }
     }
 }

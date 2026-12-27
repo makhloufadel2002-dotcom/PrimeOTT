@@ -967,6 +967,7 @@ class WatchRoomDialogs(
         friend: com.primeott.app.presentation.friends.FriendEntry,
         avatarDrawable: android.graphics.drawable.Drawable,
         onInviteToNewRoom: () -> Unit,
+        onStartMovieMatch: (() -> Unit)? = null,
         onOpenFriendsHub: () -> Unit
     ) {
         val (sheet, root) = createStyledSheet()
@@ -1039,12 +1040,47 @@ class WatchRoomDialogs(
         headerRow.addView(infoCol)
         root.addView(headerRow)
 
+        val firstName = displayName.substringBefore(" ")
         root.addView(
-            makePrimaryButton(hostContext.getString(R.string.wt_friend_quick_invite_btn, displayName.substringBefore(" "))) {
+            makePrimaryButton(hostContext.getString(R.string.wt_friend_quick_invite_btn, firstName)) {
                 sheet.dismiss()
                 onInviteToNewRoom()
             }
         )
+
+        if (onStartMovieMatch != null) {
+            val lang = com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)
+            val matchLabel = when (lang) {
+                "fr" -> "Match de soirée avec $firstName"
+                "en" -> "Movie Night Match with $firstName"
+                else -> "اختر فيلم السهرة مع $firstName"
+            }
+            val matchBtn = LinearLayout(hostContext).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setBackgroundResource(R.drawable.bg_ai_pill_glow)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
+                    bottomMargin = dp(10)
+                }
+                addView(ImageView(hostContext).apply {
+                    setImageResource(R.drawable.ic_match_flame)
+                    setColorFilter(Color.WHITE)
+                    layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(8) }
+                })
+                addView(TextView(hostContext).apply {
+                    text = matchLabel
+                    setTextColor(Color.WHITE)
+                    textSize = 14f
+                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                })
+                setOnClickListener {
+                    sheet.dismiss()
+                    onStartMovieMatch()
+                }
+            }
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(matchBtn)
+            root.addView(matchBtn)
+        }
 
         root.addView(
             makeSecondaryButton(hostContext.getString(R.string.wt_friend_quick_manage_btn)) {

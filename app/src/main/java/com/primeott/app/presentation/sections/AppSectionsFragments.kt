@@ -700,10 +700,11 @@ class HomeFragment : Fragment() {
 
         AnimUtils.attachPressBounce(binding.btnHomeReels)
         com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
-            binding.btnHomeReels, scaleOnFocus = 1.07f, cornerRadiusDp = 18f, makeFocusable = true
+            binding.btnHomeReels, scaleOnFocus = 1.08f, cornerRadiusDp = 23f, makeFocusable = true
         )
         binding.btnHomeReels.setOnClickListener {
-            startActivity(com.primeott.app.presentation.reels.TrailersReelsActivity.createIntent(ctx))
+            val activeHero = if (heroItems.isNotEmpty()) heroItems[binding.heroViewPager.currentItem % heroItems.size] else null
+            startActivity(com.primeott.app.presentation.reels.TrailersReelsActivity.createIntent(ctx, activeHero))
         }
 
         binding.btnHomeAi.visibility = if (SessionManager.AI_ENABLED) View.VISIBLE else View.GONE
@@ -1625,6 +1626,16 @@ class HomeFragment : Fragment() {
                 extraSectionsContainer?.removeAllViews()
                 val ctxHome = context
                 if (ctxHome != null) {
+                    val reelsSource = (sections.trendingToday + sections.popularMovies)
+                        .distinctBy { it.id }
+                        .take(10)
+                    if (reelsSource.isNotEmpty()) {
+                        extraSectionsContainer?.addView(
+                            HomeShowcaseSections.buildReelsStripView(ctxHome, reelsSource) { vod ->
+                                startActivity(com.primeott.app.presentation.reels.TrailersReelsActivity.createIntent(ctxHome, vod))
+                            }
+                        )
+                    }
                     val top10Source = (sections.trendingToday.take(7) + sections.popularMovies.take(6))
                         .distinctBy { it.id }
                         .take(10)

@@ -4,18 +4,18 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -52,22 +52,28 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * TrailersReelsActivity — تغذية تريلرات عمودية بملء الشاشة (Reyzo Reels):
- * • سحب عمودي سلس مثل Reels / TikTok لاكتشاف الأفلام والمسلسلات في ثوانٍ
- * • خلفية سينمائية داكنة متوهجة من البوستر + إطار تريلر YouTube عالي الوضوح يعمل للصفحة النشطة فقط
- * • شريط إجراءات زجاجي جانبي: شاهد الآن، Watch Party مباشر، المفضلة، كتم/تشغيل الصوت، والمشاركة
- * • فلاتر فورية في الأعلى: رائج / أفلام / مسلسلات / أكشن / أنمي
+ * TrailersReelsActivity v2 — تجربة Reyzo Reels السينمائية بملء الشاشة (بدون أي واجهة أو أزرار من YouTube!):
+ * • عرض فيديو عمودي بملء الشاشة 9:16 (Edge-to-Edge TikTok / Netflix Clips Style) مع خيار التبديل لوضع 16:9 النظيف
+ * • ستارة بوستر ذكية تبقى ظاهرة حتى يبدأ الفيديو فعلياً ثم تتلاشى بسلاسة (بدون شاشة سوداء أو زر تشغيل YouTube)
+ * • لمسة واحدة للإيقاف/التشغيل + لمسة مزدوجة للإضافة للمفضلة مع نبضة قلب متوهجة
+ * • شريط تقدّم قرمزي نحيف في أسفل الشاشة وشريط إجراءات زجاجي أنيق (سهرة، قائمتي، الصوت، الوضع، مشاركة)
  */
 class TrailersReelsActivity : AppCompatActivity() {
 
     companion object {
-        fun createIntent(context: Context): Intent = Intent(context, TrailersReelsActivity::class.java)
+        const val EXTRA_START_VOD = "extra_start_vod"
+        fun createIntent(context: Context, startVod: VodItem? = null): Intent =
+            Intent(context, TrailersReelsActivity::class.java).apply {
+                if (startVod != null) putExtra(EXTRA_START_VOD, startVod)
+            }
     }
 
     private enum class ReelCategory { TRENDING, MOVIES, SERIES, ACTION, ANIME }
 
     private var activeCategory = ReelCategory.TRENDING
     private var isMuted = false
+    private var isFillMode = true // true = 9:16 edge-to-edge full-screen fill, false = clean cropped cinema 16:9
+    private var isCurrentVideoPlaying = true
     private var currentActivePos = -1
     private var lang = "ar"
     private var fontBold: Typeface? = null
@@ -81,10 +87,12 @@ class TrailersReelsActivity : AppCompatActivity() {
 
     private val items = mutableListOf<VodItem>()
     private var loadJob: Job? = null
+    private var initialStartVod: VodItem? = null
 
-    // Single recycled WebView moved strictly to the currently active reel page (zero audio overlap & low RAM!)
+    // Single recycled full-bleed WebView moved strictly to the active reel page
     private var activeTrailerWebView: WebView? = null
     private var activeWebViewHost: FrameLayout? = null
+    private var activeHolder: ReelsPagerAdapter.ReelViewHolder? = null
     private var currentLoadedYoutubeKey: String = ""
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -99,6 +107,7 @@ class TrailersReelsActivity : AppCompatActivity() {
         super.attachBaseContext(LocaleHelper.applyLocale(newBase))
     }
 
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -112,13 +121,19 @@ class TrailersReelsActivity : AppCompatActivity() {
             }
         }
 
+        initialStartVod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(EXTRA_START_VOD, VodItem::class.java)
+        } else {
+            intent.getParcelableExtra(EXTRA_START_VOD)
+        }
+
         lang = SessionManager.getLanguage(this).ifBlank { "ar" }
         fontBold = runCatching { ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
         fontReg = runCatching { ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
 
         buildUi()
         setContentView(rootFrame)
-        loadCategory(ReelCategory.TRENDING)
+        loadCategory(ReelCategory.TRENDING, prependVod = initialStartVod)
     }
 
     private fun buildUi() {
@@ -151,12 +166,12 @@ class TrailersReelsActivity : AppCompatActivity() {
         }
         rootFrame.addView(viewPager)
 
-        // 2. Top Translucent Overlay Header (Back + Brand + Category Chips)
+        // 2. Top Minimal Floating Header (Back + Brand + Category Chips)
         val topOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#E6000000"), Color.parseColor("#88000000"), Color.TRANSPARENT)
+                intArrayOf(Color.parseColor("#CC000000"), Color.parseColor("#55000000"), Color.TRANSPARENT)
             )
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -166,14 +181,14 @@ class TrailersReelsActivity : AppCompatActivity() {
         }
         ViewCompat.setOnApplyWindowInsetsListener(topOverlay) { v, insets ->
             val topInset = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).top
-            v.setPadding(0, topInset + dp(8), 0, dp(14))
+            v.setPadding(0, topInset + dp(8), 0, dp(16))
             insets
         }
 
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), 0, dp(14), dp(10))
+            setPadding(dp(14), 0, dp(14), dp(9))
         }
 
         val btnBack = FrameLayout(this).apply {
@@ -182,37 +197,63 @@ class TrailersReelsActivity : AppCompatActivity() {
                 style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
                 strokeWidthPx = dpF(1f)
             )
-            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(10) }
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(10) }
             setOnClickListener { finish() }
         }
         btnBack.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_back_chevron)
             setColorFilter(Color.WHITE)
             rotation = if (lang == "ar") 180f else 0f
-            layoutParams = FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
         })
         AnimUtils.attachPressBounce(btnBack)
-        DeviceDisplayUtils.attachTvFocusEffect(btnBack, 1.08f, 19f, true)
+        DeviceDisplayUtils.attachTvFocusEffect(btnBack, 1.08f, 18f, true)
 
-        val brandPill = LinearLayout(this).apply {
+        val brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        brandPill.addView(ImageView(this).apply {
+        brandRow.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_reels_clapper)
-            setColorFilter(Color.parseColor("#FF4B55"))
-            layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(7) }
+            setColorFilter(Color.parseColor("#FF3B47"))
+            layoutParams = LinearLayout.LayoutParams(dp(19), dp(19)).apply { marginEnd = dp(7) }
         })
-        brandPill.addView(TextView(this).apply {
-            text = tr("ريلز ريزو", "Reyzo Reels", "Reyzo Reels")
+        brandRow.addView(TextView(this).apply {
+            text = "Reyzo Reels"
             setTextColor(Color.WHITE)
-            textSize = 17.5f
+            textSize = 16.5f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             letterSpacing = 0.02f
         })
 
+        // Clean Fill / 16:9 Cinema Toggle Pill
+        val btnScaleToggle = TextView(this).apply {
+            text = "9:16"
+            setTextColor(Color.WHITE)
+            textSize = 11f
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = LiquidGlassDrawable(
+                cornerRadiusPx = 999f,
+                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
+                strokeWidthPx = dpF(1f)
+            )
+            setPadding(dp(11), dp(5), dp(11), dp(5))
+            setOnClickListener {
+                isFillMode = !isFillMode
+                text = if (isFillMode) "9:16" else "16:9"
+                activeTrailerWebView?.evaluateJavascript(
+                    "if(window.reyzoSetMode){window.reyzoSetMode(${if (isFillMode) "'fill'" else "'cinema'"});}",
+                    null
+                )
+            }
+        }
+        AnimUtils.attachPressBounce(btnScaleToggle)
+
         headerRow.addView(btnBack)
-        headerRow.addView(brandPill)
+        headerRow.addView(brandRow)
+        headerRow.addView(btnScaleToggle)
         topOverlay.addView(headerRow)
 
         val chipScroll = HorizontalScrollView(this).apply {
@@ -227,11 +268,11 @@ class TrailersReelsActivity : AppCompatActivity() {
         topOverlay.addView(chipScroll)
         rootFrame.addView(topOverlay)
 
-        // 3. Loading State Overlay
+        // 3. Loading Overlay
         loadingOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#CC08060A"))
+            setBackgroundColor(Color.parseColor("#E607060A"))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -240,7 +281,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                 indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#E50914"))
             })
             addView(TextView(this@TrailersReelsActivity).apply {
-                text = tr("جاري تحضير التريلرات السينمائية...", "Préparation des bandes-annonces...", "Loading cinema trailers...")
+                text = tr("جاري تحضير الريلز السينمائية...", "Préparation des Reels...", "Loading Reels...")
                 setTextColor(Color.parseColor("#CBD5E1"))
                 textSize = 13f
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
@@ -264,19 +305,19 @@ class TrailersReelsActivity : AppCompatActivity() {
             val selected = activeCategory == cat
             val tv = TextView(this).apply {
                 text = label
-                textSize = 12f
+                textSize = 11.5f
                 setTextColor(if (selected) Color.WHITE else Color.parseColor("#CBD5E1"))
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 setBackgroundResource(if (selected) R.drawable.wt_bg_chip_active else R.drawable.wt_bg_chip_inactive)
-                setPadding(dp(14), dp(6), dp(14), dp(6))
+                setPadding(dp(13), dp(5), dp(13), dp(5))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { marginEnd = dp(7) }
                 setOnClickListener {
                     if (activeCategory != cat) {
-                        loadCategory(cat)
+                        loadCategory(cat, prependVod = null)
                     }
                 }
             }
@@ -286,7 +327,7 @@ class TrailersReelsActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadCategory(cat: ReelCategory) {
+    private fun loadCategory(cat: ReelCategory, prependVod: VodItem?) {
         activeCategory = cat
         renderCategoryChips()
         detachAndPauseWebView()
@@ -310,7 +351,15 @@ class TrailersReelsActivity : AppCompatActivity() {
 
             if (isFinishing || isDestroyed) return@launch
             items.clear()
-            items.addAll(fetched.filter { it.posterUrl.isNotBlank() || it.backdropUrl.isNotBlank() }.take(24))
+            if (prependVod != null) {
+                items.add(prependVod)
+            }
+            fetched
+                .filter { it.posterUrl.isNotBlank() || it.backdropUrl.isNotBlank() }
+                .filterNot { prependVod != null && it.id == prependVod.id }
+                .take(24)
+                .forEach { items.add(it) }
+
             adapter.notifyDataSetChanged()
             loadingOverlay.visibility = View.GONE
 
@@ -320,9 +369,53 @@ class TrailersReelsActivity : AppCompatActivity() {
             } else {
                 Toast.makeText(
                     this@TrailersReelsActivity,
-                    tr("تعذر تحميل التريلرات الآن، حاول مجدداً", "Impossible de charger les bandes-annonces", "Couldn't load trailers right now"),
+                    tr("تعذر تحميل التريلرات الآن", "Impossible de charger les Reels", "Couldn't load Reels right now"),
                     Toast.LENGTH_SHORT
                 ).show()
+            }
+        }
+    }
+
+    private inner class ReyzoPlayerJsBridge {
+        @JavascriptInterface
+        fun onStateChanged(state: Int) {
+            runOnUiThread {
+                val h = activeHolder ?: return@runOnUiThread
+                when (state) {
+                    1 -> { // YT.PlayerState.PLAYING — reveal clean full-screen video and hide poster curtain!
+                        isCurrentVideoPlaying = true
+                        h.trailerSpinner.visibility = View.GONE
+                        h.ivPosterCover.animate().cancel()
+                        h.ivPosterCover.animate().alpha(0f).setDuration(320L).start()
+                    }
+                    2 -> { // PAUSED
+                        isCurrentVideoPlaying = false
+                    }
+                    3 -> { // BUFFERING
+                        h.trailerSpinner.visibility = View.VISIBLE
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun onProgress(pct: Int) {
+            runOnUiThread {
+                activeHolder?.progressBar?.progress = pct.coerceIn(0, 1000)
+            }
+        }
+
+        @JavascriptInterface
+        fun onError() {
+            runOnUiThread {
+                val h = activeHolder ?: return@runOnUiThread
+                h.trailerSpinner.visibility = View.GONE
+                // Gracefully keep high-res poster with Ken Burns cinema motion if trailer embed blocked
+                h.ivPosterCover.animate().cancel()
+                h.ivPosterCover.alpha = 1f
+                h.ivPosterCover.scaleX = 1.0f
+                h.ivPosterCover.scaleY = 1.0f
+                h.ivPosterCover.animate().scaleX(1.12f).scaleY(1.12f).setDuration(9000L).start()
             }
         }
     }
@@ -338,13 +431,16 @@ class TrailersReelsActivity : AppCompatActivity() {
             settings.loadWithOverviewMode = true
             settings.useWideViewPort = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+            addJavascriptInterface(ReyzoPlayerJsBridge(), "ReyzoBridge")
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                    val host = request?.url?.host ?: return false
-                    return !(host.contains("youtube") || host.contains("youtu.be") || host.contains("googlevideo"))
+                    return true // Never let user accidentally navigate away from native Reels!
                 }
             }
+            // Disable direct touches on WebView so YouTube's internal tap overlay NEVER shows!
+            setOnTouchListener { _, _ -> false }
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -354,6 +450,14 @@ class TrailersReelsActivity : AppCompatActivity() {
     }
 
     private fun detachAndPauseWebView() {
+        activeHolder?.let { prev ->
+            prev.ivPosterCover.animate().cancel()
+            prev.ivPosterCover.alpha = 1f
+            prev.ivPosterCover.scaleX = 1f
+            prev.ivPosterCover.scaleY = 1f
+            prev.trailerSpinner.visibility = View.GONE
+            prev.progressBar.progress = 0
+        }
         activeTrailerWebView?.let { wv ->
             runCatching {
                 wv.loadUrl("about:blank")
@@ -362,28 +466,124 @@ class TrailersReelsActivity : AppCompatActivity() {
             (wv.parent as? ViewGroup)?.removeView(wv)
         }
         activeWebViewHost = null
+        activeHolder = null
         currentLoadedYoutubeKey = ""
+        isCurrentVideoPlaying = false
     }
 
-    private fun buildEmbedHtml(ytKey: String, muted: Boolean): String {
-        val muteVal = if (muted) "1" else "0"
+    private fun buildChromelessReelHtml(ytKey: String, muted: Boolean, fillMode: Boolean): String {
+        val muteVal = if (muted) 1 else 0
+        val modeClass = if (fillMode) "mode-fill" else "mode-cinema"
         return """
             <!DOCTYPE html>
             <html>
             <head>
               <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
               <style>
-                html, body { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
-                iframe { position:absolute; top:0; left:0; width:100%; height:100%; border:0; }
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                html, body {
+                  width: 100vw; height: 100vh; background: #000; overflow: hidden;
+                  display: flex; align-items: center; justify-content: center;
+                }
+                #stage {
+                  position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #000;
+                }
+                /* Full-bleed vertical 9:16 crop — completely hides YouTube title bar, logo, and related overlays */
+                #stage.mode-fill #playerWrap {
+                  position: absolute;
+                  top: 50%; left: 50%;
+                  width: 196vh; height: 112vh;
+                  transform: translate(-50%, -50%);
+                  pointer-events: none;
+                }
+                /* Clean widescreen 16:9 cinema crop — still trims top/bottom YouTube chrome bars cleanly */
+                #stage.mode-cinema #playerWrap {
+                  position: absolute;
+                  top: 46%; left: 50%;
+                  width: 100vw; height: 56.25vw;
+                  overflow: hidden;
+                  border-radius: 16px;
+                  transform: translate(-50%, -50%);
+                  pointer-events: none;
+                }
+                #stage.mode-cinema #player {
+                  position: absolute;
+                  top: -28%; left: -4%;
+                  width: 108%; height: 156%;
+                  border: 0;
+                }
+                #stage.mode-fill #player {
+                  width: 100%; height: 100%; border: 0;
+                }
               </style>
             </head>
             <body>
-              <iframe
-                id="ytplayer"
-                src="https://www.youtube-nocookie.com/embed/$ytKey?autoplay=1&mute=$muteVal&playsinline=1&rel=0&modestbranding=1&controls=1&loop=1&playlist=$ytKey&enablejsapi=1"
-                allow="autoplay; encrypted-media; picture-in-picture"
-                allowfullscreen>
-              </iframe>
+              <div id="stage" class="$modeClass">
+                <div id="playerWrap"><div id="player"></div></div>
+              </div>
+              <script src="https://www.youtube.com/iframe_api"></script>
+              <script>
+                var ytPlayer = null;
+                var isPlaying = false;
+                function onYouTubeIframeAPIReady() {
+                  ytPlayer = new YT.Player('player', {
+                    videoId: '$ytKey',
+                    playerVars: {
+                      autoplay: 1,
+                      mute: $muteVal,
+                      controls: 0,
+                      showinfo: 0,
+                      rel: 0,
+                      iv_load_policy: 3,
+                      modestbranding: 1,
+                      playsinline: 1,
+                      fs: 0,
+                      disablekb: 1,
+                      loop: 1,
+                      playlist: '$ytKey'
+                    },
+                    events: {
+                      onReady: function(e) {
+                        if ($muteVal === 1) e.target.mute(); else e.target.unMute();
+                        e.target.playVideo();
+                      },
+                      onStateChange: function(e) {
+                        isPlaying = (e.data === 1);
+                        if (window.ReyzoBridge) ReyzoBridge.onStateChanged(e.data);
+                      },
+                      onError: function() {
+                        if (window.ReyzoBridge) ReyzoBridge.onError();
+                      }
+                    }
+                  });
+                }
+                window.reyzoTogglePlay = function() {
+                  if (!ytPlayer) return false;
+                  if (isPlaying) { ytPlayer.pauseVideo(); isPlaying = false; }
+                  else { ytPlayer.playVideo(); isPlaying = true; }
+                  return isPlaying;
+                };
+                window.reyzoSetMute = function(m) {
+                  if (!ytPlayer) return;
+                  if (m) ytPlayer.mute(); else ytPlayer.unMute();
+                };
+                window.reyzoSetMode = function(mode) {
+                  var st = document.getElementById('stage');
+                  if (!st) return;
+                  st.className = (mode === 'cinema') ? 'mode-cinema' : 'mode-fill';
+                };
+                setInterval(function() {
+                  try {
+                    if (ytPlayer && ytPlayer.getDuration && ytPlayer.getCurrentTime) {
+                      var d = ytPlayer.getDuration();
+                      var c = ytPlayer.getCurrentTime();
+                      if (d > 0 && window.ReyzoBridge) {
+                        ReyzoBridge.onProgress(Math.round((c / d) * 1000));
+                      }
+                    }
+                  } catch(e) {}
+                }, 400);
+              </script>
             </body>
             </html>
         """.trimIndent()
@@ -404,14 +604,15 @@ class TrailersReelsActivity : AppCompatActivity() {
                 return
             }
 
+        activeHolder = holder
+        holder.ivPosterCover.alpha = 1f
         holder.trailerSpinner.visibility = View.VISIBLE
-        holder.btnOpenYoutubeFallback.visibility = View.GONE
+        holder.progressBar.progress = 0
 
         lifecycleScope.launch {
             val ytKey = OttRepository.fetchTrailerYoutubeKey(vod.id, vod.isSeries)
             if (isFinishing || isDestroyed || currentActivePos != position) return@launch
 
-            holder.trailerSpinner.visibility = View.GONE
             if (ytKey.isNotBlank()) {
                 currentLoadedYoutubeKey = ytKey
                 val wv = ensureTrailerWebView()
@@ -422,29 +623,22 @@ class TrailersReelsActivity : AppCompatActivity() {
                 activeWebViewHost = holder.trailerPlayerSlot
                 wv.onResume()
                 wv.loadDataWithBaseURL(
-                    "https://www.youtube-nocookie.com",
-                    buildEmbedHtml(ytKey, isMuted),
+                    "https://www.youtube.com",
+                    buildChromelessReelHtml(ytKey, isMuted, isFillMode),
                     "text/html",
                     "UTF-8",
                     null
                 )
-                holder.btnOpenYoutubeFallback.visibility = View.VISIBLE
-                holder.btnOpenYoutubeFallback.setOnClickListener {
-                    runCatching {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$ytKey")))
-                    }
-                }
             } else {
+                holder.trailerSpinner.visibility = View.GONE
                 holder.trailerPlayerSlot.visibility = View.GONE
-                holder.btnOpenYoutubeFallback.visibility = View.GONE
-                // Gentle Ken Burns cinema zoom on backdrop when no YouTube trailer exists
-                holder.ivPosterBackdrop.animate().cancel()
-                holder.ivPosterBackdrop.scaleX = 1.0f
-                holder.ivPosterBackdrop.scaleY = 1.0f
-                holder.ivPosterBackdrop.animate().scaleX(1.10f).scaleY(1.10f).setDuration(9000L).start()
+                holder.ivPosterCover.animate().cancel()
+                holder.ivPosterCover.scaleX = 1.0f
+                holder.ivPosterCover.scaleY = 1.0f
+                holder.ivPosterCover.animate().scaleX(1.12f).scaleY(1.12f).setDuration(9000L).start()
             }
 
-            // Pre-warm next item's trailer key quietly in background
+            // Pre-warm next reel's trailer key silently
             items.getOrNull(position + 1)?.let { nextVod ->
                 launch { OttRepository.fetchTrailerYoutubeKey(nextVod.id, nextVod.isSeries) }
             }
@@ -453,17 +647,14 @@ class TrailersReelsActivity : AppCompatActivity() {
 
     private fun toggleMute() {
         isMuted = !isMuted
-        val key = currentLoadedYoutubeKey
-        if (key.isNotBlank()) {
-            activeTrailerWebView?.loadDataWithBaseURL(
-                "https://www.youtube-nocookie.com",
-                buildEmbedHtml(key, isMuted),
-                "text/html",
-                "UTF-8",
-                null
-            )
+        activeTrailerWebView?.evaluateJavascript(
+            "if(window.reyzoSetMute){window.reyzoSetMute($isMuted);}",
+            null
+        )
+        activeHolder?.let { h ->
+            h.ivMute.setImageResource(if (isMuted) R.drawable.ic_wt_speaker_off else R.drawable.ic_wt_speaker_on)
+            h.ivMute.setColorFilter(if (isMuted) Color.parseColor("#FF6B74") else Color.WHITE)
         }
-        adapter.notifyDataSetChanged()
     }
 
     private fun openWatchNow(vod: VodItem) {
@@ -512,12 +703,11 @@ class TrailersReelsActivity : AppCompatActivity() {
 
         inner class ReelViewHolder(
             val container: FrameLayout,
-            val ivPosterBackdrop: ImageView,
-            val trailerCard: FrameLayout,
             val trailerPlayerSlot: FrameLayout,
-            val ivCardPosterPreview: ImageView,
+            val ivPosterCover: ImageView,
+            val gestureCatcher: View,
+            val centerPulseIcon: ImageView,
             val trailerSpinner: ProgressBar,
-            val btnOpenYoutubeFallback: TextView,
             val tvTypeBadge: TextView,
             val tvRatingBadge: TextView,
             val tvTitle: TextView,
@@ -528,39 +718,51 @@ class TrailersReelsActivity : AppCompatActivity() {
             val ivFavorite: ImageView,
             val btnMute: LinearLayout,
             val ivMute: ImageView,
-            val btnShare: LinearLayout
+            val btnShare: LinearLayout,
+            val progressBar: ProgressBar
         ) : RecyclerView.ViewHolder(container)
 
+        @SuppressLint("ClickableViewAccessibility")
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ReelViewHolder {
             val ctx = parent.context
             val root = FrameLayout(ctx).apply {
-                setBackgroundColor(Color.parseColor("#08070B"))
+                setBackgroundColor(Color.BLACK)
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
             }
 
-            // Ambient full-bleed backdrop image (darkened cinema glow)
-            val ivBg = ImageView(ctx).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                alpha = 0.42f
+            // 1. Full-Bleed Edge-to-Edge Video Layer
+            val playerSlot = FrameLayout(ctx).apply {
+                setBackgroundColor(Color.BLACK)
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
             }
-            root.addView(ivBg)
+            root.addView(playerSlot)
 
-            // Cinema atmospheric vignette scrim
+            // 2. Crisp Poster Cover Curtain (fades out automatically the exact moment video starts playing!)
+            val ivPosterCover = ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+            root.addView(ivPosterCover)
+
+            // 3. Soft Cinema Top & Bottom Scrims (keeps middle 65% crystal clear for full-bleed trailer!)
             root.addView(View(ctx).apply {
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(
-                        Color.parseColor("#D808070B"),
-                        Color.parseColor("#4408070B"),
-                        Color.parseColor("#9908070B"),
-                        Color.parseColor("#F507060A")
+                        Color.parseColor("#B0000000"),
+                        Color.TRANSPARENT,
+                        Color.TRANSPARENT,
+                        Color.parseColor("#9906050A"),
+                        Color.parseColor("#F5050408")
                     )
                 )
                 layoutParams = FrameLayout.LayoutParams(
@@ -569,78 +771,36 @@ class TrailersReelsActivity : AppCompatActivity() {
                 )
             })
 
-            // Center 16:9 Cinema Trailer Showcase Card (rounded OLED frame with subtle crimson glass stroke)
-            val screenW = resources.displayMetrics.widthPixels
-            val cardW = screenW - dp(24)
-            val cardH = ((cardW * 9f) / 16f).toInt().coerceIn(dp(200), dp(290))
+            // 4. Transparent Native Gesture Layer (Single Tap = Play/Pause, Double Tap = Like Heart Burst!)
+            val gestureCatcher = View(ctx).apply {
+                setBackgroundColor(Color.TRANSPARENT)
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+            root.addView(gestureCatcher)
 
-            val trailerCard = FrameLayout(ctx).apply {
+            // Center animated Play/Pause/Heart pulse icon
+            val centerPulse = ImageView(ctx).apply {
                 background = GradientDrawable().apply {
-                    cornerRadius = dpF(20f)
-                    setColor(Color.parseColor("#121016"))
-                    setStroke(dp(1), Color.parseColor("#38FFFFFF"))
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#99000000"))
                 }
-                outlineProvider = object : ViewOutlineProvider() {
-                    override fun getOutline(view: View, outline: Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, dpF(20f))
-                    }
-                }
-                clipToOutline = true
-                elevation = dpF(10f)
-                layoutParams = FrameLayout.LayoutParams(cardW, cardH, Gravity.CENTER).apply {
-                    bottomMargin = dp(48)
-                }
-            }
-
-            val ivCardPreview = ImageView(ctx).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            }
-            trailerCard.addView(ivCardPreview)
-
-            val playerSlot = FrameLayout(ctx).apply {
+                setPadding(dp(18), dp(18), dp(18), dp(18))
+                alpha = 0f
                 visibility = View.GONE
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
+                layoutParams = FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER)
             }
-            trailerCard.addView(playerSlot)
+            root.addView(centerPulse)
 
             val spinner = ProgressBar(ctx).apply {
                 indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#E50914"))
                 layoutParams = FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER)
             }
-            trailerCard.addView(spinner)
+            root.addView(spinner)
 
-            val btnYtExternal = TextView(ctx).apply {
-                text = "HD ↗"
-                setTextColor(Color.WHITE)
-                textSize = 10.5f
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                background = GradientDrawable().apply {
-                    cornerRadius = 999f
-                    setColor(Color.parseColor("#AA0B0A10"))
-                    setStroke(dp(1), Color.parseColor("#33FFFFFF"))
-                }
-                setPadding(dp(9), dp(4), dp(9), dp(4))
-                visibility = View.GONE
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.TOP or Gravity.END
-                ).apply {
-                    topMargin = dp(10)
-                    marginEnd = dp(10)
-                }
-            }
-            trailerCard.addView(btnYtExternal)
-            root.addView(trailerCard)
-
-            // Side Floating Action Rail (Watch Party, My List, Mute, Share)
+            // 5. Right/End Floating Frosted Glass Action Rail
             val actionRail = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -650,7 +810,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                     Gravity.BOTTOM or Gravity.END
                 ).apply {
                     marginEnd = dp(14)
-                    bottomMargin = dp(38)
+                    bottomMargin = dp(40)
                 }
             }
 
@@ -687,10 +847,11 @@ class TrailersReelsActivity : AppCompatActivity() {
                 col.addView(circle)
                 col.addView(TextView(ctx).apply {
                     text = label
-                    setTextColor(Color.parseColor("#E2E8F0"))
+                    setTextColor(Color.WHITE)
                     textSize = 10.5f
                     typeface = fontBold ?: Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER
+                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
                     setPadding(0, dp(4), 0, 0)
                 })
                 AnimUtils.attachPressBounce(col)
@@ -709,7 +870,7 @@ class TrailersReelsActivity : AppCompatActivity() {
             actionRail.addView(btnShare)
             root.addView(actionRail)
 
-            // Bottom Info + Watch Now Primary CTA Column
+            // 6. Bottom Info & Primary Watch CTA
             val bottomInfo = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = FrameLayout.LayoutParams(
@@ -719,7 +880,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                 ).apply {
                     marginStart = dp(16)
                     marginEnd = dp(80)
-                    bottomMargin = dp(36)
+                    bottomMargin = dp(38)
                 }
             }
 
@@ -737,7 +898,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 background = GradientDrawable().apply {
                     cornerRadius = 999f
-                    setColor(Color.parseColor("#CCDF0914"))
+                    setColor(Color.parseColor("#E50914"))
                 }
                 setPadding(dp(9), dp(3), dp(9), dp(3))
                 layoutParams = LinearLayout.LayoutParams(
@@ -751,7 +912,8 @@ class TrailersReelsActivity : AppCompatActivity() {
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 background = GradientDrawable().apply {
                     cornerRadius = 999f
-                    setColor(Color.parseColor("#33FFFFFF"))
+                    setColor(Color.parseColor("#55000000"))
+                    setStroke(dp(1), Color.parseColor("#33FFFFFF"))
                 }
                 setPadding(dp(9), dp(3), dp(9), dp(3))
             }
@@ -760,21 +922,23 @@ class TrailersReelsActivity : AppCompatActivity() {
             bottomInfo.addView(badgesRow)
 
             val tvTitle = TextView(ctx).apply {
-                textSize = 21f
+                textSize = 22f
                 setTextColor(Color.WHITE)
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
+                setShadowLayer(6f, 0f, 2f, Color.BLACK)
             }
             bottomInfo.addView(tvTitle)
 
             val tvOverview = TextView(ctx).apply {
                 textSize = 12.5f
-                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextColor(Color.parseColor("#E2E8F0"))
                 typeface = fontReg ?: Typeface.DEFAULT
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, dp(5), 0, dp(14))
+                setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                setPadding(0, dp(4), 0, dp(14))
             }
             bottomInfo.addView(tvOverview)
 
@@ -797,7 +961,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(8) }
             })
             btnWatchNow.addView(TextView(ctx).apply {
-                text = tr("شاهد الفيلم الآن", "Regarder maintenant", "Watch Now")
+                text = tr("شاهد الآن", "Regarder maintenant", "Watch Now")
                 setTextColor(Color.parseColor("#111318"))
                 textSize = 13.5f
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
@@ -805,17 +969,29 @@ class TrailersReelsActivity : AppCompatActivity() {
             AnimUtils.attachPressBounce(btnWatchNow)
             DeviceDisplayUtils.attachTvFocusEffect(btnWatchNow, 1.05f, 22f, true)
             bottomInfo.addView(btnWatchNow)
-
             root.addView(bottomInfo)
+
+            // 7. Ultra-Thin 2.5dp Glowing Crimson Cinema Progress Bar at Bottom Edge
+            val progressBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 1000
+                progress = 0
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#E50914"))
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(3),
+                    Gravity.BOTTOM
+                ).apply { bottomMargin = dp(6) }
+            }
+            root.addView(progressBar)
 
             return ReelViewHolder(
                 container = root,
-                ivPosterBackdrop = ivBg,
-                trailerCard = trailerCard,
                 trailerPlayerSlot = playerSlot,
-                ivCardPosterPreview = ivCardPreview,
+                ivPosterCover = ivPosterCover,
+                gestureCatcher = gestureCatcher,
+                centerPulseIcon = centerPulse,
                 trailerSpinner = spinner,
-                btnOpenYoutubeFallback = btnYtExternal,
                 tvTypeBadge = tvType,
                 tvRatingBadge = tvRating,
                 tvTitle = tvTitle,
@@ -826,26 +1002,24 @@ class TrailersReelsActivity : AppCompatActivity() {
                 ivFavorite = ivFav,
                 btnMute = btnMute,
                 ivMute = ivMute,
-                btnShare = btnShare
+                btnShare = btnShare,
+                progressBar = progressBar
             )
         }
 
+        @SuppressLint("ClickableViewAccessibility")
         override fun onBindViewHolder(holder: ReelViewHolder, position: Int) {
             val vod = items[position]
-            val bgUrl = vod.backdropUrl.ifBlank { vod.posterUrl }
             val posterUrl = vod.posterUrl.ifBlank { vod.backdropUrl }
 
-            Glide.with(holder.ivPosterBackdrop)
+            holder.ivPosterCover.alpha = 1f
+            holder.ivPosterCover.scaleX = 1f
+            holder.ivPosterCover.scaleY = 1f
+            Glide.with(holder.ivPosterCover)
                 .load(posterUrl)
                 .diskCacheStrategy(DiskCacheStrategy.ALL)
                 .centerCrop()
-                .into(holder.ivPosterBackdrop)
-
-            Glide.with(holder.ivCardPosterPreview)
-                .load(bgUrl)
-                .diskCacheStrategy(DiskCacheStrategy.ALL)
-                .centerCrop()
-                .into(holder.ivCardPosterPreview)
+                .into(holder.ivPosterCover)
 
             holder.tvTypeBadge.text = if (vod.isSeries) {
                 tr("مسلسل", "SÉRIE", "SERIES")
@@ -857,7 +1031,7 @@ class TrailersReelsActivity : AppCompatActivity() {
             holder.tvRatingBadge.text = "★ $ratingText  •  $yearText"
             holder.tvTitle.text = vod.title
             holder.tvOverview.text = vod.description.ifBlank {
-                tr("اكتشف هذا العمل بجودة عالية مع الترجمة على Reyzo TV", "Regardez ce titre en HD avec sous-titres sur Reyzo TV", "Stream in Full HD with subtitles on Reyzo TV")
+                tr("شاهد بجودة عالية مع الترجمة على Reyzo TV", "Regardez en HD avec sous-titres sur Reyzo TV", "Stream in Full HD with subtitles on Reyzo TV")
             }
 
             fun refreshFavIcon() {
@@ -866,6 +1040,54 @@ class TrailersReelsActivity : AppCompatActivity() {
                 holder.ivFavorite.setColorFilter(if (fav) Color.parseColor("#FF2E3B") else Color.WHITE)
             }
             refreshFavIcon()
+
+            fun pulseCenterIcon(iconRes: Int, tintColor: Int) {
+                holder.centerPulseIcon.animate().cancel()
+                holder.centerPulseIcon.setImageResource(iconRes)
+                holder.centerPulseIcon.setColorFilter(tintColor)
+                holder.centerPulseIcon.visibility = View.VISIBLE
+                holder.centerPulseIcon.alpha = 0.95f
+                holder.centerPulseIcon.scaleX = 0.72f
+                holder.centerPulseIcon.scaleY = 0.72f
+                holder.centerPulseIcon.animate()
+                    .scaleX(1.12f)
+                    .scaleY(1.12f)
+                    .alpha(0f)
+                    .setDuration(550L)
+                    .withEndAction { holder.centerPulseIcon.visibility = View.GONE }
+                    .start()
+            }
+
+            // Native Single Tap (Play/Pause) + Double Tap (Heart Like Burst!)
+            val gd = GestureDetector(this@TrailersReelsActivity, object : GestureDetector.SimpleOnGestureListener() {
+                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                    activeTrailerWebView?.evaluateJavascript(
+                        "window.reyzoTogglePlay ? window.reyzoTogglePlay() : false"
+                    ) { result ->
+                        val playing = result?.contains("true") == true
+                        isCurrentVideoPlaying = playing
+                        pulseCenterIcon(
+                            if (playing) R.drawable.ic_wt_play else R.drawable.ic_wt_pause,
+                            Color.WHITE
+                        )
+                    }
+                    return true
+                }
+
+                override fun onDoubleTap(e: MotionEvent): Boolean {
+                    val alreadyFav = OttRepository.isChannelFavorite(vod.id)
+                    if (!alreadyFav) {
+                        OttRepository.toggleFavoriteVod(vod, this@TrailersReelsActivity)
+                        refreshFavIcon()
+                    }
+                    pulseCenterIcon(R.drawable.ic_heart_filled, Color.parseColor("#FF2E3B"))
+                    return true
+                }
+            })
+            holder.gestureCatcher.setOnTouchListener { _, event ->
+                gd.onTouchEvent(event)
+                true
+            }
 
             holder.ivMute.setImageResource(if (isMuted) R.drawable.ic_wt_speaker_off else R.drawable.ic_wt_speaker_on)
             holder.ivMute.setColorFilter(if (isMuted) Color.parseColor("#FF6B74") else Color.WHITE)

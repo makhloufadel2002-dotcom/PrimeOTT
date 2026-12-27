@@ -1107,6 +1107,50 @@ object OttRepository {
                 }
             } catch (_: Exception) {}
         }
+
+        // 3. Direct GitHub update-manifest.json Auto-Sync (zero-panel automatic release discovery)
+        syncLatestGithubManifestIfNewer(deviceAbi, forceRefresh)
+    }
+
+    @Volatile
+    private var lastGithubManifestCheckMs: Long = 0L
+
+    private fun syncLatestGithubManifestIfNewer(deviceAbi: String, force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastGithubManifestCheckMs) < 300_000L) return
+        lastGithubManifestCheckMs = now
+
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                val manifestUrl = "https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/latest/download/update-manifest.json"
+                val raw = fastGet(manifestUrl)
+                if (raw.isBlank() || !raw.trimStart().startsWith("{")) return@runCatching
+                val root = JSONObject(raw)
+                val remoteVc = root.optInt("version_code", 0)
+                val remoteVer = root.optString("version_name", "").trim()
+                val localVc = com.primeott.app.BuildConfig.VERSION_CODE
+                if (remoteVc <= localVc || remoteVc <= SessionManager.MIN_VERSION_CODE) return@runCatching
+
+                val abisObj = root.optJSONObject("abis")
+                val abiEntry = abisObj?.optJSONObject(deviceAbi) ?: root
+
+                val fullUrl = abiEntry.optString("full_apk_url", "").ifBlank { root.optString("full_apk_url", "") }
+                if (fullUrl.isBlank()) return@runCatching
+
+                SessionManager.MIN_VERSION_CODE = remoteVc
+                SessionManager.REMOTE_UPDATE_VERSION = remoteVc
+                if (remoteVer.isNotBlank()) SessionManager.LATEST_VERSION_NAME = remoteVer
+                SessionManager.REMOTE_UPDATE_URL = fullUrl
+                SessionManager.FULL_APK_SHA256 = abiEntry.optString("full_apk_sha256", "").trim().lowercase()
+                SessionManager.FULL_APK_SIZE_BYTES = abiEntry.optLong("full_apk_size_bytes", 0L).coerceAtLeast(0L)
+                SessionManager.PATCH_URL = abiEntry.optString("patch_url", "").trim()
+                SessionManager.PATCH_FROM_VERSION_CODE = abiEntry.optInt("patch_from_version_code", 0).coerceAtLeast(0)
+                SessionManager.PATCH_SHA256 = abiEntry.optString("patch_sha256", "").trim().lowercase()
+                SessionManager.PATCH_BASE_SHA256 = abiEntry.optString("patch_base_sha256", "").trim().lowercase()
+                SessionManager.PATCH_SIZE_BYTES = abiEntry.optLong("patch_size_bytes", 0L).coerceAtLeast(0L)
+                SessionManager.notifyLiveConfigListeners()
+            }
+        }
     }
 
     suspend fun activateSubscription(code: String, deviceId: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
