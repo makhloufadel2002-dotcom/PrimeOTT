@@ -906,6 +906,29 @@
 
 ---
 
+## Reyzo TV v3.7.5 (`versionCode = 58`) — Panel-Controlled Home Background Mode, Sculpted Top 10 Numerals, Luxury Alexandria Typography, Smart 4K Live TV Failover, True Future Coming Soon & Resumable Foreground Background Downloads COMPLETED ✅
+- **Date:** 2026-12-27
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.5/REYZO-v3.7.5-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.5/REYZO-v3.7.5-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.5/REYZO-v3.7.5.apk`
+- **Verified Original Keystore SHA-1:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73`
+- [x] **1. التحكم المباشر في خلفية الرئيسية من لوحة التحكم (`reyzo-api/src/admin.js`, `reyzo-admin/`, `SessionManager.kt`, `OttRepository.kt`, `MainActivity.kt`):**
+  - الحفاظ الكامل على الخلفية الديناميكية التي تتغير تلقائياً مع البانر وكل فيلم، وإضافة خيار **`home_bg_mode`** في لوحة التحكم (`dynamic` مقابل `static` بخلفية Reyzo الداكنة الموحدة مثل Live TV و Watch Together) مع نشر مباشر لـ `reyzo-api` و`reyzo-admin`.
+- [x] **2. إعادة تصميم أرقام `Top 10 on Reyzo` بأسلوب سينمائي فاخر (`HomeShowcaseSections.kt`, `reyzo_display_numeral.ttf`):**
+  - بناء `Top10SculptedRankView` على Canvas بخط `Anton` السينمائي وتدرّجات معدنية منحوتة (ذهبي ملكي للمركز `#1`، قرمزي لامع للمركزين `#2–#3`، وفضي بلاتيني لبقية المراكز) بدون أي قص للأرقام بما فيها الرقم `10`.
+- [x] **3. ترقية شاملة لخطوط التطبيق (`res/font/product_sans_*.ttf`, `res/values/themes.xml`, `AndroidManifest.xml`, `fragment_home.xml`):**
+  - استبدال الخط البسيط بعائلة **Alexandria** الفاخرة الداعمة للعربية والفرنسية والإنجليزية بتناغم كامل مع ثيم عام `Theme.ReyzoTV` وتحديث عناوين الأقسام في الرئيسية.
+- [x] **4. ذكاء اختيار جودة 4K والانتقال الفوري بين السيرفرات في `Live TV` وإخفاء زر AI (`LiveTvPlayerEngine.kt`, `MainActivity.kt`):**
+  - ترقية وضع `AUTO` ليبدأ بأعلى جودة متاحة (`4K`) عند جودة الاتصال ويهبط تلقائياً فقط عند التقطيع الفعلي، مع انتقال فوري (`sur place`) من السيرفر 1 إلى السيرفر 2 بأعلى جودة يدعمها الاتصال عند توقف الرابط، وإخفاء زر الذكاء الاصطناعي العائم داخل تبويب `Live TV`.
+- [x] **5. إصلاح قسم «قادم قريباً (Coming Soon)» ليعرض الأفلام القادمة فعلياً فقط (`OttRepository.kt`):**
+  - إنشاء `fetchComingSoonMovies` باستعلام `/discover/movie` وتصفية صارمة `release_date > اليوم` مع عرض تاريخ الإصدار الفعلي (`dd MMM yyyy`) بدلاً من الأفلام الصادرة مسبقاً.
+- [x] **6. محرك تحميل حقيقي في الخلفية مع إيقاف مؤقت واستئناف بدون فقدان التقدّم + استخراج فوري للجودات (`MovieDownloadService.kt`, `MovieDownloadManager.kt`, `DownloadsActivity.kt`, `ContentDetailActivity.kt`, `PrimeOttApp.kt`):**
+  - تشغيل التحميلات داخل Android Foreground Service (`dataSync` مع أقفال CPU/Wi-Fi وإشعار حي بأزرار إيقاف مؤقت وإلغاء) حتى يستمر التحميل خارج التطبيق وبعد إطفاء الشاشة.
+  - إضافة إيقاف مؤقت واستئناف حقيقي من نفس البايت (`HTTP Range`) أو نفس المقطع (`HLS`) مع حفظ المهام على القرص لاستكمالها حتى بعد إغلاق التطبيق، وتطوير استخراج الجودات في صفحة الفيلم ليعمل من أول ضغطة عبر فحص متوازٍ وتدوير تلقائي لـ 4 سيرفرات وزر إعادة محاولة فوري.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

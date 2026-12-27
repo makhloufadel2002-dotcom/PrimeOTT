@@ -388,9 +388,10 @@ export function buildStructuredConfig(cfgMap, updatedAt = 0, updatedBy = "", mas
     ads_enabled: cfgMap.ads_enabled !== "false",
     ad_url: cfgMap.ad_url || "https://www.google.com",
     ad_seconds: Math.max(0, Math.min(60, parseInt(cfgMap.ad_seconds || "10", 10) || 10)),
-    banner_badge: cfgMap.banner_badge || "🔥 LIVE",
+    banner_badge: cfgMap.banner_badge || "LIVE",
     banner_title: cfgMap.banner_title || "REYZO Cinema & Live",
     banner_stream_id: cfgMap.banner_stream_id || "6171",
+    home_bg_mode: cfgMap.home_bg_mode === "static" ? "static" : "dynamic",
     xtream_host: cfgMap.xtream_host || "",
     xtream_username: maskSecrets ? "" : (cfgMap.xtream_username || ""),
     xtream_password: maskSecrets ? "" : (cfgMap.xtream_password || ""),
@@ -607,8 +608,10 @@ export async function handlePublicAppConfig(request, env, helpers) {
       ad_seconds: cfg.ad_seconds,
       banner_badge: cfg.banner_badge,
       banner_title: cfg.banner_title,
-      banner_stream_id: cfg.banner_stream_id
+      banner_stream_id: cfg.banner_stream_id,
+      home_bg_mode: cfg.home_bg_mode || "dynamic"
     },
+    home_bg_mode: cfg.home_bg_mode || "dynamic",
     maintenance: localized.maintenance,
     section_maintenance: localized.section_maintenance,
     update: localized.update,
@@ -1468,6 +1471,10 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
       if (body.banner_badge !== undefined) setKey("banner_badge", body.banner_badge.toString().trim().slice(0, 80));
       if (body.banner_title !== undefined) setKey("banner_title", body.banner_title.toString().trim().slice(0, 150));
       if (body.banner_stream_id !== undefined) setKey("banner_stream_id", body.banner_stream_id.toString().trim().slice(0, 60));
+      if (body.home_bg_mode !== undefined) {
+        const mode = body.home_bg_mode.toString().trim().toLowerCase();
+        setKey("home_bg_mode", mode === "static" ? "static" : "dynamic");
+      }
       if (body.xtream_host !== undefined) setKey("xtream_host", body.xtream_host.toString().trim().slice(0, 300));
       // Only update Xtream credentials if explicitly submitted (never wipe on masked GET roundtrip)
       if (body.clear_xtream_credentials === true) {

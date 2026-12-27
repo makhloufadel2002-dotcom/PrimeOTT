@@ -63,6 +63,11 @@ class MainActivity : AppCompatActivity() {
     private val liveConfigListener: () -> Unit = {
         if (!isFinishing && !isDestroyed) {
             runCatching {
+                com.primeott.app.data.remote.SessionManager.saveHomeBgMode(
+                    this,
+                    com.primeott.app.data.remote.SessionManager.HOME_BG_MODE
+                )
+                applyBackgroundForActiveTab()
                 ensureBottomNavState()
                 enforceRemoteGates()
                 triggerSilentUpdatePrefetch()
@@ -91,6 +96,8 @@ class MainActivity : AppCompatActivity() {
         binding.fragmentContainer.layoutDirection = appDir
         binding.floatingBottomBar.layoutDirection = appDir
         binding.navTabsRow.layoutDirection = appDir
+
+        com.primeott.app.data.remote.SessionManager.loadCachedHomeBgMode(this)
 
         val d = resources.displayMetrics.density
         ambientBgDrawable = FlixVisionStandardBgDrawable()
@@ -135,6 +142,11 @@ class MainActivity : AppCompatActivity() {
             runCatching {
                 OttRepository.syncWithCloudflare(com.primeott.app.data.remote.SessionManager.getLanguage(this@MainActivity))
                 if (isFinishing || isDestroyed) return@runCatching
+                com.primeott.app.data.remote.SessionManager.saveHomeBgMode(
+                    this@MainActivity,
+                    com.primeott.app.data.remote.SessionManager.HOME_BG_MODE
+                )
+                applyBackgroundForActiveTab()
                 enforceRemoteGates()
                 triggerSilentUpdatePrefetch()
                 if (!remoteGateDialogShown && !isUpdateDialogShowing &&
@@ -1115,7 +1127,7 @@ class MainActivity : AppCompatActivity() {
     fun setBottomNavVisible(visible: Boolean) {
         bottomBarScrollHandler.removeCallbacks(expandBottomBarRunnable)
         isBottomBarCompact = false
-        val showAiFab = visible && com.primeott.app.data.remote.SessionManager.AI_ENABLED
+        val showAiFab = visible && com.primeott.app.data.remote.SessionManager.AI_ENABLED && activeTag != "LIVE"
         if (visible) {
             binding.bottomNavVignette.visibility = View.VISIBLE
             binding.floatingBottomBar.animate().cancel()
@@ -1171,7 +1183,14 @@ class MainActivity : AppCompatActivity() {
             "MOVIES" -> lastMoviesHeroColor = extractedColor
             "SERIES" -> lastSeriesHeroColor = extractedColor
         }
+        if (tabTag == "HOME" && com.primeott.app.data.remote.SessionManager.isHomeBgStatic()) {
+            if (activeTag == "HOME") applyBackgroundForActiveTab()
+            return
+        }
         if (activeTag == tabTag || (activeTag == "LIBRARY" && (tabTag == "MOVIES" || tabTag == "SERIES"))) {
+            if (binding.root.background !== ambientBgDrawable) {
+                binding.root.background = ambientBgDrawable
+            }
             animateAmbientThemeTo(extractedColor)
         }
     }
@@ -1182,9 +1201,37 @@ class MainActivity : AppCompatActivity() {
     fun setAmbientColorImmediateForHome(blendedColor: Int) {
         lastHomeHeroColor = blendedColor
         if (activeTag == "HOME") {
+            if (com.primeott.app.data.remote.SessionManager.isHomeBgStatic()) {
+                return
+            }
+            if (binding.root.background !== ambientBgDrawable) {
+                binding.root.background = ambientBgDrawable
+            }
             ambientColorAnimator?.cancel()
             ambientBgDrawable.updateAccentColor(blendedColor)
         }
+    }
+
+    /**
+     * تطبيق نمط خلفية الصفحة الرئيسية المختار من لوحة التحكم:
+     * - "dynamic" (افتراضي): خلفية ديناميكية تتغير لحظياً مع البانر والأفلام
+     * - "static": خلفية Reyzo الداكنة الثابتة الموحدة (مثل Live TV و Watch Together)
+     */
+    fun applyBackgroundForActiveTab() {
+        if (activeTag == "HOME" && com.primeott.app.data.remote.SessionManager.isHomeBgStatic()) {
+            ambientColorAnimator?.cancel()
+            binding.root.setBackgroundResource(R.drawable.wt_bg_screen)
+            return
+        }
+        if (binding.root.background !== ambientBgDrawable) {
+            binding.root.background = ambientBgDrawable
+        }
+        val tabThemeColor = when (activeTag) {
+            "HOME" -> lastHomeHeroColor
+            "LIBRARY" -> lastMoviesHeroColor
+            else -> Color.BLACK
+        }
+        animateAmbientThemeTo(tabThemeColor)
     }
 
     private fun animateAmbientThemeTo(targetColor: Int) {
@@ -1291,13 +1338,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         activeTag = tag
-
-        val tabThemeColor = when (tag) {
-            "HOME" -> lastHomeHeroColor
-            "LIBRARY" -> lastMoviesHeroColor
-            else -> Color.BLACK
-        }
-        animateAmbientThemeTo(tabThemeColor)
+        applyBackgroundForActiveTab()
 
         updateBottomBarIcons(tag, animate, tabDistance)
         ensureBottomNavState()

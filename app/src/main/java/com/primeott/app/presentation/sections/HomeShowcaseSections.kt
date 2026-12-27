@@ -259,63 +259,236 @@ object HomeShowcaseSections {
         return root
     }
 
+    /**
+     * Sculpted Cinema Poster Numeral (1..10) drawn on hardware-accelerated Canvas:
+     * - Rank #1: Royal Champagne Gold metallic bevel + obsidian core + ambient halo
+     * - Ranks #2-#3: Signature Reyzo Crimson metallic rim + deep obsidian core
+     * - Ranks #4-#10: Architectural Brushed Platinum-Silver rim + dark smoked obsidian core
+     */
+    private class Top10SculptedRankView(
+        context: Context,
+        private val numeralTypeface: Typeface
+    ) : View(context) {
+
+        private val d = context.resources.displayMetrics.density
+        private var rankNumber: Int = 1
+
+        private val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val shadowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = numeralTypeface
+            textAlign = android.graphics.Paint.Align.LEFT
+            style = android.graphics.Paint.Style.FILL
+            color = Color.parseColor("#B8000000")
+            isSubpixelText = true
+        }
+        private val fillPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = numeralTypeface
+            textAlign = android.graphics.Paint.Align.LEFT
+            style = android.graphics.Paint.Style.FILL
+            isSubpixelText = true
+        }
+        private val outerStrokePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = numeralTypeface
+            textAlign = android.graphics.Paint.Align.LEFT
+            style = android.graphics.Paint.Style.STROKE
+            strokeJoin = android.graphics.Paint.Join.ROUND
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            isSubpixelText = true
+        }
+        private val innerEdgePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = numeralTypeface
+            textAlign = android.graphics.Paint.Align.LEFT
+            style = android.graphics.Paint.Style.STROKE
+            strokeJoin = android.graphics.Paint.Join.ROUND
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            isSubpixelText = true
+        }
+        private val textBounds = android.graphics.Rect()
+
+        fun setRank(rank: Int) {
+            if (rankNumber != rank) {
+                rankNumber = rank
+                invalidate()
+            }
+        }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+
+            val label = rankNumber.toString()
+            val isDouble = rankNumber >= 10
+            val fontSizePx = if (isDouble) 86f * d else 112f * d
+            val letterScaleX = if (isDouble) 0.78f else 0.90f
+
+            listOf(shadowPaint, fillPaint, outerStrokePaint, innerEdgePaint).forEach { p ->
+                p.textSize = fontSizePx
+                p.textScaleX = letterScaleX
+            }
+
+            fillPaint.getTextBounds(label, 0, label.length, textBounds)
+            val textW = textBounds.width().toFloat()
+            val textH = textBounds.height().toFloat()
+
+            val drawX = (4f * d) - textBounds.left
+            val baselineY = h - (8f * d) - textBounds.bottom
+            val topY = baselineY - textH
+
+            // 1. Subtle Ambient Podium Halo behind the numeral
+            val haloColor = when {
+                rankNumber == 1 -> Color.parseColor("#42F59E0B")
+                rankNumber <= 3 -> Color.parseColor("#3EE50914")
+                else -> Color.parseColor("#24E50914")
+            }
+            glowPaint.shader = android.graphics.RadialGradient(
+                drawX + textW * 0.45f,
+                topY + textH * 0.55f,
+                (textH * 0.75f).coerceAtLeast(36f * d),
+                intArrayOf(haloColor, Color.TRANSPARENT),
+                floatArrayOf(0f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(
+                drawX + textW * 0.45f,
+                topY + textH * 0.55f,
+                (textH * 0.75f).coerceAtLeast(36f * d),
+                glowPaint
+            )
+
+            // 2. Sculpted Metallic Rim Stroke (Outer Gradient)
+            val rimColors = when {
+                rankNumber == 1 -> intArrayOf(
+                    Color.parseColor("#FFFBEB"),
+                    Color.parseColor("#FBBF24"),
+                    Color.parseColor("#D97706"),
+                    Color.parseColor("#78350F")
+                )
+                rankNumber <= 3 -> intArrayOf(
+                    Color.parseColor("#FFE4E6"),
+                    Color.parseColor("#FF3B47"),
+                    Color.parseColor("#D60A15"),
+                    Color.parseColor("#6B0810")
+                )
+                else -> intArrayOf(
+                    Color.parseColor("#F8FAFC"),
+                    Color.parseColor("#CBD5E1"),
+                    Color.parseColor("#8E9AAF"),
+                    Color.parseColor("#3B4254")
+                )
+            }
+            outerStrokePaint.strokeWidth = (if (isDouble) 3.4f else 4.2f) * d
+            outerStrokePaint.shader = android.graphics.LinearGradient(
+                0f, topY, 0f, baselineY,
+                rimColors,
+                floatArrayOf(0f, 0.34f, 0.72f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+
+            // 3. Solid Obsidian Brushed-Metal Core Gradient
+            val coreColors = when {
+                rankNumber == 1 -> intArrayOf(
+                    Color.parseColor("#352B1E"),
+                    Color.parseColor("#18130D"),
+                    Color.parseColor("#0A0807")
+                )
+                rankNumber <= 3 -> intArrayOf(
+                    Color.parseColor("#2B1A22"),
+                    Color.parseColor("#140D13"),
+                    Color.parseColor("#08070B")
+                )
+                else -> intArrayOf(
+                    Color.parseColor("#242632"),
+                    Color.parseColor("#13141C"),
+                    Color.parseColor("#08090E")
+                )
+            }
+            fillPaint.shader = android.graphics.LinearGradient(
+                0f, topY, 0f, baselineY,
+                coreColors,
+                floatArrayOf(0f, 0.55f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+
+            // 4. Inner Razor Specular Highlight Bevel
+            innerEdgePaint.strokeWidth = 1.15f * d
+            innerEdgePaint.shader = android.graphics.LinearGradient(
+                0f, topY, 0f, topY + textH * 0.58f,
+                intArrayOf(
+                    Color.parseColor("#D9FFFFFF"),
+                    Color.parseColor("#33FFFFFF"),
+                    Color.TRANSPARENT
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+
+            // Draw layered sculpted passes
+            canvas.drawText(label, drawX + 2.5f * d, baselineY + 3.5f * d, shadowPaint)
+            canvas.drawText(label, drawX, baselineY, outerStrokePaint)
+            canvas.drawText(label, drawX, baselineY, fillPaint)
+            canvas.drawText(label, drawX, baselineY, innerEdgePaint)
+        }
+    }
+
     private class Top10Adapter(
         private val list: List<VodItem>,
         private val fontBold: Typeface,
         private val onVodClick: (VodItem) -> Unit
     ) : RecyclerView.Adapter<Top10Adapter.VH>() {
 
+        private var numeralFontCache: Typeface? = null
+
         class VH(
             val container: FrameLayout,
-            val tvRank: TextView,
+            val rankView: Top10SculptedRankView,
+            val posterFrame: FrameLayout,
             val ivPoster: ImageView,
             val tvRating: TextView
         ) : RecyclerView.ViewHolder(container)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val ctx = parent.context
-            // Always LTR internally so giant number sits cleanly on the left behind/overlapping the poster!
+            val numeralFont = numeralFontCache ?: (
+                runCatching { ResourcesCompat.getFont(ctx, R.font.reyzo_display_numeral) }.getOrNull()
+                    ?: Typeface.create("sans-serif-black", Typeface.BOLD)
+            ).also { numeralFontCache = it }
+
+            // Always LTR internally so sculpted cinema numeral sits cleanly on the left behind the poster!
             val container = FrameLayout(ctx).apply {
                 layoutDirection = View.LAYOUT_DIRECTION_LTR
                 clipChildren = false
                 clipToPadding = false
-                layoutParams = RecyclerView.LayoutParams(dp(ctx, 144), dp(ctx, 174)).apply {
-                    marginEnd = dp(ctx, 10)
+                layoutParams = RecyclerView.LayoutParams(dp(ctx, 154), dp(ctx, 178)).apply {
+                    marginEnd = dp(ctx, 12)
                 }
             }
 
-            // Giant Netflix-style cinema rank numeral
-            val tvRank = TextView(ctx).apply {
-                textSize = 84f
-                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                setTextColor(Color.parseColor("#E61C1C24"))
-                setShadowLayer(dpF(ctx, 4f), 0f, 0f, Color.parseColor("#FFE50914"))
-                includeFontPadding = false
-                gravity = Gravity.BOTTOM or Gravity.START
+            // Sculpted Cinema Poster Numeral View
+            val rankView = Top10SculptedRankView(ctx, numeralFont).apply {
                 layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    dp(ctx, 74),
+                    dp(ctx, 148),
                     Gravity.BOTTOM or Gravity.START
-                ).apply {
-                    bottomMargin = -dp(ctx, 10)
-                }
+                )
             }
 
-            // Rounded poster card shifted slightly right to overlap numeral
+            // Crisp rounded poster card slightly overlapping the right edge of the sculpted numeral
             val posterFrame = FrameLayout(ctx).apply {
                 background = GradientDrawable().apply {
-                    cornerRadius = dpF(ctx, 13f)
+                    cornerRadius = dpF(ctx, 14f)
                     setColor(Color.parseColor("#18161E"))
-                    setStroke(dp(ctx, 1), Color.parseColor("#2AFFFFFF"))
+                    setStroke(dp(ctx, 1), Color.parseColor("#38FFFFFF"))
                 }
                 outlineProvider = object : ViewOutlineProvider() {
                     override fun getOutline(view: View, outline: Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, dpF(ctx, 13f))
+                        outline.setRoundRect(0, 0, view.width, view.height, dpF(ctx, 14f))
                     }
                 }
                 clipToOutline = true
-                elevation = dpF(ctx, 6f)
-                layoutParams = FrameLayout.LayoutParams(dp(ctx, 112), dp(ctx, 166), Gravity.END or Gravity.CENTER_VERTICAL)
+                elevation = dpF(ctx, 8f)
+                layoutParams = FrameLayout.LayoutParams(dp(ctx, 114), dp(ctx, 168), Gravity.END or Gravity.CENTER_VERTICAL)
             }
 
             val ivPoster = ImageView(ctx).apply {
@@ -334,6 +507,7 @@ object HomeShowcaseSections {
                 background = GradientDrawable().apply {
                     cornerRadius = 999f
                     setColor(Color.parseColor("#CC0A0A0F"))
+                    setStroke(dp(ctx, 1), Color.parseColor("#2AFFFFFF"))
                 }
                 setPadding(dp(ctx, 6), dp(ctx, 2), dp(ctx, 6), dp(ctx, 2))
                 layoutParams = FrameLayout.LayoutParams(
@@ -347,18 +521,29 @@ object HomeShowcaseSections {
             }
             posterFrame.addView(tvRating)
 
-            container.addView(tvRank)
+            container.addView(rankView)
             container.addView(posterFrame)
             AnimUtils.attachPressBounce(container)
             DeviceDisplayUtils.attachTvFocusEffect(container, 1.05f, 14f, true)
-            return VH(container, tvRank, ivPoster, tvRating)
+            return VH(container, rankView, posterFrame, ivPoster, tvRating)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
+            val ctx = holder.container.context
             val vod = list[position]
             val rank = position + 1
-            holder.tvRank.text = "$rank"
-            holder.tvRank.textSize = if (rank >= 10) 68f else 84f
+
+            // Give rank #10 slightly wider canvas so both digits "10" sit crisply beside the poster
+            val desiredContainerW = if (rank >= 10) dp(ctx, 168) else dp(ctx, 154)
+            val desiredRankW = if (rank >= 10) dp(ctx, 90) else dp(ctx, 74)
+            if (holder.container.layoutParams.width != desiredContainerW) {
+                holder.container.layoutParams = holder.container.layoutParams.apply { width = desiredContainerW }
+            }
+            if (holder.rankView.layoutParams.width != desiredRankW) {
+                holder.rankView.layoutParams = holder.rankView.layoutParams.apply { width = desiredRankW }
+            }
+
+            holder.rankView.setRank(rank)
             holder.tvRating.text = "★ ${vod.rating.ifBlank { "8.0" }}"
 
             Glide.with(holder.ivPoster)

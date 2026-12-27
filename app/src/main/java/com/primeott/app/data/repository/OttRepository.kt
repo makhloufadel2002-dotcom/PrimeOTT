@@ -453,14 +453,13 @@ object OttRepository {
             val baseReleaseFilter = if (isSeries) RELEASED_TV_FILTER else RELEASED_MOVIE_FILTER
 
             // إذا كان التصنيف ALL وماكانش فلتر خاص، نستعملو مسارات TMDB المباشرة حسب الـ SortMode
+            if (!isSeries && sortMode == "UPCOMING" && (filterCode.isEmpty() || filterCode == "ALL")) {
+                return@withContext fetchComingSoonMovies(safePage)
+            }
             val url = if (filterCode.isEmpty() || filterCode == "ALL") {
                 when (sortMode) {
                     "TOP_RATED" -> "https://api.themoviedb.org/3/$media/top_rated?api_key=$TMDB_API_KEY&page=$safePage"
-                    "UPCOMING" -> if (isSeries) {
-                        "https://api.themoviedb.org/3/tv/on_the_air?api_key=$TMDB_API_KEY&page=$safePage"
-                    } else {
-                        "https://api.themoviedb.org/3/movie/upcoming?api_key=$TMDB_API_KEY&page=$safePage"
-                    }
+                    "UPCOMING" -> "https://api.themoviedb.org/3/tv/on_the_air?api_key=$TMDB_API_KEY&page=$safePage"
                     "NOW_PLAYING" -> if (isSeries) {
                         "https://api.themoviedb.org/3/tv/airing_today?api_key=$TMDB_API_KEY&page=$safePage"
                     } else {
@@ -491,6 +490,80 @@ object OttRepository {
             val raw = fastGet(url)
             val arr = JSONObject(raw).optJSONArray("results")
             parseTmdbArrayToVodList(arr, if (isSeries) "Series" else "Movie", isSeries)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * جلب الأفلام القادمة فعلياً في المستقبل فقط (release_date > اليوم) بدون أي أفلام صدرت مسبقاً.
+     * يعرض تاريخ الإصدار الحقيقي المرتّب (مثل 18 May 2027) بدلاً من أفلام موجودة حالياً.
+     */
+    suspend fun fetchComingSoonMovies(page: Int = 1): List<VodItem> = withContext(Dispatchers.IO) {
+        try {
+            val todayIso = com.primeott.app.core.AppConfig.isoDatePlusDays(0)
+            val tomorrowIso = com.primeott.app.core.AppConfig.isoDatePlusDays(1)
+            val horizonIso = com.primeott.app.core.AppConfig.isoDatePlusDays(365)
+            val safePage = page.coerceIn(1, 20)
+
+            val url = "https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY" +
+                "&primary_release_date.gte=$tomorrowIso" +
+                "&primary_release_date.lte=$horizonIso" +
+                "&sort_by=popularity.desc" +
+                "&with_release_type=2|3" +
+                "&include_adult=false" +
+                "&page=$safePage"
+
+            val raw = fastGet(url)
+            val arr = JSONObject(raw).optJSONArray("results") ?: return@withContext emptyList()
+            val out = ArrayList<VodItem>(arr.length())
+            val inFmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val outFmt = java.text.SimpleDateFormat("dd MMM yyyy", Locale.US)
+
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val tmdbId = "${obj.optInt("id", 0)}"
+                if (tmdbId == "0") continue
+                if (isVodHidden(tmdbId, false)) continue
+
+                val rawDate = obj.optString("release_date", "").trim()
+                // Strict future-only guard: never show movies already released today or earlier!
+                if (rawDate.length < 10 || rawDate <= todayIso) continue
+
+                val posterPath = obj.optString("poster_path", "")
+                val backdropPath = obj.optString("backdrop_path", "")
+                if ((posterPath.isEmpty() || posterPath == "null") &&
+                    (backdropPath.isEmpty() || backdropPath == "null")
+                ) continue
+
+                val title = obj.optString("title").ifEmpty { obj.optString("original_title", "") }.trim()
+                if (title.isEmpty()) continue
+
+                val formattedDate = runCatching {
+                    val parsed = inFmt.parse(rawDate)
+                    if (parsed != null) outFmt.format(parsed) else rawDate
+                }.getOrDefault(rawDate)
+
+                val posterUrl = if (posterPath.isNotEmpty() && posterPath != "null") "$TMDB_POSTER_BASE$posterPath" else ""
+                val backdropUrl = if (backdropPath.isNotEmpty() && backdropPath != "null") "$TMDB_BACKDROP_BASE$backdropPath" else posterUrl
+                val genresText = mapTmdbGenreIdsToText(obj.optJSONArray("genre_ids"), "Coming Soon")
+
+                out.add(
+                    VodItem(
+                        id = tmdbId,
+                        title = title,
+                        category = genresText,
+                        rating = "Soon",
+                        year = formattedDate,
+                        posterUrl = posterUrl.ifBlank { backdropUrl },
+                        streamUrls = emptyList(),
+                        isSeries = false,
+                        description = obj.optString("overview", ""),
+                        backdropUrl = backdropUrl.ifBlank { posterUrl }
+                    )
+                )
+            }
+            out.distinctBy { it.id }
         } catch (_: Exception) {
             emptyList()
         }
@@ -866,6 +939,14 @@ object OttRepository {
             SessionManager.BANNER_BADGE = rc.optString("banner_badge", SessionManager.BANNER_BADGE)
             SessionManager.BANNER_TITLE = rc.optString("banner_title", SessionManager.BANNER_TITLE)
             SessionManager.BANNER_STREAM_ID = rc.optString("banner_stream_id", "6171")
+            val bgMode = rc.optString("home_bg_mode", root.optString("home_bg_mode", ""))
+            if (bgMode.isNotBlank()) {
+                SessionManager.HOME_BG_MODE = if (bgMode.equals("static", ignoreCase = true)) "static" else "dynamic"
+            }
+        }
+        val topBgMode = root.optString("home_bg_mode", "")
+        if (topBgMode.isNotBlank()) {
+            SessionManager.HOME_BG_MODE = if (topBgMode.equals("static", ignoreCase = true)) "static" else "dynamic"
         }
 
         // Remote Maintenance, Force Update, Announcement, Telegram/Support & Feature Flags

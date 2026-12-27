@@ -79,7 +79,30 @@ object SessionManager {
     var BANNER_BADGE = "LIVE"
     var BANNER_TITLE = "Real Madrid VS Barcelona"
     var BANNER_STREAM_ID = "6171"
+    var HOME_BG_MODE = "dynamic" // "dynamic" (adapts to Hero Banner) | "static" (wt_bg_screen like Live & Watch Together)
     var ANNOUNCEMENT_TEXT = ""
+
+    fun isHomeBgStatic(): Boolean = HOME_BG_MODE.equals("static", ignoreCase = true)
+
+    fun loadCachedHomeBgMode(context: Context): String {
+        val saved = context.applicationContext
+            .getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+            .getString("home_bg_mode", "dynamic") ?: "dynamic"
+        HOME_BG_MODE = if (saved.equals("static", ignoreCase = true)) "static" else "dynamic"
+        return HOME_BG_MODE
+    }
+
+    fun saveHomeBgMode(context: Context, mode: String) {
+        val clean = if (mode.trim().equals("static", ignoreCase = true)) "static" else "dynamic"
+        HOME_BG_MODE = clean
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putString("home_bg_mode", clean)
+                .apply()
+        }
+    }
     var REMOTE_UPDATE_VERSION = 3
     var REMOTE_UPDATE_URL = ""
     var REMOTE_UPDATE_MSG = ""

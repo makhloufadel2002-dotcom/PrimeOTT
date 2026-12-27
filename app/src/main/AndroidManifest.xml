@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <!-- Android TV / Google TV / Fire TV support (non-required so phones & tablets install seamlessly) -->
     <uses-feature
@@ -42,7 +44,7 @@
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
-        android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
+        android:theme="@style/Theme.ReyzoTV">
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -172,6 +174,11 @@
             android:exported="false"
             android:hardwareAccelerated="true"
             android:screenOrientation="portrait" />
+
+        <service
+            android:name=".presentation.player.MovieDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
     </application>
 

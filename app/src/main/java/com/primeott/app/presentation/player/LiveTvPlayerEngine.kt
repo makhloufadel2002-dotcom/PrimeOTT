@@ -126,9 +126,10 @@ class LiveTvPlayerEngine(
 
     /**
      * تقدير درجة الجودة المناسبة لسرعة الإنترنت الحالية (0=LOW .. 4=4K) مع مراعاة أي تقطيع سابق.
+     * يبدأ بأعلى جودة متاحة (4K) على شبكات Wi-Fi/Ethernet أو 4G+/5G القوية، ويهبط تلقائياً فقط إذا عجزت الشبكة.
      */
     private fun estimateTargetQualityTier(): Int {
-        var tier = 2 // HD كقيمة آمنة افتراضية
+        var tier = 3 // FHD كقيمة افتراضية ذكية
         runCatching {
             val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             val network = cm?.activeNetwork
@@ -139,15 +140,15 @@ class LiveTvPlayerEngine(
                 val isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
                 val isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
                 tier = when {
-                    isEthernet && downMbps >= 35f -> 4 // 4K
-                    isWifi && downMbps >= 45f -> 4 // 4K
-                    (isWifi || isEthernet) && downMbps >= 18f -> 3 // FHD
-                    isCellular && downMbps >= 30f -> 3 // 5G / 4G+ قوي -> FHD
-                    downMbps >= 8f -> 2 // HD
-                    downMbps >= 3f -> 1 // SD
+                    // Wi-Fi أو Ethernet: نبدأ بـ 4K طالما الاتصال جيد أو غير مقاس (والهبوط التلقائي يتكفل بالباقي إن قطّع)
+                    (isEthernet || isWifi) && (downMbps >= 14f || downMbps <= 0f) -> 4 // 4K
+                    isCellular && downMbps >= 20f -> 4 // 5G / 4G+ فائق -> 4K
+                    (isEthernet || isWifi) && downMbps >= 7f -> 3 // FHD
+                    isCellular && (downMbps >= 8f || downMbps <= 0f) -> 3 // 4G جيد -> FHD
+                    downMbps >= 3.5f -> 2 // HD
+                    downMbps >= 1.5f -> 1 // SD
                     downMbps > 0f -> 0 // LOW
-                    isWifi || isEthernet -> 3 // Wi-Fi بدون قيمة سرعة -> FHD
-                    else -> 2 // 4G افتراضي -> HD
+                    else -> 3 // افتراضي -> FHD
                 }
             }
         }
@@ -731,7 +732,7 @@ class LiveTvPlayerEngine(
                     if (isReleased || playSeq.get() != seq || isUserPaused) return@post
                     cancelStallTimer()
                     cancelFreezeWatchdog()
-                    handleFailure(expectedSeq = seq)
+                    handleFailure(expectedSeq = seq, isHardLinkError = true)
                 }
             }
         }
@@ -812,16 +813,76 @@ class LiveTvPlayerEngine(
         }
     }
 
-    private fun handleFailure(expectedSeq: Long) {
+    private fun handleFailure(expectedSeq: Long, isHardLinkError: Boolean = false) {
         if (isReleased || playSeq.get() != expectedSeq) return
         val link = currentLink ?: return
 
-        // أولاً في وضع Auto: إذا فشل البث أو تجمّد وتوجد جودة أخف لنفس السيرفر، ننزل لها مباشرة
-        if (selectedQualityKey == "AUTO" && retryCount >= 1 && tryAutoStepDownQuality(link)) {
+        // إذا انقطع رابط السيرفر الحالي نهائياً (Error / EndReached / Initial Stall) ويوجد سيرفر بديل (Source 2+):
+        // ننتقل فوراً (sur place) إلى السيرفر التالي بأعلى جودة يدعمها الاتصال (4K إن كانت الشبكة قوية، وإن لم تستطع يهبط تلقائياً)
+        val nextUntriedSourceIdx = if (sourcesList.size > 1) {
+            sourcesList.indexOfFirst { it.url != link.url && !failedLinkUrls.contains(it.url) }
+        } else {
+            -1
+        }
+
+        if (isHardLinkError && nextUntriedSourceIdx != -1) {
+            Log.w(TAG, "Hard stream failure on Source ${currentSourceIndex + 1} — instant surplace failover to Source ${nextUntriedSourceIdx + 1} at strongest quality")
+            failedLinkUrls.add(link.url)
+            retryCount = 0
+            failedQualityUrls.clear()
+            // نُبقي الجودة القصوى للسيرفر البديل (نصفّر العقوبة إن كان الفشل بسبب توقف الرابط لا ضعف الشبكة)
+            if (!hasRenderedVout) {
+                adaptiveTierPenalty = 0
+            }
+            onReconnectStateChanged(0, MAX_RETRIES, false)
+            val nextLink = sourcesList[nextUntriedSourceIdx]
+            currentSourceIndex = nextUntriedSourceIdx
+            currentLink = nextLink
+            selectedQualityKey = "AUTO"
+            val (autoUrl, autoBadge) = resolveSmartAutoTarget(nextLink)
+            startStreamInternal(
+                link = nextLink,
+                targetPlayUrl = autoUrl,
+                preferSoftware = forceSoftwareDecoder,
+                panelQualityLabel = autoBadge
+            )
+            onSourceSwitched(currentSourceIndex, nextLink)
             return
         }
 
-        val maxRetriesForThisSource = if (sourcesList.size > 1) 2 else MAX_RETRIES
+        // إذا كان البث يعمل ثم تجمّد أو بطؤ في وضع Auto وتوجد جودة أخف لنفس السيرفر، ننزل لها تلقائياً
+        if (selectedQualityKey == "AUTO" && hasRenderedVout && tryAutoStepDownQuality(link)) {
+            return
+        }
+
+        // إذا كان هناك سيرفر بديل جاهز بعد محاولة واحدة سريعة، ننتقل له فوراً بأعلى جودة مناسبة للاتصال
+        if (nextUntriedSourceIdx != -1 && (retryCount >= 1 || !hasRenderedVout)) {
+            failedLinkUrls.add(link.url)
+            retryCount = 0
+            failedQualityUrls.clear()
+            adaptiveTierPenalty = 0
+            onReconnectStateChanged(0, MAX_RETRIES, false)
+            val nextLink = sourcesList[nextUntriedSourceIdx]
+            currentSourceIndex = nextUntriedSourceIdx
+            currentLink = nextLink
+            selectedQualityKey = "AUTO"
+            val (autoUrl, autoBadge) = resolveSmartAutoTarget(nextLink)
+            startStreamInternal(
+                link = nextLink,
+                targetPlayUrl = autoUrl,
+                preferSoftware = forceSoftwareDecoder,
+                panelQualityLabel = autoBadge
+            )
+            onSourceSwitched(currentSourceIndex, nextLink)
+            return
+        }
+
+        // إن لم يتبقَ سيرفر بديل ولكن توجد جودة أخف داخل السيرفر الحالي
+        if (selectedQualityKey == "AUTO" && tryAutoStepDownQuality(link)) {
+            return
+        }
+
+        val maxRetriesForThisSource = if (sourcesList.size > 1) 1 else MAX_RETRIES
 
         if (retryCount < maxRetriesForThisSource) {
             retryCount++
@@ -850,6 +911,7 @@ class LiveTvPlayerEngine(
         if (nextIndex != -1) {
             retryCount = 0
             failedQualityUrls.clear()
+            adaptiveTierPenalty = 0
             onReconnectStateChanged(0, MAX_RETRIES, false)
             val nextLink = sourcesList[nextIndex]
             currentSourceIndex = nextIndex
@@ -879,8 +941,8 @@ class LiveTvPlayerEngine(
             delay(INITIAL_STALL_TIMEOUT_MS)
             if (isReleased || playSeq.get() != expectedSeq || isUserPaused) return@launch
             if (!hasRenderedVout) {
-                Log.w(TAG, "LibVLC initial stall (${INITIAL_STALL_TIMEOUT_MS}ms) — reconnecting / fallback")
-                handleFailure(expectedSeq = expectedSeq)
+                Log.w(TAG, "LibVLC initial stall (${INITIAL_STALL_TIMEOUT_MS}ms) — instant failover / reconnect")
+                handleFailure(expectedSeq = expectedSeq, isHardLinkError = true)
             }
         }
     }

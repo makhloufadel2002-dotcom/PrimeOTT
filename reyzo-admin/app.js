@@ -733,6 +733,7 @@ function populateConfigForm(c) {
   $("cfgBannerBadge").value = c.banner_badge || "";
   $("cfgBannerTitle").value = c.banner_title || "";
   $("cfgBannerStreamId").value = c.banner_stream_id || "";
+  if ($("cfgHomeBgMode")) $("cfgHomeBgMode").value = c.home_bg_mode === "static" ? "static" : "dynamic";
 
   if ($("cfgTelegramChannelUrl")) $("cfgTelegramChannelUrl").value = c.telegram_channel_url || "https://t.me/reyzo_official";
   if ($("cfgSupportUrl")) $("cfgSupportUrl").value = c.support_url || "https://t.me/REYZO_Support";
@@ -823,6 +824,7 @@ async function saveConfig(e) {
       banner_badge: $("cfgBannerBadge").value.trim(),
       banner_title: $("cfgBannerTitle").value.trim(),
       banner_stream_id: $("cfgBannerStreamId").value.trim(),
+      home_bg_mode: $("cfgHomeBgMode")?.value === "static" ? "static" : "dynamic",
       telegram_channel_url: $("cfgTelegramChannelUrl")?.value.trim() || "",
       support_url: $("cfgSupportUrl")?.value.trim() || "",
       support_email: $("cfgSupportEmail")?.value.trim() || "",

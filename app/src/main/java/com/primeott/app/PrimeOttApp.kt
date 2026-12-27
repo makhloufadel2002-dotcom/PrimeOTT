@@ -70,6 +70,7 @@ class PrimeOttApp : Application() {
 
         runCatching { com.primeott.app.data.local.SmartCacheManager.init(this) }
         runCatching { com.primeott.app.data.repository.OttRepository.hydrateFromSmartCache(lang) }
+        runCatching { com.primeott.app.presentation.player.MovieDownloadManager.restorePersistedTasks(this) }
         runCatching { ReyzoNotificationCenter.ensureChannels(this) }
         runCatching { ReyzoNotificationCenter.schedulePeriodicWorker(this) }
 

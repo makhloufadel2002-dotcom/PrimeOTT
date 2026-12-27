@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Global Luxury Cinema Theme for Reyzo TV (Arabic + French + English unified geometric Alexandria typography) -->
+    <style name="Theme.ReyzoTV" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="android:fontFamily">@font/product_sans_egular</item>
+        <item name="fontFamily">@font/product_sans_egular</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">#07080D</item>
+        <item name="colorPrimary">#E50914</item>
+        <item name="colorSecondary">#FF3B47</item>
+    </style>
+</resources>

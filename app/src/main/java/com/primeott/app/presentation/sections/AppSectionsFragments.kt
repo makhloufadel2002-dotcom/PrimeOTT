@@ -541,7 +541,7 @@ class HomeFragment : Fragment() {
 
         val ctx = requireContext()
         val d = resources.displayMetrics.density
-        val sectionTitleTypeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        val sectionTitleTypeface = ResourcesCompat.getFont(requireContext(), R.font.product_sans_bold) ?: Typeface.create("sans-serif-condensed", Typeface.BOLD)
 
         binding.tvRecentHeader.typeface = sectionTitleTypeface
         binding.tvFavoritesHeader.typeface = sectionTitleTypeface
@@ -834,7 +834,7 @@ class HomeFragment : Fragment() {
         val rvRow = rowView.findViewById<RecyclerView>(R.id.rvSectionRowItems)
 
         tvTitle.text = title
-        tvTitle.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        tvTitle.typeface = ResourcesCompat.getFont(requireContext(), R.font.product_sans_bold) ?: Typeface.create("sans-serif-condensed", Typeface.BOLD)
         btnSeeAll.setOnClickListener {
             showSeeAllInfiniteDialog(title, isSeries, filterCode)
         }

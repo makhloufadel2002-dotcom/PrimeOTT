@@ -52,6 +52,7 @@ import javax.crypto.spec.SecretKeySpec
 enum class DownloadStatus {
     PREPARING,
     DOWNLOADING,
+    PAUSED,
     MERGING,
     COMPLETED,
     FAILED,
@@ -90,10 +91,34 @@ data class StorageStats(
     val totalBytes: Long
 )
 
+private data class PersistedDownloadTask(
+    val key: String,
+    val vodId: String,
+    val vodTitle: String,
+    val displayTitle: String,
+    val posterUrl: String,
+    val backdropUrl: String,
+    val rating: String,
+    val year: String,
+    val isSeries: Boolean,
+    val season: Int,
+    val episode: Int,
+    val qualityLabel: String,
+    val url: String,
+    val isHls: Boolean,
+    val headers: Map<String, String>,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val progressPercent: Int = 0,
+    val status: DownloadStatus = DownloadStatus.PAUSED,
+    val errorMessage: String = ""
+)
+
 /**
- * محرك تحميل حقيقي مدمج داخل Reyzo TV:
- * - يكتشف تلقائياً روابط MP4/MKV المباشرة وكذلك روابط HLS (.m3u8) حتى لو كانت مخفية خلف Proxy بدون امتداد .m3u8
- * - تحميل متوازٍ سريع للمقاطع مع فك تشفير AES-128 ودمجها في ملف فيديو واحد قابل للتشغيل 100% بدون إنترنت
+ * محرك تحميل حقيقي متقدّم في Reyzo TV:
+ * - يعمل في الخلفية عبر Android Foreground Service (MovieDownloadService) حتى بعد الخروج من التطبيق أو إطفاء الشاشة
+ * - يدعم الإيقاف المؤقت والاستئناف الحقيقي من نفس النقطة (HTTP Range للملفات المباشرة + استكمال المقاطع لـ HLS) بدون إعادة التحميل من 0%
+ * - يحتفظ بالتقدّم عند انقطاع الشبكة أو إعادة تشغيل التطبيق لاستكماله بضغطة واحدة
  * - يحفظ البوستر والترجمة المفضلة للمستخدم محلياً للعرض والتشغيل أوفلاين بالكامل
  */
 object MovieDownloadManager {
@@ -101,10 +126,28 @@ object MovieDownloadManager {
     private const val TAG = "MovieDownloadManager"
     private const val CHANNEL_ID = "reyzo_movie_downloads"
     private const val PARALLEL_SEGMENTS = 4
-    private const val SEGMENT_RETRIES = 3
+    private const val SEGMENT_RETRIES = 4
+    private const val DIRECT_TRANSIENT_RETRIES = 3
 
     private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val runningJobs = ConcurrentHashMap<String, Job>()
+    private val pausedKeys = ConcurrentHashMap.newKeySet<String>()
+    private val taskCache = ConcurrentHashMap<String, PersistedDownloadTask>()
+
+    @Volatile
+    private var appContextRef: Context? = null
+
+    @Volatile
+    private var restoredFromDisk = false
+
+    private val downloadHttpClient by lazy {
+        PrimePlayerEngine.vodOkHttpClient.newBuilder()
+            .connectTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
+            .writeTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
 
     private val _downloadsFlow = MutableStateFlow<Map<String, ActiveDownloadState>>(emptyMap())
     val activeDownloads: StateFlow<Map<String, ActiveDownloadState>> = _downloadsFlow.asStateFlow()
@@ -113,6 +156,154 @@ object MovieDownloadManager {
         if (isSeries) "${vodId}_s${season}_e$episode" else "${vodId}_movie"
 
     fun getStateForKey(key: String): ActiveDownloadState? = _downloadsFlow.value[key]
+
+    fun hasActivelyRunningDownloads(): Boolean {
+        return _downloadsFlow.value.values.any {
+            it.status == DownloadStatus.PREPARING ||
+                it.status == DownloadStatus.DOWNLOADING ||
+                it.status == DownloadStatus.MERGING
+        }
+    }
+
+    private fun workRootDir(appCtx: Context): File =
+        File(appCtx.filesDir, "reyzo_dl_work").apply { if (!exists()) mkdirs() }
+
+    private fun getWorkDir(appCtx: Context, key: String): File =
+        File(workRootDir(appCtx), "dl_${key.hashCode() and 0x7FFFFFFF}")
+
+    private fun persistTask(appCtx: Context, task: PersistedDownloadTask) {
+        taskCache[task.key] = task
+        runCatching {
+            val dir = getWorkDir(appCtx, task.key)
+            if (!dir.exists()) dir.mkdirs()
+            val json = org.json.JSONObject().apply {
+                put("key", task.key)
+                put("vodId", task.vodId)
+                put("vodTitle", task.vodTitle)
+                put("displayTitle", task.displayTitle)
+                put("posterUrl", task.posterUrl)
+                put("backdropUrl", task.backdropUrl)
+                put("rating", task.rating)
+                put("year", task.year)
+                put("isSeries", task.isSeries)
+                put("season", task.season)
+                put("episode", task.episode)
+                put("qualityLabel", task.qualityLabel)
+                put("url", task.url)
+                put("isHls", task.isHls)
+                put("downloadedBytes", task.downloadedBytes)
+                put("totalBytes", task.totalBytes)
+                put("progressPercent", task.progressPercent)
+                put("status", task.status.name)
+                put("errorMessage", task.errorMessage)
+                val hObj = org.json.JSONObject()
+                task.headers.forEach { (hk, hv) -> hObj.put(hk, hv) }
+                put("headers", hObj)
+            }
+            val tmp = File(dir, "task.json.tmp")
+            val dest = File(dir, "task.json")
+            tmp.writeText(json.toString(), Charsets.UTF_8)
+            tmp.renameTo(dest)
+        }
+    }
+
+    private fun readTaskFromDisk(workDir: File): PersistedDownloadTask? {
+        val f = File(workDir, "task.json")
+        if (!f.exists() || f.length() < 10L) return null
+        return runCatching {
+            val j = org.json.JSONObject(f.readText(Charsets.UTF_8))
+            val headers = LinkedHashMap<String, String>()
+            j.optJSONObject("headers")?.let { hObj ->
+                val keys = hObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    headers[k] = hObj.optString(k, "")
+                }
+            }
+            val rawStatus = j.optString("status", DownloadStatus.PAUSED.name)
+            val status = runCatching { DownloadStatus.valueOf(rawStatus) }.getOrDefault(DownloadStatus.PAUSED)
+            val safeStatus = if (status == DownloadStatus.DOWNLOADING || status == DownloadStatus.PREPARING || status == DownloadStatus.MERGING) {
+                DownloadStatus.PAUSED
+            } else {
+                status
+            }
+            PersistedDownloadTask(
+                key = j.optString("key", ""),
+                vodId = j.optString("vodId", ""),
+                vodTitle = j.optString("vodTitle", ""),
+                displayTitle = j.optString("displayTitle", ""),
+                posterUrl = j.optString("posterUrl", ""),
+                backdropUrl = j.optString("backdropUrl", ""),
+                rating = j.optString("rating", ""),
+                year = j.optString("year", ""),
+                isSeries = j.optBoolean("isSeries", false),
+                season = j.optInt("season", 1),
+                episode = j.optInt("episode", 1),
+                qualityLabel = j.optString("qualityLabel", "HD"),
+                url = j.optString("url", ""),
+                isHls = j.optBoolean("isHls", false),
+                headers = headers,
+                downloadedBytes = j.optLong("downloadedBytes", 0L),
+                totalBytes = j.optLong("totalBytes", 0L),
+                progressPercent = j.optInt("progressPercent", 0),
+                status = safeStatus,
+                errorMessage = j.optString("errorMessage", "")
+            ).takeIf { it.key.isNotBlank() && it.url.isNotBlank() }
+        }.getOrNull()
+    }
+
+    /**
+     * استعادة التحميلات المتوقفة مؤقتاً أو المنقطعة من التخزين المحلي حتى بعد إغلاق التطبيق نهائياً.
+     */
+    fun restorePersistedTasks(context: Context) {
+        val appCtx = context.applicationContext
+        appContextRef = appCtx
+        if (restoredFromDisk) return
+        restoredFromDisk = true
+        runCatching {
+            val dirs = workRootDir(appCtx).listFiles() ?: return@runCatching
+            val next = LinkedHashMap(_downloadsFlow.value)
+            for (dir in dirs) {
+                if (!dir.isDirectory) continue
+                val task = readTaskFromDisk(dir) ?: continue
+                if (runningJobs[task.key]?.isActive == true) continue
+                // Skip if already completed & saved in downloads library
+                val alreadySaved = SessionManager.getDownloadedMovies(appCtx).any {
+                    it.key == task.key && isRecordPlayable(appCtx, it)
+                }
+                if (alreadySaved) {
+                    runCatching { dir.deleteRecursively() }
+                    continue
+                }
+                taskCache[task.key] = task
+                if (!next.containsKey(task.key)) {
+                    next[task.key] = ActiveDownloadState(
+                        key = task.key,
+                        vodId = task.vodId,
+                        title = task.displayTitle,
+                        qualityLabel = task.qualityLabel,
+                        progressPercent = task.progressPercent,
+                        downloadedBytes = task.downloadedBytes,
+                        totalBytes = task.totalBytes,
+                        status = task.status,
+                        errorMessage = task.errorMessage,
+                        posterUrl = task.posterUrl,
+                        isSeries = task.isSeries,
+                        season = task.season,
+                        episode = task.episode,
+                        speedBytesPerSec = 0L
+                    )
+                }
+            }
+            _downloadsFlow.value = next
+        }
+    }
+
+    fun canResume(key: String): Boolean {
+        if (taskCache.containsKey(key)) return true
+        val ctx = appContextRef ?: return false
+        return readTaskFromDisk(getWorkDir(ctx, key)) != null
+    }
 
     fun formatBytes(bytes: Long): String {
         if (bytes <= 0L) return ""
@@ -190,7 +381,7 @@ object MovieDownloadManager {
     }
 
     fun deleteDownloadedRecord(context: Context, record: DownloadedVodRecord) {
-        cancelDownload(record.key)
+        cancelDownload(context, record.key)
         runCatching {
             if (record.localPath.isNotBlank()) File(record.localPath).delete()
         }
@@ -209,12 +400,78 @@ object MovieDownloadManager {
         removeActiveState(record.key)
     }
 
-    fun cancelDownload(key: String) {
+    /**
+     * إيقاف مؤقت مع حفظ كامل للبيانات المحمّلة حتى الآن لاستكمالها من نفس النقطة لاحقاً.
+     */
+    fun pauseDownload(context: Context, key: String) {
+        val appCtx = context.applicationContext
+        appContextRef = appCtx
+        pausedKeys.add(key)
         runningJobs.remove(key)?.cancel()
+
         val prev = _downloadsFlow.value[key]
-        if (prev != null && prev.status != DownloadStatus.COMPLETED) {
-            updateState(prev.copy(status = DownloadStatus.CANCELED))
+        if (prev != null && prev.status != DownloadStatus.COMPLETED && prev.status != DownloadStatus.CANCELED) {
+            val pausedState = prev.copy(
+                status = DownloadStatus.PAUSED,
+                speedBytesPerSec = 0L,
+                errorMessage = ""
+            )
+            updateState(pausedState)
+            taskCache[key]?.let { t ->
+                persistTask(
+                    appCtx,
+                    t.copy(
+                        downloadedBytes = pausedState.downloadedBytes,
+                        totalBytes = pausedState.totalBytes,
+                        progressPercent = pausedState.progressPercent,
+                        status = DownloadStatus.PAUSED,
+                        errorMessage = ""
+                    )
+                )
+            }
         }
+        MovieDownloadService.sync(appCtx)
+    }
+
+    /**
+     * استئناف التحميل من نفس البايت أو المقطع الذي توقّف عنده بدون إعادة من الصفر.
+     */
+    fun resumeDownload(context: Context, key: String): Boolean {
+        val appCtx = context.applicationContext
+        appContextRef = appCtx
+        if (runningJobs[key]?.isActive == true) return true
+
+        val task = taskCache[key] ?: readTaskFromDisk(getWorkDir(appCtx, key)) ?: return false
+        if (!checkWifiOnlyAllowed(appCtx)) return false
+
+        pausedKeys.remove(key)
+        taskCache[key] = task
+        launchDownloadJob(appCtx, task, isResume = true)
+        return true
+    }
+
+    fun cancelDownload(key: String) {
+        val ctx = appContextRef
+        if (ctx != null) {
+            cancelDownload(ctx, key)
+            return
+        }
+        pausedKeys.remove(key)
+        runningJobs.remove(key)?.cancel()
+        taskCache.remove(key)
+        removeActiveState(key)
+    }
+
+    fun cancelDownload(context: Context, key: String) {
+        val appCtx = context.applicationContext
+        appContextRef = appCtx
+        pausedKeys.remove(key)
+        runningJobs.remove(key)?.cancel()
+        taskCache.remove(key)
+        removeActiveState(key)
+        runCatching { getWorkDir(appCtx, key).deleteRecursively() }
+        cancelNotification(appCtx, key.hashCode() and 0x7FFFFFFF)
+        MovieDownloadService.sync(appCtx)
     }
 
     private fun sniffUrlAsHlsOrDirect(url: String, headers: Map<String, String>): Pair<Boolean, String> {
@@ -374,6 +631,32 @@ object MovieDownloadManager {
         }
     }
 
+    private fun checkWifiOnlyAllowed(appCtx: Context): Boolean {
+        val dlPrefs = appCtx.getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+        if (!dlPrefs.getBoolean("dl_wifi_only", false)) return true
+        val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        val onUnmetered = if (cm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true ||
+                caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) == true
+        } else {
+            true
+        }
+        if (!onUnmetered) {
+            val lang = SessionManager.getLanguage(appCtx)
+            val msg = when (lang) {
+                "fr" -> "Téléchargement bloqué : activez le Wi-Fi ou désactivez « Wi-Fi uniquement »."
+                "en" -> "Download paused: connect to Wi-Fi or turn off Wi-Fi Only in Download Settings."
+                else -> "التحميل متوقف: اتصل بشبكة Wi-Fi أو أوقف خيار (Wi-Fi فقط) في إعدادات التحميل."
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(appCtx, msg, android.widget.Toast.LENGTH_LONG).show()
+            }
+            return false
+        }
+        return true
+    }
+
     fun startDownload(
         context: Context,
         vod: VodItem,
@@ -384,99 +667,113 @@ object MovieDownloadManager {
         extraHeaders: Map<String, String>
     ): String {
         val appCtx = context.applicationContext
+        appContextRef = appCtx
         val key = buildDownloadKey(vod.id, vod.isSeries, season, episode)
         if (runningJobs[key]?.isActive == true) return key
-
-        // Enforce Wi-Fi Only preference if enabled by the user in Downloads Settings
-        val dlPrefs = appCtx.getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
-        if (dlPrefs.getBoolean("dl_wifi_only", false)) {
-            val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-            val onUnmetered = if (cm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-                caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true ||
-                    caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) == true
-            } else {
-                true
-            }
-            if (!onUnmetered) {
-                val lang = SessionManager.getLanguage(appCtx)
-                val msg = when (lang) {
-                    "fr" -> "Téléchargement bloqué : activez le Wi-Fi ou désactivez « Wi-Fi uniquement »."
-                    "en" -> "Download paused: connect to Wi-Fi or turn off Wi-Fi Only in Download Settings."
-                    else -> "التحميل متوقف: اتصل بشبكة Wi-Fi أو أوقف خيار (Wi-Fi فقط) في إعدادات التحميل."
-                }
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    android.widget.Toast.makeText(appCtx, msg, android.widget.Toast.LENGTH_LONG).show()
-                }
-                return key
-            }
-        }
+        if (!checkWifiOnlyAllowed(appCtx)) return key
 
         val displayTitle = if (vod.isSeries) {
             "${vod.title} • S${season}E${episode}"
         } else {
             vod.title
         }
-
         val effectiveHeaders = buildHeaders(source, extraHeaders)
+
+        // Fresh download requested (clean any stale partial work dir first)
+        pausedKeys.remove(key)
+        runCatching { getWorkDir(appCtx, key).deleteRecursively() }
+
+        val task = PersistedDownloadTask(
+            key = key,
+            vodId = vod.id,
+            vodTitle = vod.title,
+            displayTitle = displayTitle,
+            posterUrl = vod.posterUrl,
+            backdropUrl = vod.backdropUrl.ifEmpty { vod.posterUrl },
+            rating = vod.rating,
+            year = vod.year,
+            isSeries = vod.isSeries,
+            season = season,
+            episode = episode,
+            qualityLabel = option.label,
+            url = option.url,
+            isHls = option.isHls,
+            headers = effectiveHeaders,
+            downloadedBytes = 0L,
+            totalBytes = 0L,
+            progressPercent = 0,
+            status = DownloadStatus.PREPARING
+        )
+        persistTask(appCtx, task)
+        launchDownloadJob(appCtx, task, isResume = false)
+        return key
+    }
+
+    private fun launchDownloadJob(
+        appCtx: Context,
+        task: PersistedDownloadTask,
+        isResume: Boolean
+    ) {
+        val key = task.key
         val notifId = key.hashCode() and 0x7FFFFFFF
+        val vod = VodItem(
+            id = task.vodId,
+            title = task.vodTitle,
+            category = if (task.isSeries) "Series" else "Movie",
+            rating = task.rating,
+            year = task.year,
+            posterUrl = task.posterUrl,
+            backdropUrl = task.backdropUrl,
+            streamUrls = emptyList(),
+            isSeries = task.isSeries
+        )
+
+        val initialPct = if (isResume) task.progressPercent.coerceIn(0, 98) else 0
+        val initialBytes = if (isResume) task.downloadedBytes.coerceAtLeast(0L) else 0L
+        val initialTotal = if (isResume) task.totalBytes.coerceAtLeast(0L) else 0L
 
         updateState(
             ActiveDownloadState(
                 key = key,
-                vodId = vod.id,
-                title = displayTitle,
-                qualityLabel = option.label,
-                progressPercent = 0,
-                downloadedBytes = 0L,
-                totalBytes = 0L,
-                status = DownloadStatus.PREPARING,
-                posterUrl = vod.posterUrl,
-                isSeries = vod.isSeries,
-                season = season,
-                episode = episode,
+                vodId = task.vodId,
+                title = task.displayTitle,
+                qualityLabel = task.qualityLabel,
+                progressPercent = initialPct,
+                downloadedBytes = initialBytes,
+                totalBytes = initialTotal,
+                status = if (isResume && initialBytes > 0L) DownloadStatus.DOWNLOADING else DownloadStatus.PREPARING,
+                posterUrl = task.posterUrl,
+                isSeries = task.isSeries,
+                season = task.season,
+                episode = task.episode,
                 speedBytesPerSec = 0L
             )
         )
-        postProgressNotification(appCtx, notifId, displayTitle, 0, indeterminate = true, finished = false)
+        MovieDownloadService.sync(appCtx)
 
         val job = downloadScope.launch {
-            val workDir = File(appCtx.cacheDir, "reyzo_dl_${key.hashCode() and 0x7FFFFFFF}")
+            val workDir = getWorkDir(appCtx, key)
+            var completedSuccessfully = false
             try {
-                if (workDir.exists()) workDir.deleteRecursively()
-                workDir.mkdirs()
+                if (!workDir.exists()) workDir.mkdirs()
 
                 // Fetch offline poster + preferred offline subtitle in parallel with video download!
                 val posterJob = async(Dispatchers.IO) { cachePosterLocally(appCtx, key, vod.posterUrl) }
-                val subJob = async(Dispatchers.IO) { downloadPreferredSubtitleLocally(appCtx, key, vod, season, episode) }
+                val subJob = async(Dispatchers.IO) { downloadPreferredSubtitleLocally(appCtx, key, vod, task.season, task.episode) }
 
-                val (mergedTempFile, mimeType, fileExt) = if (option.isHls) {
+                val (mergedTempFile, mimeType, fileExt) = if (task.isHls) {
                     downloadHlsToTempFile(
                         appCtx = appCtx,
-                        key = key,
+                        task = task,
                         vod = vod,
-                        season = season,
-                        episode = episode,
-                        displayTitle = displayTitle,
-                        qualityLabel = option.label,
-                        playlistUrl = option.url,
-                        headers = effectiveHeaders,
-                        workDir = workDir,
-                        notifId = notifId
+                        workDir = workDir
                     )
                 } else {
                     downloadDirectFileToTemp(
                         appCtx = appCtx,
-                        key = key,
+                        task = task,
                         vod = vod,
-                        season = season,
-                        episode = episode,
-                        displayTitle = displayTitle,
-                        qualityLabel = option.label,
-                        fileUrl = option.url,
-                        headers = effectiveHeaders,
-                        workDir = workDir,
-                        notifId = notifId
+                        workDir = workDir
                     )
                 }
 
@@ -485,22 +782,22 @@ object MovieDownloadManager {
                 updateState(
                     ActiveDownloadState(
                         key = key,
-                        vodId = vod.id,
-                        title = displayTitle,
-                        qualityLabel = option.label,
+                        vodId = task.vodId,
+                        title = task.displayTitle,
+                        qualityLabel = task.qualityLabel,
                         progressPercent = 99,
                         downloadedBytes = mergedTempFile.length(),
                         totalBytes = mergedTempFile.length(),
                         status = DownloadStatus.MERGING,
-                        posterUrl = vod.posterUrl,
-                        isSeries = vod.isSeries,
-                        season = season,
-                        episode = episode,
+                        posterUrl = task.posterUrl,
+                        isSeries = task.isSeries,
+                        season = task.season,
+                        episode = task.episode,
                         speedBytesPerSec = 0L
                     )
                 )
 
-                val safeBaseName = sanitizeFileName("${displayTitle}_${option.label}")
+                val safeBaseName = sanitizeFileName("${task.displayTitle}_${task.qualityLabel}")
                 val fileName = "$safeBaseName.$fileExt"
                 val finalSize = mergedTempFile.length()
 
@@ -516,16 +813,16 @@ object MovieDownloadManager {
 
                 val record = DownloadedVodRecord(
                     key = key,
-                    vodId = vod.id,
-                    title = if (vod.isSeries) vod.title else displayTitle,
-                    posterUrl = vod.posterUrl,
-                    backdropUrl = vod.backdropUrl.ifEmpty { vod.posterUrl },
-                    rating = vod.rating,
-                    year = vod.year,
-                    isSeries = vod.isSeries,
-                    season = season,
-                    episode = episode,
-                    qualityLabel = option.label,
+                    vodId = task.vodId,
+                    title = if (task.isSeries) task.vodTitle else task.displayTitle,
+                    posterUrl = task.posterUrl,
+                    backdropUrl = task.backdropUrl.ifEmpty { task.posterUrl },
+                    rating = task.rating,
+                    year = task.year,
+                    isSeries = task.isSeries,
+                    season = task.season,
+                    episode = task.episode,
+                    qualityLabel = task.qualityLabel,
                     localPath = savedPath,
                     contentUri = savedUri,
                     fileSizeBytes = finalSize,
@@ -535,71 +832,110 @@ object MovieDownloadManager {
                     subtitleLang = subLang
                 )
                 SessionManager.saveDownloadedMovie(appCtx, record)
+                completedSuccessfully = true
+                taskCache.remove(key)
+                pausedKeys.remove(key)
 
                 updateState(
                     ActiveDownloadState(
                         key = key,
-                        vodId = vod.id,
-                        title = displayTitle,
-                        qualityLabel = option.label,
+                        vodId = task.vodId,
+                        title = task.displayTitle,
+                        qualityLabel = task.qualityLabel,
                         progressPercent = 100,
                         downloadedBytes = finalSize,
                         totalBytes = finalSize,
                         status = DownloadStatus.COMPLETED,
-                        posterUrl = vod.posterUrl,
-                        isSeries = vod.isSeries,
-                        season = season,
-                        episode = episode,
+                        posterUrl = task.posterUrl,
+                        isSeries = task.isSeries,
+                        season = task.season,
+                        episode = task.episode,
                         speedBytesPerSec = 0L
                     )
                 )
-                postProgressNotification(appCtx, notifId, displayTitle, 100, indeterminate = false, finished = true)
+                postProgressNotification(appCtx, notifId, task.displayTitle, 100, indeterminate = false, finished = true)
             } catch (ce: CancellationException) {
-                cancelNotification(appCtx, notifId)
-                updateState(
-                    ActiveDownloadState(
+                if (pausedKeys.contains(key)) {
+                    // User paused cleanly -> keep workDir & exact bytes on disk!
+                    val latest = _downloadsFlow.value[key]
+                    val pausedState = ActiveDownloadState(
                         key = key,
-                        vodId = vod.id,
-                        title = displayTitle,
-                        qualityLabel = option.label,
-                        progressPercent = 0,
-                        downloadedBytes = 0L,
-                        totalBytes = 0L,
-                        status = DownloadStatus.CANCELED,
-                        posterUrl = vod.posterUrl,
-                        isSeries = vod.isSeries,
-                        season = season,
-                        episode = episode
+                        vodId = task.vodId,
+                        title = task.displayTitle,
+                        qualityLabel = task.qualityLabel,
+                        progressPercent = latest?.progressPercent ?: initialPct,
+                        downloadedBytes = latest?.downloadedBytes ?: initialBytes,
+                        totalBytes = latest?.totalBytes ?: initialTotal,
+                        status = DownloadStatus.PAUSED,
+                        posterUrl = task.posterUrl,
+                        isSeries = task.isSeries,
+                        season = task.season,
+                        episode = task.episode,
+                        speedBytesPerSec = 0L
                     )
-                )
+                    updateState(pausedState)
+                    persistTask(
+                        appCtx,
+                        (taskCache[key] ?: task).copy(
+                            downloadedBytes = pausedState.downloadedBytes,
+                            totalBytes = pausedState.totalBytes,
+                            progressPercent = pausedState.progressPercent,
+                            status = DownloadStatus.PAUSED,
+                            errorMessage = ""
+                        )
+                    )
+                } else {
+                    // True cancel -> wipe workDir
+                    cancelNotification(appCtx, notifId)
+                    taskCache.remove(key)
+                    runCatching { workDir.deleteRecursively() }
+                    removeActiveState(key)
+                }
                 throw ce
             } catch (e: Exception) {
-                Log.w(TAG, "Download failed for $displayTitle: ${e.message}")
-                cancelNotification(appCtx, notifId)
-                updateState(
-                    ActiveDownloadState(
-                        key = key,
-                        vodId = vod.id,
-                        title = displayTitle,
-                        qualityLabel = option.label,
-                        progressPercent = 0,
-                        downloadedBytes = 0L,
-                        totalBytes = 0L,
+                Log.w(TAG, "Download interrupted/failed for ${task.displayTitle}: ${e.message}")
+                // NEVER delete workDir or reset downloadedBytes on failure -> user can Resume right from here!
+                val latest = _downloadsFlow.value[key]
+                val savedBytes = latest?.downloadedBytes ?: initialBytes
+                val savedTotal = latest?.totalBytes ?: initialTotal
+                val savedPct = latest?.progressPercent ?: initialPct
+                val errMsg = e.message ?: "Download interrupted"
+                val failedState = ActiveDownloadState(
+                    key = key,
+                    vodId = task.vodId,
+                    title = task.displayTitle,
+                    qualityLabel = task.qualityLabel,
+                    progressPercent = savedPct,
+                    downloadedBytes = savedBytes,
+                    totalBytes = savedTotal,
+                    status = DownloadStatus.FAILED,
+                    errorMessage = errMsg,
+                    posterUrl = task.posterUrl,
+                    isSeries = task.isSeries,
+                    season = task.season,
+                    episode = task.episode,
+                    speedBytesPerSec = 0L
+                )
+                updateState(failedState)
+                persistTask(
+                    appCtx,
+                    (taskCache[key] ?: task).copy(
+                        downloadedBytes = savedBytes,
+                        totalBytes = savedTotal,
+                        progressPercent = savedPct,
                         status = DownloadStatus.FAILED,
-                        errorMessage = e.message ?: "Download error",
-                        posterUrl = vod.posterUrl,
-                        isSeries = vod.isSeries,
-                        season = season,
-                        episode = episode
+                        errorMessage = errMsg
                     )
                 )
             } finally {
                 runningJobs.remove(key)
-                runCatching { workDir.deleteRecursively() }
+                if (completedSuccessfully) {
+                    runCatching { workDir.deleteRecursively() }
+                }
+                MovieDownloadService.sync(appCtx)
             }
         }
         runningJobs[key] = job
-        return key
     }
 
     private fun cachePosterLocally(appCtx: Context, key: String, posterUrl: String): String {
@@ -672,96 +1008,159 @@ object MovieDownloadManager {
 
     private suspend fun downloadDirectFileToTemp(
         appCtx: Context,
-        key: String,
+        task: PersistedDownloadTask,
         vod: VodItem,
-        season: Int,
-        episode: Int,
-        displayTitle: String,
-        qualityLabel: String,
-        fileUrl: String,
-        headers: Map<String, String>,
-        workDir: File,
-        notifId: Int
+        workDir: File
     ): Triple<File, String, String> = withContext(Dispatchers.IO) {
-        val outFile = File(workDir, "video.mp4")
-        val req = buildOkHttpRequest(fileUrl, headers)
+        val outFile = File(workDir, "video.mp4.part")
         var redirectToHls = false
+        var lastError: Exception? = null
 
-        PrimePlayerEngine.vodOkHttpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-            val ct = resp.header("Content-Type").orEmpty().lowercase(Locale.ROOT)
-            val body = resp.body ?: throw IllegalStateException("Empty stream")
-            if (ct.contains("mpegurl") || ct.contains("m3u8")) {
-                redirectToHls = true
-            } else {
-                val total = body.contentLength().coerceAtLeast(0L)
-                val buffer = ByteArray(64 * 1024)
-                var downloaded = 0L
-                var lastBytes = 0L
-                var lastNotifyMs = System.currentTimeMillis()
-                var checkedFirstChunk = false
-                body.byteStream().use { input ->
-                    BufferedOutputStream(FileOutputStream(outFile), 64 * 1024).use { output ->
-                        while (true) {
-                            ensureActive()
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            if (!checkedFirstChunk) {
-                                checkedFirstChunk = true
-                                val headStr = String(buffer, 0, read.coerceAtMost(64), Charsets.UTF_8).trimStart()
-                                if (headStr.startsWith("#EXTM3U", ignoreCase = true)) {
-                                    redirectToHls = true
-                                    break
+        for (attempt in 0..DIRECT_TRANSIENT_RETRIES) {
+            ensureActive()
+            val existingBytes = if (outFile.exists()) outFile.length() else 0L
+            val reqBuilder = Request.Builder().url(task.url).header("Accept", "*/*")
+            task.headers.forEach { (k, v) -> if (v.isNotBlank()) reqBuilder.header(k, v) }
+            if (existingBytes > 0L) {
+                reqBuilder.header("Range", "bytes=$existingBytes-")
+            }
+
+            try {
+                var finishedTransfer = false
+                downloadHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                    if (resp.code == 416 && existingBytes > 16_384L) {
+                        // Server says range starts at/past EOF -> file is already 100% downloaded!
+                        finishedTransfer = true
+                        return@use
+                    }
+                    if (!resp.isSuccessful) {
+                        throw IllegalStateException("HTTP ${resp.code}")
+                    }
+                    val ct = resp.header("Content-Type").orEmpty().lowercase(Locale.ROOT)
+                    val body = resp.body ?: throw IllegalStateException("Empty stream")
+                    if (ct.contains("mpegurl") || ct.contains("m3u8")) {
+                        redirectToHls = true
+                        finishedTransfer = true
+                        return@use
+                    }
+
+                    val isPartial206 = resp.code == 206
+                    val appendMode = isPartial206 && existingBytes > 0L
+                    val contentRangeTotal = resp.header("Content-Range")
+                        ?.substringAfter("/", "")
+                        ?.trim()
+                        ?.toLongOrNull()
+                    val bodyLen = body.contentLength().coerceAtLeast(0L)
+                    val total = when {
+                        contentRangeTotal != null && contentRangeTotal > 0L -> contentRangeTotal
+                        appendMode && bodyLen > 0L -> existingBytes + bodyLen
+                        bodyLen > 0L -> bodyLen
+                        else -> task.totalBytes.coerceAtLeast(0L)
+                    }
+
+                    val buffer = ByteArray(64 * 1024)
+                    var downloaded = if (appendMode) existingBytes else 0L
+                    var lastBytes = downloaded
+                    var lastNotifyMs = System.currentTimeMillis()
+                    var lastCheckpointMs = lastNotifyMs
+                    var checkedFirstChunk = appendMode
+
+                    body.byteStream().use { input ->
+                        BufferedOutputStream(FileOutputStream(outFile, appendMode), 64 * 1024).use { output ->
+                            while (true) {
+                                ensureActive()
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                if (!checkedFirstChunk) {
+                                    checkedFirstChunk = true
+                                    val headStr = String(buffer, 0, read.coerceAtMost(64), Charsets.UTF_8).trimStart()
+                                    if (headStr.startsWith("#EXTM3U", ignoreCase = true)) {
+                                        redirectToHls = true
+                                        break
+                                    }
+                                }
+                                output.write(buffer, 0, read)
+                                downloaded += read
+                                val now = System.currentTimeMillis()
+                                val dt = now - lastNotifyMs
+                                if (dt >= 400L) {
+                                    val speed = ((downloaded - lastBytes).coerceAtLeast(0L) * 1000L) / dt.coerceAtLeast(1L)
+                                    lastBytes = downloaded
+                                    lastNotifyMs = now
+                                    val pct = if (total > 0L) ((downloaded * 98L) / total).toInt().coerceIn(1, 98) else 0
+                                    updateState(
+                                        ActiveDownloadState(
+                                            key = task.key,
+                                            vodId = task.vodId,
+                                            title = task.displayTitle,
+                                            qualityLabel = task.qualityLabel,
+                                            progressPercent = pct,
+                                            downloadedBytes = downloaded,
+                                            totalBytes = total,
+                                            status = DownloadStatus.DOWNLOADING,
+                                            posterUrl = task.posterUrl,
+                                            isSeries = task.isSeries,
+                                            season = task.season,
+                                            episode = task.episode,
+                                            speedBytesPerSec = speed
+                                        )
+                                    )
+                                    if (now - lastCheckpointMs >= 2500L) {
+                                        lastCheckpointMs = now
+                                        output.flush()
+                                        persistTask(
+                                            appCtx,
+                                            (taskCache[task.key] ?: task).copy(
+                                                downloadedBytes = downloaded,
+                                                totalBytes = total,
+                                                progressPercent = pct,
+                                                status = DownloadStatus.DOWNLOADING
+                                            )
+                                        )
+                                    }
                                 }
                             }
-                            output.write(buffer, 0, read)
-                            downloaded += read
-                            val now = System.currentTimeMillis()
-                            val dt = now - lastNotifyMs
-                            if (dt >= 400L) {
-                                val speed = ((downloaded - lastBytes) * 1000L) / dt.coerceAtLeast(1L)
-                                lastBytes = downloaded
-                                lastNotifyMs = now
-                                val pct = if (total > 0L) ((downloaded * 98L) / total).toInt().coerceIn(1, 98) else 0
-                                updateState(
-                                    ActiveDownloadState(
-                                        key = key,
-                                        vodId = vod.id,
-                                        title = displayTitle,
-                                        qualityLabel = qualityLabel,
-                                        progressPercent = pct,
-                                        downloadedBytes = downloaded,
-                                        totalBytes = total,
-                                        status = DownloadStatus.DOWNLOADING,
-                                        posterUrl = vod.posterUrl,
-                                        isSeries = vod.isSeries,
-                                        season = season,
-                                        episode = episode,
-                                        speedBytesPerSec = speed
-                                    )
-                                )
-                                postProgressNotification(appCtx, notifId, displayTitle, pct, indeterminate = total <= 0L, finished = false)
-                            }
+                            output.flush()
                         }
                     }
+
+                    if (!redirectToHls) {
+                        val finalLen = outFile.length()
+                        // Verify server didn't close socket prematurely before full Content-Length!
+                        if (total > 0L && finalLen < total - 1024L) {
+                            throw java.io.IOException("Truncated transfer ($finalLen / $total)")
+                        }
+                        finishedTransfer = true
+                    } else {
+                        finishedTransfer = true
+                    }
+                }
+                if (finishedTransfer) {
+                    lastError = null
+                    break
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                lastError = e
+                Log.w(TAG, "Direct download transient error (attempt ${attempt + 1}): ${e.message}")
+                if (attempt < DIRECT_TRANSIENT_RETRIES) {
+                    kotlinx.coroutines.delay(1400L * (attempt + 1))
                 }
             }
         }
 
+        if (lastError != null) throw lastError
+
         if (redirectToHls) {
             runCatching { outFile.delete() }
+            val hlsTask = (taskCache[task.key] ?: task).copy(isHls = true)
+            persistTask(appCtx, hlsTask)
             return@withContext downloadHlsToTempFile(
                 appCtx = appCtx,
-                key = key,
+                task = hlsTask,
                 vod = vod,
-                season = season,
-                episode = episode,
-                displayTitle = displayTitle,
-                qualityLabel = qualityLabel,
-                playlistUrl = fileUrl,
-                headers = headers,
-                workDir = workDir,
-                notifId = notifId
+                workDir = workDir
             )
         }
         Triple(outFile, "video/mp4", "mp4")
@@ -777,18 +1176,11 @@ object MovieDownloadManager {
 
     private suspend fun downloadHlsToTempFile(
         appCtx: Context,
-        key: String,
+        task: PersistedDownloadTask,
         vod: VodItem,
-        season: Int,
-        episode: Int,
-        displayTitle: String,
-        qualityLabel: String,
-        playlistUrl: String,
-        headers: Map<String, String>,
-        workDir: File,
-        notifId: Int
+        workDir: File
     ): Triple<File, String, String> = coroutineScope {
-        val rawPlaylist = fetchText(playlistUrl, headers)
+        val rawPlaylist = fetchText(task.url, task.headers)
         if (rawPlaylist.isBlank() || !rawPlaylist.contains("#EXTM3U", ignoreCase = true)) {
             throw IllegalStateException("Invalid HLS playlist")
         }
@@ -797,12 +1189,12 @@ object MovieDownloadManager {
         val mediaPlaylistUrl: String
         val mediaPlaylistText: String
         if (rawPlaylist.contains("#EXT-X-STREAM-INF", ignoreCase = true)) {
-            val subUrl = pickHighestVariantUrl(playlistUrl, rawPlaylist)
+            val subUrl = pickHighestVariantUrl(task.url, rawPlaylist)
                 ?: throw IllegalStateException("No playable HLS variant found")
             mediaPlaylistUrl = subUrl
-            mediaPlaylistText = fetchText(subUrl, headers)
+            mediaPlaylistText = fetchText(subUrl, task.headers)
         } else {
-            mediaPlaylistUrl = playlistUrl
+            mediaPlaylistUrl = task.url
             mediaPlaylistText = rawPlaylist
         }
 
@@ -862,27 +1254,74 @@ object MovieDownloadManager {
         }
 
         val keyCache = ConcurrentHashMap<String, ByteArray>()
-        val initSegmentBytes: ByteArray? = mapInitUrl?.let { fetchBytesWithRetry(it, headers) }
+        val initCacheFile = File(workDir, "init.part")
+        val initSegmentBytes: ByteArray? = when {
+            initCacheFile.exists() && initCacheFile.length() > 0L -> initCacheFile.readBytes()
+            mapInitUrl != null -> fetchBytesWithRetry(mapInitUrl, task.headers)?.also { bytes ->
+                runCatching { FileOutputStream(initCacheFile).use { it.write(bytes) } }
+            }
+            else -> null
+        }
         val isFmp4 = initSegmentBytes != null || segments.first().url.lowercase(Locale.ROOT).contains(".m4s")
         val ext = if (isFmp4) "mp4" else "ts"
         val mime = if (isFmp4) "video/mp4" else "video/mp2t"
 
         val totalCount = segments.size
-        val completedCount = AtomicInteger(0)
-        val downloadedBytes = AtomicLong(0L)
+
+        // Resume support: count already-completed atomic .part segments on disk!
+        var preDone = 0
+        var preBytes = 0L
+        for (spec in segments) {
+            val pf = File(workDir, String.format(Locale.US, "seg_%06d.part", spec.index))
+            if (pf.exists() && pf.length() > 0L) {
+                preDone++
+                preBytes += pf.length()
+            }
+        }
+
+        val completedCount = AtomicInteger(preDone)
+        val downloadedBytes = AtomicLong(preBytes)
+        val sessionNewBytes = AtomicLong(0L)
         val startedAtMs = System.currentTimeMillis()
         val lastNotifyMs = AtomicLong(0L)
+        val lastCheckpointMs = AtomicLong(startedAtMs)
         val semaphore = Semaphore(PARALLEL_SEGMENTS)
+
+        if (preDone > 0) {
+            val resumePct = ((preDone * 97L) / totalCount).toInt().coerceIn(1, 97)
+            val estTotal = (preBytes * totalCount) / preDone
+            updateState(
+                ActiveDownloadState(
+                    key = task.key,
+                    vodId = task.vodId,
+                    title = task.displayTitle,
+                    qualityLabel = task.qualityLabel,
+                    progressPercent = resumePct,
+                    downloadedBytes = preBytes,
+                    totalBytes = estTotal,
+                    status = DownloadStatus.DOWNLOADING,
+                    posterUrl = task.posterUrl,
+                    isSeries = task.isSeries,
+                    season = task.season,
+                    episode = task.episode,
+                    speedBytesPerSec = 0L
+                )
+            )
+        }
 
         val partFiles = segments.map { spec ->
             async(Dispatchers.IO) {
+                val partFile = File(workDir, String.format(Locale.US, "seg_%06d.part", spec.index))
+                if (partFile.exists() && partFile.length() > 0L) {
+                    return@async partFile
+                }
                 semaphore.withPermit {
                     ensureActive()
-                    val rawBytes = fetchBytesWithRetry(spec.url, headers)
+                    val rawBytes = fetchBytesWithRetry(spec.url, task.headers)
                         ?: throw IllegalStateException("Segment ${spec.index} failed")
                     val finalBytes = if (spec.keyUri != null) {
                         val aesKey = keyCache.getOrPut(spec.keyUri) {
-                            fetchBytesWithRetry(spec.keyUri, headers)
+                            fetchBytesWithRetry(spec.keyUri, task.headers)
                                 ?: throw IllegalStateException("Key fetch failed")
                         }
                         decryptAes128(rawBytes, aesKey, spec.keyIvHex, spec.sequenceNumber)
@@ -890,36 +1329,53 @@ object MovieDownloadManager {
                         rawBytes
                     }
 
-                    val partFile = File(workDir, String.format(Locale.US, "seg_%06d.part", spec.index))
-                    FileOutputStream(partFile).use { it.write(finalBytes) }
+                    // Atomic write (.tmp -> .part) so pausing mid-segment never leaves corrupt fragments
+                    val tmpFile = File(workDir, String.format(Locale.US, "seg_%06d.tmp", spec.index))
+                    FileOutputStream(tmpFile).use { it.write(finalBytes) }
+                    if (!tmpFile.renameTo(partFile)) {
+                        FileOutputStream(partFile).use { it.write(finalBytes) }
+                        tmpFile.delete()
+                    }
 
                     val done = completedCount.incrementAndGet()
                     val bytesNow = downloadedBytes.addAndGet(finalBytes.size.toLong())
+                    val newBytesNow = sessionNewBytes.addAndGet(finalBytes.size.toLong())
                     val now = System.currentTimeMillis()
                     if (now - lastNotifyMs.get() >= 350L || done == totalCount) {
                         lastNotifyMs.set(now)
                         val elapsedMs = (now - startedAtMs).coerceAtLeast(250L)
-                        val speed = (bytesNow * 1000L) / elapsedMs
+                        val speed = (newBytesNow * 1000L) / elapsedMs
                         val pct = ((done * 97L) / totalCount).toInt().coerceIn(1, 97)
                         val estTotal = if (done > 0) (bytesNow * totalCount) / done else 0L
                         updateState(
                             ActiveDownloadState(
-                                key = key,
-                                vodId = vod.id,
-                                title = displayTitle,
-                                qualityLabel = qualityLabel,
+                                key = task.key,
+                                vodId = task.vodId,
+                                title = task.displayTitle,
+                                qualityLabel = task.qualityLabel,
                                 progressPercent = pct,
                                 downloadedBytes = bytesNow,
                                 totalBytes = estTotal,
                                 status = DownloadStatus.DOWNLOADING,
-                                posterUrl = vod.posterUrl,
-                                isSeries = vod.isSeries,
-                                season = season,
-                                episode = episode,
+                                posterUrl = task.posterUrl,
+                                isSeries = task.isSeries,
+                                season = task.season,
+                                episode = task.episode,
                                 speedBytesPerSec = speed
                             )
                         )
-                        postProgressNotification(appCtx, notifId, displayTitle, pct, indeterminate = false, finished = false)
+                        if (now - lastCheckpointMs.get() >= 2500L) {
+                            lastCheckpointMs.set(now)
+                            persistTask(
+                                appCtx,
+                                (taskCache[task.key] ?: task).copy(
+                                    downloadedBytes = bytesNow,
+                                    totalBytes = estTotal,
+                                    progressPercent = pct,
+                                    status = DownloadStatus.DOWNLOADING
+                                )
+                            )
+                        }
                     }
                     partFile
                 }
@@ -929,18 +1385,18 @@ object MovieDownloadManager {
         ensureActive()
         updateState(
             ActiveDownloadState(
-                key = key,
-                vodId = vod.id,
-                title = displayTitle,
-                qualityLabel = qualityLabel,
+                key = task.key,
+                vodId = task.vodId,
+                title = task.displayTitle,
+                qualityLabel = task.qualityLabel,
                 progressPercent = 98,
                 downloadedBytes = downloadedBytes.get(),
                 totalBytes = downloadedBytes.get(),
                 status = DownloadStatus.MERGING,
-                posterUrl = vod.posterUrl,
-                isSeries = vod.isSeries,
-                season = season,
-                episode = episode,
+                posterUrl = task.posterUrl,
+                isSeries = task.isSeries,
+                season = task.season,
+                episode = task.episode,
                 speedBytesPerSec = 0L
             )
         )
@@ -960,7 +1416,6 @@ object MovieDownloadManager {
                         out.write(copyBuf, 0, n)
                     }
                 }
-                pf.delete()
             }
         }
 
@@ -1066,7 +1521,7 @@ object MovieDownloadManager {
 
     private fun fetchText(url: String, headers: Map<String, String>): String {
         return try {
-            PrimePlayerEngine.vodOkHttpClient.newCall(buildOkHttpRequest(url, headers)).execute().use { resp ->
+            downloadHttpClient.newCall(buildOkHttpRequest(url, headers)).execute().use { resp ->
                 if (!resp.isSuccessful) "" else resp.body?.string().orEmpty()
             }
         } catch (_: Exception) {
@@ -1077,7 +1532,7 @@ object MovieDownloadManager {
     private fun fetchBytesWithRetry(url: String, headers: Map<String, String>): ByteArray? {
         repeat(SEGMENT_RETRIES) { attempt ->
             try {
-                PrimePlayerEngine.vodOkHttpClient.newCall(buildOkHttpRequest(url, headers)).execute().use { resp ->
+                downloadHttpClient.newCall(buildOkHttpRequest(url, headers)).execute().use { resp ->
                     if (resp.isSuccessful) {
                         val bytes = resp.body?.bytes()
                         if (bytes != null && bytes.isNotEmpty()) return bytes
@@ -1085,7 +1540,7 @@ object MovieDownloadManager {
                 }
             } catch (_: Exception) {
                 if (attempt < SEGMENT_RETRIES - 1) {
-                    runCatching { Thread.sleep(220L * (attempt + 1)) }
+                    runCatching { Thread.sleep(320L * (attempt + 1)) }
                 }
             }
         }

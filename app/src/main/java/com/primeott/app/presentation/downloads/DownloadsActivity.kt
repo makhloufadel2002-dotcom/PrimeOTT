@@ -114,6 +114,7 @@ class DownloadsActivity : AppCompatActivity() {
         lang = SessionManager.getLanguage(this).ifBlank { "ar" }
         fontBold = runCatching { ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
         fontReg = runCatching { ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
+        MovieDownloadManager.restorePersistedTasks(this)
 
         buildLayout()
         setContentView(rootCanvas)
@@ -422,6 +423,7 @@ class DownloadsActivity : AppCompatActivity() {
         val activeList = activeMap.values.filter {
             it.status == DownloadStatus.PREPARING ||
                 it.status == DownloadStatus.DOWNLOADING ||
+                it.status == DownloadStatus.PAUSED ||
                 it.status == DownloadStatus.MERGING ||
                 it.status == DownloadStatus.FAILED
         }
@@ -755,12 +757,16 @@ class DownloadsActivity : AppCompatActivity() {
 
     private fun buildActiveDownloadCard(dl: ActiveDownloadState): View {
         val isFailed = dl.status == DownloadStatus.FAILED
+        val isPaused = dl.status == DownloadStatus.PAUSED
+        val isMerging = dl.status == DownloadStatus.MERGING
+        val isStopped = isFailed || isPaused
+
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = LiquidGlassDrawable(
                 cornerRadiusPx = dpF(18f),
-                style = if (isFailed) LiquidGlassDrawable.Style.FROSTED_LIGHT else LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
+                style = if (isStopped) LiquidGlassDrawable.Style.FROSTED_LIGHT else LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
                 strokeWidthPx = dpF(1.1f)
             )
             setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -790,61 +796,130 @@ class DownloadsActivity : AppCompatActivity() {
             ellipsize = TextUtils.TruncateAt.END
         })
 
+        val dlStr = MovieDownloadManager.formatBytes(dl.downloadedBytes)
+        val totStr = if (dl.totalBytes > 0L) " / ${MovieDownloadManager.formatBytes(dl.totalBytes)}" else ""
+        val bytesSegment = if (dlStr.isNotBlank()) "  •  $dlStr$totStr" else ""
+
         val statusLine = when (dl.status) {
             DownloadStatus.PREPARING -> tr("جاري تجهيز السيرفر والجودة...", "Préparation du flux...", "Preparing stream...")
             DownloadStatus.MERGING -> tr("جاري دمج وحفظ الفيديو (99%)...", "Finalisation du fichier...", "Finalizing video (99%)...")
-            DownloadStatus.FAILED -> tr("فشل التحميل — أعد المحاولة من صفحة الفيلم", "Échec du téléchargement", "Download failed")
+            DownloadStatus.PAUSED -> tr(
+                "متوقف مؤقتاً  •  ${dl.progressPercent}%$bytesSegment",
+                "En pause  •  ${dl.progressPercent}%$bytesSegment",
+                "Paused  •  ${dl.progressPercent}%$bytesSegment"
+            )
+            DownloadStatus.FAILED -> tr(
+                "انقطع التحميل عند ${dl.progressPercent}%$bytesSegment — اضغط للاستكمال",
+                "Interrompu à ${dl.progressPercent}%$bytesSegment — Appuyez pour reprendre",
+                "Paused at ${dl.progressPercent}%$bytesSegment — Tap Resume"
+            )
             else -> {
-                val dlStr = MovieDownloadManager.formatBytes(dl.downloadedBytes)
-                val totStr = if (dl.totalBytes > 0L) " / ${MovieDownloadManager.formatBytes(dl.totalBytes)}" else ""
                 val spd = MovieDownloadManager.formatSpeed(dl.speedBytesPerSec)
                 val spdPart = if (spd.isNotBlank()) "  •  $spd" else ""
-                "${dl.qualityLabel}  •  ${dl.progressPercent}%  •  $dlStr$totStr$spdPart"
+                "${dl.qualityLabel}  •  ${dl.progressPercent}%$bytesSegment$spdPart"
             }
         }
         infoCol.addView(TextView(this).apply {
             text = statusLine
             textSize = 11.5f
-            setTextColor(if (isFailed) Color.parseColor("#FCA5A5") else Color.parseColor("#FFE4E6"))
+            setTextColor(
+                when {
+                    isFailed -> Color.parseColor("#FCA5A5")
+                    isPaused -> Color.parseColor("#FDE68A")
+                    else -> Color.parseColor("#FFE4E6")
+                }
+            )
             typeface = fontReg ?: Typeface.DEFAULT
             maxLines = 2
             setPadding(0, dp(3), 0, dp(8))
         })
 
-        // Sleek Crimson Progress Bar
-        if (!isFailed) {
-            val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 100
-                isIndeterminate = dl.status == DownloadStatus.PREPARING
-                progress = dl.progressPercent.coerceIn(0, 100)
-                progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FF3B47"))
-                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6))
+        // Sleek Progress Bar (ALWAYS kept visible even when Paused or Interrupted so user sees exact resume point!)
+        val barColor = when {
+            isPaused -> Color.parseColor("#F59E0B")
+            isFailed -> Color.parseColor("#EF4444")
+            else -> Color.parseColor("#FF3B47")
+        }
+        val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            isIndeterminate = dl.status == DownloadStatus.PREPARING && dl.progressPercent <= 0
+            progress = dl.progressPercent.coerceIn(0, 100)
+            progressTintList = android.content.res.ColorStateList.valueOf(barColor)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6))
+        }
+        infoCol.addView(pb)
+
+        // Action Controls Row: Pause / Resume + Cancel
+        val actionsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        if (!isMerging) {
+            val btnToggle = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (isStopped) {
+                        setColor(Color.parseColor("#E50914"))
+                        setStroke(dp(1), Color.parseColor("#88FF6B73"))
+                    } else {
+                        setColor(Color.parseColor("#38FFFFFF"))
+                        setStroke(dp(1), Color.parseColor("#44FFFFFF"))
+                    }
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+                    marginEnd = dp(8)
+                }
+                setOnClickListener {
+                    if (isStopped) {
+                        val ok = MovieDownloadManager.resumeDownload(this@DownloadsActivity, dl.key)
+                        if (!ok) {
+                            Toast.makeText(
+                                this@DownloadsActivity,
+                                tr("تعذّر استئناف الرابط — أعد فتح صفحة الفيلم", "Impossible de reprendre — rouvrez la page du film", "Unable to resume — reopen movie page"),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } else {
+                        MovieDownloadManager.pauseDownload(this@DownloadsActivity, dl.key)
+                    }
+                    renderAll()
+                }
             }
-            infoCol.addView(pb)
+            btnToggle.addView(ImageView(this).apply {
+                setImageResource(if (isStopped) R.drawable.ic_ui_play_filled else R.drawable.ic_ui_pause)
+                setColorFilter(Color.WHITE)
+                layoutParams = FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER)
+            })
+            AnimUtils.attachPressBounce(btnToggle)
+            DeviceDisplayUtils.attachTvFocusEffect(btnToggle, 1.1f, 999f, true)
+            actionsRow.addView(btnToggle)
         }
 
         // Cancel / Dismiss Button
         val btnCancel = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#33FFFFFF"))
+                setColor(Color.parseColor("#2AFFFFFF"))
             }
             layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
             setOnClickListener {
-                MovieDownloadManager.cancelDownload(dl.key)
+                MovieDownloadManager.cancelDownload(this@DownloadsActivity, dl.key)
                 renderAll()
             }
         }
         btnCancel.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_ui_close_x)
             setColorFilter(Color.WHITE)
-            layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER)
         })
         AnimUtils.attachPressBounce(btnCancel)
+        DeviceDisplayUtils.attachTvFocusEffect(btnCancel, 1.1f, 999f, true)
+        actionsRow.addView(btnCancel)
 
         card.addView(infoCol)
-        card.addView(btnCancel)
+        card.addView(actionsRow)
         return card
     }
 
