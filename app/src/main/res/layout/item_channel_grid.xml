@@ -87,6 +87,6 @@
         android:layout_height="24dp"
         android:layout_gravity="top|end"
         android:padding="4dp"
-        android:src="@drawable/ic_heart_outline"
+        android:src="@drawable/ic_mylist_add"
         app:tint="#9AA4B5" />
 </FrameLayout>

@@ -831,7 +831,7 @@ class HomeFragment : Fragment() {
         val vod = heroItems[realIdx]
         val isFav = OttRepository.isChannelFavorite(vod.id)
         binding.btnHeroFavorite.setImageResource(
-            if (isFav) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline
+            if (isFav) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add
         )
         binding.btnHeroFavorite.setColorFilter(
             if (isFav) Color.parseColor("#FF2E3B") else Color.WHITE
@@ -1819,12 +1819,18 @@ class RecentLandscapeAdapter(
 ) : RecyclerView.Adapter<RecentLandscapeAdapter.VH>() {
 
     class VH(
-        val root: LinearLayout,
+        val root: FrameLayout,
         val cardView: CardView,
         val ivThumb: ImageView,
+        val tvTypePill: TextView,
+        val btnRemoveQuick: TextView,
         val selectBadge: TextView,
-        val progressFillView: View,
-        val tvTitle: TextView
+        val playCircleWrap: FrameLayout,
+        val tvTitle: TextView,
+        val tvRemainingMeta: TextView,
+        val tvPercentBadge: TextView,
+        val progressTrack: FrameLayout,
+        val progressFillView: View
     ) : RecyclerView.ViewHolder(root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -1834,17 +1840,22 @@ class RecentLandscapeAdapter(
         val cardWidthPx = if (isGridMode) {
             (screenW - (38 * d).toInt()) / 2
         } else {
-            (170 * d).toInt()
+            (238 * d).toInt()
         }
-        val cardHeightPx = (cardWidthPx * 0.56f).toInt()
-        val itemTitleFont = ResourcesCompat.getFont(ctx, R.font.product_sans_bold)
-            ?: Typeface.create("sans-serif", Typeface.BOLD)
+        val cardHeightPx = if (isGridMode) {
+            (cardWidthPx * 0.62f).toInt()
+        } else {
+            (138 * d).toInt()
+        }
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
 
-        val wrap = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = ViewGroup.MarginLayoutParams(cardWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        val outerWrap = FrameLayout(ctx).apply {
+            clipChildren = false
+            clipToPadding = false
+            layoutParams = ViewGroup.MarginLayoutParams(cardWidthPx, cardHeightPx).apply {
                 if (isGridMode) {
-                    setMargins((5 * d).toInt(), (4 * d).toInt(), (5 * d).toInt(), (14 * d).toInt())
+                    setMargins((5 * d).toInt(), (5 * d).toInt(), (5 * d).toInt(), (10 * d).toInt())
                 } else {
                     marginEnd = (12 * d).toInt()
                 }
@@ -1852,66 +1863,259 @@ class RecentLandscapeAdapter(
         }
 
         val card = CardView(ctx).apply {
-            radius = 14f * d
-            cardElevation = 0f
-            setCardBackgroundColor(Color.parseColor("#14161E"))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, cardHeightPx)
+            radius = 16f * d
+            cardElevation = 6f * d
+            setCardBackgroundColor(Color.parseColor("#0F121A"))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
         }
 
         val frame = FrameLayout(ctx).apply {
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
         }
 
+        // 1. Crisp 16:9 Cinema Backdrop
         val iv = ImageView(ctx).apply {
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
 
+        // 2. Dual Cinematic Gradient Scrim (subtle top vignette + deep bottom OLED shadow)
+        val scrim = View(ctx).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    Color.parseColor("#6605070C"),
+                    Color.parseColor("#1405070C"),
+                    Color.parseColor("#B806080E"),
+                    Color.parseColor("#F505070C")
+                )
+            )
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        // 3. Subtle Frosted Glass Hairline Border around card
+        val glassBorder = View(ctx).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = 16f * d
+                setColor(Color.TRANSPARENT)
+                setStroke((1f * d).toInt().coerceAtLeast(1), Color.parseColor("#2BFFFFFF"))
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        // 4. Top-Start Frosted Type / Resume Pill
+        val tvTypePill = TextView(ctx).apply {
+            setTextColor(Color.parseColor("#F8FAFC"))
+            textSize = 9.5f
+            typeface = fontBold
+            letterSpacing = 0.05f
+            setPadding((8 * d).toInt(), (3 * d).toInt(), (8 * d).toInt(), (3 * d).toInt())
+            background = GradientDrawable().apply {
+                cornerRadius = 20f * d
+                setColor(Color.parseColor("#990A0D16"))
+                setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.parseColor("#38FFFFFF"))
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.START
+            ).apply {
+                setMargins((9 * d).toInt(), (9 * d).toInt(), (9 * d).toInt(), 0)
+            }
+        }
+
+        // 5. Top-End Quick Dismiss Circular Glass Button
+        val btnRemoveQuick = TextView(ctx).apply {
+            text = "✕"
+            setTextColor(Color.parseColor("#E2E8F0"))
+            textSize = 10.5f
+            typeface = fontBold
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#990A0D16"))
+                setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.parseColor("#33FFFFFF"))
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                (24 * d).toInt(),
+                (24 * d).toInt(),
+                Gravity.TOP or Gravity.END
+            ).apply {
+                setMargins((9 * d).toInt(), (9 * d).toInt(), (9 * d).toInt(), 0)
+            }
+        }
+
+        // 6. Selection Mode Badge
         val selBadge = TextView(ctx).apply {
             text = "✓"
             setTextColor(Color.WHITE)
             textSize = 12f
-            typeface = itemTitleFont
+            typeface = fontBold
             gravity = Gravity.CENTER
             visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt(), Gravity.TOP or Gravity.END).apply {
-                setMargins((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
+            layoutParams = FrameLayout.LayoutParams(
+                (26 * d).toInt(),
+                (26 * d).toInt(),
+                Gravity.TOP or Gravity.END
+            ).apply {
+                setMargins((9 * d).toInt(), (9 * d).toInt(), (9 * d).toInt(), 0)
             }
         }
 
-        val progressTrack = FrameLayout(ctx).apply {
-            setBackgroundColor(Color.parseColor("#44FFFFFF"))
+        // 7. Centered Luxury Translucent Glass Play Circle (Netflix / Apple TV+ style)
+        val playCircleWrap = FrameLayout(ctx).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#A60A0D16"))
+                setStroke((1.3f * d).toInt().coerceAtLeast(1), Color.parseColor("#8CFFFFFF"))
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                (40 * d).toInt(),
+                (40 * d).toInt(),
+                Gravity.CENTER
+            ).apply {
+                bottomMargin = (14 * d).toInt()
+            }
+            addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_ui_play_filled)
+                setColorFilter(Color.WHITE)
+                layoutParams = FrameLayout.LayoutParams(
+                    (18 * d).toInt(),
+                    (18 * d).toInt(),
+                    Gravity.CENTER
+                ).apply {
+                    marginStart = (2 * d).toInt()
+                }
+            })
+        }
+
+        // 8. Bottom Luxury Metadata HUD + Glowing Crimson Progress Pill
+        val bottomOverlay = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((11 * d).toInt(), 0, (11 * d).toInt(), (10 * d).toInt())
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                (3.5f * d).toInt(),
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM
             )
         }
 
+        val tvTitle = TextView(ctx).apply {
+            setTextColor(Color.WHITE)
+            textSize = if (isGridMode) 12.5f else 13.5f
+            typeface = fontBold
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setShadowLayer(4f, 0f, 1.5f, Color.parseColor("#CC000000"))
+        }
+
+        val metaRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (2 * d).toInt()
+                bottomMargin = (6 * d).toInt()
+            }
+        }
+
+        val tvRemainingMeta = TextView(ctx).apply {
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 10.5f
+            typeface = fontReg
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val tvPercentBadge = TextView(ctx).apply {
+            setTextColor(Color.parseColor("#FF4D57"))
+            textSize = 10f
+            typeface = fontBold
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        metaRow.addView(tvRemainingMeta)
+        metaRow.addView(tvPercentBadge)
+
+        val progressTrack = FrameLayout(ctx).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = 4f * d
+                setColor(Color.parseColor("#40FFFFFF"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (3.8f * d).toInt().coerceAtLeast(3)
+            )
+        }
+
         val progressFill = View(ctx).apply {
-            setBackgroundColor(Color.parseColor("#E50914"))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#E50914"), Color.parseColor("#FF4D57"))
+            ).apply {
+                cornerRadius = 4f * d
+            }
             layoutParams = FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START)
         }
 
         progressTrack.addView(progressFill)
+        bottomOverlay.addView(tvTitle)
+        bottomOverlay.addView(metaRow)
+        bottomOverlay.addView(progressTrack)
+
         frame.addView(iv)
+        frame.addView(scrim)
+        frame.addView(playCircleWrap)
+        frame.addView(tvTypePill)
+        frame.addView(btnRemoveQuick)
         frame.addView(selBadge)
-        frame.addView(progressTrack)
+        frame.addView(bottomOverlay)
+        frame.addView(glassBorder)
         card.addView(frame)
+        outerWrap.addView(card)
 
-        val tv = TextView(ctx).apply {
-            setTextColor(Color.parseColor("#F1F5F9"))
-            textSize = 12f
-            typeface = itemTitleFont
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding((4 * d).toInt(), (6 * d).toInt(), (4 * d).toInt(), (2 * d).toInt())
-        }
-
-        wrap.addView(card)
-        wrap.addView(tv)
         attachSnappyCardTouch(card)
-        return VH(wrap, card, iv, selBadge, progressFill, tv)
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
+            view = card,
+            scaleOnFocus = 1.04f,
+            cornerRadiusDp = 16f,
+            makeFocusable = true
+        )
+        return VH(
+            root = outerWrap,
+            cardView = card,
+            ivThumb = iv,
+            tvTypePill = tvTypePill,
+            btnRemoveQuick = btnRemoveQuick,
+            selectBadge = selBadge,
+            playCircleWrap = playCircleWrap,
+            tvTitle = tvTitle,
+            tvRemainingMeta = tvRemainingMeta,
+            tvPercentBadge = tvPercentBadge,
+            progressTrack = progressTrack,
+            progressFillView = progressFill
+        )
     }
 
     override fun getItemCount(): Int = items.size
@@ -1920,14 +2124,32 @@ class RecentLandscapeAdapter(
         val item = items[position]
         val ctx = holder.itemView.context
         val d = ctx.resources.displayMetrics.density
+        val lang = SessionManager.getLanguage(ctx)
         val screenW = ctx.resources.displayMetrics.widthPixels
         val cardWidthPx = if (isGridMode) {
             (screenW - (38 * d).toInt()) / 2
         } else {
-            (170 * d).toInt()
+            (238 * d).toInt()
         }
+        val trackInnerWidthPx = (cardWidthPx - (22 * d).toInt()).coerceAtLeast(1)
 
         holder.tvTitle.text = item.title
+
+        // Top-Start type pill (Series vs Movie)
+        holder.tvTypePill.text = if (item.isSeries) {
+            when (lang) {
+                "ar" -> "مسلسل"
+                "fr" -> "SÉRIE"
+                else -> "SERIES"
+            }
+        } else {
+            when (lang) {
+                "ar" -> "فيلم"
+                "fr" -> "FILM"
+                else -> "MOVIE"
+            }
+        }
+
         val thumbUrl = item.backdropUrl.ifEmpty { item.posterUrl }
         val placeholder = PrimeSkeletonHelper.createCardPlaceholderDrawable(ctx, PrimeSkeletonHelper.MediaSkeletonType.MOVIE)
         if (thumbUrl.isNotEmpty()) {
@@ -1941,15 +2163,45 @@ class RecentLandscapeAdapter(
             holder.ivThumb.setImageDrawable(placeholder)
         }
 
-        val posMs = item.positionMs
-        val durMs = item.durationMs
+        val posMs = item.positionMs.coerceAtLeast(0L)
+        val durMs = item.durationMs.coerceAtLeast(0L)
         val ratio = if (posMs > 0L && durMs > 0L) {
-            (posMs.toFloat() / durMs.toFloat()).coerceIn(0.02f, 1.0f)
+            (posMs.toFloat() / durMs.toFloat()).coerceIn(0.03f, 1.0f)
         } else {
-            0f
+            0.08f
         }
+        val pct = (ratio * 100f).toInt().coerceIn(1, 99)
+
+        val remainingMins = if (durMs > posMs) {
+            ((durMs - posMs) / 60_000L).coerceAtLeast(1L)
+        } else {
+            0L
+        }
+        holder.tvRemainingMeta.text = when {
+            remainingMins >= 60L -> {
+                val hrs = remainingMins / 60L
+                val mins = remainingMins % 60L
+                when (lang) {
+                    "ar" -> "متبقي ${hrs}س ${mins}د"
+                    "fr" -> "${hrs}h ${mins}m restantes"
+                    else -> "${hrs}h ${mins}m left"
+                }
+            }
+            remainingMins > 0L -> when (lang) {
+                "ar" -> "متبقي $remainingMins د"
+                "fr" -> "$remainingMins min restantes"
+                else -> "${remainingMins}m left"
+            }
+            else -> when (lang) {
+                "ar" -> "متابعة المشاهدة"
+                "fr" -> "Reprendre"
+                else -> "Continue watching"
+            }
+        }
+        holder.tvPercentBadge.text = "$pct%"
+
         holder.progressFillView.layoutParams = FrameLayout.LayoutParams(
-            (cardWidthPx * ratio).toInt(),
+            (trackInnerWidthPx * ratio).toInt().coerceAtLeast((6 * d).toInt()),
             ViewGroup.LayoutParams.MATCH_PARENT,
             Gravity.START
         )
@@ -1957,15 +2209,19 @@ class RecentLandscapeAdapter(
         if (isSelectionMode) {
             val isSelected = selectedIds.contains(item.id)
             holder.selectBadge.visibility = View.VISIBLE
+            holder.btnRemoveQuick.visibility = View.GONE
+            holder.playCircleWrap.visibility = View.GONE
             holder.selectBadge.text = if (isSelected) "✓" else ""
             holder.selectBadge.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(if (isSelected) Color.parseColor("#E50914") else Color.parseColor("#880E1017"))
                 setStroke((1.5f * d).toInt(), Color.WHITE)
             }
-            holder.ivThumb.alpha = if (isSelected) 0.72f else 1.0f
+            holder.ivThumb.alpha = if (isSelected) 0.65f else 1.0f
         } else {
             holder.selectBadge.visibility = View.GONE
+            holder.btnRemoveQuick.visibility = View.VISIBLE
+            holder.playCircleWrap.visibility = View.VISIBLE
             holder.ivThumb.alpha = 1.0f
         }
 
@@ -1974,12 +2230,8 @@ class RecentLandscapeAdapter(
             onRemoveRequest(item)
             true
         }
-        holder.tvTitle.setOnClickListener {
-            if (isSelectionMode) onClick(item) else onRemoveRequest(item)
-        }
-        holder.tvTitle.setOnLongClickListener {
+        holder.btnRemoveQuick.setOnClickListener {
             onRemoveRequest(item)
-            true
         }
     }
 }
@@ -2525,7 +2777,7 @@ class GenreChipsAdapter(
 
         if (isFavChip) {
             holder.ivIcon.visibility = View.VISIBLE
-            holder.ivIcon.setImageResource(R.drawable.ic_ui_favorite_heart)
+            holder.ivIcon.setImageResource(R.drawable.ic_ui_mylist)
             holder.ivIcon.setColorFilter(if (isSelected) Color.WHITE else Color.parseColor("#FF3B47"))
         } else {
             holder.ivIcon.visibility = View.GONE

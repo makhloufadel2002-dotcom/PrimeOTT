@@ -1365,7 +1365,7 @@ class TrailersReelsActivity : AppCompatActivity() {
             }
 
             val (btnParty, _) = makeRailButton(R.drawable.ic_wt_people, tr("سهرة", "Party", "Party"), accentBg = true)
-            val (btnFav, ivFav) = makeRailButton(R.drawable.ic_heart_outline, tr("قائمتي", "Ma liste", "My List"))
+            val (btnFav, ivFav) = makeRailButton(R.drawable.ic_mylist_add, tr("قائمتي", "Ma liste", "My List"))
             val (btnMute, ivMute) = makeRailButton(R.drawable.ic_wt_speaker_on, tr("الصوت", "Audio", "Sound"))
             val (btnShare, _) = makeRailButton(R.drawable.ic_wt_share, tr("مشاركة", "Partager", "Share"))
 
@@ -1530,7 +1530,7 @@ class TrailersReelsActivity : AppCompatActivity() {
 
             fun refreshFavIcon() {
                 val fav = OttRepository.isChannelFavorite(vod.id) || SessionManager.getFavoriteIds(this@TrailersReelsActivity).contains(vod.id)
-                holder.ivFavorite.setImageResource(if (fav) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline)
+                holder.ivFavorite.setImageResource(if (fav) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add)
                 holder.ivFavorite.setColorFilter(if (fav) Color.parseColor("#FF2E3B") else Color.WHITE)
             }
             refreshFavIcon()
@@ -1592,7 +1592,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                         OttRepository.toggleFavoriteVod(vod, this@TrailersReelsActivity)
                         refreshFavIcon()
                     }
-                    pulseCenterIcon(R.drawable.ic_heart_filled, Color.parseColor("#FF2E3B"), keepVisible = false)
+                    pulseCenterIcon(R.drawable.ic_mylist_check, Color.parseColor("#FF2E3B"), keepVisible = false)
                     return true
                 }
             })

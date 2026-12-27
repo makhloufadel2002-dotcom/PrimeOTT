@@ -91,7 +91,9 @@ object OttRepository {
             return@withContext HeroArtwork()
         }
         val mediaType = if (vod.isSeries) "tv" else "movie"
-        val url = "https://api.themoviedb.org/3/$mediaType/$cleanId/images?api_key=$TMDB_API_KEY&include_image_language=en,null"
+        val appLang = SessionManager.CURRENT_APP_LANG.lowercase(Locale.ROOT).take(2).ifBlank { "en" }
+        val imgLangs = if (appLang == "en") "en,null" else "$appLang,en,null"
+        val url = "https://api.themoviedb.org/3/$mediaType/$cleanId/images?api_key=$TMDB_API_KEY&include_image_language=$imgLangs"
         val result = try {
             val raw = fastGet(url)
             if (raw.isBlank()) {
@@ -175,8 +177,25 @@ object OttRepository {
         .followSslRedirects(true)
         .build()
 
+    fun tmdbLanguageCode(): String = when (SessionManager.CURRENT_APP_LANG.lowercase(Locale.ROOT)) {
+        "ar" -> "ar-SA"
+        "fr" -> "fr-FR"
+        else -> "en-US"
+    }
+
+    private fun tmdbLangParam(): String = "language=${tmdbLanguageCode()}"
+
     fun clearHomeCache() {
         cachedHomeSections = null
+    }
+
+    fun clearLanguageDependentCaches(context: Context? = null) {
+        cachedHomeSections = null
+        platformCatalogCache.clear()
+        heroArtworkCache.clear()
+        if (context != null) {
+            runCatching { com.primeott.app.data.local.SmartCacheManager.clearAll(context) }
+        }
     }
 
     fun initFavorites(context: Context) {
@@ -295,10 +314,11 @@ object OttRepository {
 
     suspend fun fetchHomeSections(): HomeCatalogSections = coroutineScope {
         cachedHomeSections?.let { return@coroutineScope it }
+        val langQ = tmdbLangParam()
 
         val dTrending: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/trending/all/day?api_key=$TMDB_API_KEY&language=en-US&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/trending/all/day?api_key=$TMDB_API_KEY&$langQ&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "Trending")
             } catch (_: Exception) {
@@ -308,7 +328,7 @@ object OttRepository {
 
         val dPopMovies: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "Movie", false)
             } catch (_: Exception) {
@@ -318,7 +338,7 @@ object OttRepository {
 
         val dPopTv: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&sort_by=popularity.desc&$RELEASED_TV_FILTER&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ&sort_by=popularity.desc&$RELEASED_TV_FILTER&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "TV Show", true)
             } catch (_: Exception) {
@@ -328,7 +348,7 @@ object OttRepository {
 
         val dTopMovies: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&sort_by=vote_average.desc&vote_count.gte=1500&$RELEASED_MOVIE_FILTER&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&sort_by=vote_average.desc&vote_count.gte=1500&$RELEASED_MOVIE_FILTER&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "Top Rated", false)
             } catch (_: Exception) {
@@ -338,7 +358,7 @@ object OttRepository {
 
         val dTopTv: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&sort_by=vote_average.desc&vote_count.gte=800&$RELEASED_TV_FILTER&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ&sort_by=vote_average.desc&vote_count.gte=800&$RELEASED_TV_FILTER&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "Top Rated TV", true)
             } catch (_: Exception) {
@@ -348,7 +368,7 @@ object OttRepository {
 
         val dTurkish: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&with_origin_country=TR&sort_by=popularity.desc&$RELEASED_TV_FILTER&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ&with_origin_country=TR&sort_by=popularity.desc&$RELEASED_TV_FILTER&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "Turkish Drama", true)
             } catch (_: Exception) {
@@ -358,7 +378,7 @@ object OttRepository {
 
         val dKorean: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&with_origin_country=KR&sort_by=popularity.desc&$RELEASED_TV_FILTER&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ&with_origin_country=KR&sort_by=popularity.desc&$RELEASED_TV_FILTER&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "Korean Drama", true)
             } catch (_: Exception) {
@@ -368,7 +388,7 @@ object OttRepository {
 
         val dAction: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&with_genres=28,53&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&with_genres=28,53&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "Action & Thriller", false)
             } catch (_: Exception) {
@@ -378,7 +398,7 @@ object OttRepository {
 
         val dAnime: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&with_genres=16&with_origin_country=JP&sort_by=popularity.desc&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ&with_genres=16&with_origin_country=JP&sort_by=popularity.desc&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "Anime", true)
             } catch (_: Exception) {
@@ -388,7 +408,7 @@ object OttRepository {
 
         val dSciFi: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&with_genres=878,14&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&with_genres=878,14&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "Sci-Fi & Fantasy", false)
             } catch (_: Exception) {
@@ -398,7 +418,7 @@ object OttRepository {
 
         val dDocs: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&with_genres=99&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
+                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&with_genres=99&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
                 val json = JSONObject(raw)
                 parseTmdbArrayToVodList(json.optJSONArray("results"), "Documentary", false)
             } catch (_: Exception) {
@@ -451,6 +471,7 @@ object OttRepository {
             val safePage = page.coerceIn(1, 500)
             val media = if (isSeries) "tv" else "movie"
             val baseReleaseFilter = if (isSeries) RELEASED_TV_FILTER else RELEASED_MOVIE_FILTER
+            val langQ = tmdbLangParam()
 
             // إذا كان التصنيف ALL وماكانش فلتر خاص، نستعملو مسارات TMDB المباشرة حسب الـ SortMode
             if (!isSeries && sortMode == "UPCOMING" && (filterCode.isEmpty() || filterCode == "ALL")) {
@@ -458,14 +479,14 @@ object OttRepository {
             }
             val url = if (filterCode.isEmpty() || filterCode == "ALL") {
                 when (sortMode) {
-                    "TOP_RATED" -> "https://api.themoviedb.org/3/$media/top_rated?api_key=$TMDB_API_KEY&page=$safePage"
-                    "UPCOMING" -> "https://api.themoviedb.org/3/tv/on_the_air?api_key=$TMDB_API_KEY&page=$safePage"
+                    "TOP_RATED" -> "https://api.themoviedb.org/3/$media/top_rated?api_key=$TMDB_API_KEY&$langQ&page=$safePage"
+                    "UPCOMING" -> "https://api.themoviedb.org/3/tv/on_the_air?api_key=$TMDB_API_KEY&$langQ&page=$safePage"
                     "NOW_PLAYING" -> if (isSeries) {
-                        "https://api.themoviedb.org/3/tv/airing_today?api_key=$TMDB_API_KEY&page=$safePage"
+                        "https://api.themoviedb.org/3/tv/airing_today?api_key=$TMDB_API_KEY&$langQ&page=$safePage"
                     } else {
-                        "https://api.themoviedb.org/3/movie/now_playing?api_key=$TMDB_API_KEY&page=$safePage"
+                        "https://api.themoviedb.org/3/movie/now_playing?api_key=$TMDB_API_KEY&$langQ&page=$safePage"
                     }
-                    else -> "https://api.themoviedb.org/3/$media/popular?api_key=$TMDB_API_KEY&page=$safePage"
+                    else -> "https://api.themoviedb.org/3/$media/popular?api_key=$TMDB_API_KEY&$langQ&page=$safePage"
                 }
             } else {
                 val sortParam = when (sortMode) {
@@ -484,7 +505,7 @@ object OttRepository {
                     "DOC" -> "&with_genres=99"
                     else -> "&with_genres=$filterCode"
                 }
-                "https://api.themoviedb.org/3/discover/$media?api_key=$TMDB_API_KEY&sort_by=$sortParam&$baseReleaseFilter$extraGenreOrLang&page=$safePage"
+                "https://api.themoviedb.org/3/discover/$media?api_key=$TMDB_API_KEY&$langQ&sort_by=$sortParam&$baseReleaseFilter$extraGenreOrLang&page=$safePage"
             }
 
             val raw = fastGet(url)
@@ -506,7 +527,7 @@ object OttRepository {
             val horizonIso = com.primeott.app.core.AppConfig.isoDatePlusDays(365)
             val safePage = page.coerceIn(1, 20)
 
-            val url = "https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY" +
+            val url = "https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&${tmdbLangParam()}" +
                 "&primary_release_date.gte=$tomorrowIso" +
                 "&primary_release_date.lte=$horizonIso" +
                 "&sort_by=popularity.desc" +
@@ -582,7 +603,7 @@ object OttRepository {
                 "SERIES" -> true
                 else -> null
             }
-            val url = "https://api.themoviedb.org/3/$endpoint?api_key=$TMDB_API_KEY&query=$encoded&page=1"
+            val url = "https://api.themoviedb.org/3/$endpoint?api_key=$TMDB_API_KEY&${tmdbLangParam()}&query=$encoded&page=1"
             val raw = fastGet(url)
             val arr = JSONObject(raw).optJSONArray("results")
             parseTmdbArrayToVodList(arr, "Search", forceSeriesFlag)
@@ -609,7 +630,9 @@ object OttRepository {
         minVoteCount: Int = 15
     ): List<VodItem> = withContext(Dispatchers.IO) {
         val safePage = page.coerceIn(1, 50)
-        val cacheKey = "${platformId}_${if (isSeries) "tv" else "mov"}_$safePage"
+        val langCode = tmdbLanguageCode()
+        val langQ = "language=$langCode"
+        val cacheKey = "${langCode}_${platformId}_${if (isSeries) "tv" else "mov"}_$safePage"
         platformCatalogCache[cacheKey]?.let { if (it.isNotEmpty()) return@withContext it }
 
         val todayIso = com.primeott.app.core.AppConfig.todayIso()
@@ -630,17 +653,17 @@ object OttRepository {
 
         val results: List<VodItem> = if (isSeries) {
             val primaryUrl = if (useProviderOnlyForTv || networkIds.isBlank()) {
-                "https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY" +
+                "https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ" +
                     "&with_watch_providers=$encProviders&watch_region=$watchRegion&with_watch_monetization_types=flatrate" +
                     "$withoutGenres$voteFilter&first_air_date.lte=$todayIso&sort_by=popularity.desc&page=$safePage"
             } else {
-                "https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY" +
+                "https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ" +
                     "&with_networks=$encNetworks&with_type=4%7C2$withoutGenres$voteFilter" +
                     "&first_air_date.lte=$todayIso&sort_by=popularity.desc&page=$safePage"
             }
             var list = parseDiscover(primaryUrl, "Series")
             if (list.size < 4 && providerIds.isNotBlank()) {
-                val fallbackUrl = "https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY" +
+                val fallbackUrl = "https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ" +
                     "&with_watch_providers=$encProviders&watch_region=$watchRegion&with_watch_monetization_types=flatrate" +
                     "$withoutGenres&first_air_date.lte=$todayIso&sort_by=popularity.desc&page=$safePage"
                 val extra = parseDiscover(fallbackUrl, "Series")
@@ -651,7 +674,7 @@ object OttRepository {
             val regionsToTry = if (watchRegion == "SA") listOf("SA", "AE", "EG") else listOf(watchRegion)
             var list = emptyList<VodItem>()
             for (reg in regionsToTry) {
-                val url = "https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY" +
+                val url = "https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ" +
                     "&with_watch_providers=$encProviders&watch_region=$reg&with_watch_monetization_types=flatrate" +
                     "$voteFilter&primary_release_date.lte=$todayIso&sort_by=popularity.desc&page=$safePage"
                 val found = parseDiscover(url, "Movie")
@@ -661,7 +684,7 @@ object OttRepository {
                 }
             }
             if (list.isEmpty() && minVoteCount > 0) {
-                val relaxedUrl = "https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY" +
+                val relaxedUrl = "https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ" +
                     "&with_watch_providers=$encProviders&watch_region=$watchRegion" +
                     "&primary_release_date.lte=$todayIso&sort_by=popularity.desc&page=$safePage"
                 list = parseDiscover(relaxedUrl, "Movie")
@@ -689,12 +712,13 @@ object OttRepository {
     ): List<VodItem> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.isEmpty()) return@withContext emptyList()
+        val langCode = tmdbLanguageCode()
 
         // 1. مطابقة فورية في الكتالوج المحمّل حالياً + صفحات الكاش
         val pool = LinkedHashMap<String, VodItem>()
         alreadyLoaded.forEach { pool[it.id] = it }
         for (p in 1..6) {
-            platformCatalogCache["${platformId}_${if (isSeries) "tv" else "mov"}_$p"]?.forEach {
+            platformCatalogCache["${langCode}_${platformId}_${if (isSeries) "tv" else "mov"}_$p"]?.forEach {
                 pool[it.id] = it
             }
         }
@@ -707,7 +731,7 @@ object OttRepository {
         val verifiedRemote = runCatching {
             val encoded = URLEncoder.encode(q, "UTF-8")
             val endpoint = if (isSeries) "search/tv" else "search/movie"
-            val raw = fastGet("https://api.themoviedb.org/3/$endpoint?api_key=$TMDB_API_KEY&query=$encoded&page=1")
+            val raw = fastGet("https://api.themoviedb.org/3/$endpoint?api_key=$TMDB_API_KEY&language=$langCode&query=$encoded&page=1")
             val candidates = parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), if (isSeries) "Series" else "Movie", isSeries)
                 .filter { it.posterUrl.isNotBlank() }
                 .take(10)
@@ -719,7 +743,7 @@ object OttRepository {
                         val belongs = runCatching {
                             val type = if (isSeries) "tv" else "movie"
                             val detailRaw = fastGet(
-                                "https://api.themoviedb.org/3/$type/${candidate.id}?api_key=$TMDB_API_KEY&append_to_response=watch/providers"
+                                "https://api.themoviedb.org/3/$type/${candidate.id}?api_key=$TMDB_API_KEY&language=$langCode&append_to_response=watch/providers"
                             )
                             val root = JSONObject(detailRaw)
                             var matched = false
@@ -763,8 +787,14 @@ object OttRepository {
     suspend fun fetchMovieOrSeriesFullDetails(vod: VodItem): MovieFullDetails = withContext(Dispatchers.IO) {
         try {
             val type = if (vod.isSeries) "tv" else "movie"
-            val url = "https://api.themoviedb.org/3/$type/${vod.id}?api_key=$TMDB_API_KEY&language=en-US&append_to_response=credits,recommendations,similar,videos,external_ids"
+            val url = "https://api.themoviedb.org/3/$type/${vod.id}?api_key=$TMDB_API_KEY&${tmdbLangParam()}&include_video_language=ar,fr,en,null&append_to_response=credits,recommendations,similar,videos,external_ids"
             val root = JSONObject(fastGet(url))
+
+            val localizedTitle = if (vod.isSeries) {
+                root.optString("name", "").ifBlank { root.optString("original_name", vod.title) }
+            } else {
+                root.optString("title", "").ifBlank { root.optString("original_title", vod.title) }
+            }.ifBlank { vod.title }
 
             val imdbId = root.optString("imdb_id").ifEmpty {
                 root.optJSONObject("external_ids")?.optString("imdb_id", "") ?: ""
@@ -833,7 +863,7 @@ object OttRepository {
             return@withContext MovieFullDetails(
                 id = vod.id,
                 imdbId = imdbId,
-                title = vod.title,
+                title = localizedTitle,
                 rating = vod.rating,
                 year = vod.year,
                 runtimeText = runtimeText,

@@ -423,6 +423,7 @@ class LiveTvFragment : Fragment() {
         val topBtnBg = { makeGlassBg(Color.parseColor("#2EFFFFFF"), 10f, Color.parseColor("#4DFFFFFF"), 0.8f) }
         b.btnTopLeftMenu.background = topBtnBg()
         b.btnFullChannelsDrawer.background = topBtnBg()
+        b.btnInlineCast.background = topBtnBg()
         b.btnInlineWatchParty.background = topBtnBg()
         b.btnInlineServers.background = topBtnBg()
         b.btnInlineServers.setImageDrawable(VectorIcons.createSmallServerStackIcon(ctx, Color.WHITE))
@@ -456,6 +457,7 @@ class LiveTvFragment : Fragment() {
         listOf(
             b.btnTopLeftMenu,
             b.btnFullChannelsDrawer,
+            b.btnInlineCast,
             b.btnInlineWatchParty,
             b.btnInlineServers,
             b.btnInlineQualityBadge,
@@ -798,6 +800,26 @@ class LiveTvFragment : Fragment() {
         binding.btnCloseDrawer.setOnClickListener { closeFullscreenChannelDrawer() }
 
         val watchPartyAction = { launchWatchPartyForCurrentChannel() }
+        binding.btnInlineCast.setOnClickListener {
+            resetOverlayAutoHideTimer()
+            val ch = currentPlayingChannel
+            val activeSource = currentSources.getOrNull(currentSourceIndex)
+            val streamUrl = activeSource?.url ?: ch?.streamUrls?.firstOrNull().orEmpty()
+            val headers = buildMap {
+                activeSource?.referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+                activeSource?.origin?.takeIf { it.isNotBlank() }?.let { put("Origin", it) }
+                activeSource?.userAgent?.takeIf { it.isNotBlank() }?.let { put("User-Agent", it) }
+            }
+            com.primeott.app.presentation.player.ReyzoCastManager.showCastBottomSheet(
+                context = requireContext(),
+                media = com.primeott.app.presentation.player.ReyzoCastManager.CastMediaRequest(
+                    title = ch?.name ?: binding.tvInlineChannelTitle.text?.toString().orEmpty(),
+                    streamUrl = streamUrl,
+                    isLive = true,
+                    headers = headers
+                )
+            )
+        }
         binding.btnInlineWatchParty.setOnClickListener { watchPartyAction() }
         binding.btnStripWatchParty.setOnClickListener { watchPartyAction() }
 
@@ -1118,7 +1140,7 @@ class LiveTvFragment : Fragment() {
 
     private fun updateCurrentChannelFavoriteIcons(isFav: Boolean) {
         val b = _binding ?: return
-        val iconRes = if (isFav) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline
+        val iconRes = if (isFav) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add
         b.btnStripFavorite.setImageResource(iconRes)
         b.ivLiveFullFavIcon.setImageResource(iconRes)
     }

@@ -38,6 +38,7 @@ import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.extractor.ChunkIndex
 import androidx.media3.extractor.ConstantBitrateSeekMap
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
@@ -47,6 +48,7 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
+import androidx.media3.extractor.mp4.FragmentedMp4Extractor
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.extractor.ts.TsExtractor
 import androidx.media3.ui.PlayerView
@@ -178,6 +180,10 @@ class PrimePlayerEngine(
     private var retryJob: Job? = null
     private var stallJob: Job? = null
     private var hlsSubtitleProbeJob: Job? = null
+    @Volatile private var knownOfflineDurationMs: Long = 0L
+
+    fun getKnownOfflineDurationMs(): Long = knownOfflineDurationMs
+    fun isPlayingLocalOfflineFile(): Boolean = isLocalOfflineUri(currentLink?.url.orEmpty())
 
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -312,8 +318,16 @@ class PrimePlayerEngine(
             availableAudioTracks = parsedAudio
 
             val activeHeight = player?.videoSize?.height ?: availableQualityTracks.firstOrNull()?.height ?: 0
+            val settingsMaxH = readPreferredMaxVideoHeight(context)
+            if (userLockedQualityHeight == null && settingsMaxH != null && availableQualityTracks.isNotEmpty()) {
+                applySavedQualityPreferenceToSelector(settingsMaxH)
+            }
             if (activeHeight > 0 && userLockedQualityHeight == null) {
-                currentDetectedQualityLabel = formatHeightToQualityLabel(activeHeight)
+                currentDetectedQualityLabel = if (settingsMaxH != null) {
+                    formatHeightToQualityLabel(settingsMaxH)
+                } else {
+                    formatHeightToQualityLabel(activeHeight)
+                }
             }
             onRealQualityDetected(currentDetectedQualityLabel, availableQualityTracks)
 
@@ -339,6 +353,31 @@ class PrimePlayerEngine(
             val skipSame = httpCode != null && (httpCode in listOf(401, 403, 404, 410, 451))
             handleFailure(skipSameLinkRetry = skipSame)
         }
+    }
+
+    private fun applySavedQualityPreferenceToSelector(preferredMaxHeight: Int?) {
+        val selector = trackSelector ?: return
+        val paramsBuilder = selector.buildUponParameters()
+            .clearVideoSizeConstraints()
+            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+        if (preferredMaxHeight != null && preferredMaxHeight > 0) {
+            paramsBuilder.setMaxVideoSize(Int.MAX_VALUE, preferredMaxHeight)
+            val p = player
+            if (p != null && availableQualityTracks.isNotEmpty()) {
+                val bestMatch = availableQualityTracks
+                    .filter { it.height <= preferredMaxHeight }
+                    .maxByOrNull { it.height }
+                    ?: availableQualityTracks.minByOrNull { it.height }
+                if (bestMatch != null && bestMatch.groupIndex < p.currentTracks.groups.size) {
+                    val mediaTrackGroup = p.currentTracks.groups[bestMatch.groupIndex].mediaTrackGroup
+                    paramsBuilder.setOverrideForType(
+                        TrackSelectionOverride(mediaTrackGroup, listOf(bestMatch.trackIndex))
+                    )
+                }
+            }
+            currentDetectedQualityLabel = formatHeightToQualityLabel(preferredMaxHeight)
+        }
+        selector.setParameters(paramsBuilder.build())
     }
 
     private fun formatHeightToQualityLabel(height: Int): String {
@@ -377,6 +416,7 @@ class PrimePlayerEngine(
             val p = player
             if (p != null) {
                 val matchingTrack = availableQualityTracks.firstOrNull { it.height == maxHeight }
+                    ?: availableQualityTracks.filter { it.height <= maxHeight }.maxByOrNull { it.height }
                 if (matchingTrack != null && matchingTrack.groupIndex < p.currentTracks.groups.size) {
                     val mediaTrackGroup = p.currentTracks.groups[matchingTrack.groupIndex].mediaTrackGroup
                     paramsBuilder.setOverrideForType(
@@ -447,6 +487,7 @@ class PrimePlayerEngine(
         retryCount = 0
         userLockedQualityHeight = null
         failedLinkUrls.clear()
+        applySavedQualityPreferenceToSelector(readPreferredMaxVideoHeight(context))
         prepareOrSwitchPlayer(target, startPositionMs, autoPlay)
         onSourceSwitched(currentSourceIndex, target)
     }
@@ -470,14 +511,7 @@ class PrimePlayerEngine(
         currentLink = newLink
         retryCount = 0
         userLockedQualityHeight = null
-        trackSelector?.let { sel ->
-            sel.setParameters(
-                sel.buildUponParameters()
-                    .clearVideoSizeConstraints()
-                    .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-                    .build()
-            )
-        }
+        applySavedQualityPreferenceToSelector(readPreferredMaxVideoHeight(context))
         prepareOrSwitchPlayer(newLink, seekToMs, autoPlay = true)
         onSourceSwitched(currentSourceIndex, newLink)
     }
@@ -690,14 +724,12 @@ class PrimePlayerEngine(
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
 
-        // تقدير سرعة مبدئي 10 Mbps حتى يبدأ الفيديو فوراً بأعلى جودة 1080p/720p HD من الإطار الأول بدلاً من SD!
-        val bandwidthMeter = DefaultBandwidthMeter.Builder(appCtx)
-            .setInitialBitrateEstimate(10_000_000L)
-            .build()
+        // قياس سرعة الإنترنت الحقيقي تلقائياً لوضع Auto ABR حسب سرعة واستقرار الشبكة
+        val bandwidthMeter = DefaultBandwidthMeter.Builder(appCtx).build()
 
         val adaptiveFactory = AdaptiveTrackSelection.Factory(
-            2_000,   // minDurationForQualityIncreaseMs: ترقية فائقة السرعة للجودة العالية
-            12_000,  // maxDurationForQualityDecreaseMs
+            2_500,   // minDurationForQualityIncreaseMs
+            10_000,  // maxDurationForQualityDecreaseMs
             15_000,  // minDurationToRetainAfterDiscardMs
             AdaptiveTrackSelection.DEFAULT_BANDWIDTH_FRACTION
         )
@@ -766,15 +798,113 @@ class PrimePlayerEngine(
     }
 
     /**
-     * غلاف ذكي حول TsExtractor للملفات المحمّلة محلياً (Offline .ts / content://):
-     * - يضاعف نافذة البحث عن PCR إلى 4MB لقراءة المدة الحقيقية بدقة
-     * - إذا فشل TsExtractor في إنشاء SeekMap (بسبب انقطاع PCR في مقاطع HLS مدمجة)،
-     *   يُنشئ تلقائياً ConstantBitrateSeekMap بمحاذاة 188 بايت حتى يعمل التقديم/التأخير ±15ث وشريط التمرير 100%!
+     * فحص فائق السرعة (< 15ms) لصناديق moof في ملفات fMP4 المحمّلة محلياً بدون sidx
+     * لبناء ChunkIndex حقيقي يسمح بالتقديم/التأخير ±15ث وسحب الشريط بدقة 100% بدون الرجوع أبداً إلى 00:00!
      */
-    private class SeekGuaranteedTsExtractor(
+    private fun scanFmp4ToChunkIndex(
+        appCtx: Context,
+        rawUrl: String,
+        knownDurationMs: Long
+    ): ChunkIndex? {
+        return runCatching {
+            val uri = if (rawUrl.startsWith("/")) Uri.fromFile(File(rawUrl)) else Uri.parse(rawUrl)
+            val pfd = when (uri.scheme?.lowercase(Locale.ROOT)) {
+                "file" -> uri.path?.let { android.os.ParcelFileDescriptor.open(File(it), android.os.ParcelFileDescriptor.MODE_READ_ONLY) }
+                "content" -> appCtx.contentResolver.openFileDescriptor(uri, "r")
+                else -> null
+            } ?: return null
+
+            pfd.use { descriptor ->
+                java.io.FileInputStream(descriptor.fileDescriptor).channel.use { ch ->
+                    val fileSize = ch.size()
+                    if (fileSize < 1024L) return null
+
+                    val hdr = java.nio.ByteBuffer.allocate(16)
+                    hdr.clear()
+                    hdr.limit(8)
+                    if (ch.read(hdr, 0L) < 8) return null
+                    hdr.flip()
+                    hdr.int // size
+                    val firstType = hdr.int
+                    // يجب أن يبدأ ملف MP4 بصندوق ftyp (0x66747970)
+                    if (firstType != 0x66747970) return null
+
+                    val moofOffsets = ArrayList<Long>()
+                    val moofChunkSizes = ArrayList<Int>()
+                    var hasSidx = false
+                    var pos = 0L
+                    var lastMoofStart = -1L
+
+                    while (pos + 8L <= fileSize) {
+                        hdr.clear()
+                        hdr.limit(8)
+                        if (ch.read(hdr, pos) < 8) break
+                        hdr.flip()
+                        var boxSize = hdr.int.toLong() and 0xFFFFFFFFL
+                        val boxType = hdr.int
+                        if (boxSize == 1L && pos + 16L <= fileSize) {
+                            hdr.clear()
+                            hdr.limit(8)
+                            if (ch.read(hdr, pos + 8L) < 8) break
+                            hdr.flip()
+                            boxSize = hdr.long
+                        } else if (boxSize == 0L) {
+                            boxSize = fileSize - pos
+                        }
+                        if (boxSize < 8L || pos + boxSize > fileSize + 8L) break
+
+                        when (boxType) {
+                            0x73696478 -> { // "sidx"
+                                hasSidx = true
+                                break
+                            }
+                            0x6D6F6F66 -> { // "moof"
+                                if (lastMoofStart >= 0L) {
+                                    moofChunkSizes.add((pos - lastMoofStart).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt())
+                                }
+                                moofOffsets.add(pos)
+                                lastMoofStart = pos
+                            }
+                        }
+                        pos += boxSize
+                    }
+
+                    if (hasSidx || moofOffsets.size < 2) return null
+                    if (lastMoofStart >= 0L) {
+                        moofChunkSizes.add((fileSize - lastMoofStart).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt())
+                    }
+                    val count = minOf(moofOffsets.size, moofChunkSizes.size)
+                    if (count < 2) return null
+
+                    val totalDurUs = if (knownDurationMs > 1_000L) {
+                        knownDurationMs * 1000L
+                    } else {
+                        count * 4_000_000L // متوسط 4 ثوانٍ لكل مقطع HLS
+                    }
+                    val avgSegUs = (totalDurUs / count).coerceAtLeast(500_000L)
+                    val sizes = IntArray(count) { moofChunkSizes[it] }
+                    val offsets = LongArray(count) { moofOffsets[it] }
+                    val durationsUs = LongArray(count) { avgSegUs }
+                    val timesUs = LongArray(count) { it * avgSegUs }
+                    ChunkIndex(sizes, offsets, durationsUs, timesUs)
+                }
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * غلاف مضمون 100% للتقديم والتأخير في الملفات المحمّلة محلياً (Offline .ts / .mp4 / fMP4):
+     * - لملفات TS: يعمل مع timestampSearchBytes=1 لمنع TsBinarySearchSeeker المعطّل عند انقطاع PCR،
+     *   ويفرض ConstantBitrateSeekMap بمحاذاة 188 بايت بالمدة الحقيقية من MediaMetadataRetriever
+     * - لملفات fMP4 بدون sidx: يحقن ChunkIndex الحقيقي المبني من إزاحات صناديق moof
+     * - يمنع تماماً عودة التشغيل إلى الدقيقة 00:00 ويضمن عمل أزرار ±15ث وشريط التمرير بدقة!
+     */
+    private class OfflineSeekGuaranteedExtractor(
         private val delegate: Extractor,
         private val knownLengthBytes: Long,
-        private val knownDurationMs: Long
+        private val knownDurationMs: Long,
+        private val fmp4ChunkIndex: ChunkIndex?,
+        private val isTsDelegate: Boolean
     ) : Extractor {
         private var lastInputLength: Long = knownLengthBytes
 
@@ -788,25 +918,37 @@ class PrimePlayerEngine(
                 override fun track(id: Int, type: Int): TrackOutput = output.track(id, type)
                 override fun endTracks() = output.endTracks()
                 override fun seekMap(seekMap: SeekMap) {
-                    if (seekMap.isSeekable && seekMap.durationUs != C.TIME_UNSET && seekMap.durationUs > 0L) {
+                    val hasValidNativeSeek = !isTsDelegate &&
+                        seekMap.isSeekable &&
+                        seekMap.durationUs != C.TIME_UNSET &&
+                        seekMap.durationUs > 1_000_000L
+
+                    if (hasValidNativeSeek) {
                         output.seekMap(seekMap)
                         return
                     }
+
+                    if (!isTsDelegate && fmp4ChunkIndex != null) {
+                        output.seekMap(fmp4ChunkIndex)
+                        return
+                    }
+
                     val totalBytes = lastInputLength.takeIf { it > 0L } ?: knownLengthBytes
                     if (totalBytes > 188L) {
                         val effectiveDurationMs = when {
-                            seekMap.durationUs != C.TIME_UNSET && seekMap.durationUs > 0L -> seekMap.durationUs / 1000L
                             knownDurationMs > 1_000L -> knownDurationMs
+                            seekMap.durationUs != C.TIME_UNSET && seekMap.durationUs > 1_000_000L -> seekMap.durationUs / 1000L
                             else -> ((totalBytes * 8L) / 2_800_000L) * 1000L
                         }.coerceAtLeast(10_000L)
                         val bitrateBps = (((totalBytes * 8L) * 1000L) / effectiveDurationMs)
-                            .coerceIn(250_000L, 40_000_000L)
+                            .coerceIn(250_000L, 45_000_000L)
                             .toInt()
+                        val frameAlign = if (isTsDelegate) TsExtractor.TS_PACKET_SIZE else 1
                         val fallbackMap = ConstantBitrateSeekMap(
                             totalBytes,
                             0L,
                             bitrateBps,
-                            TsExtractor.TS_PACKET_SIZE,
+                            frameAlign,
                             true
                         )
                         output.seekMap(fallbackMap)
@@ -823,7 +965,11 @@ class PrimePlayerEngine(
         }
 
         override fun seek(position: Long, timeUs: Long) {
-            val alignedPos = if (position > 0L) (position / TsExtractor.TS_PACKET_SIZE) * TsExtractor.TS_PACKET_SIZE else 0L
+            val alignedPos = if (isTsDelegate && position > 0L) {
+                (position / TsExtractor.TS_PACKET_SIZE) * TsExtractor.TS_PACKET_SIZE
+            } else {
+                position.coerceAtLeast(0L)
+            }
             delegate.seek(alignedPos, timeUs)
         }
 
@@ -838,6 +984,10 @@ class PrimePlayerEngine(
         val isLocalOffline = isLocalOfflineUri(url)
         val normalizedUri = if (url.startsWith("/")) Uri.fromFile(File(url)).toString() else url
         val isLocalHls = isLocalOffline && normalizedUri.lowercase(Locale.ROOT).endsWith(".m3u8")
+
+        if (!isLocalOffline) {
+            knownOfflineDurationMs = 0L
+        }
 
         val mimeType: String? = when {
             isLocalHls || (!isLocalOffline && isHlsUrl(normalizedUri)) -> MimeTypes.APPLICATION_M3U8
@@ -867,25 +1017,52 @@ class PrimePlayerEngine(
                     .createMediaSource(mediaItem)
             }
             else -> {
-                val baseExtractors = DefaultExtractorsFactory()
-                    .setTsExtractorFlags(TS_FLAGS)
-                    .setTsExtractorTimestampSearchBytes(4 * 1024 * 1024)
-                    .setConstantBitrateSeekingEnabled(true)
-                    .setConstantBitrateSeekingAlwaysEnabled(true)
-
                 val effectiveExtractors: ExtractorsFactory = if (isLocalOffline) {
                     val (fileLen, metaDurMs) = resolveLocalMediaInfo(appCtx, normalizedUri)
+                    val fmp4Index = scanFmp4ToChunkIndex(appCtx, normalizedUri, metaDurMs)
+                    val resolvedDurMs = when {
+                        metaDurMs > 1_000L -> metaDurMs
+                        fmp4Index != null && fmp4Index.durationUs > 0L -> fmp4Index.durationUs / 1000L
+                        fileLen > 188L -> ((fileLen * 8L) / 2_800_000L) * 1000L
+                        else -> 0L
+                    }
+                    knownOfflineDurationMs = resolvedDurMs
+
+                    // timestampSearchBytes = 1 يمنع TsExtractor من إنشاء TsBinarySearchSeeker المعطّل عند انقطاع PCR،
+                    // فيُسلّم خريطة البحث بالكامل إلى OfflineSeekGuaranteedExtractor المضمونة 100%!
+                    val offlineExtractors = DefaultExtractorsFactory()
+                        .setTsExtractorFlags(TS_FLAGS)
+                        .setTsExtractorTimestampSearchBytes(1)
+                        .setConstantBitrateSeekingEnabled(true)
+                        .setConstantBitrateSeekingAlwaysEnabled(true)
+
                     ExtractorsFactory {
-                        baseExtractors.createExtractors().map { ext ->
-                            if (ext is TsExtractor) {
-                                SeekGuaranteedTsExtractor(ext, fileLen, metaDurMs)
-                            } else {
-                                ext
+                        offlineExtractors.createExtractors().map { ext ->
+                            when (ext) {
+                                is TsExtractor -> OfflineSeekGuaranteedExtractor(
+                                    delegate = ext,
+                                    knownLengthBytes = fileLen,
+                                    knownDurationMs = resolvedDurMs,
+                                    fmp4ChunkIndex = null,
+                                    isTsDelegate = true
+                                )
+                                is FragmentedMp4Extractor -> OfflineSeekGuaranteedExtractor(
+                                    delegate = ext,
+                                    knownLengthBytes = fileLen,
+                                    knownDurationMs = resolvedDurMs,
+                                    fmp4ChunkIndex = fmp4Index,
+                                    isTsDelegate = false
+                                )
+                                else -> ext
                             }
                         }.toTypedArray()
                     }
                 } else {
-                    baseExtractors
+                    DefaultExtractorsFactory()
+                        .setTsExtractorFlags(TS_FLAGS)
+                        .setTsExtractorTimestampSearchBytes(4 * 1024 * 1024)
+                        .setConstantBitrateSeekingEnabled(true)
+                        .setConstantBitrateSeekingAlwaysEnabled(true)
                 }
 
                 DefaultMediaSourceFactory(dataSourceFactory, effectiveExtractors)

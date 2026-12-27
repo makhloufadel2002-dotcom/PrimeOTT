@@ -107,11 +107,15 @@ class MovieInlinePlayerController(
     private lateinit var controlsOverlay: FrameLayout
     private lateinit var btnMinimizePlayer: ImageView
     private lateinit var tvTopPlayerTitle: TextView
+    private lateinit var btnTopCast: ImageView
     private lateinit var btnTopPip: ImageView
     private lateinit var btnTopLock: ImageView
     private lateinit var btnTopServerOnly: TextView
     private lateinit var btnTopQualityOnly: TextView
     private lateinit var btnTopSubtitles: ImageView
+    private var boundEngine: PrimePlayerEngine? = null
+    private var pendingSeekGuardTargetMs: Long = -1L
+    private var pendingSeekGuardUntilMs: Long = 0L
 
     private lateinit var btnRewind15Container: FrameLayout
     private lateinit var btnRewind15BgCircle: View
@@ -370,6 +374,7 @@ class MovieInlinePlayerController(
         btnTopServerOnly = rootPlayerFrame.findViewById(R.id.btnTopServerOnly)
         btnTopQualityOnly = rootPlayerFrame.findViewById(R.id.btnTopQualityOnly)
         btnTopSubtitles = rootPlayerFrame.findViewById(R.id.btnTopSubtitles)
+        btnTopCast = rootPlayerFrame.findViewById(R.id.btnTopCast)
         btnTopPip = rootPlayerFrame.findViewById(R.id.btnTopPip)
         btnTopLock = rootPlayerFrame.findViewById(R.id.btnTopLock)
 
@@ -419,6 +424,7 @@ class MovieInlinePlayerController(
             btnTopServerOnly,
             btnTopQualityOnly,
             btnTopSubtitles,
+            btnTopCast,
             btnTopPip,
             btnTopLock,
             btnRewind15Container,
@@ -438,11 +444,13 @@ class MovieInlinePlayerController(
         ).forEach { ctrl ->
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
                 view = ctrl,
-                scaleOnFocus = 1.07f,
+                scaleOnFocus = 1.10f,
                 cornerRadiusDp = 12f,
                 makeFocusable = true
             )
         }
+
+        btnTopCast.background = makeRoundedBg("#2EFFFFFF".toColorInt(), 9f, "#4DFFFFFF".toColorInt(), 0.8f)
 
         vTopEdgeSoftGradient.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -913,8 +921,25 @@ class MovieInlinePlayerController(
         getProviders: () -> List<StreamSource>,
         getCurrentProviderIdx: () -> Int
     ) {
+        boundEngine = engine
         currentProvidersProvider = getProviders
         currentProviderIdxProvider = getCurrentProviderIdx
+
+        btnTopCast.setOnClickListener {
+            resetAutoHide()
+            val activeSrc = engine.getActiveStreamSource()
+            val castUrl = activeSrc?.url.orEmpty()
+            val headers = engine.getActiveStreamHeaders()
+            com.primeott.app.presentation.player.ReyzoCastManager.showCastBottomSheet(
+                context = activity,
+                media = com.primeott.app.presentation.player.ReyzoCastManager.CastMediaRequest(
+                    title = tvTopPlayerTitle.text?.toString().orEmpty(),
+                    streamUrl = castUrl,
+                    isLive = false,
+                    headers = headers
+                )
+            )
+        }
 
         centerActionSlot.setOnClickListener {
             pulseCircleFeedback(btnCenterPlayPauseBgCircle)
@@ -947,7 +972,7 @@ class MovieInlinePlayerController(
             val exo = engine.player ?: return@setOnClickListener
             hasSkippedIntroForCurrentMedia = true
             btnSkipIntro.visibility = View.GONE
-            val dur = exo.duration
+            val dur = resolveEffectiveDurationMs(exo)
             val targetPos = if (detectedIntroEndMs > exo.currentPosition) {
                 detectedIntroEndMs
             } else {
@@ -955,6 +980,8 @@ class MovieInlinePlayerController(
             }.let { t ->
                 if (dur > 0) min(t, (dur - 5000L).coerceAtLeast(0L)) else t
             }
+            pendingSeekGuardTargetMs = targetPos
+            pendingSeekGuardUntilMs = System.currentTimeMillis() + 750L
             exo.seekTo(targetPos)
             if (dur > 0) {
                 seekBar.progress = ((targetPos * 1000L) / dur).toInt().coerceIn(0, 1000)
@@ -1007,7 +1034,9 @@ class MovieInlinePlayerController(
                 val exo = engine.player ?: return
                 val dur = resolveEffectiveDurationMs(exo)
                 if (dur > 0L) {
-                    val targetMs = (dur * (s?.progress ?: 0)) / 1000L
+                    val targetMs = ((dur * (s?.progress ?: 0)) / 1000L).coerceIn(0L, (dur - 500L).coerceAtLeast(0L))
+                    pendingSeekGuardTargetMs = targetMs
+                    pendingSeekGuardUntilMs = System.currentTimeMillis() + 800L
                     exo.seekTo(targetMs)
                     tvElapsed.text = formatTimeMs(targetMs)
                     renderSubtitleAtPosition(targetMs)
@@ -1086,7 +1115,7 @@ class MovieInlinePlayerController(
                                 swipeMode = if (swipeStartX < width * 0.5f) 1 else 2
                                 swipeStartY = ev.y
                             } else if (isFullscreen && abs(dx) > abs(dy) * 1.35f) {
-                                val dur = engine.player?.duration ?: 0L
+                                val dur = engine.player?.let { resolveEffectiveDurationMs(it) } ?: 0L
                                 if (dur > 10_000L) {
                                     v.parent?.requestDisallowInterceptTouchEvent(true)
                                     swipeMode = 3
@@ -1124,7 +1153,7 @@ class MovieInlinePlayerController(
                                 )
                             }
                             3 -> {
-                                val dur = engine.player?.duration ?: 0L
+                                val dur = engine.player?.let { resolveEffectiveDurationMs(it) } ?: 0L
                                 if (dur > 0L) {
                                     val width = playerView.width.coerceAtLeast(dp(240)).toFloat()
                                     val ratio = (ev.x - swipeStartX) / width
@@ -1157,9 +1186,12 @@ class MovieInlinePlayerController(
                         isUserSeeking = false
                         swipeSeekCard.visibility = View.GONE
                         val exo = engine.player
-                        if (exo != null && exo.duration > 0L) {
+                        val dur = exo?.let { resolveEffectiveDurationMs(it) } ?: 0L
+                        if (exo != null && dur > 0L) {
+                            pendingSeekGuardTargetMs = swipeSeekTargetMs
+                            pendingSeekGuardUntilMs = System.currentTimeMillis() + 800L
                             exo.seekTo(swipeSeekTargetMs)
-                            seekBar.progress = ((swipeSeekTargetMs * 1000L) / exo.duration).toInt().coerceIn(0, 1000)
+                            seekBar.progress = ((swipeSeekTargetMs * 1000L) / dur).toInt().coerceIn(0, 1000)
                             tvElapsed.text = formatTimeMs(swipeSeekTargetMs)
                         }
                     }
@@ -1224,7 +1256,13 @@ class MovieInlinePlayerController(
                     setBufferingState(false)
                 }
 
-                val pos = p.currentPosition.coerceAtLeast(0L)
+                val nowMs = System.currentTimeMillis()
+                val rawPos = p.currentPosition.coerceAtLeast(0L)
+                val pos = if (nowMs < pendingSeekGuardUntilMs && pendingSeekGuardTargetMs >= 0L) {
+                    pendingSeekGuardTargetMs
+                } else {
+                    rawPos
+                }
                 if (!isUserSeeking) {
                     renderSubtitleAtPosition(pos)
                 }
@@ -2346,6 +2384,8 @@ class MovieInlinePlayerController(
         if (d > 0L && d != androidx.media3.common.C.TIME_UNSET) return d
         val cd = p.contentDuration
         if (cd > 0L && cd != androidx.media3.common.C.TIME_UNSET) return cd
+        val offlineKnown = boundEngine?.getKnownOfflineDurationMs() ?: 0L
+        if (offlineKnown > 0L) return offlineKnown
         return 0L
     }
 
@@ -2424,13 +2464,22 @@ class MovieInlinePlayerController(
     ) {
         val exo = engine.player ?: return
         val dur = resolveEffectiveDurationMs(exo)
-        val cur = exo.currentPosition.coerceAtLeast(0L)
-        val target = (cur + deltaMs).coerceAtLeast(0L)
-        val newPos = if (dur > 0L) min(target, dur) else target
+        val nowMs = System.currentTimeMillis()
+        // إذا ضغط المستخدم عدة مرات متتالية على ±15ث نجمع الإزاحة على آخر نقطة مستهدفة بدون رجوع
+        val basePos = if (nowMs < pendingSeekGuardUntilMs && pendingSeekGuardTargetMs >= 0L) {
+            pendingSeekGuardTargetMs
+        } else {
+            exo.currentPosition.coerceAtLeast(0L)
+        }
+        val target = (basePos + deltaMs).coerceAtLeast(0L)
+        val newPos = if (dur > 0L) min(target, (dur - 500L).coerceAtLeast(0L)) else target
+        pendingSeekGuardTargetMs = newPos
+        pendingSeekGuardUntilMs = nowMs + 850L
         exo.seekTo(newPos)
         if (dur > 0L) {
             seekBar.progress = ((newPos * 1000L) / dur).toInt().coerceIn(0, 1000)
             tvElapsed.text = formatTimeMs(newPos)
+            tvDuration.text = formatTimeMs(dur)
         } else {
             tvElapsed.text = formatTimeMs(newPos)
         }

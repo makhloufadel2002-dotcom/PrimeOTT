@@ -543,21 +543,25 @@ class ContentDetailActivity : AppCompatActivity() {
             getCurrentProviderIdx = { currentProviderIndex }
         )
 
-        // فتح صفحة الفيلم فوراً في 0ms عند الضغط على الكرت، وبدء التسخين المسبق فوراً
-        loadVodItemIntoScreen(item, resetScroll = true, animatePageEntry = false)
-        moviePlayerController.startProgressAndNetworkLoop(playerEngine)
-        observeActiveDownloadState()
-
         val offlineUri = intent.getStringExtra("offline_local_uri").orEmpty()
         if (offlineUri.isNotBlank()) {
-            val offlineLabel = intent.getStringExtra("offline_quality_label").orEmpty().ifBlank { "Offline" }
-            val offlineSubPath = intent.getStringExtra("offline_subtitle_path").orEmpty()
+            hasLockedPrimaryStream = true
             val offSeason = intent.getIntExtra("offline_season", selectedSeason)
             val offEp = intent.getIntExtra("offline_episode", selectedEpisode)
             if (item.isSeries) {
                 selectedSeason = offSeason
                 selectedEpisode = offEp
             }
+        }
+
+        // فتح صفحة الفيلم فوراً في 0ms عند الضغط على الكرت، وبدء التسخين المسبق فوراً
+        loadVodItemIntoScreen(item, resetScroll = true, animatePageEntry = false)
+        moviePlayerController.startProgressAndNetworkLoop(playerEngine)
+        observeActiveDownloadState()
+
+        if (offlineUri.isNotBlank()) {
+            val offlineLabel = intent.getStringExtra("offline_quality_label").orEmpty().ifBlank { "Offline" }
+            val offlineSubPath = intent.getStringExtra("offline_subtitle_path").orEmpty()
             btnDownloadBox.post {
                 playDownloadedLocalVideo(offlineUri, offlineLabel, offlineSubPath)
             }
@@ -762,13 +766,21 @@ class ContentDetailActivity : AppCompatActivity() {
         btnPlayNowMain.setOnClickListener { activateInlinePlayerSmoothly() }
         btnWatchPartyBox.setOnClickListener { createWatchTogetherRoom() }
         btnTrailerBox.setOnClickListener {
-            val key = fullDetails?.trailerYoutubeKey.orEmpty()
-            if (key.isNotEmpty()) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$key")))
-            } else {
-                val q = Uri.encode("${currentVod?.title ?: ""} official trailer")
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$q")))
-            }
+            val vod = currentVod ?: return@setOnClickListener
+            val enrichedVod = fullDetails?.let { d ->
+                vod.copy(
+                    description = d.overview.ifEmpty { vod.description },
+                    rating = d.rating.ifEmpty { vod.rating },
+                    year = d.year.ifEmpty { vod.year },
+                    backdropUrl = d.backdropUrl.ifEmpty { vod.backdropUrl }
+                )
+            } ?: vod
+            startActivity(
+                com.primeott.app.presentation.reels.TrailersReelsActivity.createIntent(
+                    context = this,
+                    startVod = enrichedVod
+                )
+            )
         }
         btnDownloadBox.setOnClickListener { handleDirectMovieDownload() }
         tvOverviewText.setOnClickListener { toggleOverviewExpansion() }
@@ -3480,6 +3492,10 @@ class ContentDetailActivity : AppCompatActivity() {
 
     private fun bindMovieFullDetailsToUi(vod: VodItem, details: MovieFullDetails) {
         fullDetails = details
+        if (details.title.isNotBlank()) {
+            tvMovieTitle.text = details.title
+            moviePlayerController.setTitle(details.title)
+        }
         val plot = details.overview.ifEmpty { vod.description }
         renderOverviewWithInlineMore(plot, isOverviewExpanded)
 
@@ -3751,7 +3767,7 @@ class ContentDetailActivity : AppCompatActivity() {
     private fun updateFavoriteIcon(id: String) {
         OttRepository.initFavorites(this)
         val isFav = OttRepository.isChannelFavorite(id) || SessionManager.getFavoriteIds(this).contains(id)
-        val resId = if (isFav) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline
+        val resId = if (isFav) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add
         btnFavBox.setImageResource(resId)
         btnFavBox.setColorFilter(if (isFav) "#FF2E3B".toColorInt() else Color.WHITE)
     }

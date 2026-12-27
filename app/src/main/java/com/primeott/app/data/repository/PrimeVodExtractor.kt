@@ -326,11 +326,18 @@ object PrimeVodExtractor {
         }
     }
 
+    private fun isReyzoMultiServer(source: StreamSource): Boolean {
+        val lbl = source.label.lowercase(Locale.ROOT)
+        val u = source.url.lowercase(Locale.ROOT)
+        return lbl.contains("multi") || u.contains("vidfast")
+    }
+
     private fun computeEngineAffinityForProfile(engine: ServerEngine, profile: ContentProfile): Int {
+        // REYZO Multi (VIDFAST) هو دائماً الخيار الأول #1 في جميع التصنيفات حسب طلب المستخدم!
+        if (engine == ServerEngine.VIDFAST) return 1500
         if (engine == ServerEngine.DIRECT_STREAM) return 1200
         return when (profile) {
             ContentProfile.WESTERN_GLOBAL -> when (engine) {
-                ServerEngine.VIDFAST -> 1020
                 ServerEngine.VIDLINK -> 990
                 ServerEngine.VIXSRC -> 970
                 ServerEngine.VIDEASY -> 930
@@ -345,7 +352,6 @@ object PrimeVodExtractor {
             ContentProfile.KOREAN_ASIAN -> when (engine) {
                 ServerEngine.VIDEASY -> 990
                 ServerEngine.VIDLINK -> 970
-                ServerEngine.VIDFAST -> 940
                 ServerEngine.VIDSRC_CC -> 910
                 ServerEngine.EMBEDSU -> 870
                 ServerEngine.RIVESTREAM -> 830
@@ -359,7 +365,6 @@ object PrimeVodExtractor {
                 ServerEngine.AUTOEMBED -> 990
                 ServerEngine.VIDEASY -> 960
                 ServerEngine.VIDLINK -> 930
-                ServerEngine.VIDFAST -> 910
                 ServerEngine.MULTIEMBED -> 880
                 ServerEngine.VIDSRC_ICU -> 840
                 ServerEngine.VIDSRC_CC -> 810
@@ -371,7 +376,6 @@ object PrimeVodExtractor {
             ContentProfile.ANIME -> when (engine) {
                 ServerEngine.VIDLINK -> 990
                 ServerEngine.VIDEASY -> 970
-                ServerEngine.VIDFAST -> 940
                 ServerEngine.VIDSRC_CC -> 910
                 ServerEngine.EMBEDSU -> 880
                 ServerEngine.AUTOEMBED -> 830
@@ -390,10 +394,11 @@ object PrimeVodExtractor {
     ): List<Pair<String, String>> {
         val targetId = imdbId.ifBlank { cleanTmdbId }
         return listOf(
-            "REYZO Ultra" to if (isSeries) "https://vidlink.pro/tv/$cleanTmdbId/$season/$episode?autoplay=true"
-            else "https://vidlink.pro/movie/$cleanTmdbId?autoplay=true",
+            // #1 دائماً الخيار الأول: REYZO Multi (vidfast.pro)
             "REYZO Multi" to if (isSeries) "https://vidfast.pro/tv/$targetId/$season/$episode?autoPlay=true&theme=E50914&sub=ar"
             else "https://vidfast.pro/movie/$targetId?autoPlay=true&theme=E50914&sub=ar",
+            "REYZO Ultra" to if (isSeries) "https://vidlink.pro/tv/$cleanTmdbId/$season/$episode?autoplay=true"
+            else "https://vidlink.pro/movie/$cleanTmdbId?autoplay=true",
             "REYZO Original" to if (isSeries) "https://vixsrc.to/tv/$cleanTmdbId/$season/$episode"
             else "https://vixsrc.to/movie/$cleanTmdbId",
             "REYZO Prime" to if (isSeries) "https://player.videasy.net/tv/$cleanTmdbId/$season/$episode?autoPlay=true"
@@ -424,7 +429,7 @@ object PrimeVodExtractor {
         val clean = cleanId(tmdbId)
         if (clean.isEmpty()) return emptyList()
         return buildDefaultFallbackPoolUrls(clean, imdbId, isSeries, season, episode).map { (label, u) ->
-            val origin = runCatching { val p = Uri.parse(u); "${p.scheme}://${p.host}" }.getOrDefault("https://vidlink.pro")
+            val origin = runCatching { val p = Uri.parse(u); "${p.scheme}://${p.host}" }.getOrDefault("https://vidfast.pro")
             StreamSource(
                 label = label,
                 url = u,
@@ -449,7 +454,7 @@ object PrimeVodExtractor {
 
         if (panelServers.isEmpty()) {
             return labeledPool.map { (label, u) ->
-                val origin = runCatching { val p = Uri.parse(u); "${p.scheme}://${p.host}" }.getOrDefault("https://vidlink.pro")
+                val origin = runCatching { val p = Uri.parse(u); "${p.scheme}://${p.host}" }.getOrDefault("https://vidfast.pro")
                 StreamSource(
                     label = label,
                     url = u,
@@ -461,7 +466,7 @@ object PrimeVodExtractor {
             }
         }
 
-        // حجز جميع الروابط السليمة القادمة من البانل أولاً حتى لا يسرق سيرفر معطّل (مثل netnaija في REYZO 3) رابط REYZO 4 (vidlink)!
+        // حجز جميع الروابط السليمة القادمة من البانل أولاً حتى لا يسرق سيرفر معطّل (مثل netnaija في REYZO 3) رابط سيرفر آخر!
         val reservedUrls = HashSet<String>()
         panelServers.forEach { srv ->
             if (srv.url.isNotBlank() && !srv.url.contains("netnaija", ignoreCase = true)) {
@@ -483,7 +488,7 @@ object PrimeVodExtractor {
             return fallbackEnginePool.first()
         }
 
-        return panelServers.mapIndexed { idx, srv ->
+        val mapped = panelServers.mapIndexed { idx, srv ->
             val cleanLabel = srv.label.trim().ifEmpty { "REYZO ${idx + 1}" }
             val isBrokenOrPromo = srv.url.isBlank() ||
                     srv.url.contains("netnaija", ignoreCase = true) ||
@@ -496,7 +501,7 @@ object PrimeVodExtractor {
                 val origin = runCatching {
                     val p = Uri.parse(replacementUrl)
                     "${p.scheme}://${p.host}"
-                }.getOrDefault("https://player.videasy.net")
+                }.getOrDefault("https://vidfast.pro")
                 srv.copy(
                     label = cleanLabel,
                     url = replacementUrl,
@@ -519,6 +524,14 @@ object PrimeVodExtractor {
                     userAgent = srv.userAgent.ifBlank { BROWSER_UA }
                 )
             }
+        }
+
+        // ضمان وضع REYZO Multi دائماً في المرتبة الأولى (#1 First Choice)
+        val multiIdx = mapped.indexOfFirst { isReyzoMultiServer(it) }
+        return if (multiIdx > 0) {
+            listOf(mapped[multiIdx]) + mapped.filterIndexed { i, _ -> i != multiIdx }
+        } else {
+            mapped
         }
     }
 
@@ -559,7 +572,8 @@ object PrimeVodExtractor {
     suspend fun fetchActorCredits(actorId: String): List<VodItem> = withContext(Dispatchers.IO) {
         val list = ArrayList<VodItem>()
         try {
-            val url = "https://api.themoviedb.org/3/person/$actorId/combined_credits?api_key=$TMDB_API_KEY&language=en-US"
+            val langCode = OttRepository.tmdbLanguageCode()
+            val url = "https://api.themoviedb.org/3/person/$actorId/combined_credits?api_key=$TMDB_API_KEY&language=$langCode"
             val root = JSONObject(httpGetFast(url))
             val castArr = root.optJSONArray("cast") ?: JSONArray()
             val seen = HashSet<String>()
@@ -609,7 +623,8 @@ object PrimeVodExtractor {
         val list = ArrayList<SeriesEpisode>()
         try {
             val cleanId = seriesTmdbId.filter { it.isDigit() }.ifEmpty { seriesTmdbId }
-            val url = "https://api.themoviedb.org/3/tv/$cleanId/season/$seasonNumber?api_key=$TMDB_API_KEY&language=en-US"
+            val langCode = OttRepository.tmdbLanguageCode()
+            val url = "https://api.themoviedb.org/3/tv/$cleanId/season/$seasonNumber?api_key=$TMDB_API_KEY&language=$langCode"
             val root = JSONObject(httpGetFast(url))
             val epArr = root.optJSONArray("episodes") ?: JSONArray()
             for (i in 0 until epArr.length()) {
@@ -808,7 +823,7 @@ object PrimeVodExtractor {
             onServersListReady(instantDefaults, 0, if (instantDefaults.size > 1) 1 else 0)
         }
 
-        // ب. سباق فوري t=0ms على VixSrc Direct Master HLS (جودة FHD أصلية في ~0.5ث بدون WebView!)
+        // ب. استخراج استباقي صامت في الخلفية لـ VixSrc كسيرفر احتياطي فائق السرعة دون سرقة المرتبة #1 من REYZO Multi
         val speculativeVixSrcDeferred = async(Dispatchers.IO) {
             val vixUrl = if (isSeries) "https://vixsrc.to/tv/$cleanTmdbId/$season/$episode"
             else "https://vixsrc.to/movie/$cleanTmdbId"
@@ -824,17 +839,12 @@ object PrimeVodExtractor {
                 tryExtractM3u8FromAdminServer(specSource)
             }?.also { extracted ->
                 if (!vodHiddenByServer.get()) {
-                    fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to extracted
-                    if (fastestDispatched.compareAndSet(false, true)) {
-                        onFastestDirectReady(2, extracted)
-                    } else {
-                        onAdditionalDirectReady(2, extracted)
-                    }
+                    onAdditionalDirectReady(2, extracted)
                 }
             }
         }
 
-        // ج. سباق متوازٍ t=0ms على MultiEmbed Direct HTTP Extractor
+        // ج. استخراج استباقي صامت لـ MultiEmbed كسيرفر احتياطي جاهز في 0ms
         val speculativeMultiDeferred = async(Dispatchers.IO) {
             val mUrl = if (isSeries) {
                 if (imdbId.isNotBlank()) "https://multiembed.mov/directstream.php?video_id=$imdbId&s=$season&e=$episode"
@@ -855,12 +865,7 @@ object PrimeVodExtractor {
                 tryExtractM3u8FromAdminServer(specSource)
             }?.also { extracted ->
                 if (!vodHiddenByServer.get()) {
-                    if (fastestDispatched.compareAndSet(false, true)) {
-                        fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to extracted
-                        onFastestDirectReady(7, extracted)
-                    } else {
-                        onAdditionalDirectReady(7, extracted)
-                    }
+                    onAdditionalDirectReady(7, extracted)
                 }
             }
         }
@@ -916,7 +921,6 @@ object PrimeVodExtractor {
             return@coroutineScope SmartServerSelection(emptyList(), 0, 0, emptyList())
         }
 
-        // إذا أضاف الأدمن روابط VIP مباشرة في البانل، نعطيها الأولوية المطلقة فوراً!
         val meta = metaDeferred.await()
         val normalizedPanelList = rawStreams.map { srv ->
             srv.copy(
@@ -931,7 +935,7 @@ object PrimeVodExtractor {
             )
         }
 
-        // دمج روابط VIP من البانل (إن وُجدت) مع السيرفرات المدمجة عالية السرعة كنسخ احتياطية
+        // دمج روابط البانل (إن وُجدت) مع السيرفرات المدمجة عالية السرعة كنسخ احتياطية
         val combinedRaw = if (normalizedPanelList.isNotEmpty()) {
             val defaults = buildInstantDefaultServers(cleanTmdbId, meta.imdbId, isSeries, season, episode)
             normalizedPanelList + defaults.filter { d -> normalizedPanelList.none { it.url == d.url } }
@@ -952,11 +956,11 @@ object PrimeVodExtractor {
             return@coroutineScope SmartServerSelection(emptyList(), 0, 0, emptyList())
         }
 
-        // إطلاق أي رابط VIP مباشر من الـ Panel فوراً
+        // إطلاق أي رابط VIP مباشر من الـ Panel (كاحتياطي أو أساسي إن لم يكن Multi)
         enrichedPanelServers.forEachIndexed { idx, srv ->
             if (srv.isDirectStream) {
                 fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to srv
-                if (fastestDispatched.compareAndSet(false, true)) {
+                if (isReyzoMultiServer(srv) && fastestDispatched.compareAndSet(false, true)) {
                     onFastestDirectReady(idx, srv)
                 } else {
                     onAdditionalDirectReady(idx, srv)
@@ -964,10 +968,11 @@ object PrimeVodExtractor {
             }
         }
 
-        // حساب الترتيب الذكي لأفضل سيرفرات FHD + ترجمة حسب نوع المحتوى
+        // REYZO Multi هو دائماً الخيار الأول #1 في القائمة
+        val multiIdx = enrichedPanelServers.indexOfFirst { isReyzoMultiServer(it) }
         val initialAffinityOrder = enrichedPanelServers.indices.sortedByDescending { idx ->
             val s = enrichedPanelServers[idx]
-            computeEngineAffinityForProfile(detectServerEngine(s.url, s.isDirectStream), meta.profile)
+            if (idx == multiIdx) 5000 else computeEngineAffinityForProfile(detectServerEngine(s.url, s.isDirectStream), meta.profile)
         }
         val initialBest = initialAffinityOrder.firstOrNull() ?: 0
         val initialSecond = initialAffinityOrder.firstOrNull { it != initialBest } ?: initialBest
@@ -982,21 +987,17 @@ object PrimeVodExtractor {
         val probedResults = enrichedPanelServers.mapIndexed { idx, srv ->
             async(Dispatchers.IO) {
                 val initialEngine = detectServerEngine(srv.url, srv.isDirectStream)
+                val isMulti = isReyzoMultiServer(srv)
 
                 if (srv.isDirectStream) {
-                    return@async ProbedServerResult(idx, srv, ServerEngine.DIRECT_STREAM, true, 10L, 2100)
+                    return@async ProbedServerResult(idx, srv, ServerEngine.DIRECT_STREAM, true, 10L, if (isMulti) 3000 else 1900)
                 }
 
                 if (initialEngine == ServerEngine.VIXSRC) {
                     if (specVixResult != null) {
                         val labeled = specVixResult.copy(label = srv.label)
-                        fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to labeled
-                        if (fastestDispatched.compareAndSet(false, true)) {
-                            onFastestDirectReady(idx, labeled)
-                        } else {
-                            onAdditionalDirectReady(idx, labeled)
-                        }
-                        return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 120L, 1980)
+                        onAdditionalDirectReady(idx, labeled)
+                        return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 120L, 1450)
                     }
                     val vixAffinity = computeEngineAffinityForProfile(initialEngine, meta.profile)
                     return@async ProbedServerResult(idx, srv, initialEngine, true, 320L, vixAffinity)
@@ -1004,16 +1005,11 @@ object PrimeVodExtractor {
 
                 if (initialEngine == ServerEngine.MULTIEMBED && specMultiResult != null) {
                     val labeled = specMultiResult.copy(label = srv.label)
-                    if (fastestDispatched.compareAndSet(false, true)) {
-                        fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to labeled
-                        onFastestDirectReady(idx, labeled)
-                    } else {
-                        onAdditionalDirectReady(idx, labeled)
-                    }
-                    return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 180L, 1860)
+                    onAdditionalDirectReady(idx, labeled)
+                    return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 180L, 1380)
                 }
 
-                val baseAffinity = computeEngineAffinityForProfile(initialEngine, meta.profile)
+                val baseAffinity = if (isMulti) 2600 else computeEngineAffinityForProfile(initialEngine, meta.profile)
                 if (fastestDispatched.get()) {
                     return@async ProbedServerResult(idx, srv, initialEngine, true, 260L, baseAffinity)
                 }
@@ -1023,8 +1019,8 @@ object PrimeVodExtractor {
                 } ?: (true to 750L)
 
                 val speedBonus = ((900L - latency.coerceAtMost(900L)) / 6L).toInt()
-                val finalScore = if (alive) baseAffinity + speedBonus else -800
-                ProbedServerResult(idx, srv, initialEngine, alive, latency, finalScore)
+                val finalScore = if (alive || isMulti) baseAffinity + speedBonus else -800
+                ProbedServerResult(idx, srv, initialEngine, alive || isMulti, latency, finalScore)
             }
         }.awaitAll()
 

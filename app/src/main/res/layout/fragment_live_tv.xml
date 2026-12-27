@@ -161,6 +161,15 @@
                     android:visibility="gone" />
 
                 <ImageView
+                    android:id="@+id/btnInlineCast"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="7dp"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_ui_cast"
+                    app:tint="#FFFFFF" />
+
+                <ImageView
                     android:id="@+id/btnInlineWatchParty"
                     android:layout_width="34dp"
                     android:layout_height="34dp"
@@ -371,7 +380,7 @@
                             android:layout_width="15dp"
                             android:layout_height="15dp"
                             android:layout_marginEnd="6dp"
-                            android:src="@drawable/ic_heart_outline" />
+                            android:src="@drawable/ic_mylist_add" />
 
                         <TextView
                             android:id="@+id/tvLiveFullFavLabel"
@@ -725,7 +734,7 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:padding="6.5dp"
-                android:src="@drawable/ic_heart_outline" />
+                android:src="@drawable/ic_mylist_add" />
         </LinearLayout>
 
         <View

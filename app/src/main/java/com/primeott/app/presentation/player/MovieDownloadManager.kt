@@ -1419,10 +1419,11 @@ object MovieDownloadManager {
             }
         }
 
-        // تحويل سريع بدون إعادة ترميز (Lossless Remux) من .ts إلى .mp4 بجدول فهرسة كامل لتسريع التقديم/التأخير أوفلاين
-        if (!isFmp4 && ext == "ts") {
-            val mp4Out = File(workDir, "merged.mp4")
-            if (tryLosslessRemuxTsToMp4(mergedFile, mp4Out)) {
+        // تحويل سريع بدون إعادة ترميز (Lossless Remux) إلى MP4 مفهرس بالكامل (سواء كان TS أو fMP4)
+        // لضمان عمل التقديم/التأخير ±15ث وشريط التمرير بدقة 100% في المشغّل الأوفلاين
+        if (ext == "ts" || isFmp4) {
+            val mp4Out = File(workDir, "merged_indexed.mp4")
+            if (tryLosslessRemuxToIndexedMp4(mergedFile, mp4Out)) {
                 runCatching { mergedFile.delete() }
                 return@coroutineScope Triple(mp4Out, "video/mp4", "mp4")
             } else {
@@ -1433,14 +1434,14 @@ object MovieDownloadManager {
         Triple(mergedFile, mime, ext)
     }
 
-    private fun tryLosslessRemuxTsToMp4(tsInput: File, mp4Output: File): Boolean {
-        if (!tsInput.exists() || tsInput.length() < 65_536L) return false
+    private fun tryLosslessRemuxToIndexedMp4(srcInput: File, mp4Output: File): Boolean {
+        if (!srcInput.exists() || srcInput.length() < 65_536L) return false
         var extractor: android.media.MediaExtractor? = null
         var muxer: android.media.MediaMuxer? = null
         var muxerStarted = false
         return try {
             extractor = android.media.MediaExtractor().apply {
-                setDataSource(tsInput.absolutePath)
+                setDataSource(srcInput.absolutePath)
             }
             val trackCount = extractor.trackCount
             if (trackCount <= 0) return false
@@ -1470,9 +1471,11 @@ object MovieDownloadManager {
             muxer.start()
             muxerStarted = true
 
-            val buffer = java.nio.ByteBuffer.allocate(1024 * 1024)
+            val buffer = java.nio.ByteBuffer.allocate(2 * 1024 * 1024)
             val bufferInfo = android.media.MediaCodec.BufferInfo()
-            val lastPtsByTrack = HashMap<Int, Long>()
+            val maxPtsByTrack = HashMap<Int, Long>()
+            val ptsOffsetByTrack = HashMap<Int, Long>()
+            val basePtsByTrack = HashMap<Int, Long>()
             var samplesWritten = 0
 
             while (true) {
@@ -1488,14 +1491,34 @@ object MovieDownloadManager {
                 if (sampleSize < 0) break
 
                 val rawPts = extractor.sampleTime.coerceAtLeast(0L)
-                val prevPts = lastPtsByTrack[dstTrack] ?: -1L
-                val safePts = if (rawPts <= prevPts) prevPts + 1L else rawPts
-                lastPtsByTrack[dstTrack] = safePts
+                // تطبيع بداية التوقيت عند 0 لتجنّب شذوذ التوقيت العالي في مقاطع HLS
+                val basePts = basePtsByTrack.getOrPut(dstTrack) { rawPts }
+                val normalizedRaw = (rawPts - basePts).coerceAtLeast(0L)
+                var offset = ptsOffsetByTrack[dstTrack] ?: 0L
+                val maxSeen = maxPtsByTrack[dstTrack] ?: -1L
+
+                // نصحّح فقط الانقطاع الحقيقي (تراجع > 2 ثانية بسبب إعادة تصفير PTS بين مقاطع HLS)
+                // ولا نكسر أبداً ترتيب إطارات B-frames الطبيعي (تراجع بسيط < 1 ثانية)!
+                var adjustedPts = normalizedRaw + offset
+                if (maxSeen >= 0L && (maxSeen - adjustedPts) > 2_000_000L) {
+                    offset = (maxSeen + 33_333L) - normalizedRaw
+                    ptsOffsetByTrack[dstTrack] = offset
+                    adjustedPts = normalizedRaw + offset
+                }
+                if (adjustedPts > maxSeen) {
+                    maxPtsByTrack[dstTrack] = adjustedPts
+                }
+
+                val srcFlags = extractor.sampleFlags
+                var muxFlags = 0
+                if ((srcFlags and android.media.MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                    muxFlags = muxFlags or android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME
+                }
 
                 bufferInfo.offset = 0
                 bufferInfo.size = sampleSize
-                bufferInfo.presentationTimeUs = safePts
-                bufferInfo.flags = extractor.sampleFlags
+                bufferInfo.presentationTimeUs = adjustedPts.coerceAtLeast(0L)
+                bufferInfo.flags = muxFlags
                 muxer.writeSampleData(dstTrack, buffer, bufferInfo)
                 samplesWritten++
                 extractor.advance()
@@ -1503,9 +1526,9 @@ object MovieDownloadManager {
 
             muxer.stop()
             muxerStarted = false
-            samplesWritten > 30 && mp4Output.exists() && mp4Output.length() > (tsInput.length() / 3L)
+            samplesWritten > 30 && mp4Output.exists() && mp4Output.length() > (srcInput.length() / 3L)
         } catch (e: Exception) {
-            Log.w(TAG, "Lossless TS->MP4 remux fallback to TS: ${e.message}")
+            Log.w(TAG, "Lossless Remux->MP4 fallback: ${e.message}")
             false
         } finally {
             runCatching { if (muxerStarted) muxer?.stop() }

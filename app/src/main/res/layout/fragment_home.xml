@@ -229,7 +229,7 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:padding="12dp"
-                android:src="@drawable/ic_heart_outline" />
+                android:src="@drawable/ic_mylist_add" />
         </LinearLayout>
 
         <!-- 3b. Streaming Platforms Hub (NETFLIX / HBO Max / Disney+ / Prime / Apple TV+ / ...) -->
@@ -251,7 +251,60 @@
             android:clipChildren="false"
             android:clipToPadding="false" />
 
-        <!-- 5. #2 Section: REYZO AI Personalized Picks ("AI Picked For You") -->
+        <!-- 5. #2 Section directly under Top 10: Continue Watching / Recent (Flagship WOW Cinema Row) -->
+        <LinearLayout
+            android:id="@+id/recentHeaderRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:layoutDirection="locale"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="4dp"
+            android:visibility="gone">
+
+            <View
+                android:layout_width="3.5dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="9dp"
+                android:background="@drawable/wt_bg_live_dot" />
+
+            <TextView
+                android:id="@+id/tvRecentHeader"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/product_sans_bold"
+                android:letterSpacing="0.02"
+                android:text="@string/home_continue_watching"
+                android:textColor="#F8FAFC"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/btnClearHistory"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/wt_bg_btn_glass"
+                android:padding="6dp"
+                android:src="@drawable/ic_arrow_right"
+                app:tint="#F8FAFC" />
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvRecentWatched"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingHorizontal="14dp"
+            android:visibility="gone" />
+
+        <!-- 6. #3 Section: REYZO AI Personalized Picks ("AI Picked For You") -->
         <LinearLayout
             android:id="@+id/aiForYouHeaderRow"
             android:layout_width="match_parent"
@@ -298,145 +351,7 @@
             android:paddingHorizontal="10dp"
             android:visibility="gone" />
 
-        <!-- 6. #3 Section: Trending Today -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:gravity="center_vertical"
-            android:layoutDirection="locale"
-            android:orientation="horizontal"
-            android:paddingHorizontal="16dp">
-
-            <TextView
-                android:id="@+id/tvTrendingHeader"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/product_sans_bold"
-                android:letterSpacing="0.03"
-                android:text="@string/home_trending"
-                android:textColor="#F8FAFC"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnSeeAllMovies"
-                android:layout_width="wrap_content"
-                android:layout_height="28dp"
-                android:background="@drawable/bg_btn_see_all_pill"
-                android:fontFamily="@font/product_sans_bold"
-                android:gravity="center"
-                android:letterSpacing="0.02"
-                android:paddingHorizontal="12dp"
-                android:text="@string/home_see_all"
-                android:textColor="#FF2E3B"
-                android:textSize="12.5sp" />
-        </LinearLayout>
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvHomeChannels"
-            android:layout_width="match_parent"
-            android:layout_height="205dp"
-            android:layout_marginTop="10dp"
-            android:clipToPadding="false"
-            android:paddingHorizontal="10dp" />
-
-        <!-- 7. #4 Section: Popular Movies -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:gravity="center_vertical"
-            android:layoutDirection="locale"
-            android:orientation="horizontal"
-            android:paddingHorizontal="16dp">
-
-            <TextView
-                android:id="@+id/tvPopularMoviesHeader"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/product_sans_bold"
-                android:letterSpacing="0.03"
-                android:text="@string/home_popular_movies"
-                android:textColor="#F8FAFC"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnSeeAllSeries"
-                android:layout_width="wrap_content"
-                android:layout_height="28dp"
-                android:background="@drawable/bg_btn_see_all_pill"
-                android:fontFamily="@font/product_sans_bold"
-                android:gravity="center"
-                android:letterSpacing="0.02"
-                android:paddingHorizontal="12dp"
-                android:text="@string/home_see_all"
-                android:textColor="#FF2E3B"
-                android:textSize="12.5sp" />
-        </LinearLayout>
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvHomeSeries"
-            android:layout_width="match_parent"
-            android:layout_height="205dp"
-            android:layout_marginTop="10dp"
-            android:clipToPadding="false"
-            android:paddingHorizontal="10dp" />
-
-        <!-- 8. #5 Section: Popular Series (TV Shows) -->
-        <FrameLayout
-            android:id="@+id/homePopularSeriesSlot"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <!-- 9. Continue Watching Section -->
-        <LinearLayout
-            android:id="@+id/recentHeaderRow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:layoutDirection="locale"
-            android:orientation="horizontal"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="4dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/tvRecentHeader"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/product_sans_bold"
-                android:letterSpacing="0.03"
-                android:text="@string/home_continue_watching"
-                android:textColor="#F8FAFC"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-
-            <ImageView
-                android:id="@+id/btnClearHistory"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:padding="3dp"
-                android:src="@drawable/ic_arrow_right" />
-        </LinearLayout>
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvRecentWatched"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:clipToPadding="false"
-            android:paddingHorizontal="12dp"
-            android:visibility="gone" />
-
-        <!-- 10. My Favorites Section -->
+        <!-- 7. #4 Section: My List (shown directly after AI when non-empty) -->
         <LinearLayout
             android:id="@+id/favHeaderRow"
             android:layout_width="match_parent"
@@ -487,6 +402,100 @@
             android:clipToPadding="false"
             android:paddingHorizontal="10dp"
             android:visibility="gone" />
+
+        <!-- 8. #5 Section: Trending Today -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center_vertical"
+            android:layoutDirection="locale"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp">
+
+            <TextView
+                android:id="@+id/tvTrendingHeader"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/product_sans_bold"
+                android:letterSpacing="0.03"
+                android:text="@string/home_trending"
+                android:textColor="#F8FAFC"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnSeeAllMovies"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:background="@drawable/bg_btn_see_all_pill"
+                android:fontFamily="@font/product_sans_bold"
+                android:gravity="center"
+                android:letterSpacing="0.02"
+                android:paddingHorizontal="12dp"
+                android:text="@string/home_see_all"
+                android:textColor="#FF2E3B"
+                android:textSize="12.5sp" />
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvHomeChannels"
+            android:layout_width="match_parent"
+            android:layout_height="205dp"
+            android:layout_marginTop="10dp"
+            android:clipToPadding="false"
+            android:paddingHorizontal="10dp" />
+
+        <!-- 9. #6 Section: Popular Movies -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center_vertical"
+            android:layoutDirection="locale"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp">
+
+            <TextView
+                android:id="@+id/tvPopularMoviesHeader"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/product_sans_bold"
+                android:letterSpacing="0.03"
+                android:text="@string/home_popular_movies"
+                android:textColor="#F8FAFC"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnSeeAllSeries"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:background="@drawable/bg_btn_see_all_pill"
+                android:fontFamily="@font/product_sans_bold"
+                android:gravity="center"
+                android:letterSpacing="0.02"
+                android:paddingHorizontal="12dp"
+                android:text="@string/home_see_all"
+                android:textColor="#FF2E3B"
+                android:textSize="12.5sp" />
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvHomeSeries"
+            android:layout_width="match_parent"
+            android:layout_height="205dp"
+            android:layout_marginTop="10dp"
+            android:clipToPadding="false"
+            android:paddingHorizontal="10dp" />
+
+        <!-- 10. #7 Section: Popular Series (TV Shows) -->
+        <FrameLayout
+            android:id="@+id/homePopularSeriesSlot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
 
     </LinearLayout>
 </ScrollView>

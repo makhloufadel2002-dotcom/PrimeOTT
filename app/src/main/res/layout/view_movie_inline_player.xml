@@ -349,6 +349,14 @@
                 android:padding="6dp" />
 
             <ImageView
+                android:id="@+id/btnTopCast"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="7dp"
+                android:padding="6dp"
+                android:src="@drawable/ic_ui_cast" />
+
+            <ImageView
                 android:id="@+id/btnTopPip"
                 android:layout_width="34dp"
                 android:layout_height="34dp"

@@ -500,7 +500,7 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:padding="9dp"
-                android:src="@drawable/ic_heart_outline" />
+                android:src="@drawable/ic_mylist_add" />
         </LinearLayout>
     </FrameLayout>
 

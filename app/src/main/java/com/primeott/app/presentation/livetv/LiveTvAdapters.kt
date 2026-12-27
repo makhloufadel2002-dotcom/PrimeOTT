@@ -259,7 +259,7 @@ class ChannelsAdapter(
                 loadPanelLogoOrHide(b.flChannelLogoContainer, b.ivChannelLogo, ch.logoUrl)
 
                 b.btnChannelFavorite.setImageResource(
-                    if (ch.isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline
+                    if (ch.isFavorite) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add
                 )
                 val favColor = when {
                     isPlaying && ch.isFavorite -> Color.WHITE
@@ -302,7 +302,7 @@ class ChannelsAdapter(
                 loadPanelLogoOrHide(b.flGridLogoContainer, b.ivGridLogo, ch.logoUrl)
 
                 b.btnGridFavorite.setImageResource(
-                    if (ch.isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline
+                    if (ch.isFavorite) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add
                 )
                 val gridFavColor = when {
                     isPlaying && ch.isFavorite -> Color.WHITE

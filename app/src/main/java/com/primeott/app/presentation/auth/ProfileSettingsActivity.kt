@@ -274,6 +274,7 @@ object ProfileSettingsBinder {
             R.id.cardSectionDownloads,
             R.id.cardSectionNotifPrefs,
             R.id.cardSectionLanguageApp,
+            R.id.cardSectionAppFont,
             R.id.cardSectionFriends,
             R.id.cardSectionAccount,
             R.id.cardSectionTelegramChannel,
@@ -300,6 +301,7 @@ object ProfileSettingsBinder {
         val tvSubAudio = rootView.findViewById<TextView>(R.id.tvSubAudio)
         val tvSubDownloads = rootView.findViewById<TextView>(R.id.tvSubDownloads)
         val tvSubLang = rootView.findViewById<TextView>(R.id.tvSubLang)
+        val tvSubFont = rootView.findViewById<TextView>(R.id.tvSubFont)
         val tvSubSupport = rootView.findViewById<TextView>(R.id.tvSubSupport)
 
         fun addSheetHeader(root: LinearLayout, title: String, subtitle: String = "") {
@@ -543,6 +545,7 @@ object ProfileSettingsBinder {
 
             val lang = SessionManager.getLanguage(hostContext)
             tvSubLang?.text = when (lang) { "fr" -> "Français"; "en" -> "English"; else -> "العربية" }
+            tvSubFont?.text = com.primeott.app.presentation.common.AppFontManager.getDisplayName(hostContext)
             val vText = hostContext.getString(R.string.profile_version_label, com.primeott.app.BuildConfig.VERSION_NAME)
             tvSubSupport?.text = hostContext.getString(R.string.profile_sec_support_sub)
             tvProfileFooterVersion?.text = vText
@@ -1010,6 +1013,7 @@ object ProfileSettingsBinder {
             for ((code, label) in langs) {
                 root.addView(makeSheetOption(label, isActive = currentLang == code) {
                     updateCurrentAccountInStorage(hostContext) { it.put("appLang", code) }
+                    OttRepository.clearLanguageDependentCaches(hostContext)
                     sheet.dismiss()
                     Toast.makeText(hostContext, hostContext.getString(R.string.profile_lang_saved), Toast.LENGTH_SHORT).show()
                     com.primeott.app.presentation.common.LocaleHelper.setAppLanguage(
@@ -1023,10 +1027,106 @@ object ProfileSettingsBinder {
             }
             root.addView(makeSheetOption(hostContext.getString(R.string.profile_clear_cache), textColor = Color.parseColor("#93C5FD")) {
                 try { hostContext.cacheDir.deleteRecursively() } catch (_: Exception) {}
-                com.primeott.app.data.local.SmartCacheManager.clearAll(hostContext)
+                OttRepository.clearLanguageDependentCaches(hostContext)
                 sheet.dismiss()
                 Toast.makeText(hostContext, hostContext.getString(R.string.profile_cache_cleared), Toast.LENGTH_SHORT).show()
             })
+            sheet.show()
+        }
+
+        // 4a. App Font Picker Sheet (5 curated fonts with real live typeface previews)
+        rootView.findViewById<View>(R.id.cardSectionAppFont)?.setOnClickListener {
+            val activeFontId = com.primeott.app.presentation.common.AppFontManager.getSelectedFontId(hostContext)
+            val currentLang = SessionManager.getLanguage(hostContext)
+            val sampleLine = com.primeott.app.presentation.common.AppFontManager.previewSentence(hostContext)
+            val (sheet, root) = createStyledSheet(hostContext)
+            addSheetHeader(
+                root,
+                hostContext.getString(R.string.settings_font_title),
+                hostContext.getString(R.string.settings_font_sheet_sub)
+            )
+
+            com.primeott.app.presentation.common.AppFontManager.allFonts.forEach { option ->
+                val isSelected = option.id == activeFontId
+                val optionBold = com.primeott.app.presentation.common.AppFontManager.getTypefaceByRes(hostContext, option.boldRes)
+                val optionReg = com.primeott.app.presentation.common.AppFontManager.getTypefaceByRes(hostContext, option.regularRes)
+
+                val card = LinearLayout(hostContext).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(15), dp(12), dp(15), dp(12))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(14).toFloat()
+                        setColor(if (isSelected) Color.parseColor("#24E50914") else Color.parseColor("#111622"))
+                        setStroke(
+                            dp(1),
+                            if (isSelected) Color.parseColor("#B3E50914") else Color.parseColor("#1EFFFFFF")
+                        )
+                    }
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(9) }
+
+                    val topRow = LinearLayout(hostContext).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    topRow.addView(TextView(hostContext).apply {
+                        tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
+                        text = option.displayName
+                        setTextColor(Color.WHITE)
+                        textSize = 15f
+                        typeface = optionBold
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                    if (isSelected) {
+                        topRow.addView(TextView(hostContext).apply {
+                            tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
+                            text = "✓"
+                            setTextColor(Color.WHITE)
+                            textSize = 12f
+                            typeface = optionBold
+                            gravity = Gravity.CENTER
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                shape = android.graphics.drawable.GradientDrawable.OVAL
+                                setColor(Color.parseColor("#E50914"))
+                            }
+                            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
+                        })
+                    }
+                    addView(topRow)
+
+                    addView(TextView(hostContext).apply {
+                        tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
+                        text = option.subtitleFor(currentLang)
+                        setTextColor(Color.parseColor("#94A3B8"))
+                        textSize = 11.5f
+                        typeface = optionReg
+                        setPadding(0, dp(2), 0, dp(5))
+                    })
+
+                    addView(TextView(hostContext).apply {
+                        tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
+                        text = sampleLine
+                        setTextColor(Color.parseColor("#E2E8F0"))
+                        textSize = 13.5f
+                        typeface = optionBold
+                    })
+
+                    setOnClickListener {
+                        com.primeott.app.presentation.common.AppFontManager.setSelectedFontId(hostContext, option.id)
+                        sheet.dismiss()
+                        refreshProfileHeader()
+                        Toast.makeText(
+                            hostContext,
+                            hostContext.getString(R.string.settings_font_saved, option.displayName),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        hostActivity?.recreate()
+                    }
+                }
+                root.addView(card)
+            }
             sheet.show()
         }
 

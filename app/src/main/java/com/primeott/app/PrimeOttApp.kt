@@ -68,6 +68,7 @@ class PrimeOttApp : Application() {
             runCatching { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(lang)) }
         }
 
+        runCatching { com.primeott.app.presentation.common.AppFontManager.installOnApplication(this) }
         runCatching { com.primeott.app.data.local.SmartCacheManager.init(this) }
         runCatching { com.primeott.app.data.repository.OttRepository.hydrateFromSmartCache(lang) }
         runCatching { com.primeott.app.presentation.player.MovieDownloadManager.restorePersistedTasks(this) }
