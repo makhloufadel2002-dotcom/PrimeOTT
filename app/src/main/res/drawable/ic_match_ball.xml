@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Crisp football / soccer match icon for Daily Match Center -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M12,2.5A9.5,9.5 0 1,1 2.5,12A9.5,9.5 0 0,1 12,2.5Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,7.6L15.4,10.1L14.1,14.1H9.9L8.6,10.1Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M12,7.6V3M15.4,10.1L20.5,8.7M14.1,14.1L17.4,19.1M9.9,14.1L6.6,19.1M8.6,10.1L3.5,8.7"
+        android:strokeWidth="1.4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+</vector>

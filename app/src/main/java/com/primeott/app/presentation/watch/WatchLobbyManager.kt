@@ -207,13 +207,29 @@ class WatchLobbyManager(
             rv.adapter = mediaSearchAdapter
         }
 
-        // 3. Tonight's Picks Horizontal Movie Carousel
+        // 3. Tonight's Picks Horizontal Movie Carousel + Watch Party Match Game
         rvQuickPartyPicks?.let { rv ->
             quickPicksAdapter = QuickPartyPicksAdapter(hostContext, quickPicksItems) { movie ->
                 createQuickMoviePartyRoom(movie)
             }
             rv.layoutManager = LinearLayoutManager(hostContext, LinearLayoutManager.HORIZONTAL, false)
             rv.adapter = quickPicksAdapter
+        }
+        rootView.findViewById<TextView>(R.id.tvPartyMatchBtnLabel)?.text =
+            when (com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)) {
+                "ar" -> "اختيار السهرة"
+                "fr" -> "Match soirée"
+                else -> "Movie Match"
+            }
+        rootView.findViewById<View>(R.id.btnOpenPartyMatch)?.apply {
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
+            DeviceDisplayUtils.attachTvFocusEffect(this, scaleOnFocus = 1.06f, cornerRadiusDp = 14f, makeFocusable = true)
+            setOnClickListener {
+                val pool = if (allCatalogMovies.isNotEmpty()) allCatalogMovies else quickPicksItems
+                WatchPartyMatchSheet.show(hostContext, pool) { winner ->
+                    createQuickMoviePartyRoom(winner)
+                }
+            }
         }
 
         // 4. Popular Live TV Horizontal Carousel

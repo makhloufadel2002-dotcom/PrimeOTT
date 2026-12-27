@@ -425,6 +425,62 @@
                 app:tint="#94A3B8" />
         </LinearLayout>
 
+        <!-- Compact Cinephile Stats & Earned Cinema Badges Card (Reyzo Wrapped) -->
+        <LinearLayout
+            android:id="@+id/cardCinephileStats"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/wt_bg_glass_card"
+            android:orientation="vertical"
+            android:paddingHorizontal="13dp"
+            android:paddingVertical="11dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_marginEnd="7dp"
+                    android:src="@drawable/ic_match_flame"
+                    app:tint="#FBBF24" />
+
+                <TextView
+                    android:id="@+id/tvCinephileTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:text="Reyzo Stats"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:id="@+id/tvCinephileWatchTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:background="@drawable/wt_bg_btn_glass"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:gravity="center"
+                    android:paddingHorizontal="8dp"
+                    android:text="0h"
+                    android:textColor="#FDE047"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/llCinephileBadgesRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </LinearLayout>
+
         <!-- ============================================================ -->
         <!-- CARD 1: Préférences (Playback, Audio, Downloads, Notif, Lang) -->
         <!-- ============================================================ -->

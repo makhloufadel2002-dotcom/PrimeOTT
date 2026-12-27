@@ -5,6 +5,8 @@ import android.content.Context
 import android.provider.Settings
 import com.primeott.app.domain.model.VodItem
 import com.primeott.app.domain.model.WatchHistoryEntry
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,6 +31,25 @@ data class DownloadedVodRecord(
     val subtitleLang: String = ""
 )
 
+data class RemindMeEntry(
+    val id: String,
+    val title: String,
+    val posterUrl: String,
+    val releaseDate: String,
+    val isSeries: Boolean = false,
+    val addedAt: Long = System.currentTimeMillis()
+)
+
+data class CinephileStats(
+    val totalWatchMinutes: Int,
+    val moviesWatched: Int,
+    val seriesWatched: Int,
+    val favoritesCount: Int,
+    val downloadsCount: Int,
+    val remindersCount: Int,
+    val badges: List<String>
+)
+
 object SessionManager {
     private const val PREF_NAME = "prime_ott_secure_prefs"
     private const val KEY_TOKEN = "session_token"
@@ -42,6 +63,8 @@ object SessionManager {
     private const val KEY_DOWNLOADS_JSON = "downloaded_movies_v1_json"
     private const val KEY_RECENT_IDS = "recent_stream_ids"
     private const val KEY_WATCH_HISTORY_JSON = "watch_history_v2_json"
+    private const val KEY_REMIND_ME_JSON = "coming_soon_reminders_v1_json"
+    private const val KEY_NOTIFIED_REMINDER_IDS = "notified_reminder_ids_v1"
 
     const val CURRENT_APP_VERSION = 3
     const val CLOUDFLARE_API_URL = com.primeott.app.core.AppConfig.REYZO_API_URL
@@ -598,6 +621,7 @@ object SessionManager {
         )
 
         persistWatchHistoryList(context, currentList.take(40))
+        scheduleCloudLibraryPush(context)
     }
 
     fun getWatchHistoryList(context: Context): List<WatchHistoryEntry> {
@@ -684,5 +708,308 @@ object SessionManager {
     @SuppressLint("HardwareIds")
     fun getDeviceId(context: Context): String {
         return Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "UNKNOWN_DEV"
+    }
+
+    // =========================================================================
+    // Coming Soon & Notify Me (ذكّرني عند التوفر)
+    // =========================================================================
+    fun getRemindMeList(context: Context): List<RemindMeEntry> {
+        val raw = prefs(context).getString(KEY_REMIND_ME_JSON, "[]") ?: "[]"
+        val out = ArrayList<RemindMeEntry>()
+        runCatching {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("id", "").trim()
+                if (id.isNotEmpty()) {
+                    out.add(
+                        RemindMeEntry(
+                            id = id,
+                            title = o.optString("title", ""),
+                            posterUrl = o.optString("posterUrl", ""),
+                            releaseDate = o.optString("releaseDate", ""),
+                            isSeries = o.optBoolean("isSeries", false),
+                            addedAt = o.optLong("addedAt", 0L)
+                        )
+                    )
+                }
+            }
+        }
+        return out
+    }
+
+    fun isReminded(context: Context, vodId: String): Boolean {
+        return getRemindMeList(context).any { it.id == vodId }
+    }
+
+    fun toggleRemindMe(context: Context, vod: VodItem): Boolean {
+        val current = getRemindMeList(context).toMutableList()
+        val idx = current.indexOfFirst { it.id == vod.id }
+        val nowReminded = if (idx >= 0) {
+            current.removeAt(idx)
+            false
+        } else {
+            current.add(
+                0,
+                RemindMeEntry(
+                    id = vod.id,
+                    title = vod.title,
+                    posterUrl = vod.posterUrl,
+                    releaseDate = vod.year,
+                    isSeries = vod.isSeries,
+                    addedAt = System.currentTimeMillis()
+                )
+            )
+            true
+        }
+        val arr = JSONArray()
+        current.take(40).forEach { r ->
+            arr.put(JSONObject().apply {
+                put("id", r.id)
+                put("title", r.title)
+                put("posterUrl", r.posterUrl)
+                put("releaseDate", r.releaseDate)
+                put("isSeries", r.isSeries)
+                put("addedAt", r.addedAt)
+            })
+        }
+        prefs(context).edit().putString(KEY_REMIND_ME_JSON, arr.toString()).apply()
+        scheduleCloudLibraryPush(context)
+        return nowReminded
+    }
+
+    fun checkDueRemindersAndNotify(context: Context) {
+        val reminders = getRemindMeList(context)
+        if (reminders.isEmpty()) return
+        val notified = (prefs(context).getStringSet(KEY_NOTIFIED_REMINDER_IDS, emptySet()) ?: emptySet()).toMutableSet()
+        val todayStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        val lang = getLanguage(context)
+        var changed = false
+
+        reminders.forEach { r ->
+            if (notified.contains(r.id)) return@forEach
+            val rel = r.releaseDate.trim()
+            val isDue = rel.length >= 10 && rel.substring(0, 10) <= todayStr
+            if (isDue) {
+                notified.add(r.id)
+                changed = true
+                val title = when (lang) {
+                    "fr" -> "Disponible maintenant : ${r.title}"
+                    "en" -> "Now Available: ${r.title}"
+                    else -> "متوفر الآن على Reyzo TV: ${r.title}"
+                }
+                val body = when (lang) {
+                    "fr" -> "Le titre que vous attendiez vient de sortir. Ouvrez Reyzo TV pour le regarder !"
+                    "en" -> "A title from your Coming Soon reminders is now out. Tap to watch!"
+                    else -> "العمل الذي طلبت التذكير به أصبح متاحاً الآن — اضغط للمشاهدة فوراً!"
+                }
+                runCatching {
+                    com.primeott.app.presentation.common.ReyzoNotificationCenter.postAdminNotificationIfNew(
+                        ctx = context,
+                        id = (r.id.hashCode() and 0x7FFF) + 50_000,
+                        title = title,
+                        body = body,
+                        actionUrl = ""
+                    )
+                }
+            }
+        }
+        if (changed) {
+            prefs(context).edit().putStringSet(KEY_NOTIFIED_REMINDER_IDS, notified).apply()
+        }
+    }
+
+    // =========================================================================
+    // Cloud Library Sync (Favorites + Continue Watching + Reminders)
+    // =========================================================================
+    @Volatile
+    private var lastCloudSyncPushMs = 0L
+
+    private val syncHttpClient by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .connectTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
+
+    fun scheduleCloudLibraryPush(context: Context, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastCloudSyncPushMs) < 10_000L) return
+        val authPrefs = context.getSharedPreferences("royal_auth_prefs", Context.MODE_PRIVATE)
+        if (authPrefs.getBoolean("is_guest", false)) return
+        val email = (authPrefs.getString("current_account_email", null)
+            ?: authPrefs.getString("current_email", null) ?: "").trim().lowercase(java.util.Locale.US)
+        val username = (authPrefs.getString("current_user", "") ?: "").trim()
+        val jwt = (authPrefs.getString("auth_jwt_token", "") ?: "").trim()
+        if (email.isBlank() || email.endsWith("@royaltv.local") || jwt.isBlank()) return
+
+        lastCloudSyncPushMs = now
+        val appCtx = context.applicationContext
+        Thread {
+            runCatching {
+                val favsArr = JSONArray()
+                getFavoriteVodList(appCtx).take(40).forEach { v ->
+                    favsArr.put(JSONObject().apply {
+                        put("id", v.id)
+                        put("title", v.title)
+                        put("posterUrl", v.posterUrl)
+                        put("backdropUrl", v.backdropUrl)
+                        put("rating", v.rating)
+                        put("year", v.year)
+                        put("isSeries", v.isSeries)
+                    })
+                }
+                val histArr = JSONArray()
+                getWatchHistoryList(appCtx).take(25).forEach { h ->
+                    histArr.put(JSONObject().apply {
+                        put("id", h.id)
+                        put("title", h.title)
+                        put("posterUrl", h.posterUrl)
+                        put("backdropUrl", h.backdropUrl)
+                        put("rating", h.rating)
+                        put("year", h.year)
+                        put("isSeries", h.isSeries)
+                        put("positionMs", h.positionMs)
+                        put("durationMs", h.durationMs)
+                        put("updatedAt", h.updatedAt)
+                    })
+                }
+                val payload = JSONObject().apply {
+                    put("email", email)
+                    put("username", username)
+                    put("cloudFavorites", favsArr)
+                    put("cloudHistory", histArr)
+                    put("cloudSyncedAt", System.currentTimeMillis())
+                }
+                val req = okhttp3.Request.Builder()
+                    .url("${CLOUDFLARE_API_URL}/user/profile")
+                    .header("Authorization", "Bearer $jwt")
+                    .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull()))
+                    .build()
+                syncHttpClient.newCall(req).execute().close()
+            }
+        }.start()
+    }
+
+    fun mergeCloudLibraryJson(context: Context, userObj: JSONObject?) {
+        if (userObj == null) return
+        runCatching {
+            val cloudFavs = userObj.optJSONArray("cloudFavorites")
+            if (cloudFavs != null && cloudFavs.length() > 0) {
+                val localIds = getFavoriteIds(context)
+                for (i in 0 until cloudFavs.length()) {
+                    val o = cloudFavs.optJSONObject(i) ?: continue
+                    val id = o.optString("id", "").trim()
+                    if (id.isNotEmpty() && !localIds.contains(id)) {
+                        val vod = VodItem(
+                            id = id,
+                            title = o.optString("title", ""),
+                            category = if (o.optBoolean("isSeries", false)) "Series" else "Movie",
+                            rating = o.optString("rating", "7.8"),
+                            year = o.optString("year", "2026"),
+                            posterUrl = o.optString("posterUrl", ""),
+                            backdropUrl = o.optString("backdropUrl", ""),
+                            streamUrls = emptyList(),
+                            isSeries = o.optBoolean("isSeries", false)
+                        )
+                        toggleFavoriteVod(context, vod)
+                    }
+                }
+            }
+
+            val cloudHist = userObj.optJSONArray("cloudHistory")
+            if (cloudHist != null && cloudHist.length() > 0) {
+                val localList = getWatchHistoryList(context).toMutableList()
+                val localMap = localList.associateBy { it.id }.toMutableMap()
+                var changed = false
+                for (i in 0 until cloudHist.length()) {
+                    val o = cloudHist.optJSONObject(i) ?: continue
+                    val id = o.optString("id", "").trim()
+                    if (id.isEmpty()) continue
+                    val remoteUpdated = o.optLong("updatedAt", 0L)
+                    val existing = localMap[id]
+                    if (existing == null || remoteUpdated > existing.updatedAt) {
+                        localMap[id] = WatchHistoryEntry(
+                            id = id,
+                            title = o.optString("title", ""),
+                            posterUrl = o.optString("posterUrl", ""),
+                            backdropUrl = o.optString("backdropUrl", ""),
+                            rating = o.optString("rating", "7.8"),
+                            year = o.optString("year", "2026"),
+                            isSeries = o.optBoolean("isSeries", false),
+                            positionMs = o.optLong("positionMs", 0L),
+                            durationMs = o.optLong("durationMs", 0L),
+                            updatedAt = remoteUpdated
+                        )
+                        changed = true
+                    }
+                }
+                if (changed) {
+                    val merged = localMap.values.sortedByDescending { it.updatedAt }.take(40)
+                    persistWatchHistoryList(context, merged)
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // Cinephile Stats & Badges (إحصائيات وشارات الملف السينمائي — Reyzo Wrapped)
+    // =========================================================================
+    fun computeCinephileStats(context: Context): CinephileStats {
+        val history = getWatchHistoryList(context)
+        val favs = getFavoriteIds(context)
+        val downloads = getDownloadedMovies(context)
+        val reminders = getRemindMeList(context)
+
+        val moviesCount = history.count { !it.isSeries }
+        val seriesCount = history.count { it.isSeries }
+
+        // Sum real playback minutes (fallback 42 min per series / 95 min per movie if positionMs was 0)
+        var totalMinutes = 0
+        history.forEach { h ->
+            val mins = (h.positionMs / 60_000L).toInt()
+            totalMinutes += when {
+                mins > 0 -> mins
+                h.isSeries -> 42
+                else -> 65
+            }
+        }
+
+        val lang = getLanguage(context)
+        fun tr(ar: String, fr: String, en: String): String = when (lang) {
+            "ar" -> ar
+            "fr" -> fr
+            else -> en
+        }
+
+        val badges = mutableListOf<String>()
+        if (history.size >= 5 || totalMinutes >= 180) {
+            badges.add(tr("عاشق السينما", "Cinéphile", "Cinephile"))
+        }
+        if (seriesCount >= 2) {
+            badges.add(tr("مدمن مسلسلات", "Sérievore", "Binge Watcher"))
+        }
+        if (downloads.isNotEmpty()) {
+            badges.add(tr("مشاهد أوفلاين", "Hors-ligne Pro", "Offline Pro"))
+        }
+        if (favs.size >= 3) {
+            badges.add(tr("ذوق رفيع", "Curateur VIP", "VIP Curator"))
+        }
+        if (reminders.isNotEmpty()) {
+            badges.add(tr("سبّاق للعروض", "Avant-première", "Early Bird"))
+        }
+        if (badges.isEmpty()) {
+            badges.add(tr("عضو Reyzo VIP", "Membre Reyzo", "Reyzo Member"))
+        }
+
+        return CinephileStats(
+            totalWatchMinutes = totalMinutes,
+            moviesWatched = moviesCount,
+            seriesWatched = seriesCount,
+            favoritesCount = favs.size,
+            downloadsCount = downloads.size,
+            remindersCount = reminders.size,
+            badges = badges.take(3)
+        )
     }
 }

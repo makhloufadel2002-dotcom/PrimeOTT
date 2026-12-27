@@ -625,16 +625,33 @@
                                 android:textSize="15.5sp"
                                 android:textStyle="bold" />
 
-                            <TextView
+                            <LinearLayout
+                                android:id="@+id/btnOpenPartyMatch"
                                 android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/wt_bg_live_pill"
-                                android:fontFamily="@font/product_sans_bold"
-                                android:paddingHorizontal="9dp"
-                                android:paddingVertical="3dp"
-                                android:text="@string/wt_quick_picks_badge"
-                                android:textColor="#FF6B74"
-                                android:textSize="10.5sp" />
+                                android:layout_height="28dp"
+                                android:background="@drawable/bg_ai_pill_glow"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="10dp">
+
+                                <ImageView
+                                    android:layout_width="13dp"
+                                    android:layout_height="13dp"
+                                    android:layout_marginEnd="4dp"
+                                    android:src="@drawable/ic_match_flame"
+                                    app:tint="#FFFFFF" />
+
+                                <TextView
+                                    android:id="@+id/tvPartyMatchBtnLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/product_sans_bold"
+                                    android:text="Match"
+                                    android:textColor="#FFFFFF"
+                                    android:textSize="10.5sp" />
+                            </LinearLayout>
                         </LinearLayout>
 
                         <androidx.recyclerview.widget.RecyclerView

@@ -698,6 +698,14 @@ class HomeFragment : Fragment() {
         loadFavoritesSection(binding)
         loadAiForYouSection(binding, forceRefresh = false)
 
+        AnimUtils.attachPressBounce(binding.btnHomeReels)
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
+            binding.btnHomeReels, scaleOnFocus = 1.07f, cornerRadiusDp = 18f, makeFocusable = true
+        )
+        binding.btnHomeReels.setOnClickListener {
+            startActivity(com.primeott.app.presentation.reels.TrailersReelsActivity.createIntent(ctx))
+        }
+
         binding.btnHomeAi.visibility = if (SessionManager.AI_ENABLED) View.VISIBLE else View.GONE
         com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
             binding.btnHomeAi, scaleOnFocus = 1.07f, cornerRadiusDp = 18f, makeFocusable = true
@@ -1615,7 +1623,41 @@ class HomeFragment : Fragment() {
                 }
 
                 extraSectionsContainer?.removeAllViews()
+                val ctxHome = context
+                if (ctxHome != null) {
+                    val top10Source = (sections.trendingToday.take(7) + sections.popularMovies.take(6))
+                        .distinctBy { it.id }
+                        .take(10)
+                    if (top10Source.isNotEmpty()) {
+                        extraSectionsContainer?.addView(
+                            HomeShowcaseSections.buildTop10SectionView(ctxHome, top10Source) { vod ->
+                                openVodDetail(vod)
+                            }
+                        )
+                    }
+                }
                 addHomeRowSection(getString(R.string.home_popular_tv), sections.popularTvShows, true, "")
+                val comingSoonSlot = FrameLayout(requireContext()).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                }
+                extraSectionsContainer?.addView(comingSoonSlot)
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val upcoming = runCatching {
+                        OttRepository.fetchVodCatalogPage(isSeries = false, page = 1, filterCode = "", sortMode = "UPCOMING")
+                    }.getOrDefault(emptyList())
+                    val c = context
+                    if (isAdded && c != null && upcoming.isNotEmpty()) {
+                        comingSoonSlot.removeAllViews()
+                        comingSoonSlot.addView(
+                            HomeShowcaseSections.buildComingSoonSectionView(c, upcoming) { vod ->
+                                openVodDetail(vod)
+                            }
+                        )
+                    }
+                }
                 addHomeRowSection(getString(R.string.home_top_movies), sections.topRatedMovies, false, "TOP_MOVIE")
                 addHomeRowSection(getString(R.string.home_top_tv), sections.topRatedTv, true, "TOP_TV")
                 addHomeRowSection(getString(R.string.home_turkish), sections.turkishDrama, true, "TR")

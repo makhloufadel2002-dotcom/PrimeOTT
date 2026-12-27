@@ -166,6 +166,8 @@ class MainActivity : AppCompatActivity() {
 
         handleIncomingDeepLink(intent)
         startFriendsPresenceLoop()
+        com.primeott.app.data.remote.SessionManager.checkDueRemindersAndNotify(this)
+        com.primeott.app.data.remote.SessionManager.scheduleCloudLibraryPush(this)
     }
 
     private fun applyResponsiveBottomNavLayout() {

@@ -1458,4 +1458,48 @@ object OttRepository {
         }
         return RoomSyncResult("success", roomObj, parts, messagesList)
     }
+
+    private val trailerKeyCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * جلب مفتاح التريلر الرسمي من YouTube عبر TMDB بسرعة مع كاش في الذاكرة لـ Reyzo Reels
+     */
+    suspend fun fetchTrailerYoutubeKey(vodId: String, isSeries: Boolean): String = withContext(Dispatchers.IO) {
+        val cleanId = vodId.filter { it.isDigit() }
+        if (cleanId.isEmpty()) return@withContext ""
+        val cacheKey = "${if (isSeries) "tv" else "movie"}_$cleanId"
+        trailerKeyCache[cacheKey]?.let { return@withContext it }
+
+        val media = if (isSeries) "tv" else "movie"
+        try {
+            val raw = fastGet("https://api.themoviedb.org/3/$media/$cleanId/videos?api_key=$TMDB_API_KEY")
+            val results = JSONObject(raw).optJSONArray("results") ?: JSONArray()
+            var bestKey = ""
+            var bestScore = -1
+            for (i in 0 until results.length()) {
+                val v = results.optJSONObject(i) ?: continue
+                if (!v.optString("site").equals("YouTube", true)) continue
+                val key = v.optString("key", "").trim()
+                if (key.isEmpty()) continue
+                val type = v.optString("type", "")
+                val official = v.optBoolean("official", false)
+                val score = when {
+                    type.equals("Trailer", true) && official -> 100
+                    type.equals("Trailer", true) -> 80
+                    type.equals("Teaser", true) && official -> 60
+                    type.equals("Teaser", true) -> 40
+                    type.equals("Clip", true) -> 20
+                    else -> 10
+                }
+                if (score > bestScore) {
+                    bestScore = score
+                    bestKey = key
+                }
+            }
+            trailerKeyCache[cacheKey] = bestKey
+            bestKey
+        } catch (_: Exception) {
+            ""
+        }
+    }
 }

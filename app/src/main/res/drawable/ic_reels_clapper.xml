@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Sleek cinema film-reel / reels frame with inner play triangle -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M5,3.5H19C20.38,3.5 21.5,4.62 21.5,6V18C21.5,19.38 20.38,20.5 19,20.5H5C3.62,20.5 2.5,19.38 2.5,18V6C2.5,4.62 3.62,3.5 5,3.5Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M2.8,8.3H21.2M8.2,3.7L6.5,8.3M15.2,3.7L13.5,8.3"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.1,11.1L15.6,14.2L10.1,17.3Z" />
+</vector>

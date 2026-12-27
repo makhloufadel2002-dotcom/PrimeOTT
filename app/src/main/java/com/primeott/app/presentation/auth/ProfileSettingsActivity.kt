@@ -438,6 +438,50 @@ object ProfileSettingsBinder {
             tvStatFav?.text = "${SessionManager.getFavoriteIds(hostContext).size}"
             tvStatHistory?.text = "${SessionManager.getWatchHistoryList(hostContext).size}"
 
+            // Populate Cinephile Stats & Earned Badges Card (Reyzo Wrapped)
+            val cineStats = SessionManager.computeCinephileStats(hostContext)
+            val langCode = SessionManager.getLanguage(hostContext)
+            rootView.findViewById<TextView>(R.id.tvCinephileTitle)?.text = when (langCode) {
+                "fr" -> "Statistiques Cinéphile • Cloud Sync"
+                "en" -> "Cinephile Stats • Cloud Sync"
+                else -> "ملفك السينمائي • مزامنة سحابية"
+            }
+            val watchTimeText = if (cineStats.totalWatchMinutes >= 60) {
+                val hrs = cineStats.totalWatchMinutes / 60
+                val remM = cineStats.totalWatchMinutes % 60
+                if (remM > 0) "${hrs}h ${remM}m" else "${hrs}h"
+            } else {
+                "${cineStats.totalWatchMinutes}m"
+            }
+            rootView.findViewById<TextView>(R.id.tvCinephileWatchTime)?.text = watchTimeText
+            rootView.findViewById<LinearLayout>(R.id.llCinephileBadgesRow)?.let { badgesRow ->
+                badgesRow.removeAllViews()
+                val badgeColors = listOf(
+                    Triple("#2AE50914", "#66FF4D57", "#FF8A90"),
+                    Triple("#2A9333EA", "#66C084FC", "#E9D5FF"),
+                    Triple("#2A10B981", "#6634D399", "#6EE7B7")
+                )
+                cineStats.badges.forEachIndexed { idx, label ->
+                    val (bgHex, strokeHex, textHex) = badgeColors[idx % badgeColors.size]
+                    badgesRow.addView(TextView(hostContext).apply {
+                        text = label
+                        setTextColor(Color.parseColor(textHex))
+                        textSize = 10f
+                        typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            cornerRadius = 999f
+                            setColor(Color.parseColor(bgHex))
+                            setStroke(dp(1), Color.parseColor(strokeHex))
+                        }
+                        setPadding(dp(9), dp(4), dp(9), dp(4))
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { marginEnd = dp(6) }
+                    })
+                }
+            }
+
             val dlRecords = SessionManager.getDownloadedMovies(hostContext)
                 .filter { MovieDownloadManager.isRecordPlayable(hostContext, it) }
             val activeDlCount = MovieDownloadManager.activeDownloads.value.values.count {

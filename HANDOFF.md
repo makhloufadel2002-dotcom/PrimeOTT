@@ -809,6 +809,27 @@
 
 ---
 
+## Reyzo TV v3.7.0 (`versionCode = 53`) — Reyzo Reels Trailer Feed, Watch Party Match Game, Daily Live Match Center, Netflix Top 10, Coming Soon & Notify Me, Next-Episode Auto-Countdown, Cloud Sync & Cinephile Stats COMPLETED ✅
+- **Date:** 2026-12-27
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.0/REYZO-v3.7.0-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.0/REYZO-v3.7.0-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.0/REYZO-v3.7.0.apk`
+- [x] **1. تغذية تريلرات عمودية بملء الشاشة — `Reyzo Reels` (`TrailersReelsActivity.kt`, `OttRepository.kt`, `fragment_home.xml`, `AppSectionsFragments.kt`, `ic_reels_clapper.xml`):**
+  - إضافة زر **Reels** في الهيدر العلوي للرئيسية يفتح تغذية عمودية سريعة (`ViewPager2`) لتريلرات الأفلام والمسلسلات من TMDB YouTube مع فلاتر فورية (`رائج / أفلام / مسلسلات / أكشن / أنمي`)، مشغّل واحد معاد التدوير للصفحة النشطة فقط (بدون تداخل صوتي أو استنزاف للذاكرة)، وشريط إجراءات جانبي (`شاهد الآن`، `Watch Party` مباشر، `قائمتي`، `الصوت`، `مشاركة`).
+- [x] **2. لعبة اختيار فيلم السهرة التفاعلية — `Watch Party Match` (`WatchPartyMatchSheet.kt`, `WatchLobbyManager.kt`, `activity_watch_room.xml`):**
+  - بطاقات أفلام قابلة للسحب يميناً (`LIKE`) ويساراً (`PASS`) مع إمالة واقعية ورمز جلسة ثنائي (`#XXXX`) لمزامنة نفس ترتيب البطاقات مع صديقك، وشاشة فوز تطلق غرفة **Watch Party** فوراً بالفيلم المختار.
+- [x] **3. مركز المباريات اليومي داخل `Live TV` (`MatchCenterManager.kt`, `LiveTvFragment.kt`, `fragment_live_tv.xml`, `ic_match_ball.xml`):**
+  - جلب جدول مباريات اليوم المباشرة والقادمة مع شعارات الفرق الرسمية والنتائج الحية بتوقيت جهاز المستخدم تلقائياً، وربط كل مباراة بأفضل قناة رياضية متوفرة مع زر **«شاهد البث»** وزر **«سهرة جماعية (Watch Party)»** بضغطة واحدة.
+- [x] **4. صف `Top 10` بأسلوب Netflix + قسم `قادم قريباً وذكّرني` (`HomeShowcaseSections.kt`, `AppSectionsFragments.kt`, `SessionManager.kt`, `MainActivity.kt`):**
+  - صف **Top 10** في الرئيسية بأرقام ضخمة سينمائية متداخلة على البوسترات، وصف **قادم قريباً** للأفلام القادمة مع تواريخ الإصدار الحقيقية وزر **«ذكّرني»** التفاعلي الذي يطلق إشعاراً محلياً عبر `ReyzoNotificationCenter` عند حلول موعد الإصدار.
+- [x] **5. عدّ تنازلي تلقائي 5 ثوانٍ للحلقة التالية (`MovieInlinePlayerController.kt`):**
+  - ترقية زر الحلقة التالية ليعمل بعدّ تنازلي حي (`5 → 4 → 3 → 2 → 1`) عند انتهاء الحلقة مع إمكانية التشغيل الفوري بضغطة واحدة.
+- [x] **6. المزامنة السحابية للمفضلة وسجل المشاهدة + بطاقة `الملف السينمائي والشارات` (`SessionManager.kt`, `LoginActivity.kt`, `ProfileSettingsActivity.kt`, `fragment_profile_settings.xml`):**
+  - مزامنة تلقائية في الخلفية للمفضلة وسجل المشاهدة (`cloudFavorites`, `cloudHistory`) واستعادتها تلقائياً عند تسجيل الدخول على أي جهاز جديد، مع بطاقة **الملف السينمائي** في صفحة الحساب تعرض ساعات المشاهدة والشارات المكتسبة (`عاشق السينما`، `مدمن مسلسلات`، `مشاهد أوفلاين`، `ذوق رفيع`...).
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

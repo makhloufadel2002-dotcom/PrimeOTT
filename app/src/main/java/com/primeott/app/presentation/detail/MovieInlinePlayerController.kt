@@ -246,7 +246,7 @@ class MovieInlinePlayerController(
                     setBufferingState(false)
                     updatePlayPauseVectorIcon(false)
                     if (hasNextEpisodeAvailable && !isInPipMode) {
-                        showFloatingNextEpisodePill()
+                        showFloatingNextEpisodePill(autoCountdown = true)
                     }
                 }
                 Player.STATE_IDLE -> {}
@@ -479,6 +479,7 @@ class MovieInlinePlayerController(
         rootPlayerFrame.findViewById<ImageView>(R.id.ivFloatingNextEpArrow)
             .setImageDrawable(VectorIcons.createSkipNextIcon(activity, Color.WHITE))
         btnFloatingNextEpisode.setOnClickListener {
+            cancelNextEpisodeCountdown()
             btnFloatingNextEpisode.visibility = View.GONE
             onNextEpisodeRequested?.invoke()
         }
@@ -612,15 +613,75 @@ class MovieInlinePlayerController(
             btnBottomNextEpisode.visibility = if (hasNext) View.VISIBLE else View.GONE
         }
         if (!hasNext && this::btnFloatingNextEpisode.isInitialized) {
+            cancelNextEpisodeCountdown()
             btnFloatingNextEpisode.visibility = View.GONE
         }
     }
 
-    private fun showFloatingNextEpisodePill() {
-        if (!hasNextEpisodeAvailable || btnFloatingNextEpisode.isVisible) return
-        btnFloatingNextEpisode.alpha = 0f
-        btnFloatingNextEpisode.visibility = View.VISIBLE
-        btnFloatingNextEpisode.animate().alpha(1f).setDuration(220L).start()
+    private var nextEpisodeCountdownSecs = 0
+    private var nextEpisodeCountdownActive = false
+    private val nextEpisodeCountdownRunnable = object : Runnable {
+        override fun run() {
+            if (!nextEpisodeCountdownActive || !hasNextEpisodeAvailable || isInPipMode) {
+                cancelNextEpisodeCountdown()
+                return
+            }
+            if (nextEpisodeCountdownSecs <= 0) {
+                cancelNextEpisodeCountdown()
+                btnFloatingNextEpisode.visibility = View.GONE
+                onNextEpisodeRequested?.invoke()
+                return
+            }
+            updateFloatingNextEpLabel(nextEpisodeCountdownSecs)
+            nextEpisodeCountdownSecs--
+            btnFloatingNextEpisode.postDelayed(this, 1000L)
+        }
+    }
+
+    private fun updateFloatingNextEpLabel(countdownSec: Int?) {
+        val tv = (0 until btnFloatingNextEpisode.childCount)
+            .map { btnFloatingNextEpisode.getChildAt(it) }
+            .firstOrNull { it is TextView } as? TextView ?: return
+        val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
+        tv.text = if (countdownSec != null && countdownSec > 0) {
+            when (lang) {
+                "fr" -> "Épisode suivant (${countdownSec}s)"
+                "en" -> "Next Episode (${countdownSec}s)"
+                else -> "الحلقة التالية (${countdownSec}ث)"
+            }
+        } else {
+            when (lang) {
+                "fr" -> "Épisode suivant"
+                "en" -> "Next Episode"
+                else -> "الحلقة التالية"
+            }
+        }
+    }
+
+    private fun cancelNextEpisodeCountdown() {
+        nextEpisodeCountdownActive = false
+        nextEpisodeCountdownSecs = 0
+        if (this::btnFloatingNextEpisode.isInitialized) {
+            btnFloatingNextEpisode.removeCallbacks(nextEpisodeCountdownRunnable)
+            updateFloatingNextEpLabel(null)
+        }
+    }
+
+    private fun showFloatingNextEpisodePill(autoCountdown: Boolean = false) {
+        if (!hasNextEpisodeAvailable) return
+        if (!btnFloatingNextEpisode.isVisible) {
+            btnFloatingNextEpisode.alpha = 0f
+            btnFloatingNextEpisode.visibility = View.VISIBLE
+            btnFloatingNextEpisode.animate().alpha(1f).setDuration(220L).start()
+        }
+        if (autoCountdown && !nextEpisodeCountdownActive) {
+            nextEpisodeCountdownActive = true
+            nextEpisodeCountdownSecs = 5
+            btnFloatingNextEpisode.removeCallbacks(nextEpisodeCountdownRunnable)
+            btnFloatingNextEpisode.post(nextEpisodeCountdownRunnable)
+        } else if (!autoCountdown && !nextEpisodeCountdownActive) {
+            updateFloatingNextEpLabel(null)
+        }
     }
 
     fun setDynamicThemeColor(themeColor: Int) {

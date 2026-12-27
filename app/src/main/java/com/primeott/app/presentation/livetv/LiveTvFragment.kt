@@ -835,6 +835,39 @@ class LiveTvFragment : Fragment() {
             updateQuickFilterTabsUi()
             renderChannelsList()
         }
+
+        // مركز المباريات اليومي داخل Live TV (نتائج مباشرة + تشغيل القناة + Watch Party)
+        val appLang = SessionManager.getLanguage(requireContext())
+        binding.tvLiveMatchCenterLabel.text = when (appLang) {
+            "ar" -> "المباريات"
+            "fr" -> "Matchs"
+            else -> "Matches"
+        }
+        com.primeott.app.presentation.common.AnimUtils.attachPressBounce(binding.btnLiveMatchCenter)
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
+            binding.btnLiveMatchCenter, 1.06f, 14f, true
+        )
+        binding.btnLiveMatchCenter.setOnClickListener {
+            MatchCenterManager.showMatchCenterSheet(
+                context = requireContext(),
+                allChannels = allChannelsGlobal.ifEmpty { displayedChannels },
+                onPlayChannel = { ch, _ ->
+                    playChannelInline(ch)
+                },
+                onStartWatchParty = { ch, matchTitle ->
+                    val url = ch.namedSources.firstOrNull()?.url ?: ch.streamUrls.firstOrNull() ?: ""
+                    startActivity(
+                        Intent(requireContext(), com.primeott.app.presentation.watch.WatchRoomActivity::class.java).apply {
+                            putExtra(com.primeott.app.presentation.watch.WatchRoomActivity.EXTRA_STREAM_URL, url)
+                            putExtra(com.primeott.app.presentation.watch.WatchRoomActivity.EXTRA_CHANNEL_NAME, matchTitle)
+                            putExtra(com.primeott.app.presentation.watch.WatchRoomActivity.EXTRA_STREAM_TITLE, matchTitle)
+                            putExtra("is_live_channel", true)
+                            putExtra(com.primeott.app.presentation.watch.WatchRoomActivity.EXTRA_IS_HOST, true)
+                        }
+                    )
+                }
+            )
+        }
     }
 
     private fun updateAspectLabelUi() {

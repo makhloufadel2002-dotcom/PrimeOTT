@@ -244,6 +244,7 @@ class LoginActivity : AppCompatActivity() {
                                     putString("current_role", role)
                                     apply()
                                 }
+                                com.primeott.app.data.remote.SessionManager.mergeCloudLibraryJson(this@LoginActivity, cloudUserObj)
                             }
                         }
                     } catch (_: Exception) {}
@@ -851,6 +852,7 @@ class LoginActivity : AppCompatActivity() {
                             putString("current_role", role)
                             apply()
                         }
+                        com.primeott.app.data.remote.SessionManager.mergeCloudLibraryJson(this@LoginActivity, cloudUserObj)
                     }
                 }
             } catch (_: Exception) {}
