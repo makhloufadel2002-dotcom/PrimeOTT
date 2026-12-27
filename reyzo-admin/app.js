@@ -8,6 +8,9 @@ const ROLE_RANK = { USER: 0, MODERATOR: 1, ADMIN: 2, SUPER_ADMIN: 3 };
 const state = {
   me: null,
   activeView: "dashboard",
+  activeSub: "",
+  configTab: "updates",
+  configDirty: false,
   dashTimer: null,
   usersPage: 1,
   usersTotalPages: 1,
@@ -15,7 +18,9 @@ const state = {
   auditPage: 1,
   auditTotalPages: 1,
   lastStats: null,
-  releaseHistory: []
+  releaseHistory: [],
+  cmdItems: [],
+  cmdIndex: 0
 };
 
 function $(id) {
@@ -54,6 +59,33 @@ function roleBadgeClass(role) {
     case "MODERATOR": return "role-mod";
     default: return "role-user";
   }
+}
+
+function auditBadgeClass(action) {
+  const a = String(action || "").toUpperCase();
+  if (a.includes("DELETE") || a.includes("BAN") || a.includes("CLOSE") || a.includes("KICK")) return "status-banned";
+  if (a.includes("CONFIG") || a.includes("ROLLBACK") || a.includes("MUTE")) return "badge-warn";
+  if (a.includes("CREATED") || a.includes("IMPORTED") || a.includes("ACTIVATED") || a.includes("UNBAN")) return "status-active";
+  return "badge-info";
+}
+
+function applyTheme(theme) {
+  const next = theme === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("reyzo_admin_theme", next);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute("content", next === "light" ? "#F5F5F7" : "#09090B");
+}
+
+function applySidebarCollapsed(collapsed) {
+  $("appShell")?.classList.toggle("sidebar-collapsed", !!collapsed);
+  localStorage.setItem("reyzo_admin_sidebar_collapsed", collapsed ? "1" : "0");
+}
+
+function setConfigDirty(dirty) {
+  state.configDirty = !!dirty;
+  $("configSaveBar")?.classList.toggle("is-dirty", state.configDirty);
+  $("configUnsavedPill")?.classList.toggle("hidden", !state.configDirty);
 }
 
 function downloadBlob(filename, content, mimeType) {
@@ -161,7 +193,13 @@ const contentManager = createContentManager({
   getMe: () => state.me,
   showToast,
   openModal,
-  closeModal
+  closeModal,
+  onSubtabChange: (sub) => {
+    if (state.activeView === "content") {
+      state.activeSub = sub;
+      syncSidebarAndHeader("content", sub);
+    }
+  }
 });
 
 const opsManager = createOpsManager({
@@ -172,42 +210,85 @@ const opsManager = createOpsManager({
   closeModal
 });
 
-// ==================== VIEW NAVIGATION ====================
-const VIEW_META = {
-  dashboard: { titleKey: "nav_dashboard", subKey: "dash_subtitle" },
-  users: { titleKey: "nav_users", subKey: "users_subtitle" },
-  config: { titleKey: "nav_config", subKey: "config_subtitle" },
-  audit: { titleKey: "nav_audit", subKey: "audit_subtitle" },
-  content: { titleKey: "nav_content", subKey: "content_subtitle" },
-  rooms: { titleKey: "nav_rooms", subKey: "rooms_subtitle" },
-  notifications: { titleKey: "nav_notifications", subKey: "notifications_subtitle" }
+// ==================== VIEW NAVIGATION & BREADCRUMBS ====================
+const ROUTE_META = {
+  dashboard: { groupKey: "nav_grp_overview", titleKey: "nav_dashboard", subKey: "dash_subtitle" },
+  "content:channels": { groupKey: "nav_grp_media", titleKey: "nav_channels", subKey: "sub_channels" },
+  "content:categories": { groupKey: "nav_grp_media", titleKey: "nav_categories", subKey: "sub_categories" },
+  "content:vod": { groupKey: "nav_grp_media", titleKey: "nav_vod", subKey: "sub_vod" },
+  content: { groupKey: "nav_grp_media", titleKey: "nav_content", subKey: "content_subtitle" },
+  users: { groupKey: "nav_grp_community", titleKey: "nav_users", subKey: "users_subtitle" },
+  rooms: { groupKey: "nav_grp_community", titleKey: "nav_rooms", subKey: "rooms_subtitle" },
+  notifications: { groupKey: "nav_grp_community", titleKey: "nav_notifications", subKey: "notifications_subtitle" },
+  "config:updates": { groupKey: "nav_grp_system", titleKey: "nav_updates", subKey: "sub_updates" },
+  "config:maintenance": { groupKey: "nav_grp_system", titleKey: "nav_maintenance", subKey: "sub_maintenance" },
+  "config:features": { groupKey: "nav_grp_system", titleKey: "nav_features", subKey: "sub_features" },
+  "config:streaming": { groupKey: "nav_grp_system", titleKey: "nav_streaming", subKey: "sub_streaming" },
+  config: { groupKey: "nav_grp_system", titleKey: "nav_config", subKey: "config_subtitle" },
+  audit: { groupKey: "nav_grp_system", titleKey: "nav_audit", subKey: "audit_subtitle" }
 };
 
-function updateHeaderForView(view) {
-  const meta = VIEW_META[view] || VIEW_META.dashboard;
+function updateHeaderForView(view, sub = "") {
+  const key = sub ? `${view}:${sub}` : view;
+  const meta = ROUTE_META[key] || ROUTE_META[view] || ROUTE_META.dashboard;
+  if ($("pageBreadcrumbGroup")) $("pageBreadcrumbGroup").textContent = t(meta.groupKey);
+  if ($("pageBreadcrumbCurrent")) $("pageBreadcrumbCurrent").textContent = t(meta.titleKey);
   $("pageTitle").textContent = t(meta.titleKey);
   $("pageSubtitle").textContent = t(meta.subKey);
 }
 
-function switchView(view) {
+function syncSidebarAndHeader(view, sub = "") {
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    const bView = btn.getAttribute("data-view");
+    const bSub = btn.getAttribute("data-sub") || "";
+    const isMatch = bSub ? (bView === view && bSub === sub) : (bView === view && !sub);
+    btn.classList.toggle("active", isMatch);
+  });
+  updateHeaderForView(view, sub);
+}
+
+function switchConfigTab(tab) {
+  const valid = ["updates", "maintenance", "features", "streaming"].includes(tab) ? tab : "updates";
+  state.configTab = valid;
+  document.querySelectorAll("[data-config-tab]").forEach((b) => {
+    b.classList.toggle("active", b.getAttribute("data-config-tab") === valid);
+  });
+  document.querySelectorAll(".config-tab-panel").forEach((panel) => {
+    panel.classList.toggle("hidden", panel.id !== `configTab-${valid}`);
+  });
+  if (state.activeView === "config") {
+    state.activeSub = valid;
+    syncSidebarAndHeader("config", valid);
+  }
+}
+
+function switchView(view, sub = null) {
+  const prevView = state.activeView;
   state.activeView = view;
+  let resolvedSub = "";
+  if (view === "content") {
+    resolvedSub = sub || contentManager.getSubtab() || "channels";
+  } else if (view === "config") {
+    resolvedSub = sub || state.configTab || "updates";
+  }
+  state.activeSub = resolvedSub;
   closeSidebarMobile();
 
-  document.querySelectorAll(".nav-item").forEach((btn) => {
-    btn.classList.toggle("active", btn.getAttribute("data-view") === view);
-  });
   document.querySelectorAll(".view-section").forEach((sec) => {
     sec.classList.toggle("hidden", sec.id !== `view-${view}`);
   });
 
-  updateHeaderForView(view);
+  syncSidebarAndHeader(view, resolvedSub);
 
   if (view === "dashboard") loadDashboard();
   else if (view === "users") loadUsers();
-  else if (view === "content") contentManager.load();
+  else if (view === "content") contentManager.load(resolvedSub);
   else if (view === "rooms") opsManager.loadRooms();
   else if (view === "notifications") opsManager.loadNotifications();
-  else if (view === "config") loadConfig();
+  else if (view === "config") {
+    switchConfigTab(resolvedSub);
+    if (prevView !== "config" || !state.configDirty) loadConfig();
+  }
   else if (view === "audit") loadAuditLogs();
 }
 
@@ -287,22 +368,32 @@ function renderAnalyticsCharts(charts, rooms) {
     const maxVal = Math.max(1, ...days.map((d) => Number(d.count || 0)));
     const barW = 24;
     const gap = 10;
-    const chartH = 120;
-    const svgW = Math.max(320, days.length * (barW + gap) + 16);
+    const chartH = 132;
+    const svgW = Math.max(340, days.length * (barW + gap) + 16);
     const barsSvg = days.map((d, idx) => {
       const cnt = Number(d.count || 0);
-      const h = Math.max(4, Math.round((cnt / maxVal) * (chartH - 26)));
+      const h = Math.max(5, Math.round((cnt / maxVal) * (chartH - 32)));
       const x = 8 + idx * (barW + gap);
-      const y = chartH - 20 - h;
+      const y = chartH - 22 - h;
+      const fill = cnt > 0 ? "url(#reyzoBarGrad)" : "rgba(161,161,170,0.14)";
       return `
         <g>
-          <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="5" fill="${cnt > 0 ? "#E50914" : "rgba(255,255,255,0.09)"}" />
-          ${cnt > 0 ? `<text x="${x + barW / 2}" y="${y - 4}" text-anchor="middle" fill="#E2E8F0" font-size="10" font-family="JetBrains Mono">${cnt}</text>` : ""}
-          <text x="${x + barW / 2}" y="${chartH - 4}" text-anchor="middle" fill="#64748B" font-size="9" font-family="JetBrains Mono">${escapeHtml(d.label || "")}</text>
+          <title>${escapeHtml(d.label || "")}: ${cnt}</title>
+          <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="6" fill="${fill}" />
+          ${cnt > 0 ? `<text x="${x + barW / 2}" y="${y - 5}" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700" font-family="JetBrains Mono">${cnt}</text>` : ""}
+          <text x="${x + barW / 2}" y="${chartH - 5}" text-anchor="middle" fill="#71717a" font-size="9" font-family="JetBrains Mono">${escapeHtml(d.label || "")}</text>
         </g>
       `;
     }).join("");
-    wrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${chartH}" width="100%" height="135" role="img" aria-label="14 day signups">${barsSvg}</svg>`;
+    wrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${chartH}" width="100%" height="145" role="img" aria-label="14 day signups">
+      <defs>
+        <linearGradient id="reyzoBarGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f6121d" />
+          <stop offset="100%" stop-color="#b90812" />
+        </linearGradient>
+      </defs>
+      ${barsSvg}
+    </svg>`;
   }
 
   const bWrap = $("breakdownChartWrap");
@@ -326,10 +417,10 @@ function renderAnalyticsCharts(charts, rooms) {
     `;
 
     bWrap.innerHTML = [
-      rowHtml("Google Sign-In", ab.googleOnly + ab.both, Math.round(((ab.googleOnly + ab.both) / authTotal) * 100), "linear-gradient(90deg,#3b82f6,#60a5fa)"),
-      rowHtml("Email / Password", ab.passwordOnly + ab.both, Math.round(((ab.passwordOnly + ab.both) / authTotal) * 100), "linear-gradient(90deg,#e50914,#ff4d57)"),
-      rowHtml("📺 Live TV Rooms", rmLive, rmLive + rmVod > 0 ? Math.round((rmLive / rmTotal) * 100) : 0, "linear-gradient(90deg,#f59e0b,#fbbf24)"),
-      rowHtml("🎬 Movie / VOD Rooms", rmVod, rmLive + rmVod > 0 ? Math.round((rmVod / rmTotal) * 100) : 0, "linear-gradient(90deg,#10b981,#34d399)")
+      rowHtml("Google Sign-In", ab.googleOnly + ab.both, Math.round(((ab.googleOnly + ab.both) / authTotal) * 100), "#0ea5e9"),
+      rowHtml("Email / Password", ab.passwordOnly + ab.both, Math.round(((ab.passwordOnly + ab.both) / authTotal) * 100), "#e50914"),
+      rowHtml("Live TV Rooms", rmLive, rmLive + rmVod > 0 ? Math.round((rmLive / rmTotal) * 100) : 0, "#f59e0b"),
+      rowHtml("Movie / VOD Rooms", rmVod, rmLive + rmVod > 0 ? Math.round((rmVod / rmTotal) * 100) : 0, "#10b981")
     ].join("");
   }
 }
@@ -356,11 +447,29 @@ function renderDashboard(data) {
   const updText = c.forceUpdate ? t("sys_update_on", { v: c.minVersionCode || 1 }) : t("sys_update_off");
   $("kpiSystemBadges").textContent = `${maintText} • ${updText}`;
 
+  // Update Live Sidebar Badges
+  const uBadge = $("navBadgeUsers");
+  if (uBadge) {
+    uBadge.textContent = String(u.total ?? 0);
+    uBadge.classList.toggle("hidden", !u.total);
+  }
+  const rBadge = $("navBadgeRooms");
+  if (rBadge) {
+    const activeRooms = Number(r.activeCount || 0);
+    rBadge.textContent = String(activeRooms);
+    rBadge.classList.toggle("hidden", activeRooms <= 0);
+    rBadge.classList.toggle("live", activeRooms > 0);
+  }
+  const mBadge = $("navBadgeMaint");
+  if (mBadge) {
+    mBadge.classList.toggle("hidden", !c.maintenanceMode);
+  }
+
   // Sync Quick Toggles
   if ($("quickMaintToggle")) $("quickMaintToggle").checked = !!c.maintenanceMode;
   if ($("quickForceToggle")) $("quickForceToggle").checked = !!c.forceUpdate;
   if ($("quickLatestRelMeta")) {
-    $("quickLatestRelMeta").textContent = `v${c.latestVersionName || "3.2.2"} • minCode ${c.minVersionCode || 1}`;
+    $("quickLatestRelMeta").textContent = `v${c.latestVersionName || "3.8.1"} • minCode ${c.minVersionCode || 1}`;
   }
 
   renderUsageMonitor(data.usage);
@@ -373,15 +482,21 @@ function renderDashboard(data) {
   if (onlineList.length === 0) {
     onlineEl.innerHTML = `<div class="empty-state">${escapeHtml(t("empty_online"))}</div>`;
   } else {
-    onlineEl.innerHTML = onlineList.map((ou) => `
+    onlineEl.innerHTML = onlineList.map((ou) => {
+      const initial = (ou.displayName || ou.username || "U").trim().slice(0, 1).toUpperCase();
+      return `
       <div class="list-row">
-        <div>
-          <div class="list-row-title">${escapeHtml(ou.displayName || ou.username)} <span class="muted-text mono">@${escapeHtml(ou.username)}</span></div>
-          <div class="list-row-sub">${ou.activeRoomCode ? `🎬 ${escapeHtml(ou.activeRoomTitle || ou.activeRoomCode)} (#${escapeHtml(ou.activeRoomCode)})` : escapeHtml(ou.email || "Online")}</div>
+        <div class="list-row-start">
+          <span class="mini-avatar">${escapeHtml(initial)}</span>
+          <div style="min-width:0">
+            <div class="list-row-title">${escapeHtml(ou.displayName || ou.username)} <span class="muted-text mono">@${escapeHtml(ou.username)}</span></div>
+            <div class="list-row-sub">${ou.activeRoomCode ? `${escapeHtml(ou.activeRoomTitle || ou.activeRoomCode)} (#${escapeHtml(ou.activeRoomCode)})` : escapeHtml(ou.email || "Online")}</div>
+          </div>
         </div>
         <span class="status-badge status-active">LIVE</span>
       </div>
-    `).join("");
+    `;
+    }).join("");
   }
 
   // Recent audit logs
@@ -392,11 +507,11 @@ function renderDashboard(data) {
   } else {
     auditEl.innerHTML = logs.map((lg) => `
       <div class="list-row">
-        <div>
-          <div class="list-row-title"><span class="mono">${escapeHtml(lg.action)}</span></div>
-          <div class="list-row-sub">${escapeHtml(lg.adminEmail)} • ${escapeHtml(lg.targetType)} #${escapeHtml(lg.targetId)}</div>
+        <div style="min-width:0">
+          <div class="list-row-title"><span class="status-badge ${auditBadgeClass(lg.action)} mono">${escapeHtml(lg.action)}</span></div>
+          <div class="list-row-sub" style="margin-top:4px">${escapeHtml(lg.adminEmail)} • ${escapeHtml(lg.targetType)} #${escapeHtml(lg.targetId)}</div>
         </div>
-        <span class="muted-text">${escapeHtml(fmtDate(lg.createdAt))}</span>
+        <span class="muted-text" style="flex-shrink:0">${escapeHtml(fmtDate(lg.createdAt))}</span>
       </div>
     `).join("");
   }
@@ -446,13 +561,17 @@ function renderUsersTable(res) {
         ? `<span class="status-badge status-banned" title="${escapeHtml(u.banReason)}">${escapeHtml(t("status_banned"))}</span>`
         : `<span class="status-badge status-active">${escapeHtml(t("status_active"))}</span>`;
 
+      const userInitial = (u.fullName || u.username || "U").trim().slice(0, 1).toUpperCase();
       return `
         <tr>
           <td data-label="${escapeHtml(t("col_user"))}">
-            <div class="user-cell">
-              <span class="user-cell-name">${escapeHtml(u.fullName || u.username)}</span>
-              <span class="user-cell-meta">@${escapeHtml(u.username)} • ${escapeHtml(u.email)}</span>
-              ${u.isBanned && u.banReason ? `<span class="muted-text">⚠ ${escapeHtml(u.banReason)}</span>` : ""}
+            <div class="user-row-flex">
+              <span class="mini-avatar">${escapeHtml(userInitial)}</span>
+              <div class="user-cell">
+                <span class="user-cell-name">${escapeHtml(u.fullName || u.username)}</span>
+                <span class="user-cell-meta">@${escapeHtml(u.username)} • ${escapeHtml(u.email)}</span>
+                ${u.isBanned && u.banReason ? `<span class="muted-text">⚠ ${escapeHtml(u.banReason)}</span>` : ""}
+              </div>
             </div>
           </td>
           <td data-label="${escapeHtml(t("col_role"))}"><span class="role-badge ${roleBadgeClass(u.role)}">${escapeHtml(u.role)}</span></td>
@@ -750,6 +869,8 @@ function populateConfigForm(c) {
   $("configUpdatedMeta").textContent = c.updated_at
     ? t("config_updated_by", { by: c.updated_by || "system", time: fmtDate(c.updated_at) })
     : "—";
+  $("navBadgeMaint")?.classList.toggle("hidden", !c.maintenance_mode);
+  setConfigDirty(false);
 }
 
 async function loadConfig() {
@@ -875,7 +996,7 @@ async function loadAuditLogs() {
               <span class="role-badge ${roleBadgeClass(lg.adminRole)}">${escapeHtml(lg.adminRole)}</span>
             </div>
           </td>
-          <td data-label="${escapeHtml(t("audit_col_action"))}" class="mono">${escapeHtml(lg.action)}</td>
+          <td data-label="${escapeHtml(t("audit_col_action"))}"><span class="status-badge ${auditBadgeClass(lg.action)} mono">${escapeHtml(lg.action)}</span></td>
           <td data-label="${escapeHtml(t("audit_col_target"))}" class="mono muted-text">${escapeHtml(lg.targetType)} #${escapeHtml(lg.targetId)}</td>
           <td data-label="${escapeHtml(t("audit_col_details"))}" class="mono muted-text" style="max-width:300px;word-break:break-word">${escapeHtml(JSON.stringify(lg.details || {}))}</td>
         </tr>
@@ -894,20 +1015,181 @@ async function loadAuditLogs() {
   }
 }
 
+// ==================== COMMAND PALETTE (CTRL+K) ====================
+function getCommandItems() {
+  const isAdmin = (ROLE_RANK[state.me?.role] || 0) >= ROLE_RANK.ADMIN;
+  const navItems = [
+    { group: "nav", label: t("nav_dashboard"), sub: t("nav_grp_overview"), run: () => switchView("dashboard") },
+    { group: "nav", label: t("nav_channels"), sub: t("nav_grp_media"), run: () => switchView("content", "channels") },
+    { group: "nav", label: t("nav_categories"), sub: t("nav_grp_media"), run: () => switchView("content", "categories") },
+    { group: "nav", label: t("nav_vod"), sub: t("nav_grp_media"), run: () => switchView("content", "vod") },
+    { group: "nav", label: t("nav_users"), sub: t("nav_grp_community"), run: () => switchView("users") },
+    { group: "nav", label: t("nav_rooms"), sub: t("nav_grp_community"), run: () => switchView("rooms") },
+    { group: "nav", label: t("nav_notifications"), sub: t("nav_grp_community"), run: () => switchView("notifications") },
+    { group: "nav", label: t("nav_updates"), sub: t("nav_grp_system"), run: () => switchView("config", "updates") },
+    { group: "nav", label: t("nav_maintenance"), sub: t("nav_grp_system"), run: () => switchView("config", "maintenance") },
+    { group: "nav", label: t("nav_features"), sub: t("nav_grp_system"), run: () => switchView("config", "features") },
+    { group: "nav", label: t("nav_streaming"), sub: t("nav_grp_system"), run: () => switchView("config", "streaming") },
+    { group: "nav", label: t("nav_audit"), sub: t("nav_grp_system"), run: () => switchView("audit") }
+  ];
+
+  const actionItems = [
+    { group: "act", label: t("cmd_act_refresh_dash"), sub: t("nav_dashboard"), run: () => { switchView("dashboard"); } }
+  ];
+  if (isAdmin) {
+    actionItems.push(
+      { group: "act", label: t("cmd_act_add_channel"), sub: t("nav_channels"), run: () => { switchView("content", "channels"); setTimeout(() => $("btnAddChannel")?.click(), 180); } },
+      { group: "act", label: t("cmd_act_add_category"), sub: t("nav_categories"), run: () => { switchView("content", "categories"); setTimeout(() => $("btnAddCategory")?.click(), 180); } },
+      { group: "act", label: t("cmd_act_add_vod"), sub: t("nav_vod"), run: () => { switchView("content", "vod"); setTimeout(() => $("btnAddVod")?.click(), 180); } },
+      { group: "act", label: t("cmd_act_new_notif"), sub: t("nav_notifications"), run: () => { switchView("notifications"); setTimeout(() => $("btnNewNotification")?.click(), 120); } },
+      { group: "act", label: t("cmd_act_bulk_server"), sub: t("nav_channels"), run: () => { switchView("content", "channels"); setTimeout(() => $("btnBulkReplaceServer")?.click(), 180); } }
+    );
+  }
+  return [...navItems, ...actionItems];
+}
+
+function renderCommandResults(query = "") {
+  const listEl = $("cmdResultsList");
+  if (!listEl) return;
+  const q = query.trim().toLowerCase();
+  const all = getCommandItems();
+  const filtered = q
+    ? all.filter((item) => item.label.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q))
+    : all;
+  state.cmdItems = filtered;
+  state.cmdIndex = Math.min(state.cmdIndex, Math.max(0, filtered.length - 1));
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">${escapeHtml(t("cmd_empty"))}</div>`;
+    return;
+  }
+
+  let html = "";
+  let idxCounter = 0;
+  const navGroup = filtered.filter((x) => x.group === "nav");
+  const actGroup = filtered.filter((x) => x.group === "act");
+
+  if (navGroup.length > 0) {
+    html += `<div class="cmd-section-title">${escapeHtml(t("cmd_sec_nav"))}</div>`;
+    navGroup.forEach((item) => {
+      const i = idxCounter++;
+      html += `<button type="button" class="cmd-item ${i === state.cmdIndex ? "selected" : ""}" data-cmd-idx="${i}">
+        <span>${escapeHtml(item.label)}</span>
+        <span class="cmd-item-sub">${escapeHtml(item.sub)}</span>
+      </button>`;
+    });
+  }
+
+  if (actGroup.length > 0) {
+    html += `<div class="cmd-section-title">${escapeHtml(t("cmd_sec_actions"))}</div>`;
+    actGroup.forEach((item) => {
+      const i = idxCounter++;
+      html += `<button type="button" class="cmd-item ${i === state.cmdIndex ? "selected" : ""}" data-cmd-idx="${i}">
+        <span>${escapeHtml(item.label)}</span>
+        <span class="cmd-item-sub">${escapeHtml(item.sub)}</span>
+      </button>`;
+    });
+  }
+
+  listEl.innerHTML = html;
+}
+
+function openCommandPalette() {
+  if (!state.me) return;
+  state.cmdIndex = 0;
+  const input = $("cmdSearchInput");
+  if (input) input.value = "";
+  renderCommandResults("");
+  openModal("cmdModal");
+  setTimeout(() => input?.focus(), 30);
+}
+
 // ==================== EVENT WIRING ====================
 function bindEvents() {
-  // Language switchers
-  document.querySelectorAll(".lang-btn").forEach((btn) => {
+  // Language switchers (strictly buttons with data-lang so preview buttons stay isolated)
+  document.querySelectorAll(".lang-btn[data-lang]").forEach((btn) => {
     btn.addEventListener("click", () => {
       applyLanguage(btn.getAttribute("data-lang"));
-      updateHeaderForView(state.activeView);
+      updateHeaderForView(state.activeView, state.activeSub);
       if (state.lastStats) renderDashboard(state.lastStats);
       if (state.activeView === "users" && state.usersCache.length) loadUsers();
-      if (state.activeView === "content") contentManager.load();
+      if (state.activeView === "content") contentManager.load(state.activeSub);
       if (state.activeView === "rooms") opsManager.loadRooms();
       if (state.activeView === "notifications") opsManager.loadNotifications();
       if (state.activeView === "config") renderReleaseHistory(state.releaseHistory);
     });
+  });
+
+  // Theme switcher (Obsidian Dark / Daylight Light)
+  document.querySelectorAll(".btn-theme-toggle").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      applyTheme(current === "light" ? "dark" : "light");
+    });
+  });
+
+  // Desktop sidebar collapse toggle
+  $("btnToggleSidebar")?.addEventListener("click", () => {
+    const isCollapsed = $("appShell")?.classList.contains("sidebar-collapsed");
+    applySidebarCollapsed(!isCollapsed);
+  });
+
+  // Password visibility toggles
+  document.querySelectorAll("[data-toggle-pass]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = $(btn.getAttribute("data-toggle-pass"));
+      if (!target) return;
+      target.type = target.type === "password" ? "text" : "password";
+    });
+  });
+
+  // Command Palette (Ctrl+K / Cmd+K / Button)
+  $("btnOpenCmd")?.addEventListener("click", openCommandPalette);
+  $("cmdSearchInput")?.addEventListener("input", (e) => {
+    state.cmdIndex = 0;
+    renderCommandResults(e.target.value);
+  });
+  $("cmdSearchInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (state.cmdItems.length > 0) {
+        state.cmdIndex = (state.cmdIndex + 1) % state.cmdItems.length;
+        renderCommandResults($("cmdSearchInput").value);
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (state.cmdItems.length > 0) {
+        state.cmdIndex = (state.cmdIndex - 1 + state.cmdItems.length) % state.cmdItems.length;
+        renderCommandResults($("cmdSearchInput").value);
+      }
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const item = state.cmdItems[state.cmdIndex];
+      if (item) {
+        closeModal("cmdModal");
+        item.run();
+      }
+    }
+  });
+  $("cmdResultsList")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-cmd-idx]");
+    if (!btn) return;
+    const idx = parseInt(btn.getAttribute("data-cmd-idx"), 10);
+    const item = state.cmdItems[idx];
+    if (item) {
+      closeModal("cmdModal");
+      item.run();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (state.me) {
+        e.preventDefault();
+        openCommandPalette();
+      }
+    } else if (e.key === "Escape") {
+      document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach((m) => m.classList.add("hidden"));
+    }
   });
 
   // Auth tabs
@@ -1005,12 +1287,16 @@ function bindEvents() {
   $("btnCloseSidebar").addEventListener("click", closeSidebarMobile);
   $("sidebarBackdrop").addEventListener("click", closeSidebarMobile);
 
-  // Navigation
+  // 4-Pillar Navigation (supports view + optional sub-section)
   document.querySelectorAll(".nav-item").forEach((btn) => {
-    btn.addEventListener("click", () => switchView(btn.getAttribute("data-view")));
+    btn.addEventListener("click", () => {
+      switchView(btn.getAttribute("data-view"), btn.getAttribute("data-sub") || null);
+    });
   });
   document.querySelectorAll("[data-jump]").forEach((btn) => {
-    btn.addEventListener("click", () => switchView(btn.getAttribute("data-jump")));
+    btn.addEventListener("click", () => {
+      switchView(btn.getAttribute("data-jump"), btn.getAttribute("data-jump-sub") || null);
+    });
   });
 
   // Dashboard refresh & Quick Toggles
@@ -1131,18 +1417,16 @@ function bindEvents() {
     }
   });
 
-  // Config sub-tabs switching (Updates / Maintenance / Features / Streaming)
+  // Config sub-tabs switching (synced with Sidebar & Breadcrumbs)
   document.querySelectorAll("[data-config-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const targetTab = btn.getAttribute("data-config-tab");
-      document.querySelectorAll("[data-config-tab]").forEach((b) => {
-        b.classList.toggle("active", b.getAttribute("data-config-tab") === targetTab);
-      });
-      document.querySelectorAll(".config-tab-panel").forEach((panel) => {
-        panel.classList.toggle("hidden", panel.id !== `configTab-${targetTab}`);
-      });
+      switchConfigTab(btn.getAttribute("data-config-tab"));
     });
   });
+
+  // Track unsaved changes inside configForm
+  $("configForm")?.addEventListener("input", () => setConfigDirty(true));
+  $("configForm")?.addEventListener("change", () => setConfigDirty(true));
 
   // Remote config submit + GitHub sync + APK URL tester + Rollback + Clear Xtream
   $("configForm").addEventListener("submit", saveConfig);
@@ -1178,6 +1462,7 @@ function bindEvents() {
       if ($("cfgPatchBaseSha256")) $("cfgPatchBaseSha256").value = res.patchBaseSha256 || "";
       state.abiUpdates = (res.abis && typeof res.abis === "object") ? res.abis : {};
       updateDeltaPatchSummaryBadge();
+      setConfigDirty(true);
 
       const verLabel = res.tag || (res.versionName ? `v${res.versionName}` : "latest");
       const vcSuffix = res.suggestedVersionCode ? ` • code ${res.suggestedVersionCode}` : "";
@@ -1298,6 +1583,8 @@ function bindEvents() {
 }
 
 // ==================== INIT ====================
+applyTheme(localStorage.getItem("reyzo_admin_theme") || "dark");
+applySidebarCollapsed(localStorage.getItem("reyzo_admin_sidebar_collapsed") === "1");
 applyLanguage(getLang());
 bindEvents();
 contentManager.bindEvents();

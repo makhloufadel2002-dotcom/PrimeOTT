@@ -36,9 +36,9 @@ function downloadJsonFile(filename, dataObj) {
   URL.revokeObjectURL(url);
 }
 
-export function createContentManager({ getMe, showToast, openModal, closeModal }) {
+export function createContentManager({ getMe, showToast, openModal, closeModal, onSubtabChange }) {
   const cState = {
-    subtab: "categories",
+    subtab: "channels",
     categories: [],
     channels: [],
     availableServers: [],
@@ -53,17 +53,23 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
     return (ROLE_RANK[me?.role] || 0) >= ROLE_RANK.ADMIN;
   }
 
-  function switchSubtab(tab) {
-    cState.subtab = tab;
+  function switchSubtab(tab, { notify = true } = {}) {
+    const validTab = ["channels", "categories", "vod"].includes(tab) ? tab : "channels";
+    cState.subtab = validTab;
     document.querySelectorAll("[data-content-tab]").forEach((b) => {
-      b.classList.toggle("active", b.getAttribute("data-content-tab") === tab);
+      b.classList.toggle("active", b.getAttribute("data-content-tab") === validTab);
     });
     ["categories", "channels", "vod"].forEach((k) => {
-      $(`contentPanel-${k}`)?.classList.toggle("hidden", k !== tab);
+      $(`contentPanel-${k}`)?.classList.toggle("hidden", k !== validTab);
     });
-    if (tab === "categories") loadCategories();
-    else if (tab === "channels") loadChannels();
-    else if (tab === "vod") loadVodOverrides();
+    // Only show Live TV catalog import/organize tools on Channels & Categories (never clutter VOD)
+    $("liveCatalogToolsCard")?.classList.toggle("hidden", validTab === "vod");
+    if (notify && typeof onSubtabChange === "function") {
+      onSubtabChange(validTab);
+    }
+    if (validTab === "categories") loadCategories();
+    else if (validTab === "channels") loadChannels();
+    else if (validTab === "vod") loadVodOverrides();
   }
 
   // ==================== 1. CATEGORIES ====================
@@ -960,13 +966,14 @@ export function createContentManager({ getMe, showToast, openModal, closeModal }
 
   return {
     bindEvents,
-    load() {
+    getSubtab: () => cState.subtab,
+    load(targetSub = null) {
       const isAdmin = canAdmin();
       ["btnImportJson", "btnAutoOrganizeCatalog", "btnBulkReplaceServer", "btnExportCatalog", "btnAddCategory", "btnAddChannel", "btnClearAllChannels", "btnAddVod", "btnClearAllVod"].forEach((id) => {
         const el = $(id);
         if (el) el.classList.toggle("hidden", !isAdmin);
       });
-      switchSubtab(cState.subtab);
+      switchSubtab(targetSub || cState.subtab, { notify: false });
     }
   };
 }
