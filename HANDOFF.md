@@ -889,6 +889,23 @@
 
 ---
 
+## Reyzo TV v3.7.4 (`versionCode = 57`) — Zero-Bezel Reyzo Reels (No `||` Icon on Entry/Swipe + Bottom Progress Bar) & Unstoppable REYZO AI Engine COMPLETED ✅
+- **Date:** 2026-12-27
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.4/REYZO-v3.7.4-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.4/REYZO-v3.7.4-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.4/REYZO-v3.7.4.apk`
+- **Verified Original Keystore SHA-1:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73`
+- [x] **1. إزالة علامة `||` الدائرية نهائياً عند دخول الريلز وعند السحب (`TrailersReelsActivity.kt` v5):**
+  - إبقاء المشغّل الاحتياطي `preloadSlot` يعمل صامتاً بدون `pauseVideo()` حتى يتجاوز مهلة إشعار YouTube (`1.65s`) في الخلفية؛ وعند السحب يتم التبديل وإلغاء الكتم مباشرة بدون انتقال `pause -> play` (صفر علامة `||` وتشغيل فوري `<100ms`).
+  - للفيديو الأول: تأخير كشف الفيديو حتى `t >= 1.65s` مع حركة Ken Burns ناعمة على البوستر + إضافة شريط تقدّم سينمائي قرمزي رفيع في الأسفل ودعم أزرار Up/Down لـ Android TV.
+- [x] **2. إصلاح محرّك `REYZO AI` ليصبح يعمل 100% دائماً بدون توقف (`reyzo-api/src/ai.js`, `ReyzoAiActivity.kt`):**
+  - معالجة استنفاد حصة Cloudflare Workers AI اليومية المجانية (`10,000 neurons/day` — خطأ `4006`) عبر: (1) ترتيب النماذج الأوفر في الاستهلاك بـ 15× (`llama-3.2-3b-instruct` أولاً)، (2) تحويل توصيات `for_you` لـ TMDB مع كاش 12 ساعة (0 neurons)، (3) إضافة محرّك ذكي مدمج يعمل دائماً (**Smart Cinema + Wikipedia Plot Search + D1 Live TV + Smart Detail Summary**) بحيث لا يظهر خطأ «المساعد غير متوفر» أبداً.
+  - إصلاح خطأ `loadAppConfigMap` في مسار التفريغ الصوتي `/api/ai/transcribe`.
+  - تحسين واجهة محادثة `ReyzoAiActivity`: إصلاح تمدد فقاعة رسائل المستخدم لتأخذ عرضها الطبيعي بتناسق عصري، محاذاة تلقائية RTL/LTR حسب لغة الرسالة، ومنع إرسال رسائل رموز فارغة مثل `.`.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

@@ -957,6 +957,11 @@ class ReyzoAiActivity : AppCompatActivity() {
     private fun submitFromInput() {
         val text = etPrompt.text?.toString()?.trim().orEmpty()
         if (text.isEmpty() || isSending) return
+        val hasAlnum = text.any { it.isLetterOrDigit() }
+        if (!hasAlnum) {
+            Toast.makeText(this, getString(R.string.ai_input_hint), Toast.LENGTH_SHORT).show()
+            return
+        }
         etPrompt.setText("")
         val activeMode = currentMode
         currentMode = "chat"
@@ -1107,12 +1112,26 @@ class ReyzoAiActivity : AppCompatActivity() {
                     setTextColor(Color.WHITE)
                     textSize = 14f
                     typeface = fontReg ?: Typeface.DEFAULT
+                    val isRtlText = item.text.any { it in '\u0600'..'\u06FF' }
+                    textDirection = if (isRtlText) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+                    gravity = if (isRtlText) Gravity.END else Gravity.START
                     background = GradientDrawable(
                         GradientDrawable.Orientation.TL_BR,
                         intArrayOf(Color.parseColor("#E50914"), Color.parseColor("#991B1B"))
-                    ).apply { cornerRadius = dpF(18f) }
-                    setPadding(dp(15), dp(10), dp(15), dp(10))
+                    ).apply {
+                        cornerRadii = floatArrayOf(
+                            dpF(18f), dpF(18f),
+                            dpF(18f), dpF(18f),
+                            dpF(5f), dpF(5f),
+                            dpF(18f), dpF(18f)
+                        )
+                    }
+                    setPadding(dp(16), dp(10), dp(16), dp(10))
                     maxWidth = (resources.displayMetrics.widthPixels * 0.80).toInt()
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
                 }
                 box.addView(bubble)
                 return
@@ -1182,6 +1201,8 @@ class ReyzoAiActivity : AppCompatActivity() {
                     setTextColor(Color.parseColor("#F8FAFC"))
                     textSize = 14f
                     typeface = fontReg ?: Typeface.DEFAULT
+                    val isRtlReply = item.text.any { it in '\u0600'..'\u06FF' }
+                    textDirection = if (isRtlReply) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
                     setLineSpacing(dpF(3.5f), 1f)
                 })
                 box.addView(bubbleCard)

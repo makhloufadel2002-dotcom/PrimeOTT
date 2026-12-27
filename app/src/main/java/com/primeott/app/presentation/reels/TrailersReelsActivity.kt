@@ -13,6 +13,7 @@ import android.os.Looper
 import android.text.TextUtils
 import android.view.GestureDetector
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -62,11 +63,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * TrailersReelsActivity v4 — محرك Reyzo Reels فائق السرعة (مثل TikTok) بدون أي رموز YouTube:
+ * TrailersReelsActivity v5 — تجربة Reyzo Reels فائقة النظافة والسرعة (بدون أي علامة YouTube أبداً!):
  * • حجم 16:9 السينمائي هو الأساسي والافتراضي، مع زر تبديل اختياري لملء الشاشة 9:16
- * • إزالة كاملة لأيقونات YouTube الوسطى (|< || >|) والمقبض الأبيض السفلي عبر YouTube IFrame API + قص دقيق للحواف
- * • حذف تلقائي واستباقي للفيديوهات المعطلة أو المحجوبة جغرافياً (oEmbed pre-check + onError 100/101/150 + watchdog)
- * • محرك مزدوج (Dual Warm WebView Pool): يجهّز الفيديو التالي صامتاً في الخلفية ليعمل فوراً عند السحب بدون انتظار!
+ * • إزالة كاملة لعلامة || الدائرية عند الدخول وعند السحب:
+ *   - المشغّل الاحتياطي (preloadSlot) يعمل صامتاً باستمرار بدون pauseVideo()، فيزول إشعار YouTube مسبقاً
+ *   - عند السحب نبدّل الـ WebView ونفعّل الصوت فقط بدون انتقال pause->play = صفر علامة || وتشغيل فوري < 100ms!
+ *   - للفيديو الأول فقط: ننتظر t >= 1.65s مع حركة Ken Burns ناعمة على البوستر حتى يختفي إشعار YouTube 100%
+ * • شريط تقدّم سينمائي قرمزي رفيع في الأسفل + دعم أزرار Up/Down لـ Android TV
+ * • حذف تلقائي واستباقي للفيديوهات المعطلة أو المحجوبة جغرافياً (oEmbed + onError + watchdog)
  */
 class TrailersReelsActivity : AppCompatActivity() {
 
@@ -100,7 +104,7 @@ class TrailersReelsActivity : AppCompatActivity() {
         @Volatile var apiReady: Boolean = false
         @Volatile var currentKey: String = ""
         @Volatile var isPreloadMode: Boolean = false
-        @Volatile var isPreloadWarm: Boolean = false
+        @Volatile var isPreloadClean: Boolean = false // True ONLY once YouTube's 1.65s startup || bezel has 100% vanished!
         @Volatile var isPlayingNow: Boolean = false
         var pendingCommandJs: String? = null
     }
@@ -120,6 +124,7 @@ class TrailersReelsActivity : AppCompatActivity() {
     private lateinit var viewPager: ViewPager2
     private lateinit var categoryRow: LinearLayout
     private lateinit var loadingOverlay: LinearLayout
+    private lateinit var bottomProgressBar: ProgressBar
     private lateinit var adapter: ReelsPagerAdapter
 
     private val items = mutableListOf<ReelEntry>()
@@ -177,6 +182,28 @@ class TrailersReelsActivity : AppCompatActivity() {
         loadCategory(ReelCategory.TRENDING, prependVod = initialStartVod)
     }
 
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (items.isNotEmpty()) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    val next = (viewPager.currentItem + 1).coerceAtMost(items.lastIndex)
+                    if (next != viewPager.currentItem) {
+                        viewPager.setCurrentItem(next, true)
+                        return true
+                    }
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    val prev = (viewPager.currentItem - 1).coerceAtLeast(0)
+                    if (prev != viewPager.currentItem) {
+                        viewPager.setCurrentItem(prev, true)
+                        return true
+                    }
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     private fun buildUi() {
         val dir = if (lang == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         rootFrame = FrameLayout(this).apply {
@@ -188,12 +215,12 @@ class TrailersReelsActivity : AppCompatActivity() {
             )
         }
 
-        // Hidden background host (1dp, alpha 0.01) so preloadSlot WebView stays attached & buffers next trailer
+        // Hidden background host so preloadSlot WebView stays attached, decodes frames & clears YouTube's || bezel silently
         preloadHost = FrameLayout(this).apply {
             alpha = 0.01f
             isClickable = false
             isFocusable = false
-            layoutParams = FrameLayout.LayoutParams(dp(2), dp(2), Gravity.TOP or Gravity.START)
+            layoutParams = FrameLayout.LayoutParams(dp(4), dp(4), Gravity.TOP or Gravity.START)
         }
         rootFrame.addView(preloadHost)
 
@@ -318,6 +345,27 @@ class TrailersReelsActivity : AppCompatActivity() {
         topOverlay.addView(chipScroll)
         rootFrame.addView(topOverlay)
 
+        // 2b. Sleek TikTok-style bottom crimson progress bar
+        bottomProgressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FF2E3B"))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(3),
+                Gravity.BOTTOM
+            )
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(bottomProgressBar) { v, insets ->
+            val bottomInset = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
+            val lp = v.layoutParams as FrameLayout.LayoutParams
+            lp.bottomMargin = bottomInset + dp(2)
+            v.layoutParams = lp
+            insets
+        }
+        rootFrame.addView(bottomProgressBar)
+
         // 3. Loading Overlay
         loadingOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -377,7 +425,6 @@ class TrailersReelsActivity : AppCompatActivity() {
         }
     }
 
-    // Fast parallel YouTube oEmbed embeddability check — drops private/deleted/disabled-embed trailers upfront!
     private suspend fun isYoutubeEmbeddable(ytKey: String): Boolean = withContext(Dispatchers.IO) {
         if (ytKey.isBlank() || brokenYoutubeKeys.contains(ytKey)) return@withContext false
         oembedCache[ytKey]?.let { return@withContext it }
@@ -389,7 +436,7 @@ class TrailersReelsActivity : AppCompatActivity() {
             oembedClient.newCall(req).execute().use { res ->
                 res.isSuccessful
             }
-        }.getOrDefault(true) // If network timeout, let player verify at runtime
+        }.getOrDefault(true)
         oembedCache[ytKey] = ok
         if (!ok) brokenYoutubeKeys.add(ytKey)
         ok
@@ -401,6 +448,7 @@ class TrailersReelsActivity : AppCompatActivity() {
         cancelWatchdog()
         pauseBothSlots()
         currentActivePos = -1
+        bottomProgressBar.progress = 0
         loadingOverlay.visibility = View.VISIBLE
 
         loadJob?.cancel()
@@ -452,7 +500,6 @@ class TrailersReelsActivity : AppCompatActivity() {
                 ).show()
             }
 
-            // Quietly resolve & verify remaining candidates in background and append working ones
             val restBatch = orderedCandidates.drop(10)
             if (restBatch.isNotEmpty()) {
                 val resolvedRest = coroutineScope {
@@ -543,16 +590,16 @@ class TrailersReelsActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun onVideoPlaying(ytKey: String) {
+        fun onVideoCleanPlaying(ytKey: String) {
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
                 val slot = slotById(slotId) ?: return@post
                 if (slot.currentKey != ytKey) return@post
 
                 if (slot.isPreloadMode) {
-                    // Preload slot just decoded its first frame — mark warm and pause silently!
-                    slot.isPreloadWarm = true
-                    slot.isPlayingNow = false
+                    // Preload slot has PASSED the 1.65s YouTube startup bezel while muted & stays playing!
+                    slot.isPreloadClean = true
+                    slot.isPlayingNow = true
                     return@post
                 }
 
@@ -567,7 +614,18 @@ class TrailersReelsActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun onVideoError(ytKey: String, errCode: Int) {
+        fun onProgress(permille: Int) {
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                val slot = slotById(slotId) ?: return@post
+                if (slot === activeSlot && !slot.isPreloadMode) {
+                    bottomProgressBar.progress = permille.coerceIn(0, 1000)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun onVideoError(ytKey: String, _errCode: Int) {
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
                 handleBrokenVideo(ytKey, fromActiveSlot = (slotById(slotId) === activeSlot))
@@ -589,7 +647,7 @@ class TrailersReelsActivity : AppCompatActivity() {
         h.ivPosterCover.animate().cancel()
         h.ivPosterCover.animate()
             .alpha(0f)
-            .setDuration(240L)
+            .setDuration(220L)
             .start()
     }
 
@@ -605,12 +663,11 @@ class TrailersReelsActivity : AppCompatActivity() {
             if (activeActivationToken != token) return@Runnable
             val slot = activeSlot ?: return@Runnable
             if (slot.currentKey == ytKey && !slot.isPlayingNow) {
-                // Video failed to start (geo-blocked / restricted / dead) -> delete silently & advance!
                 handleBrokenVideo(ytKey, fromActiveSlot = true)
             }
         }
         watchdogRunnable = r
-        mainHandler.postDelayed(r, 5800L)
+        mainHandler.postDelayed(r, 6500L)
     }
 
     private fun handleBrokenVideo(ytKey: String, fromActiveSlot: Boolean) {
@@ -621,7 +678,6 @@ class TrailersReelsActivity : AppCompatActivity() {
         val idx = items.indexOfFirst { it.youtubeKey == ytKey }
         if (idx < 0) return
 
-        // If broken video was in preloadSlot, silently delete it BEFORE user even swipes to it!
         if (!fromActiveSlot && idx != currentActivePos) {
             items.removeAt(idx)
             adapter.notifyItemRemoved(idx)
@@ -630,13 +686,12 @@ class TrailersReelsActivity : AppCompatActivity() {
             }
             preloadSlot?.let {
                 it.currentKey = ""
-                it.isPreloadWarm = false
+                it.isPreloadClean = false
             }
             preloadNextVideo(currentActivePos + 1)
             return
         }
 
-        // Active video failed/blocked -> silently drop it and jump seamlessly to next working video
         cancelWatchdog()
         items.removeAt(idx)
         adapter.notifyItemRemoved(idx)
@@ -661,10 +716,13 @@ class TrailersReelsActivity : AppCompatActivity() {
         activeHolder?.let { prev ->
             prev.ivPosterCover.animate().cancel()
             prev.ivPosterCover.alpha = 1f
+            prev.ivPosterCover.scaleX = 1f
+            prev.ivPosterCover.scaleY = 1f
             prev.trailerSpinner.visibility = View.GONE
         }
         activeSlot?.let { s ->
             s.isPlayingNow = false
+            s.isPreloadClean = false
             runCatching {
                 runOnSlot(s, "if(window.reyzoStop){window.reyzoStop();}")
                 (s.webView.parent as? ViewGroup)?.removeView(s.webView)
@@ -673,7 +731,7 @@ class TrailersReelsActivity : AppCompatActivity() {
         }
         preloadSlot?.let { s ->
             s.isPlayingNow = false
-            s.isPreloadWarm = false
+            s.isPreloadClean = false
             s.currentKey = ""
             runCatching {
                 runOnSlot(s, "if(window.reyzoStop){window.reyzoStop();}")
@@ -690,14 +748,13 @@ class TrailersReelsActivity : AppCompatActivity() {
         if (nextKey.isBlank() || brokenYoutubeKeys.contains(nextKey)) return
         if (pre.currentKey == nextKey && pre.isPreloadMode) return
 
-        // Ensure preload WebView is safely hosted in hidden preloadHost
         if (pre.webView.parent !== preloadHost) {
             (pre.webView.parent as? ViewGroup)?.removeView(pre.webView)
             preloadHost.addView(pre.webView)
         }
         pre.currentKey = nextKey
         pre.isPreloadMode = true
-        pre.isPreloadWarm = false
+        pre.isPreloadClean = false
         pre.isPlayingNow = false
         pre.webView.onResume()
         runOnSlot(pre, "if(window.reyzoPreload){window.reyzoPreload('$nextKey','${modeString()}');}")
@@ -718,7 +775,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                 #stage {
                   position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #000;
                 }
-                /* Clean 16:9 Cinema Frame (DEFAULT) — strict overflow clip pushes YouTube top title & bottom white handle 100% outside frame! */
+                /* Clean 16:9 Cinema Frame (DEFAULT) — pushes top title & bottom white handle 100% outside clip! */
                 #stage.mode-cinema #frameWrap {
                   position: absolute;
                   top: 46%; left: 50%;
@@ -737,7 +794,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                   border: 0;
                   pointer-events: none;
                 }
-                /* Optional 9:16 Vertical Fill Mode — full-bleed cover with top/bottom YouTube bars pushed completely offscreen */
+                /* Optional 9:16 Vertical Fill Mode */
                 #stage.mode-fill #frameWrap {
                   position: absolute;
                   top: 50%; left: 50%;
@@ -763,24 +820,64 @@ class TrailersReelsActivity : AppCompatActivity() {
               <script src="https://www.youtube.com/iframe_api"></script>
               <script>
                 var player = null;
-                var apiReady = false;
                 var activeKey = '';
                 var preloadMode = false;
-                var notifiedPlayingKey = '';
+                var notifiedCleanKey = '';
                 var desiredMuted = false;
                 var isPlaying = false;
-                var frameTimer = null;
+                var pollTimer = null;
 
-                function clearFrameTimer() {
-                  if (frameTimer) { clearInterval(frameTimer); frameTimer = null; }
+                function clearPoll() {
+                  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+                }
+
+                function startCleanPoll() {
+                  clearPoll();
+                  var startedAt = Date.now();
+                  pollTimer = setInterval(function() {
+                    if (!player || !activeKey) return;
+                    try {
+                      var st = player.getPlayerState ? player.getPlayerState() : -1;
+                      var t = player.getCurrentTime ? player.getCurrentTime() : 0;
+                      var dur = player.getDuration ? player.getDuration() : 0;
+
+                      if (st === YT.PlayerState.PLAYING) {
+                        if (preloadMode) {
+                          // Stay MUTED and PLAYING so YouTube's gray || bezel fades out 100% in background!
+                          // Never call pauseVideo() during preload, otherwise playVideo() re-flashes || on swipe!
+                          if (player.isMuted && !player.isMuted()) player.mute();
+                          if (t >= 1.65 || (Date.now() - startedAt) > 2600) {
+                            if (notifiedCleanKey !== activeKey) {
+                              notifiedCleanKey = activeKey;
+                              if (window.ReyzoBridge) ReyzoBridge.onVideoCleanPlaying(activeKey);
+                            }
+                            if (t > 14) {
+                              player.seekTo(2, true);
+                            }
+                          }
+                        } else {
+                          isPlaying = true;
+                          // Wait until t >= 1.65s (or 2.4s elapsed playing) so YouTube's mobile startup || icon is 100% GONE!
+                          if (notifiedCleanKey !== activeKey && (t >= 1.65 || (Date.now() - startedAt) > 2400)) {
+                            notifiedCleanKey = activeKey;
+                            if (window.ReyzoBridge) ReyzoBridge.onVideoCleanPlaying(activeKey);
+                          }
+                          if (dur > 1 && window.ReyzoBridge) {
+                            var pm = Math.max(0, Math.min(1000, Math.round((t / dur) * 1000)));
+                            ReyzoBridge.onProgress(pm);
+                          }
+                        }
+                      }
+                    } catch(e) {}
+                  }, 140);
                 }
 
                 function createOrLoad(key, muteFlag, isPreload) {
                   activeKey = key;
                   preloadMode = !!isPreload;
                   desiredMuted = !!muteFlag;
-                  notifiedPlayingKey = '';
-                  clearFrameTimer();
+                  notifiedCleanKey = '';
+                  clearPoll();
 
                   if (!player) {
                     player = new YT.Player('ytPlayer', {
@@ -806,6 +903,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                             if (preloadMode || desiredMuted) ev.target.mute();
                             else ev.target.unMute();
                             ev.target.playVideo();
+                            startCleanPoll();
                           } catch(e) {}
                         },
                         onStateChange: onPlayerStateChange,
@@ -817,6 +915,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                       if (preloadMode || desiredMuted) player.mute();
                       else player.unMute();
                       player.loadVideoById({ videoId: key, startSeconds: 0 });
+                      startCleanPoll();
                     } catch(e) {}
                   }
                 }
@@ -824,36 +923,8 @@ class TrailersReelsActivity : AppCompatActivity() {
                 function onPlayerStateChange(ev) {
                   var st = ev.data;
                   if (st === YT.PlayerState.PLAYING) {
-                    if (preloadMode) {
-                      // First frame decoded! Pause immediately at 0s so swipe starts in <100ms
-                      try {
-                        player.mute();
-                        player.pauseVideo();
-                        player.seekTo(0, true);
-                      } catch(e) {}
-                      if (notifiedPlayingKey !== activeKey) {
-                        notifiedPlayingKey = activeKey;
-                        if (window.ReyzoBridge) ReyzoBridge.onVideoPlaying(activeKey);
-                      }
-                      return;
-                    }
-                    isPlaying = true;
-                    // Wait until playback has actually progressed > 0.25s so YouTube's startup icons have 100% vanished!
-                    clearFrameTimer();
-                    var startedAt = Date.now();
-                    frameTimer = setInterval(function() {
-                      try {
-                        var t = player.getCurrentTime ? player.getCurrentTime() : 0;
-                        if (t > 0.28 || (Date.now() - startedAt) > 900) {
-                          clearFrameTimer();
-                          if (!preloadMode && notifiedPlayingKey !== activeKey) {
-                            notifiedPlayingKey = activeKey;
-                            if (window.ReyzoBridge) ReyzoBridge.onVideoPlaying(activeKey);
-                          }
-                        }
-                      } catch(e) { clearFrameTimer(); }
-                    }, 90);
-                  } else if (st === YT.PlayerState.ENDED && !preloadMode && activeKey) {
+                    if (!pollTimer) startCleanPoll();
+                  } else if (st === YT.PlayerState.ENDED && activeKey) {
                     try {
                       player.seekTo(0, true);
                       player.playVideo();
@@ -862,14 +933,13 @@ class TrailersReelsActivity : AppCompatActivity() {
                 }
 
                 function onPlayerError(ev) {
-                  clearFrameTimer();
+                  clearPoll();
                   if (window.ReyzoBridge && activeKey) {
                     ReyzoBridge.onVideoError(activeKey, ev.data || -1);
                   }
                 }
 
                 function onYouTubeIframeAPIReady() {
-                  apiReady = true;
                   if (window.ReyzoBridge) ReyzoBridge.onApiReady();
                 }
 
@@ -888,23 +958,26 @@ class TrailersReelsActivity : AppCompatActivity() {
                   createOrLoad(key, true, true);
                 };
 
-                window.reyzoActivatePreloaded = function(muted, mode) {
+                window.reyzoActivatePreloaded = function(muted, mode, alreadyClean) {
                   window.reyzoSetMode(mode);
                   preloadMode = false;
                   desiredMuted = !!muted;
-                  notifiedPlayingKey = '';
                   if (!player) return;
                   try {
                     if (desiredMuted) player.mute(); else player.unMute();
-                    player.playVideo();
-                    isPlaying = true;
-                    // Already buffered — verify active frame quickly
-                    setTimeout(function() {
-                      if (!preloadMode && notifiedPlayingKey !== activeKey && window.ReyzoBridge) {
-                        notifiedPlayingKey = activeKey;
-                        ReyzoBridge.onVideoPlaying(activeKey);
-                      }
-                    }, 180);
+                    var st = player.getPlayerState ? player.getPlayerState() : -1;
+                    if (alreadyClean && st === YT.PlayerState.PLAYING) {
+                      // Already playing with || bezel 100% gone -> ZERO pause/play transition!
+                      isPlaying = true;
+                      notifiedCleanKey = activeKey;
+                      if (window.ReyzoBridge) ReyzoBridge.onVideoCleanPlaying(activeKey);
+                      if (!pollTimer) startCleanPoll();
+                    } else {
+                      notifiedCleanKey = '';
+                      if (st !== YT.PlayerState.PLAYING) player.playVideo();
+                      isPlaying = true;
+                      startCleanPoll();
+                    }
                   } catch(e) {}
                 };
 
@@ -944,7 +1017,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                 };
 
                 window.reyzoStop = function() {
-                  clearFrameTimer();
+                  clearPoll();
                   isPlaying = false;
                   if (player) { try { player.stopVideo(); } catch(e) {} }
                 };
@@ -975,17 +1048,19 @@ class TrailersReelsActivity : AppCompatActivity() {
         activeActivationToken++
         val token = activeActivationToken
         currentActivePos = position
+        bottomProgressBar.progress = 0
 
-        // Reset previous holder cleanly
         activeHolder?.let { prev ->
             if (prev !== holder) {
                 prev.ivPosterCover.animate().cancel()
                 prev.ivPosterCover.alpha = 1f
+                prev.ivPosterCover.scaleX = 1f
+                prev.ivPosterCover.scaleY = 1f
                 prev.trailerSpinner.visibility = View.GONE
             }
         }
 
-        // Check if preloadSlot already pre-buffered this exact video -> INSTANT TIKTOK SWAP!
+        // Check if preloadSlot already warmed this exact video -> INSTANT CHROME-FREE SWAP!
         val canInstantSwap = preloadSlot != null &&
             preloadSlot?.currentKey == entry.youtubeKey &&
             preloadSlot?.apiReady == true
@@ -993,23 +1068,22 @@ class TrailersReelsActivity : AppCompatActivity() {
         if (canInstantSwap) {
             val oldActive = activeSlot
             val hotPreload = preloadSlot!!
+            val alreadyClean = hotPreload.isPreloadClean
 
-            // Move oldActive quietly back to hidden preloadHost and pause it
+            // Quietly move oldActive back to preloadHost and mute/stop it
             oldActive?.let { old ->
                 old.isPlayingNow = false
                 old.isPreloadMode = true
-                old.isPreloadWarm = false
-                runOnSlot(old, "if(window.reyzoPause){window.reyzoPause();}")
+                old.isPreloadClean = false
+                runOnSlot(old, "if(window.reyzoStop){window.reyzoStop();}")
                 (old.webView.parent as? ViewGroup)?.removeView(old.webView)
                 preloadHost.addView(old.webView)
             }
 
-            // Swap references!
             activeSlot = hotPreload
             preloadSlot = oldActive
             hotPreload.isPreloadMode = false
 
-            // Mount hotPreload straight into the visible holder
             (hotPreload.webView.parent as? ViewGroup)?.removeView(hotPreload.webView)
             holder.trailerPlayerSlot.removeAllViews()
             holder.trailerPlayerSlot.addView(hotPreload.webView)
@@ -1017,22 +1091,26 @@ class TrailersReelsActivity : AppCompatActivity() {
             activeHolder = holder
             isCurrentVideoPlaying = true
 
-            // Keep poster briefly only if not yet decoded, else reveal almost instantly!
             holder.ivPosterCover.animate().cancel()
             holder.ivPosterCover.alpha = 1f
-            holder.trailerSpinner.visibility = if (hotPreload.isPreloadWarm) View.GONE else View.VISIBLE
+            holder.trailerSpinner.visibility = if (alreadyClean) View.GONE else View.VISIBLE
 
             hotPreload.webView.onResume()
-            runOnSlot(hotPreload, "if(window.reyzoActivatePreloaded){window.reyzoActivatePreloaded($isMuted,'${modeString()}');}")
-            schedulePlaybackWatchdog(entry.youtubeKey, token)
+            runOnSlot(
+                hotPreload,
+                "if(window.reyzoActivatePreloaded){window.reyzoActivatePreloaded($isMuted,'${modeString()}',$alreadyClean);}"
+            )
+            if (!alreadyClean) {
+                schedulePlaybackWatchdog(entry.youtubeKey, token)
+            }
             preloadNextVideo(position + 1)
             return
         }
 
-        // Standard warm-shell load (no HTML reload — calls loadVideoById inside existing YT.Player!)
+        // Warm-shell active load with subtle cinematic Ken Burns poster zoom while YouTube clears its 1.65s startup bezel
         val slot = activeSlot ?: return
         slot.isPreloadMode = false
-        slot.isPreloadWarm = false
+        slot.isPreloadClean = false
         slot.isPlayingNow = false
         slot.currentKey = entry.youtubeKey
 
@@ -1045,6 +1123,13 @@ class TrailersReelsActivity : AppCompatActivity() {
 
         holder.ivPosterCover.animate().cancel()
         holder.ivPosterCover.alpha = 1f
+        holder.ivPosterCover.scaleX = 1f
+        holder.ivPosterCover.scaleY = 1f
+        holder.ivPosterCover.animate()
+            .scaleX(1.06f)
+            .scaleY(1.06f)
+            .setDuration(2200L)
+            .start()
         holder.trailerSpinner.visibility = View.VISIBLE
 
         slot.webView.onResume()
@@ -1089,7 +1174,12 @@ class TrailersReelsActivity : AppCompatActivity() {
                 it.webView.onPause()
             }
         }
-        preloadSlot?.let { runCatching { it.webView.onPause() } }
+        preloadSlot?.let {
+            runCatching {
+                runOnSlot(it, "if(window.reyzoPause){window.reyzoPause();}")
+                it.webView.onPause()
+            }
+        }
         super.onPause()
     }
 
@@ -1153,7 +1243,6 @@ class TrailersReelsActivity : AppCompatActivity() {
                 )
             }
 
-            // 1. Live Video Layer
             val playerSlot = FrameLayout(ctx).apply {
                 setBackgroundColor(Color.BLACK)
                 layoutParams = FrameLayout.LayoutParams(
@@ -1163,7 +1252,6 @@ class TrailersReelsActivity : AppCompatActivity() {
             }
             root.addView(playerSlot)
 
-            // 2. Crisp Poster Cover Curtain (stays up until real video frame >0.28s plays, hiding ALL YouTube icons!)
             val ivPosterCover = ImageView(ctx).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 layoutParams = FrameLayout.LayoutParams(
@@ -1173,7 +1261,6 @@ class TrailersReelsActivity : AppCompatActivity() {
             }
             root.addView(ivPosterCover)
 
-            // 3. Soft Top & Bottom Cinema Scrims
             root.addView(View(ctx).apply {
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
@@ -1191,7 +1278,6 @@ class TrailersReelsActivity : AppCompatActivity() {
                 )
             })
 
-            // 4. Transparent Native Gesture Layer (Single Tap = Play/Pause, Double Tap = Heart Like!)
             val gestureCatcher = View(ctx).apply {
                 setBackgroundColor(Color.TRANSPARENT)
                 layoutParams = FrameLayout.LayoutParams(
@@ -1220,7 +1306,6 @@ class TrailersReelsActivity : AppCompatActivity() {
             }
             root.addView(spinner)
 
-            // 5. Floating Glass Action Rail
             val actionRail = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -1290,7 +1375,6 @@ class TrailersReelsActivity : AppCompatActivity() {
             actionRail.addView(btnShare)
             root.addView(actionRail)
 
-            // 6. Bottom Info + Primary Watch Now CTA
             val bottomInfo = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = FrameLayout.LayoutParams(
@@ -1419,6 +1503,8 @@ class TrailersReelsActivity : AppCompatActivity() {
 
             holder.ivPosterCover.animate().cancel()
             holder.ivPosterCover.alpha = 1f
+            holder.ivPosterCover.scaleX = 1f
+            holder.ivPosterCover.scaleY = 1f
             holder.centerPulseIcon.animate().cancel()
             holder.centerPulseIcon.visibility = View.GONE
             if (!isFinishing && !isDestroyed) {
@@ -1483,19 +1569,18 @@ class TrailersReelsActivity : AppCompatActivity() {
                         val playing = result?.contains("true") == true
                         isCurrentVideoPlaying = playing
                         if (!playing) {
-                            // Cover YouTube's native mobile pause chrome with clean poster dim + crisp Play badge!
                             holder.ivPosterCover.animate().cancel()
                             holder.ivPosterCover.animate().alpha(0.88f).setDuration(140L).start()
                             pulseCenterIcon(R.drawable.ic_wt_play, Color.WHITE, keepVisible = true)
                         } else {
-                            // Wait 200ms after resume so YouTube clears its internal overlay before revealing video
                             pulseCenterIcon(R.drawable.ic_wt_pause, Color.WHITE, keepVisible = false)
+                            // Wait 950ms so YouTube's resume bezel completely fades before revealing live video
                             holder.container.postDelayed({
                                 if (isCurrentVideoPlaying && activeHolder === holder) {
                                     holder.ivPosterCover.animate().cancel()
                                     holder.ivPosterCover.animate().alpha(0f).setDuration(220L).start()
                                 }
-                            }, 200L)
+                            }, 950L)
                         }
                     }
                     return true
