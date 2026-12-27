@@ -1419,7 +1419,99 @@ object MovieDownloadManager {
             }
         }
 
+        // تحويل سريع بدون إعادة ترميز (Lossless Remux) من .ts إلى .mp4 بجدول فهرسة كامل لتسريع التقديم/التأخير أوفلاين
+        if (!isFmp4 && ext == "ts") {
+            val mp4Out = File(workDir, "merged.mp4")
+            if (tryLosslessRemuxTsToMp4(mergedFile, mp4Out)) {
+                runCatching { mergedFile.delete() }
+                return@coroutineScope Triple(mp4Out, "video/mp4", "mp4")
+            } else {
+                runCatching { mp4Out.delete() }
+            }
+        }
+
         Triple(mergedFile, mime, ext)
+    }
+
+    private fun tryLosslessRemuxTsToMp4(tsInput: File, mp4Output: File): Boolean {
+        if (!tsInput.exists() || tsInput.length() < 65_536L) return false
+        var extractor: android.media.MediaExtractor? = null
+        var muxer: android.media.MediaMuxer? = null
+        var muxerStarted = false
+        return try {
+            extractor = android.media.MediaExtractor().apply {
+                setDataSource(tsInput.absolutePath)
+            }
+            val trackCount = extractor.trackCount
+            if (trackCount <= 0) return false
+
+            muxer = android.media.MediaMuxer(
+                mp4Output.absolutePath,
+                android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
+            )
+            val trackIndexMap = HashMap<Int, Int>()
+            var hasVideo = false
+            for (i in 0 until trackCount) {
+                val fmt = extractor.getTrackFormat(i)
+                val mimeType = fmt.getString(android.media.MediaFormat.KEY_MIME).orEmpty().lowercase(Locale.ROOT)
+                val supported = mimeType.startsWith("video/avc") ||
+                    mimeType.startsWith("video/hevc") ||
+                    mimeType.startsWith("video/mp4v") ||
+                    mimeType.startsWith("audio/mp4a-latm")
+                if (supported) {
+                    val dstTrack = muxer.addTrack(fmt)
+                    trackIndexMap[i] = dstTrack
+                    extractor.selectTrack(i)
+                    if (mimeType.startsWith("video/")) hasVideo = true
+                }
+            }
+            if (!hasVideo || trackIndexMap.isEmpty()) return false
+
+            muxer.start()
+            muxerStarted = true
+
+            val buffer = java.nio.ByteBuffer.allocate(1024 * 1024)
+            val bufferInfo = android.media.MediaCodec.BufferInfo()
+            val lastPtsByTrack = HashMap<Int, Long>()
+            var samplesWritten = 0
+
+            while (true) {
+                val srcTrack = extractor.sampleTrackIndex
+                if (srcTrack < 0) break
+                val dstTrack = trackIndexMap[srcTrack]
+                if (dstTrack == null) {
+                    extractor.advance()
+                    continue
+                }
+                buffer.clear()
+                val sampleSize = extractor.readSampleData(buffer, 0)
+                if (sampleSize < 0) break
+
+                val rawPts = extractor.sampleTime.coerceAtLeast(0L)
+                val prevPts = lastPtsByTrack[dstTrack] ?: -1L
+                val safePts = if (rawPts <= prevPts) prevPts + 1L else rawPts
+                lastPtsByTrack[dstTrack] = safePts
+
+                bufferInfo.offset = 0
+                bufferInfo.size = sampleSize
+                bufferInfo.presentationTimeUs = safePts
+                bufferInfo.flags = extractor.sampleFlags
+                muxer.writeSampleData(dstTrack, buffer, bufferInfo)
+                samplesWritten++
+                extractor.advance()
+            }
+
+            muxer.stop()
+            muxerStarted = false
+            samplesWritten > 30 && mp4Output.exists() && mp4Output.length() > (tsInput.length() / 3L)
+        } catch (e: Exception) {
+            Log.w(TAG, "Lossless TS->MP4 remux fallback to TS: ${e.message}")
+            false
+        } finally {
+            runCatching { if (muxerStarted) muxer?.stop() }
+            runCatching { muxer?.release() }
+            runCatching { extractor?.release() }
+        }
     }
 
     private fun exportFileToDownloads(

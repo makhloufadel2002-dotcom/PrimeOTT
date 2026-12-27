@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Global Luxury Cinema Theme for Reyzo TV (Arabic + French + English unified geometric Alexandria typography) -->
+    <!-- Global Luxury Cinema Theme for Reyzo TV (Arabic + French + English sculpted El Messiri editorial typography) -->
     <style name="Theme.ReyzoTV" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="android:fontFamily">@font/product_sans_egular</item>
         <item name="fontFamily">@font/product_sans_egular</item>

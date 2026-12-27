@@ -637,7 +637,7 @@ class StreamingPlatformActivity : AppCompatActivity() {
     private lateinit var binding: ActivityStreamingPlatformBinding
     private lateinit var platform: StreamingPlatform
 
-    private var isSeriesTab = true
+    private var isSeriesTab = false
     private var currentPage = 1
     private var isLoading = false
     private var isSearchActive = false

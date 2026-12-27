@@ -267,16 +267,24 @@ private fun showLuxurySearchDialog(
         applySafeBottomPadding = true
     )
 
+    val langCode = SessionManager.getLanguage(ctx)
+    fun trSearch(ar: String, fr: String, en: String): String = when (langCode) {
+        "ar" -> ar
+        "fr" -> fr
+        else -> en
+    }
+
     val topRow = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
         setPadding(0, 0, 0, (12 * d).toInt())
     }
 
     val dialogTitle = when (filterType) {
-        "MOVIES" -> "Search Movies"
-        "SERIES" -> "Search TV Shows"
-        else -> "Search Movies & Series"
+        "MOVIES" -> trSearch("بحث في الأفلام", "Rechercher des films", "Search Movies")
+        "SERIES" -> trSearch("بحث في المسلسلات", "Rechercher des séries", "Search TV Shows")
+        else -> trSearch("بحث في الأفلام والمسلسلات", "Rechercher films & séries", "Search Movies & Series")
     }
 
     val tvTitle = TextView(ctx).apply {
@@ -330,6 +338,7 @@ private fun showLuxurySearchDialog(
     val searchBoxRow = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
         background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 14f * d
@@ -351,9 +360,9 @@ private fun showLuxurySearchDialog(
     }
 
     val hintText = when (filterType) {
-        "MOVIES" -> "Type movie title..."
-        "SERIES" -> "Type series title..."
-        else -> "Search among 1,000,000+ Movies & Series..."
+        "MOVIES" -> trSearch("اكتب اسم الفيلم...", "Titre du film...", "Type movie title...")
+        "SERIES" -> trSearch("اكتب اسم المسلسل...", "Titre de la série...", "Type series title...")
+        else -> trSearch("ابحث في آلاف الأفلام والمسلسلات...", "Rechercher films & séries...", "Search among 1,000,000+ Movies & Series...")
     }
 
     val etQuery = EditText(ctx).apply {
@@ -379,8 +388,13 @@ private fun showLuxurySearchDialog(
     searchBoxRow.addView(spinner)
     rootCard.addView(searchBoxRow)
 
+    val typeHintMsg = trSearch(
+        "اكتب حرفين على الأقل للبحث",
+        "Tapez au moins 2 caractères pour rechercher",
+        "Type at least 2 characters to search"
+    )
     val tvStatus = TextView(ctx).apply {
-        text = "Type at least 2 characters to search"
+        text = typeHintMsg
         setTextColor(Color.parseColor("#94A3B8"))
         textSize = 12f
         typeface = bodyFont
@@ -420,7 +434,7 @@ private fun showLuxurySearchDialog(
     }
 
     val btnCancel = TextView(ctx).apply {
-        text = "Cancel"
+        text = ctx.getString(R.string.common_cancel)
         setTextColor(Color.parseColor("#E2E8F0"))
         textSize = 14f
         typeface = headerFont
@@ -444,7 +458,7 @@ private fun showLuxurySearchDialog(
             spinner.visibility = View.GONE
             rvResults.visibility = View.GONE
             tvStatus.visibility = View.VISIBLE
-            tvStatus.text = "Type at least 2 characters to search"
+            tvStatus.text = typeHintMsg
             return
         }
         searchJob?.cancel()
@@ -461,13 +475,17 @@ private fun showLuxurySearchDialog(
             } else {
                 rvResults.visibility = View.GONE
                 tvStatus.visibility = View.VISIBLE
-                tvStatus.text = "No results found for \"$clean\""
+                tvStatus.text = trSearch(
+                    "لا توجد نتائج لـ «$clean»",
+                    "Aucun résultat pour « $clean »",
+                    "No results found for \"$clean\""
+                )
             }
         }
     }
 
     val btnSearchNow = TextView(ctx).apply {
-        text = "Search"
+        text = trSearch("بحث", "Rechercher", "Search")
         setTextColor(Color.WHITE)
         textSize = 14f
         typeface = headerFont
@@ -495,7 +513,7 @@ private fun showLuxurySearchDialog(
             spinner.visibility = View.GONE
             rvResults.visibility = View.GONE
             tvStatus.visibility = View.VISIBLE
-            tvStatus.text = "Type at least 2 characters to search"
+            tvStatus.text = typeHintMsg
         }
     }
 
@@ -557,14 +575,10 @@ class HomeFragment : Fragment() {
         binding.rvHomeSeries.adapter = PrimeSkeletonHelper.VodSkeletonAdapter(6, isGrid = false, isSeries = false)
 
         val parentLinear = binding.rvHomeSeries.parent as? LinearLayout
-        val firstHeaderLayout = parentLinear?.getChildAt(parentLinear.indexOfChild(binding.rvHomeChannels) - 1) as? LinearLayout
-        (firstHeaderLayout?.getChildAt(0) as? TextView)?.typeface = sectionTitleTypeface
-
-        val secondHeaderLayout = parentLinear?.getChildAt(parentLinear.indexOfChild(binding.rvHomeSeries) - 1) as? LinearLayout
-        (secondHeaderLayout?.getChildAt(0) as? TextView)?.apply {
-            text = "Popular Movies"
-            typeface = sectionTitleTypeface
-        }
+        binding.tvTrendingHeader.text = getString(R.string.home_trending)
+        binding.tvTrendingHeader.typeface = sectionTitleTypeface
+        binding.tvPopularMoviesHeader.text = getString(R.string.home_popular_movies)
+        binding.tvPopularMoviesHeader.typeface = sectionTitleTypeface
 
         if (parentLinear != null && extraSectionsContainer == null) {
             extraSectionsContainer = LinearLayout(ctx).apply {
@@ -731,11 +745,11 @@ class HomeFragment : Fragment() {
         }
 
         binding.btnSeeAllMovies.setOnClickListener {
-            showSeeAllInfiniteDialog("Trending Today", false, "")
+            showSeeAllInfiniteDialog(getString(R.string.home_trending), false, "")
         }
 
         binding.btnSeeAllSeries.setOnClickListener {
-            showSeeAllInfiniteDialog("Popular Movies", false, "")
+            showSeeAllInfiniteDialog(getString(R.string.home_popular_movies), false, "")
         }
 
         loadHomeCatalog(binding)
@@ -824,9 +838,15 @@ class HomeFragment : Fragment() {
         )
     }
 
-    private fun addHomeRowSection(title: String, items: List<VodItem>, isSeries: Boolean, filterCode: String) {
+    private fun addHomeRowSection(
+        title: String,
+        items: List<VodItem>,
+        isSeries: Boolean,
+        filterCode: String,
+        targetContainer: ViewGroup? = extraSectionsContainer
+    ) {
         if (items.isEmpty()) return
-        val container = extraSectionsContainer ?: return
+        val container = targetContainer ?: return
         val rowView = layoutInflater.inflate(R.layout.item_home_section_row, container, false)
 
         val tvTitle = rowView.findViewById<TextView>(R.id.tvSectionRowTitle)
@@ -835,6 +855,7 @@ class HomeFragment : Fragment() {
 
         tvTitle.text = title
         tvTitle.typeface = ResourcesCompat.getFont(requireContext(), R.font.product_sans_bold) ?: Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        btnSeeAll.text = getString(R.string.home_see_all)
         btnSeeAll.setOnClickListener {
             showSeeAllInfiniteDialog(title, isSeries, filterCode)
         }
@@ -962,9 +983,9 @@ class HomeFragment : Fragment() {
                 onClick = { entry -> openHistoryEntryDetail(entry) },
                 onRemoveRequest = { entry ->
                     showRemoveWatchHistoryPopup(
-                        titleText = "Remove from Continue Watching?",
-                        messageText = "Remove \"${entry.title}\" from your watch history?",
-                        confirmLabel = "Remove"
+                        titleText = homeTr("إزالة من متابعة المشاهدة؟", "Retirer de Reprendre ?", "Remove from Continue Watching?"),
+                        messageText = homeTr("إزالة «${entry.title}» من سجل المشاهدة؟", "Retirer « ${entry.title} » de votre historique ?", "Remove \"${entry.title}\" from your watch history?"),
+                        confirmLabel = homeTr("إزالة", "Retirer", "Remove")
                     ) {
                         SessionManager.deleteWatchHistoryItems(requireContext(), setOf(entry.id))
                         _binding?.let { loadRecentHistorySection(it) }
@@ -993,6 +1014,7 @@ class HomeFragment : Fragment() {
 
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 22f * d
@@ -1025,7 +1047,7 @@ class HomeFragment : Fragment() {
         }
 
         val btnCancel = TextView(ctx).apply {
-            text = "Cancel"
+            text = getString(R.string.common_cancel)
             setTextColor(Color.parseColor("#E2E8F0"))
             textSize = 14f
             typeface = mediumFont
@@ -1081,9 +1103,12 @@ class HomeFragment : Fragment() {
         var isSelectionMode = false
         val selectedIds = mutableSetOf<String>()
         val itemsList = SessionManager.getWatchHistoryList(ctx).toMutableList()
+        val historyTitleStr = homeTr("سجل المشاهدة", "Historique", "Watch History")
+        val selectItemsStr = homeTr("تحديد العناصر", "Sélectionner", "Select Items")
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
             background = com.primeott.app.FlixVisionStandardBgDrawable()
             setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), 0)
             layoutParams = ViewGroup.LayoutParams(
@@ -1106,7 +1131,7 @@ class HomeFragment : Fragment() {
         }
 
         val tvHeaderTitle = TextView(ctx).apply {
-            text = "Watch History"
+            text = historyTitleStr
             setTextColor(Color.WHITE)
             textSize = 22f
             typeface = headerFont
@@ -1153,7 +1178,7 @@ class HomeFragment : Fragment() {
                     if (isSelectionMode) {
                         if (selectedIds.contains(entry.id)) selectedIds.remove(entry.id)
                         else selectedIds.add(entry.id)
-                        tvHeaderTitle.text = if (selectedIds.isEmpty()) "Select Items" else "Selected (${selectedIds.size})"
+                        tvHeaderTitle.text = if (selectedIds.isEmpty()) selectItemsStr else homeTr("تم تحديد (${selectedIds.size})", "Sélectionnés (${selectedIds.size})", "Selected (${selectedIds.size})")
                         refreshGrid()
                     } else {
                         dialog.dismiss()
@@ -1162,9 +1187,9 @@ class HomeFragment : Fragment() {
                 },
                 onRemoveRequest = { entry ->
                     showRemoveWatchHistoryPopup(
-                        titleText = "Remove from Watch History?",
-                        messageText = "Remove \"${entry.title}\" from your history?",
-                        confirmLabel = "Remove"
+                        titleText = homeTr("إزالة من سجل المشاهدة؟", "Retirer de l'historique ?", "Remove from Watch History?"),
+                        messageText = homeTr("إزالة «${entry.title}» من سجل المشاهدة؟", "Retirer « ${entry.title} » de votre historique ?", "Remove \"${entry.title}\" from your history?"),
+                        confirmLabel = homeTr("إزالة", "Retirer", "Remove")
                     ) {
                         SessionManager.deleteWatchHistoryItems(ctx, setOf(entry.id))
                         itemsList.removeAll { it.id == entry.id }
@@ -1182,7 +1207,7 @@ class HomeFragment : Fragment() {
             btnSelectMode.setColorFilter(
                 if (isSelectionMode) Color.parseColor("#FF1E27") else Color.WHITE
             )
-            tvHeaderTitle.text = if (isSelectionMode) "Select Items" else "Watch History"
+            tvHeaderTitle.text = if (isSelectionMode) selectItemsStr else historyTitleStr
             refreshGrid()
         }
 
@@ -1190,24 +1215,24 @@ class HomeFragment : Fragment() {
             if (isSelectionMode && selectedIds.isNotEmpty()) {
                 val count = selectedIds.size
                 showRemoveWatchHistoryPopup(
-                    titleText = "Remove $count Selected?",
-                    messageText = "Do you want to remove the selected items from Watch History?",
-                    confirmLabel = "Remove ($count)"
+                    titleText = homeTr("إزالة $count عناصر؟", "Retirer $count éléments ?", "Remove $count Selected?"),
+                    messageText = homeTr("هل تريد حذف العناصر المحددة من سجل المشاهدة؟", "Retirer les éléments sélectionnés de l'historique ?", "Do you want to remove the selected items from Watch History?"),
+                    confirmLabel = homeTr("حذف ($count)", "Retirer ($count)", "Remove ($count)")
                 ) {
                     SessionManager.deleteWatchHistoryItems(ctx, selectedIds.toSet())
                     itemsList.removeAll { selectedIds.contains(it.id) }
                     selectedIds.clear()
                     isSelectionMode = false
                     btnSelectMode.setColorFilter(Color.WHITE)
-                    tvHeaderTitle.text = "Watch History"
+                    tvHeaderTitle.text = historyTitleStr
                     _binding?.let { loadRecentHistorySection(it) }
                     if (itemsList.isEmpty()) dialog.dismiss() else refreshGrid()
                 }
             } else {
                 showRemoveWatchHistoryPopup(
-                    titleText = "Clear Watch History?",
-                    messageText = "Are you sure you want to clear all movies and series from your Watch History?",
-                    confirmLabel = "Clear All"
+                    titleText = homeTr("مسح سجل المشاهدة؟", "Effacer l'historique ?", "Clear Watch History?"),
+                    messageText = homeTr("هل أنت متأكد من مسح جميع الأفلام والمسلسلات من السجل؟", "Voulez-vous effacer tout l'historique de visionnage ?", "Are you sure you want to clear all movies and series from your Watch History?"),
+                    confirmLabel = homeTr("مسح الكل", "Tout effacer", "Clear All")
                 ) {
                     SessionManager.clearAllWatchHistory(ctx)
                     itemsList.clear()
@@ -1616,8 +1641,33 @@ class HomeFragment : Fragment() {
                     openVodDetail(vod)
                 }
 
-                extraSectionsContainer?.removeAllViews()
+                // 1) Top 10 على Reyzo مباشرة تحت صف منصات البث (قبل AI و Trending و Popular Movies)
+                binding.homeTop10Slot.removeAllViews()
                 val ctxHome = context
+                if (ctxHome != null) {
+                    val top10Source = (sections.trendingToday.take(7) + sections.popularMovies.take(6))
+                        .distinctBy { it.id }
+                        .take(10)
+                    if (top10Source.isNotEmpty()) {
+                        binding.homeTop10Slot.addView(
+                            HomeShowcaseSections.buildTop10SectionView(ctxHome, top10Source) { vod ->
+                                openVodDetail(vod)
+                            }
+                        )
+                    }
+                }
+
+                // 5) Popular Series مباشرة بعد Popular Movies
+                binding.homePopularSeriesSlot.removeAllViews()
+                addHomeRowSection(
+                    title = getString(R.string.home_popular_tv),
+                    items = sections.popularTvShows,
+                    isSeries = true,
+                    filterCode = "",
+                    targetContainer = binding.homePopularSeriesSlot
+                )
+
+                extraSectionsContainer?.removeAllViews()
                 if (ctxHome != null) {
                     val reelsSource = (sections.trendingToday + sections.popularMovies)
                         .distinctBy { it.id }
@@ -1629,18 +1679,7 @@ class HomeFragment : Fragment() {
                             }
                         )
                     }
-                    val top10Source = (sections.trendingToday.take(7) + sections.popularMovies.take(6))
-                        .distinctBy { it.id }
-                        .take(10)
-                    if (top10Source.isNotEmpty()) {
-                        extraSectionsContainer?.addView(
-                            HomeShowcaseSections.buildTop10SectionView(ctxHome, top10Source) { vod ->
-                                openVodDetail(vod)
-                            }
-                        )
-                    }
                 }
-                addHomeRowSection(getString(R.string.home_popular_tv), sections.popularTvShows, true, "")
                 val comingSoonSlot = FrameLayout(requireContext()).apply {
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2106,8 +2145,15 @@ class VodFragment : Fragment() {
             ).also { it.attachTo(view) }
         }
 
+        val vodLang = SessionManager.getLanguage(ctx)
+        fun vodTr(ar: String, fr: String, en: String): String = when (vodLang) {
+            "ar" -> ar
+            "fr" -> fr
+            else -> en
+        }
+
         binding.tvSectionHeader.text = buildTwoToneHeaderTitle(
-            if (isSeries) "TV SHOWS" else "MOVIES"
+            getString(if (isSeries) R.string.lib_series else R.string.lib_movies)
         )
 
         val gridLayoutManager = GridLayoutManager(ctx, com.primeott.app.presentation.common.DeviceDisplayUtils.vodGridSpanCount(ctx))
@@ -2251,41 +2297,41 @@ class VodFragment : Fragment() {
             }
         }
 
-        val favChipTitle = "♥ ${getString(R.string.profile_stat_favorites)}"
+        val favChipTitle = getString(R.string.profile_stat_favorites)
         val genres = if (isSeries) {
             listOf(
-                "ALL" to "All",
+                "ALL" to vodTr("الكل", "Tout", "All"),
                 "FAVORITES" to favChipTitle,
-                "10759" to "Action & Adventure",
-                "16" to "Animation",
-                "35" to "Comedy",
-                "80" to "Crime",
-                "18" to "Drama",
-                "9648" to "Mystery",
-                "10765" to "Sci-Fi & Fantasy",
-                "10751" to "Family",
-                "99" to "Documentary",
-                "TR" to "Turkish",
-                "KR" to "Korean"
+                "10759" to vodTr("أكشن ومغامرة", "Action & Aventure", "Action & Adventure"),
+                "16" to vodTr("أنيميشن", "Animation", "Animation"),
+                "35" to vodTr("كوميديا", "Comédie", "Comedy"),
+                "80" to vodTr("جريمة", "Policier", "Crime"),
+                "18" to vodTr("دراما", "Drame", "Drama"),
+                "9648" to vodTr("غموض", "Mystère", "Mystery"),
+                "10765" to vodTr("خيال علمي", "Sci-Fi & Fantastique", "Sci-Fi & Fantasy"),
+                "10751" to vodTr("عائلي", "Famille", "Family"),
+                "99" to vodTr("وثائقي", "Documentaire", "Documentary"),
+                "TR" to vodTr("تركي", "Turc", "Turkish"),
+                "KR" to vodTr("كوري", "Coréen", "Korean")
             )
         } else {
             listOf(
-                "ALL" to "All",
+                "ALL" to vodTr("الكل", "Tout", "All"),
                 "FAVORITES" to favChipTitle,
-                "28" to "Action",
-                "12" to "Adventure",
-                "16" to "Animation",
-                "35" to "Comedy",
-                "80" to "Crime",
-                "18" to "Drama",
-                "14" to "Fantasy",
-                "27" to "Horror",
-                "9648" to "Mystery",
-                "10749" to "Romance",
-                "878" to "Sci-Fi",
-                "53" to "Thriller",
-                "TR" to "Turkish",
-                "KR" to "Korean"
+                "28" to vodTr("أكشن", "Action", "Action"),
+                "12" to vodTr("مغامرة", "Aventure", "Adventure"),
+                "16" to vodTr("أنيميشن", "Animation", "Animation"),
+                "35" to vodTr("كوميديا", "Comédie", "Comedy"),
+                "80" to vodTr("جريمة", "Policier", "Crime"),
+                "18" to vodTr("دراما", "Drame", "Drama"),
+                "14" to vodTr("فانتازيا", "Fantastique", "Fantasy"),
+                "27" to vodTr("رعب", "Horreur", "Horror"),
+                "9648" to vodTr("غموض", "Mystère", "Mystery"),
+                "10749" to vodTr("رومانسي", "Romance", "Romance"),
+                "878" to vodTr("خيال علمي", "Science-Fiction", "Sci-Fi"),
+                "53" to vodTr("إثارة", "Thriller", "Thriller"),
+                "TR" to vodTr("تركي", "Turc", "Turkish"),
+                "KR" to vodTr("كوري", "Coréen", "Korean")
             )
         }
 
@@ -2298,19 +2344,21 @@ class VodFragment : Fragment() {
 
         val sortOptions = if (isSeries) {
             listOf(
-                "POPULAR" to "Order by Popular",
-                "TOP_RATED" to "Order by Top Rated",
-                "UPCOMING" to "Order by On The Air",
-                "NOW_PLAYING" to "Order by Airing Today"
+                "POPULAR" to vodTr("الأكثر شعبية", "Populaires", "Popular"),
+                "TOP_RATED" to vodTr("الأعلى تقييماً", "Mieux notées", "Top Rated"),
+                "UPCOMING" to vodTr("يُعرض حالياً", "En cours", "On The Air"),
+                "NOW_PLAYING" to vodTr("حلقات اليوم", "Aujourd'hui", "Airing Today")
             )
         } else {
             listOf(
-                "POPULAR" to "Order by Popular",
-                "TOP_RATED" to "Order by Top Rated",
-                "UPCOMING" to "Order by Upcoming",
-                "NOW_PLAYING" to "Order by Now Playing"
+                "POPULAR" to vodTr("الأكثر شعبية", "Populaires", "Popular"),
+                "TOP_RATED" to vodTr("الأعلى تقييماً", "Mieux notés", "Top Rated"),
+                "UPCOMING" to vodTr("قادم قريباً", "À venir", "Upcoming"),
+                "NOW_PLAYING" to vodTr("في السينما", "Au cinéma", "Now Playing")
             )
         }
+        binding.tvOrderFilterLabel.text = sortOptions.firstOrNull { it.first == selectedSortMode }?.second
+            ?: sortOptions.first().second
 
         binding.btnOrderFilter.setOnClickListener { anchor ->
             showOrderFilterPopupWindow(anchor, sortOptions, selectedSortMode) { chosenCode, chosenLabel ->
@@ -2452,14 +2500,16 @@ class GenreChipsAdapter(
     class VH(
         val chipContainer: View,
         val dotIndicator: View,
+        val ivIcon: ImageView,
         val tvChip: TextView
     ) : RecyclerView.ViewHolder(chipContainer)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_genre_chip, parent, false)
         val dot = view.findViewById<View>(R.id.vChipDot)
+        val icon = view.findViewById<ImageView>(R.id.ivChipIcon)
         val tv = view.findViewById<TextView>(R.id.tvChipLabel)
-        return VH(view, dot, tv)
+        return VH(view, dot, icon, tv)
     }
 
     override fun getItemCount(): Int = items.size
@@ -2467,13 +2517,22 @@ class GenreChipsAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val (code, label) = items[position]
         val isSelected = (code == selectedCode)
+        val isFavChip = (code == "FAVORITES")
         val d = holder.itemView.context.resources.displayMetrics.density
 
         holder.tvChip.text = label
         holder.chipContainer.isSelected = isSelected
 
+        if (isFavChip) {
+            holder.ivIcon.visibility = View.VISIBLE
+            holder.ivIcon.setImageResource(R.drawable.ic_ui_favorite_heart)
+            holder.ivIcon.setColorFilter(if (isSelected) Color.WHITE else Color.parseColor("#FF3B47"))
+        } else {
+            holder.ivIcon.visibility = View.GONE
+        }
+
         if (isSelected) {
-            holder.dotIndicator.visibility = View.VISIBLE
+            holder.dotIndicator.visibility = if (isFavChip) View.GONE else View.VISIBLE
             holder.tvChip.setTextColor(Color.WHITE)
             holder.chipContainer.elevation = 6f * d
             holder.chipContainer.animate()

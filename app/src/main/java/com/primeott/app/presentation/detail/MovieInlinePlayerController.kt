@@ -739,6 +739,38 @@ class MovieInlinePlayerController(
         }
     }
 
+    fun showStreamStageTelemetry(stageText: String, subBadgeText: String = "", autoFadeMs: Long = 0L) {
+        if (!this::tvServerSwitchingPill.isInitialized) return
+        tvServerSwitchingPill.animate().cancel()
+        tvServerSwitchingPill.removeCallbacks(hideStagePillRunnable)
+        val combined = if (subBadgeText.isNotBlank()) "$stageText  •  $subBadgeText" else stageText
+        tvServerSwitchingPill.background = makeRoundedBg("#E610131C".toColorInt(), 18f, "#4DFFFFFF".toColorInt(), 0.95f)
+        tvServerSwitchingPill.setTextColor(Color.WHITE)
+        tvServerSwitchingPill.text = combined
+        tvServerSwitchingPill.alpha = 1f
+        tvServerSwitchingPill.visibility = View.VISIBLE
+        if (autoFadeMs > 0L) {
+            tvServerSwitchingPill.postDelayed(hideStagePillRunnable, autoFadeMs)
+        }
+    }
+
+    private val hideStagePillRunnable = Runnable {
+        if (this::tvServerSwitchingPill.isInitialized && tvServerSwitchingPill.isVisible) {
+            tvServerSwitchingPill.animate()
+                .alpha(0f)
+                .setDuration(240L)
+                .withEndAction { tvServerSwitchingPill.visibility = View.GONE }
+                .start()
+        }
+    }
+
+    fun hideStreamStageTelemetry() {
+        if (!this::tvServerSwitchingPill.isInitialized) return
+        tvServerSwitchingPill.removeCallbacks(hideStagePillRunnable)
+        tvServerSwitchingPill.animate().cancel()
+        tvServerSwitchingPill.visibility = View.GONE
+    }
+
     fun onServerSwitchingStarted(serverName: String) {
         currentActiveServerName = serverName
         hasRenderedInitialFrameForStream = false
@@ -750,18 +782,19 @@ class MovieInlinePlayerController(
 
         setBufferingState(true)
 
-        tvServerSwitchingPill.animate().cancel()
-        tvServerSwitchingPill.background = makeRoundedBg("#D910131C".toColorInt(), 18f, "#4DFFFFFF".toColorInt(), 0.9f)
-        tvServerSwitchingPill.setTextColor(Color.WHITE)
-        tvServerSwitchingPill.text = "Switching to $serverName..."
-        tvServerSwitchingPill.alpha = 1f
-        tvServerSwitchingPill.visibility = View.VISIBLE
+        val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
+        val msg = when (lang) {
+            "ar" -> "جاري تشغيل $serverName..."
+            "fr" -> "Démarrage de $serverName..."
+            else -> "Starting $serverName..."
+        }
+        showStreamStageTelemetry(msg)
     }
 
     fun onAllServersExhausted() {
         setBufferingState(false)
         updatePlayPauseVectorIcon(false)
-        tvServerSwitchingPill.visibility = View.GONE
+        hideStreamStageTelemetry()
         vServerBlackShutter.visibility = View.GONE
         tvPlayerErrorTitle.text = activity.getString(R.string.player_stream_unavailable)
         btnPlayerErrorRetry.text = activity.getString(R.string.player_retry)
@@ -783,15 +816,11 @@ class MovieInlinePlayerController(
         }
 
         if (tvServerSwitchingPill.isVisible) {
-            tvServerSwitchingPill.background = makeRoundedBg("#D910131C".toColorInt(), 18f, "#4DFFFFFF".toColorInt(), 0.9f)
-            tvServerSwitchingPill.setTextColor(Color.WHITE)
-            tvServerSwitchingPill.text = "Playing on $currentActiveServerName"
-            tvServerSwitchingPill.animate()
-                .alpha(0f)
-                .setStartDelay(900L)
-                .setDuration(240L)
-                .withEndAction { tvServerSwitchingPill.visibility = View.GONE }
-                .start()
+            tvServerSwitchingPill.removeCallbacks(hideStagePillRunnable)
+            val txt = tvServerSwitchingPill.text?.toString().orEmpty()
+            // إذا كان المسح الخلفي ما يزال يكتشف المزيد من السيرفرات، نترك الشارة مرئية لبضع ثوانٍ ثم تختفي بنعومة
+            val fadeDelay = if (txt.contains("...") || txt.contains("•")) 2200L else 1100L
+            tvServerSwitchingPill.postDelayed(hideStagePillRunnable, fadeDelay)
         }
 
         if (!hasRenderedInitialFrameForStream) {
@@ -956,10 +985,11 @@ class MovieInlinePlayerController(
         seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                 if (fromUser) {
+                    s?.parent?.requestDisallowInterceptTouchEvent(true)
                     resetAutoHide()
                     val exo = engine.player ?: return
-                    val dur = exo.duration
-                    if (dur > 0) {
+                    val dur = resolveEffectiveDurationMs(exo)
+                    if (dur > 0L) {
                         val previewMs = (dur * p) / 1000L
                         tvElapsed.text = formatTimeMs(previewMs)
                         renderSubtitleAtPosition(previewMs)
@@ -968,15 +998,18 @@ class MovieInlinePlayerController(
             }
             override fun onStartTrackingTouch(s: SeekBar?) {
                 isUserSeeking = true
+                s?.parent?.requestDisallowInterceptTouchEvent(true)
                 controlsOverlay.removeCallbacks(autoHideRunnable)
             }
             override fun onStopTrackingTouch(s: SeekBar?) {
                 isUserSeeking = false
+                s?.parent?.requestDisallowInterceptTouchEvent(false)
                 val exo = engine.player ?: return
-                val dur = exo.duration
-                if (dur > 0) {
+                val dur = resolveEffectiveDurationMs(exo)
+                if (dur > 0L) {
                     val targetMs = (dur * (s?.progress ?: 0)) / 1000L
                     exo.seekTo(targetMs)
+                    tvElapsed.text = formatTimeMs(targetMs)
                     renderSubtitleAtPosition(targetMs)
                 }
                 resetAutoHide()
@@ -1200,7 +1233,7 @@ class MovieInlinePlayerController(
                 if (uiTickCounter < 4) continue
                 uiTickCounter = 0
 
-                val dur = p.duration
+                val dur = resolveEffectiveDurationMs(p)
                 if (dur > 0) {
                     if (!isUserSeeking && controlsOverlay.isVisible) {
                         seekBar.progress = ((pos * 1000L) / dur).toInt().coerceIn(0, 1000)
@@ -1273,7 +1306,7 @@ class MovieInlinePlayerController(
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
-        val widthPx = dp(285)
+        val widthPx = dp(295)
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             background = makeRoundedBg("#F210131A".toColorInt(), 18f, "#33FFFFFF".toColorInt(), 1f)
@@ -1281,8 +1314,18 @@ class MovieInlinePlayerController(
             layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
+        val readyCount = providers.count { it.isDirectStream }
+        val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
         val header = TextView(activity).apply {
-            text = activity.getString(R.string.player_servers_title)
+            val baseTitle = activity.getString(R.string.player_servers_title)
+            text = if (readyCount > 0) {
+                val readyStr = when (lang) {
+                    "ar" -> "$readyCount جاهز"
+                    "fr" -> "$readyCount prêt(s)"
+                    else -> "$readyCount ready"
+                }
+                "$baseTitle  •  $readyStr"
+            } else baseTitle
             setTextColor(Color.WHITE)
             textSize = 15.5f
             typeface = fontBold
@@ -1321,13 +1364,32 @@ class MovieInlinePlayerController(
                 }
             }
             val nameTv = TextView(activity).apply {
-                text = if (srv.isDirectStream) "${srv.label}  " else srv.label
+                text = srv.label
                 setTextColor(if (isSel) Color.WHITE else "#CBD5E1".toColorInt())
                 textSize = 13.5f
                 typeface = fontBold
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             row.addView(nameTv)
+            if (srv.isDirectStream) {
+                val readyPill = TextView(activity).apply {
+                    text = when (lang) {
+                        "ar" -> "جاهز"
+                        "fr" -> "Prêt"
+                        else -> "Fast"
+                    }
+                    textSize = 10f
+                    typeface = fontBold
+                    setTextColor("#34D399".toColorInt())
+                    background = makeRoundedBg("#2210B981".toColorInt(), 8f, "#5534D399".toColorInt(), 0.8f)
+                    setPadding(dp(7), dp(2), dp(7), dp(2))
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = dp(6) }
+                }
+                row.addView(readyPill)
+            }
             if (isSel) {
                 val ivCheck = ImageView(activity).apply {
                     setImageDrawable(VectorIcons.createCheckMarkIcon(activity, Color.WHITE))
@@ -2279,6 +2341,14 @@ class MovieInlinePlayerController(
         )
     }
 
+    private fun resolveEffectiveDurationMs(p: Player): Long {
+        val d = p.duration
+        if (d > 0L && d != androidx.media3.common.C.TIME_UNSET) return d
+        val cd = p.contentDuration
+        if (cd > 0L && cd != androidx.media3.common.C.TIME_UNSET) return cd
+        return 0L
+    }
+
     fun showControlsWithFade() {
         if (isInPipMode) return
         controlsOverlay.removeCallbacks(autoHideRunnable)
@@ -2287,9 +2357,9 @@ class MovieInlinePlayerController(
         val p = attachedPlayer
         if (p != null) {
             updatePlayPauseVectorIcon(p.isPlaying)
-            val dur = p.duration
+            val dur = resolveEffectiveDurationMs(p)
             val pos = p.currentPosition.coerceAtLeast(0L)
-            if (dur > 0 && !isUserSeeking) {
+            if (dur > 0L && !isUserSeeking) {
                 seekBar.progress = ((pos * 1000L) / dur).toInt().coerceIn(0, 1000)
                 seekBar.secondaryProgress = (p.bufferedPercentage * 10).coerceIn(0, 1000)
                 tvElapsed.text = formatTimeMs(pos)
@@ -2353,12 +2423,15 @@ class MovieInlinePlayerController(
         keepOverlayHidden: Boolean = false
     ) {
         val exo = engine.player ?: return
-        val dur = exo.duration
-        val target = (exo.currentPosition + deltaMs).coerceAtLeast(0L)
-        val newPos = if (dur > 0) min(target, dur) else target
+        val dur = resolveEffectiveDurationMs(exo)
+        val cur = exo.currentPosition.coerceAtLeast(0L)
+        val target = (cur + deltaMs).coerceAtLeast(0L)
+        val newPos = if (dur > 0L) min(target, dur) else target
         exo.seekTo(newPos)
-        if (dur > 0) {
+        if (dur > 0L) {
             seekBar.progress = ((newPos * 1000L) / dur).toInt().coerceIn(0, 1000)
+            tvElapsed.text = formatTimeMs(newPos)
+        } else {
             tvElapsed.text = formatTimeMs(newPos)
         }
         renderSubtitleAtPosition(newPos)
@@ -2384,6 +2457,9 @@ class MovieInlinePlayerController(
         attachedPlayer = null
         progressJob?.cancel()
         controlsOverlay.removeCallbacks(autoHideRunnable)
+        if (this::tvServerSwitchingPill.isInitialized) {
+            tvServerSwitchingPill.removeCallbacks(hideStagePillRunnable)
+        }
         playerContainer.removeCallbacks(hideGestureIndicatorRunnable)
         doubleTapLeftFeedback.removeCallbacks(hideDoubleTapLeftRunnable)
         doubleTapRightFeedback.removeCallbacks(hideDoubleTapRightRunnable)

@@ -163,8 +163,14 @@ class ContentDetailActivity : AppCompatActivity() {
     private var hasLockedPrimaryStream: Boolean = false
     @Volatile
     private var isSilentHdUpgradeInProgress: Boolean = false
+    @Volatile
+    private var isBackgroundMultiScanActive: Boolean = false
+    @Volatile
+    private var needsHdUpgradeAfterSd: Boolean = false
     private var silentHdUpgradeAttemptedCount: Int = 0
     private val attemptedUpgradeProviderIndices = HashSet<Int>()
+    private val discoveredVerifiedDirectByIdx = LinkedHashMap<Int, StreamSource>()
+    private val shortClipRejectedUrls = HashSet<String>()
     private var isPlayerModeActive: Boolean = false
     private var isSnifferInitialized: Boolean = false
 
@@ -494,7 +500,10 @@ class ContentDetailActivity : AppCompatActivity() {
                     }
                     // إذا كان السيرفر المختار يبث SD فقط (<= 480p بدون جودات أعلى) نبحث في الخلفية بصمت عن سيرفر FHD/HD ونرقّيه تلقائياً!
                     if (maxAvailableHeight in 1..480 && variantCount <= 1) {
+                        needsHdUpgradeAfterSd = true
                         trySilentUpgradeFromSdInBackground()
+                    } else if (maxAvailableHeight >= 720) {
+                        needsHdUpgradeAfterSd = false
                     }
                 }
             },
@@ -504,6 +513,26 @@ class ContentDetailActivity : AppCompatActivity() {
                     reconnectOverlay.hide()
                 } else {
                     reconnectOverlay.updateState(attempt, maxAttempts, failed)
+                }
+            },
+            onDurationValidated = { durationMs ->
+                runOnUiThread {
+                    val v = currentVod ?: return@runOnUiThread
+                    if (v.isSeries) return@runOnUiThread
+                    val expectedMins = parseExpectedRuntimeMinutes(fullDetails?.runtimeText.orEmpty())
+                    val activeSrc = resolvedDirectStreams.firstOrNull() ?: return@runOnUiThread
+                    // إذا كان الفيلم الحقيقي أطول من 60 دقيقة وعرض السيرفر مقطعاً قصيراً (أقل من 22 دقيقة مثل 15:02) نرفضه تلقائياً وننتقل للسيرفر التالي!
+                    val isSuspiciousShortClip = expectedMins >= 60 && durationMs in 1_000L..(22L * 60_000L)
+                    if (isSuspiciousShortClip && triedServersCount < (providerTargets.size - 1).coerceAtLeast(1)) {
+                        shortClipRejectedUrls.add(activeSrc.url)
+                        val cacheKey = "${v.id}_${selectedSeason}_$selectedEpisode"
+                        resolvedStreamCache.remove(cacheKey)
+                        PrimeVodExtractor.evictCachedDirectStream(v.id, v.isSeries, selectedSeason, selectedEpisode)
+                        discoveredVerifiedDirectByIdx.entries.removeAll { it.value.url == activeSrc.url }
+                        playerEngine.pauseAndReleaseSocket()
+                        hasLockedPrimaryStream = false
+                        tryNextProviderInBackground()
+                    }
                 }
             }
         )
@@ -1236,6 +1265,9 @@ class ContentDetailActivity : AppCompatActivity() {
         } else {
             ensureSnifferReady()
             moviePlayerController.setLoadingState(true)
+            moviePlayerController.showStreamStageTelemetry(
+                telemetryTr("جاري فحص السيرفرات...", "Analyse des serveurs...", "Scanning servers...")
+            )
             val vod = currentVod ?: return
             if (streamFetchJob?.isActive == true || snifferTimeoutJob?.isActive == true || snifferGraceLaunchJob?.isActive == true) {
                 return
@@ -2387,20 +2419,20 @@ class ContentDetailActivity : AppCompatActivity() {
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
-                val allowUpgradePass = !isPrimaryWebView && isSilentHdUpgradeInProgress
+                val allowUpgradePass = !isPrimaryWebView && (isSilentHdUpgradeInProgress || isBackgroundMultiScanActive)
                 if ((hasLockedPrimaryStream && !allowUpgradePass) || url.isNullOrEmpty() || url == "about:blank") return
                 view?.evaluateJavascript(hookJs, null)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                val allowUpgradePass = !isPrimaryWebView && isSilentHdUpgradeInProgress
+                val allowUpgradePass = !isPrimaryWebView && (isSilentHdUpgradeInProgress || isBackgroundMultiScanActive)
                 if ((hasLockedPrimaryStream && !allowUpgradePass) || url.isNullOrEmpty() || url == "about:blank") return
                 view?.evaluateJavascript(hookJs, null)
             }
 
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                val allowUpgradePass = !isPrimaryWebView && isSilentHdUpgradeInProgress
+                val allowUpgradePass = !isPrimaryWebView && (isSilentHdUpgradeInProgress || isBackgroundMultiScanActive)
                 if (hasLockedPrimaryStream && !allowUpgradePass) {
                     return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
                 }
@@ -2493,6 +2525,7 @@ class ContentDetailActivity : AppCompatActivity() {
 
     private fun stopParallelBackupSniffer() {
         isSilentHdUpgradeInProgress = false
+        isBackgroundMultiScanActive = false
         silentHdUpgradeTimeoutJob?.cancel()
         parallelSnifferProviderIndex = -1
         parallelBackupSnifferWebView?.let { wv ->
@@ -2502,11 +2535,9 @@ class ContentDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun stopAllSniffersSafely() {
+    private fun stopPrimarySnifferOnly() {
         snifferTimeoutJob?.cancel()
         snifferGraceLaunchJob?.cancel()
-        silentHdUpgradeTimeoutJob?.cancel()
-        isSilentHdUpgradeInProgress = false
         if (isSnifferInitialized) {
             headlessSnifferWebView.evaluateJavascript(
                 "try { var v = document.querySelector('video'); if(v){ v.pause(); v.removeAttribute('src'); v.load(); } } catch(e){}",
@@ -2515,8 +2546,63 @@ class ContentDetailActivity : AppCompatActivity() {
             headlessSnifferWebView.stopLoading()
             headlessSnifferWebView.loadUrl("about:blank")
             headlessSnifferWebView.onPause()
-            stopParallelBackupSniffer()
-            // ملاحظة هامة: لا نستدعي pauseTimers() أبداً لأنها توقف جميع WebViews في التطبيق عالمياً!
+        }
+    }
+
+    private fun stopAllSniffersSafely() {
+        stopPrimarySnifferOnly()
+        stopParallelBackupSniffer()
+    }
+
+    private fun parseExpectedRuntimeMinutes(runtimeText: String): Int {
+        if (runtimeText.isBlank()) return 0
+        val h = Regex("(\\d+)\\s*h", RegexOption.IGNORE_CASE).find(runtimeText)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val m = Regex("(\\d+)\\s*m", RegexOption.IGNORE_CASE).find(runtimeText)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        return (h * 60) + m
+    }
+
+    private fun telemetryTr(ar: String, fr: String, en: String): String = when (SessionManager.getLanguage(this)) {
+        "ar" -> ar
+        "fr" -> fr
+        else -> en
+    }
+
+    private fun formatServerCountBadge(count: Int, scanningMore: Boolean): String {
+        val c = count.coerceAtLeast(1)
+        return if (scanningMore) {
+            telemetryTr(
+                "تم إيجاد $c سيرفر • جاري فحص المزيد...",
+                "$c serveur(s) trouvé(s) • Recherche...",
+                "$c server${if (c > 1) "s" else ""} found • Scanning more..."
+            )
+        } else {
+            telemetryTr(
+                "تم تجهيز $c سيرفرات سريعة",
+                "$c serveur(s) prêt(s)",
+                "$c server${if (c > 1) "s" else ""} ready"
+            )
+        }
+    }
+
+    private fun registerDiscoveredDirectServer(slotIdx: Int, directSrc: StreamSource) {
+        if (directSrc.url in shortClipRejectedUrls) return
+        val effectiveIdx = if (slotIdx in providerTargets.indices) {
+            slotIdx
+        } else {
+            providerTargets.indexOfFirst { it.label.equals(directSrc.label, ignoreCase = true) }
+        }
+        val cleanDirect = directSrc.copy(isDirectStream = true)
+        if (effectiveIdx in providerTargets.indices) {
+            discoveredVerifiedDirectByIdx[effectiveIdx] = cleanDirect
+            val mutable = providerTargets.toMutableList()
+            mutable[effectiveIdx] = cleanDirect.copy(label = mutable[effectiveIdx].label)
+            providerTargets = mutable
+        } else {
+            discoveredVerifiedDirectByIdx[discoveredVerifiedDirectByIdx.size + 100] = cleanDirect
+        }
+        if (resolvedDirectStreams.none { it.url == cleanDirect.url }) {
+            resolvedDirectStreams.add(cleanDirect)
+            playerEngine.appendBackupSourcesSilently(listOf(cleanDirect))
         }
     }
 
@@ -2542,20 +2628,23 @@ class ContentDetailActivity : AppCompatActivity() {
         fromBackupWebView: Boolean = false
     ) {
         val normalizedStreamUrl = normalizeCapturedStreamUrl(url)
+        if (normalizedStreamUrl in shortClipRejectedUrls) return
 
-        val shouldHandleAsSilentUpgrade: Boolean
+        val shouldHandleAsBackgroundDiscovery: Boolean
         synchronized(this) {
             if (hasLockedPrimaryStream) {
-                shouldHandleAsSilentUpgrade = fromBackupWebView && isSilentHdUpgradeInProgress
-                if (!shouldHandleAsSilentUpgrade) return
+                shouldHandleAsBackgroundDiscovery =
+                    fromBackupWebView && (isSilentHdUpgradeInProgress || isBackgroundMultiScanActive)
+                if (!shouldHandleAsBackgroundDiscovery) return
                 isSilentHdUpgradeInProgress = false
+                isBackgroundMultiScanActive = false
             } else {
                 hasLockedPrimaryStream = true
-                shouldHandleAsSilentUpgrade = false
+                shouldHandleAsBackgroundDiscovery = false
             }
         }
 
-        if (shouldHandleAsSilentUpgrade) {
+        if (shouldHandleAsBackgroundDiscovery) {
             val providerLabel = explicitLabel
                 ?: providerTargets.getOrNull(winningProviderIndex)?.label
                 ?: "REYZO ${winningProviderIndex + 1}"
@@ -2567,12 +2656,13 @@ class ContentDetailActivity : AppCompatActivity() {
                 userAgent = userAgent,
                 isDirectStream = true
             )
-            handleSilentHdUpgradeCandidate(candidate, winningProviderIndex)
+            handleBackgroundDiscoveredCandidate(candidate, winningProviderIndex)
             return
         }
 
         runOnUiThread {
-            stopAllSniffersSafely()
+            stopPrimarySnifferOnly()
+            stopParallelBackupSniffer()
             if (winningProviderIndex in providerTargets.indices) {
                 currentProviderIndex = winningProviderIndex
             }
@@ -2591,19 +2681,37 @@ class ContentDetailActivity : AppCompatActivity() {
                 isDirectStream = true
             )
 
+            registerDiscoveredDirectServer(currentProviderIndex, newDirectSource)
+
             currentVod?.let { v ->
                 val cacheKey = "${v.id}_${selectedSeason}_$selectedEpisode"
                 resolvedStreamCache[cacheKey] = currentProviderIndex to newDirectSource
                 PrimeVodExtractor.cacheDirectStream(v.id, v.isSeries, selectedSeason, selectedEpisode, newDirectSource)
             }
 
-            resolvedDirectStreams.clear()
-            resolvedDirectStreams.add(newDirectSource)
-            providerTargets.filter { it.isDirectStream && it.url != normalizedStreamUrl }.forEach {
-                resolvedDirectStreams.add(it)
+            resolvedDirectStreams.removeAll { it.url == normalizedStreamUrl }
+            resolvedDirectStreams.add(0, newDirectSource)
+            providerTargets.filter { it.isDirectStream && it.url != normalizedStreamUrl }.forEach { extra ->
+                if (resolvedDirectStreams.none { it.url == extra.url }) {
+                    resolvedDirectStreams.add(extra)
+                }
             }
 
             moviePlayerController.setServerBadgeLabel(providerLabel)
+            val foundCount = discoveredVerifiedDirectByIdx.size.coerceAtLeast(1)
+            val willScanMore = providerTargets.size > 1 && foundCount < 3
+            if (isPlayerModeActive) {
+                val startMsg = telemetryTr(
+                    "جاري تشغيل $providerLabel...",
+                    "Démarrage de $providerLabel...",
+                    "Starting $providerLabel..."
+                )
+                moviePlayerController.showStreamStageTelemetry(
+                    startMsg,
+                    formatServerCountBadge(foundCount, scanningMore = willScanMore),
+                    autoFadeMs = if (willScanMore) 0L else 2000L
+                )
+            }
 
             playerEngine.playSources(
                 moviePlayerController.playerView,
@@ -2612,34 +2720,57 @@ class ContentDetailActivity : AppCompatActivity() {
                 pendingResumePositionMs,
                 autoPlay = isPlayerModeActive
             )
+
+            // مواصلة مسح سيرفرات إضافية في الخلفية بصمت مثل Prime OTT لتوفير 3 سيرفرات جاهزة وترقية SD تلقائياً!
+            if (willScanMore) {
+                scheduleBackgroundMultiServerScan()
+            }
         }
     }
 
     /**
-     * ترقية صامتة من سيرفر SD فقط إلى سيرفر HD/FHD في الخلفية بدون انقطاع أو إزعاج للمستخدم
+     * مسح هادئ في الخلفية لاكتشاف 2-3 سيرفرات عالية الجودة جاهزة للتبديل الفوري بدون التأثير على تشغيل الفيلم الحالي
      */
-    private fun trySilentUpgradeFromSdInBackground() {
-        if (isDestroyed || isFinishing || isSilentHdUpgradeInProgress) return
-        if (silentHdUpgradeAttemptedCount >= 2 || providerTargets.size < 2) return
+    private fun scheduleBackgroundMultiServerScan() {
+        if (isDestroyed || isFinishing || isSilentHdUpgradeInProgress || isBackgroundMultiScanActive) return
+        if (discoveredVerifiedDirectByIdx.size >= 3 || silentHdUpgradeAttemptedCount >= 3 || providerTargets.size < 2) {
+            if (isPlayerModeActive && discoveredVerifiedDirectByIdx.size >= 2) {
+                moviePlayerController.showStreamStageTelemetry(
+                    formatServerCountBadge(discoveredVerifiedDirectByIdx.size, scanningMore = false),
+                    autoFadeMs = 1800L
+                )
+            }
+            return
+        }
         val ordered = if (smartRankedIndices.isNotEmpty()) smartRankedIndices else providerTargets.indices.toList()
         val nextIdx = ordered.firstOrNull { idx ->
             idx in providerTargets.indices &&
                 idx != currentProviderIndex &&
-                idx !in attemptedUpgradeProviderIndices
-        } ?: return
+                idx !in attemptedUpgradeProviderIndices &&
+                !discoveredVerifiedDirectByIdx.containsKey(idx)
+        } ?: run {
+            if (isPlayerModeActive && discoveredVerifiedDirectByIdx.isNotEmpty()) {
+                moviePlayerController.showStreamStageTelemetry(
+                    formatServerCountBadge(discoveredVerifiedDirectByIdx.size, scanningMore = false),
+                    autoFadeMs = 1600L
+                )
+            }
+            return
+        }
 
         attemptedUpgradeProviderIndices.add(nextIdx)
         silentHdUpgradeAttemptedCount++
         val candidateProvider = providerTargets[nextIdx]
 
         if (candidateProvider.isDirectStream) {
-            handleSilentHdUpgradeCandidate(candidateProvider, nextIdx)
+            handleBackgroundDiscoveredCandidate(candidateProvider, nextIdx)
             return
         }
 
         ensureSnifferReady()
         val backupWv = parallelBackupSnifferWebView ?: return
-        isSilentHdUpgradeInProgress = true
+        isBackgroundMultiScanActive = true
+        if (needsHdUpgradeAfterSd) isSilentHdUpgradeInProgress = true
         parallelSnifferProviderIndex = nextIdx
         backupWv.onResume()
         val hdrs = if (candidateProvider.referer.isNotEmpty()) mapOf("Referer" to candidateProvider.referer) else emptyMap()
@@ -2647,19 +2778,42 @@ class ContentDetailActivity : AppCompatActivity() {
 
         silentHdUpgradeTimeoutJob?.cancel()
         silentHdUpgradeTimeoutJob = lifecycleScope.launch {
-            delay(4_500L)
-            if (isSilentHdUpgradeInProgress) {
+            delay(3_200L)
+            if (isBackgroundMultiScanActive || isSilentHdUpgradeInProgress) {
                 stopParallelBackupSniffer()
-                trySilentUpgradeFromSdInBackground()
+                scheduleBackgroundMultiServerScan()
             }
         }
     }
 
-    private fun handleSilentHdUpgradeCandidate(candidate: StreamSource, slotIdx: Int) {
+    /**
+     * ترقية صامتة من سيرفر SD فقط إلى سيرفر HD/FHD في الخلفية بدون انقطاع أو إزعاج للمستخدم
+     */
+    private fun trySilentUpgradeFromSdInBackground() {
+        if (isDestroyed || isFinishing) return
+        // إذا كان لدينا سيرفر HD مكتشف بالفعل في الخلفية، نرقّي إليه فوراً!
+        val existingCandidate = discoveredVerifiedDirectByIdx.entries.firstOrNull { (idx, src) ->
+            idx != currentProviderIndex && src.url != resolvedDirectStreams.firstOrNull()?.url
+        }
+        if (existingCandidate != null) {
+            handleBackgroundDiscoveredCandidate(existingCandidate.value, existingCandidate.key)
+            return
+        }
+        if (isSilentHdUpgradeInProgress || isBackgroundMultiScanActive) {
+            isSilentHdUpgradeInProgress = true
+            return
+        }
+        scheduleBackgroundMultiServerScan()
+    }
+
+    private fun handleBackgroundDiscoveredCandidate(candidate: StreamSource, slotIdx: Int) {
         val vodSnapshot = currentVod ?: return
         val activeUrl = resolvedDirectStreams.firstOrNull()?.url
-        if (candidate.url == activeUrl) {
-            runOnUiThread { stopParallelBackupSniffer() }
+        if (candidate.url == activeUrl || candidate.url in shortClipRejectedUrls) {
+            runOnUiThread {
+                stopParallelBackupSniffer()
+                scheduleBackgroundMultiServerScan()
+            }
             return
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -2667,25 +2821,43 @@ class ContentDetailActivity : AppCompatActivity() {
             withContext(Dispatchers.Main) {
                 if (isDestroyed || isFinishing || currentVod?.id != vodSnapshot.id) return@withContext
                 stopParallelBackupSniffer()
-                if (detectedMaxHeight >= 720) {
-                    currentProviderIndex = slotIdx.coerceIn(0, (providerTargets.size - 1).coerceAtLeast(0))
-                    val cacheKey = "${vodSnapshot.id}_${selectedSeason}_$selectedEpisode"
-                    resolvedStreamCache[cacheKey] = currentProviderIndex to candidate
-                    PrimeVodExtractor.cacheDirectStream(
-                        vodSnapshot.id,
-                        vodSnapshot.isSeries,
-                        selectedSeason,
-                        selectedEpisode,
-                        candidate,
-                        knownMaxHeight = detectedMaxHeight
-                    )
-                    resolvedDirectStreams.removeAll { it.url == candidate.url }
-                    resolvedDirectStreams.add(0, candidate)
-                    moviePlayerController.setServerBadgeLabel(candidate.label)
-                    playerEngine.seamlesslyUpgradeSource(candidate)
+
+                if (detectedMaxHeight > 0) {
+                    val labeledCandidate = candidate.copy(isDirectStream = true)
+                    registerDiscoveredDirectServer(slotIdx, labeledCandidate)
+
+                    if (needsHdUpgradeAfterSd && detectedMaxHeight >= 720) {
+                        needsHdUpgradeAfterSd = false
+                        currentProviderIndex = slotIdx.coerceIn(0, (providerTargets.size - 1).coerceAtLeast(0))
+                        val cacheKey = "${vodSnapshot.id}_${selectedSeason}_$selectedEpisode"
+                        resolvedStreamCache[cacheKey] = currentProviderIndex to labeledCandidate
+                        PrimeVodExtractor.cacheDirectStream(
+                            vodSnapshot.id,
+                            vodSnapshot.isSeries,
+                            selectedSeason,
+                            selectedEpisode,
+                            labeledCandidate,
+                            knownMaxHeight = detectedMaxHeight
+                        )
+                        resolvedDirectStreams.removeAll { it.url == labeledCandidate.url }
+                        resolvedDirectStreams.add(0, labeledCandidate)
+                        moviePlayerController.setServerBadgeLabel(labeledCandidate.label)
+                        playerEngine.seamlesslyUpgradeSource(labeledCandidate)
+                    }
+
+                    val countNow = discoveredVerifiedDirectByIdx.size
+                    val keepScanning = countNow < 3 && silentHdUpgradeAttemptedCount < 3
+                    if (isPlayerModeActive) {
+                        moviePlayerController.showStreamStageTelemetry(
+                            formatServerCountBadge(countNow, scanningMore = keepScanning),
+                            autoFadeMs = if (keepScanning) 0L else 1900L
+                        )
+                    }
+                    if (keepScanning) {
+                        scheduleBackgroundMultiServerScan()
+                    }
                 } else {
-                    // هذا السيرفر أيضاً SD — نجرّب السيرفر الأعلى التالي بصمت
-                    trySilentUpgradeFromSdInBackground()
+                    scheduleBackgroundMultiServerScan()
                 }
             }
         }
@@ -2704,7 +2876,6 @@ class ContentDetailActivity : AppCompatActivity() {
             PrimePlayerEngine.vodOkHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
                 if (!resp.isSuccessful && resp.code != 206) return 0
                 if (!isM3u8) {
-                    // رابط MP4 مباشر شغّال — نعتبره على الأقل 720p إذا تجاوز حجمه 250MB
                     val contentRange = resp.header("Content-Range").orEmpty()
                     val totalBytes = contentRange.substringAfter("/", "").toLongOrNull()
                         ?: resp.header("Content-Length")?.toLongOrNull() ?: 0L
@@ -2739,8 +2910,12 @@ class ContentDetailActivity : AppCompatActivity() {
         streamFetchJob?.cancel()
         hasLockedPrimaryStream = false
         isSilentHdUpgradeInProgress = false
+        isBackgroundMultiScanActive = false
+        needsHdUpgradeAfterSd = false
         silentHdUpgradeAttemptedCount = 0
         attemptedUpgradeProviderIndices.clear()
+        discoveredVerifiedDirectByIdx.clear()
+        shortClipRejectedUrls.clear()
         triedServersCount = 0
         currentRankPointer = 0
 
@@ -2757,6 +2932,12 @@ class ContentDetailActivity : AppCompatActivity() {
             isActiveMode = isPlayerModeActive,
             isSeries = vod.isSeries
         )
+
+        if (isPlayerModeActive) {
+            moviePlayerController.showStreamStageTelemetry(
+                telemetryTr("جاري جلب البيانات...", "Récupération des données...", "Fetching data...")
+            )
+        }
 
         val cacheKey = "${vod.id}_${season}_$episode"
 
@@ -2796,24 +2977,54 @@ class ContentDetailActivity : AppCompatActivity() {
                             )
                         }
                     },
+                    onAdditionalDirectReady = { extraIdx, extraServer ->
+                        runOnUiThread {
+                            if (isDestroyed || isFinishing || currentVod?.id != vod.id) return@runOnUiThread
+                            registerDiscoveredDirectServer(extraIdx, extraServer)
+                            if (hasLockedPrimaryStream && isPlayerModeActive) {
+                                moviePlayerController.showStreamStageTelemetry(
+                                    formatServerCountBadge(discoveredVerifiedDirectByIdx.size, scanningMore = isBackgroundMultiScanActive),
+                                    autoFadeMs = if (isBackgroundMultiScanActive) 0L else 1800L
+                                )
+                            }
+                        }
+                    },
+                    onVodHiddenByAdmin = {
+                        runOnUiThread {
+                            if (isDestroyed || isFinishing || currentVod?.id != vod.id) return@runOnUiThread
+                            stopAllSniffersSafely()
+                            playerEngine.pauseAndReleaseSocket()
+                            moviePlayerController.onAllServersExhausted()
+                        }
+                    },
                     onServersListReady = { earlyServers, fastBest, fastSecond ->
                         runOnUiThread {
                             if (isDestroyed || isFinishing || currentVod?.id != vod.id) return@runOnUiThread
-                            if (providerTargets.isEmpty() && earlyServers.isNotEmpty()) {
-                                providerTargets = earlyServers
+                            if (earlyServers.isNotEmpty() && (providerTargets.isEmpty() || earlyServers.first().isDirectStream)) {
+                                // الحفاظ على الروابط المباشرة المكتشفة مسبقاً عند تحديث القائمة
+                                providerTargets = earlyServers.mapIndexed { idx, srv ->
+                                    discoveredVerifiedDirectByIdx[idx] ?: srv
+                                }
                             }
-                            if (!hasLockedPrimaryStream && (runWebViewNow || isPlayerModeActive) && earlyServers.isNotEmpty()) {
-                                // نمنح المستخرج المباشر (VixSrc/HTTP) نافذة 550ms فقط ثم نطلق سباق الـ WebView بالتوازي فوراً!
-                                snifferGraceLaunchJob?.cancel()
-                                snifferGraceLaunchJob = lifecycleScope.launch {
-                                    delay(550L)
-                                    if (!hasLockedPrimaryStream && !isDestroyed && !isFinishing && providerTargets.isNotEmpty()) {
-                                        ensureSnifferReady()
-                                        loadProviderInHeadlessSniffer(
-                                            index = fastBest.coerceIn(0, providerTargets.lastIndex),
-                                            allowParallelRace = true,
-                                            backupRaceIndex = fastSecond
-                                        )
+                            if (!hasLockedPrimaryStream && (runWebViewNow || isPlayerModeActive) && providerTargets.isNotEmpty()) {
+                                if (isPlayerModeActive) {
+                                    moviePlayerController.showStreamStageTelemetry(
+                                        telemetryTr("جاري فحص السيرفرات...", "Analyse des serveurs...", "Scanning servers...")
+                                    )
+                                }
+                                // نافذة 160ms فقط للمستخرج المباشر ثم نطلق سباق الـ WebView بالتوازي فوراً لإقلاع في ~2-3ث!
+                                if (snifferTimeoutJob?.isActive != true) {
+                                    snifferGraceLaunchJob?.cancel()
+                                    snifferGraceLaunchJob = lifecycleScope.launch {
+                                        delay(160L)
+                                        if (!hasLockedPrimaryStream && !isDestroyed && !isFinishing && providerTargets.isNotEmpty()) {
+                                            ensureSnifferReady()
+                                            loadProviderInHeadlessSniffer(
+                                                index = fastBest.coerceIn(0, providerTargets.lastIndex),
+                                                allowParallelRace = true,
+                                                backupRaceIndex = fastSecond
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2822,7 +3033,9 @@ class ContentDetailActivity : AppCompatActivity() {
                 )
             }
             val panelServers = smartSelection.servers
-            providerTargets = panelServers
+            providerTargets = panelServers.mapIndexed { idx, srv ->
+                discoveredVerifiedDirectByIdx[idx] ?: srv
+            }
             smartRankedIndices = smartSelection.rankedWorkingIndices
 
             if (panelServers.isEmpty()) {
@@ -2834,12 +3047,12 @@ class ContentDetailActivity : AppCompatActivity() {
 
             if (hasLockedPrimaryStream) {
                 val activeUrl = resolvedDirectStreams.firstOrNull()?.url
-                val matchedIdx = panelServers.indexOfFirst { it.url == activeUrl }
+                val matchedIdx = providerTargets.indexOfFirst { it.url == activeUrl }
                 if (matchedIdx != -1) {
                     currentProviderIndex = matchedIdx
-                    moviePlayerController.setServerBadgeLabel(panelServers[matchedIdx].label)
+                    moviePlayerController.setServerBadgeLabel(providerTargets[matchedIdx].label)
                 }
-                val backups = panelServers.filter { it.isDirectStream && it.url != activeUrl }
+                val backups = providerTargets.filter { it.isDirectStream && it.url != activeUrl }
                 playerEngine.appendBackupSourcesSilently(backups)
                 return@launch
             }
@@ -2847,9 +3060,9 @@ class ContentDetailActivity : AppCompatActivity() {
             // إذا كان السباق لم يبدأ بعد، نطلقه الآن على أفضل سيرفرين
             if (snifferTimeoutJob?.isActive != true) {
                 snifferGraceLaunchJob?.cancel()
-                val bestIdx = smartSelection.bestStartIndex.coerceIn(0, panelServers.lastIndex)
+                val bestIdx = smartSelection.bestStartIndex.coerceIn(0, providerTargets.lastIndex)
                 currentProviderIndex = bestIdx
-                val chosenServer = panelServers[bestIdx]
+                val chosenServer = providerTargets[bestIdx]
                 moviePlayerController.setServerBadgeLabel(chosenServer.label)
 
                 if (chosenServer.isDirectStream) {
@@ -2884,6 +3097,12 @@ class ContentDetailActivity : AppCompatActivity() {
         val target = providerTargets[currentProviderIndex]
         moviePlayerController.setServerBadgeLabel(target.label)
         moviePlayerController.setLoadingState(isPlayerModeActive)
+        if (isPlayerModeActive) {
+            moviePlayerController.showStreamStageTelemetry(
+                telemetryTr("جاري فحص السيرفرات...", "Analyse des serveurs...", "Scanning servers..."),
+                target.label
+            )
+        }
 
         headlessSnifferWebView.onResume()
         val headers = if (target.referer.isNotEmpty()) mapOf("Referer" to target.referer) else emptyMap()
@@ -2911,7 +3130,7 @@ class ContentDetailActivity : AppCompatActivity() {
 
         snifferTimeoutJob?.cancel()
         snifferTimeoutJob = lifecycleScope.launch {
-            delay(4200L)
+            delay(3600L)
             if (!hasLockedPrimaryStream && !playerEngine.isPlaying()) {
                 tryNextProviderInBackground()
             }

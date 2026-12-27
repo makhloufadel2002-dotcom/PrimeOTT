@@ -2,6 +2,7 @@ package com.primeott.app.presentation.player
 
 import android.app.ActivityManager
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Log
 import android.webkit.CookieManager
@@ -37,8 +38,17 @@ import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.extractor.ConstantBitrateSeekMap
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.Extractor
+import androidx.media3.extractor.ExtractorInput
+import androidx.media3.extractor.ExtractorOutput
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.PositionHolder
+import androidx.media3.extractor.SeekMap
+import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import androidx.media3.extractor.ts.TsExtractor
 import androidx.media3.ui.PlayerView
 import com.primeott.app.domain.model.AudioTrackOption
 import com.primeott.app.domain.model.StreamSource
@@ -71,7 +81,8 @@ class PrimePlayerEngine(
     private val onPlaybackExhausted: () -> Unit = {},
     private val onEmbeddedSubtitlesFound: (List<SubtitleTrack>) -> Unit = {},
     private val onStreamQualityAnalyzed: (maxAvailableHeight: Int, variantCount: Int) -> Unit = { _, _ -> },
-    private val onReconnectStateChanged: (attempt: Int, maxAttempts: Int, failed: Boolean) -> Unit = { _, _, _ -> }
+    private val onReconnectStateChanged: (attempt: Int, maxAttempts: Int, failed: Boolean) -> Unit = { _, _, _ -> },
+    private val onDurationValidated: (durationMs: Long) -> Unit = {}
 ) {
     companion object {
         private const val TAG = "PrimePlayerEngine"
@@ -180,10 +191,13 @@ class PrimePlayerEngine(
                     }
                     val p = player ?: return
                     val url = currentLink?.url ?: ""
-                    if (url.contains("netnaija", ignoreCase = true) && p.duration in 1_000L..90_000L) {
+                    if (!isLocalOfflineUri(url) && url.contains("netnaija", ignoreCase = true) && p.duration in 1_000L..90_000L) {
                         Log.w(TAG, "Rejected short NetNaija promo clip (duration=${p.duration}ms) — switching server")
                         handleFailure(skipSameLinkRetry = true)
                         return
+                    }
+                    if (!isLocalOfflineUri(url) && p.duration > 0L) {
+                        onDurationValidated(p.duration)
                     }
                 }
                 Player.STATE_ENDED -> {
@@ -594,9 +608,14 @@ class PrimePlayerEngine(
             .setDefaultRequestProperties(defaultHeaders)
         httpFactory = okHttpDataSourceFactory
 
-        val baseDataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(appCtx, okHttpDataSourceFactory)
+        val isLocalOffline = isLocalOfflineUri(cleanUrl)
+        val baseDataSourceFactory: DataSource.Factory = if (isLocalOffline) {
+            DefaultDataSource.Factory(appCtx)
+        } else {
+            DefaultDataSource.Factory(appCtx, okHttpDataSourceFactory)
+        }
         val effectiveDataSourceFactory: DataSource.Factory =
-            if (!isLiveStreamUrl(cleanUrl)) {
+            if (!isLocalOffline && !isLiveStreamUrl(cleanUrl)) {
                 val cache = getOrCreateVodCache(appCtx)
                 if (cache != null) {
                     CacheDataSource.Factory()
@@ -610,7 +629,7 @@ class PrimePlayerEngine(
                 baseDataSourceFactory
             }
 
-        val mediaSource = createMediaSourceForUrl(effectiveDataSourceFactory, cleanUrl)
+        val mediaSource = createMediaSourceForUrl(appCtx, effectiveDataSourceFactory, cleanUrl)
 
         val existingExo = player
         if (existingExo == null) {
@@ -632,7 +651,7 @@ class PrimePlayerEngine(
         }
 
         // استخراج ترجمات HLS المدمجة (#EXT-X-MEDIA:TYPE=SUBTITLES) في الخلفية بدون التأثير على المشغل
-        if (isHlsUrl(cleanUrl) && !isLiveStreamUrl(cleanUrl)) {
+        if (!isLocalOffline && isHlsUrl(cleanUrl) && !isLiveStreamUrl(cleanUrl)) {
             val headersCopy = activeRequestHeaders
             hlsSubtitleProbeJob = scope.launch(Dispatchers.IO) {
                 val embeddedSubs = SubtitleEngine.extractHlsSubtitlesFromMasterPlaylist(cleanUrl, headersCopy)
@@ -671,13 +690,13 @@ class PrimePlayerEngine(
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
 
-        // تقدير سرعة مبدئي 6.5 Mbps حتى يبدأ الفيديو فوراً بجودة 1080p/720p HD من الإطار الأول بدلاً من البدء بـ SD!
+        // تقدير سرعة مبدئي 10 Mbps حتى يبدأ الفيديو فوراً بأعلى جودة 1080p/720p HD من الإطار الأول بدلاً من SD!
         val bandwidthMeter = DefaultBandwidthMeter.Builder(appCtx)
-            .setInitialBitrateEstimate(6_500_000L)
+            .setInitialBitrateEstimate(10_000_000L)
             .build()
 
         val adaptiveFactory = AdaptiveTrackSelection.Factory(
-            2_500,   // minDurationForQualityIncreaseMs: ترقية سريعة جداً للجودة العالية
+            2_000,   // minDurationForQualityIncreaseMs: ترقية فائقة السرعة للجودة العالية
             12_000,  // maxDurationForQualityDecreaseMs
             15_000,  // minDurationToRetainAfterDiscardMs
             AdaptiveTrackSelection.DEFAULT_BANDWIDTH_FRACTION
@@ -697,11 +716,17 @@ class PrimePlayerEngine(
         selector.setParameters(paramsBuilder.build())
         trackSelector = selector
 
+        val defaultExtractors = DefaultExtractorsFactory()
+            .setTsExtractorFlags(TS_FLAGS)
+            .setTsExtractorTimestampSearchBytes(4 * 1024 * 1024)
+            .setConstantBitrateSeekingEnabled(true)
+            .setConstantBitrateSeekingAlwaysEnabled(true)
+
         return ExoPlayer.Builder(appCtx, renderersFactory)
             .setTrackSelector(selector)
             .setBandwidthMeter(bandwidthMeter)
             .setLoadControl(buildLoadControl(appCtx))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory, defaultExtractors))
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setSeekParameters(SeekParameters.CLOSEST_SYNC)
@@ -709,17 +734,118 @@ class PrimePlayerEngine(
             .also { it.addListener(playerListener) }
     }
 
+    private fun resolveLocalMediaInfo(appCtx: Context, rawUrl: String): Pair<Long, Long> {
+        var fileLen = C.LENGTH_UNSET.toLong()
+        var durationMs = 0L
+        runCatching {
+            val uri = if (rawUrl.startsWith("/")) Uri.fromFile(File(rawUrl)) else Uri.parse(rawUrl)
+            when (uri.scheme?.lowercase(Locale.ROOT)) {
+                "file" -> {
+                    val f = uri.path?.let { File(it) }
+                    if (f != null && f.exists() && f.length() > 0L) fileLen = f.length()
+                }
+                "content" -> {
+                    appCtx.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                        if (afd.length > 0L) fileLen = afd.length
+                    }
+                }
+            }
+            val mmr = MediaMetadataRetriever()
+            try {
+                if (uri.scheme.equals("file", true) && !uri.path.isNullOrBlank()) {
+                    mmr.setDataSource(uri.path)
+                } else {
+                    mmr.setDataSource(appCtx, uri)
+                }
+                durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            } finally {
+                runCatching { mmr.release() }
+            }
+        }
+        return fileLen to durationMs
+    }
+
+    /**
+     * غلاف ذكي حول TsExtractor للملفات المحمّلة محلياً (Offline .ts / content://):
+     * - يضاعف نافذة البحث عن PCR إلى 4MB لقراءة المدة الحقيقية بدقة
+     * - إذا فشل TsExtractor في إنشاء SeekMap (بسبب انقطاع PCR في مقاطع HLS مدمجة)،
+     *   يُنشئ تلقائياً ConstantBitrateSeekMap بمحاذاة 188 بايت حتى يعمل التقديم/التأخير ±15ث وشريط التمرير 100%!
+     */
+    private class SeekGuaranteedTsExtractor(
+        private val delegate: Extractor,
+        private val knownLengthBytes: Long,
+        private val knownDurationMs: Long
+    ) : Extractor {
+        private var lastInputLength: Long = knownLengthBytes
+
+        override fun sniff(input: ExtractorInput): Boolean {
+            if (input.length > 0L) lastInputLength = input.length
+            return delegate.sniff(input)
+        }
+
+        override fun init(output: ExtractorOutput) {
+            delegate.init(object : ExtractorOutput {
+                override fun track(id: Int, type: Int): TrackOutput = output.track(id, type)
+                override fun endTracks() = output.endTracks()
+                override fun seekMap(seekMap: SeekMap) {
+                    if (seekMap.isSeekable && seekMap.durationUs != C.TIME_UNSET && seekMap.durationUs > 0L) {
+                        output.seekMap(seekMap)
+                        return
+                    }
+                    val totalBytes = lastInputLength.takeIf { it > 0L } ?: knownLengthBytes
+                    if (totalBytes > 188L) {
+                        val effectiveDurationMs = when {
+                            seekMap.durationUs != C.TIME_UNSET && seekMap.durationUs > 0L -> seekMap.durationUs / 1000L
+                            knownDurationMs > 1_000L -> knownDurationMs
+                            else -> ((totalBytes * 8L) / 2_800_000L) * 1000L
+                        }.coerceAtLeast(10_000L)
+                        val bitrateBps = (((totalBytes * 8L) * 1000L) / effectiveDurationMs)
+                            .coerceIn(250_000L, 40_000_000L)
+                            .toInt()
+                        val fallbackMap = ConstantBitrateSeekMap(
+                            totalBytes,
+                            0L,
+                            bitrateBps,
+                            TsExtractor.TS_PACKET_SIZE,
+                            true
+                        )
+                        output.seekMap(fallbackMap)
+                    } else {
+                        output.seekMap(seekMap)
+                    }
+                }
+            })
+        }
+
+        override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int {
+            if (input.length > 0L) lastInputLength = input.length
+            return delegate.read(input, seekPosition)
+        }
+
+        override fun seek(position: Long, timeUs: Long) {
+            val alignedPos = if (position > 0L) (position / TsExtractor.TS_PACKET_SIZE) * TsExtractor.TS_PACKET_SIZE else 0L
+            delegate.seek(alignedPos, timeUs)
+        }
+
+        override fun release() = delegate.release()
+    }
+
     private fun createMediaSourceForUrl(
+        appCtx: Context,
         dataSourceFactory: DataSource.Factory,
         url: String
     ): MediaSource {
+        val isLocalOffline = isLocalOfflineUri(url)
+        val normalizedUri = if (url.startsWith("/")) Uri.fromFile(File(url)).toString() else url
+        val isLocalHls = isLocalOffline && normalizedUri.lowercase(Locale.ROOT).endsWith(".m3u8")
+
         val mimeType: String? = when {
-            isHlsUrl(url) -> MimeTypes.APPLICATION_M3U8
-            url.contains(".mpd", ignoreCase = true) -> MimeTypes.APPLICATION_MPD
+            isLocalHls || (!isLocalOffline && isHlsUrl(normalizedUri)) -> MimeTypes.APPLICATION_M3U8
+            normalizedUri.contains(".mpd", ignoreCase = true) -> MimeTypes.APPLICATION_MPD
             else -> null
         }
 
-        val itemBuilder = MediaItem.Builder().setUri(url)
+        val itemBuilder = MediaItem.Builder().setUri(normalizedUri)
         if (mimeType != null) {
             itemBuilder.setMimeType(mimeType)
         }
@@ -727,7 +853,7 @@ class PrimePlayerEngine(
         val errorPolicy = DefaultLoadErrorHandlingPolicy(3)
 
         return when {
-            isHlsUrl(url) -> {
+            isLocalHls || (!isLocalOffline && isHlsUrl(normalizedUri)) -> {
                 val hlsExtractor = DefaultHlsExtractorFactory(TS_FLAGS, true)
                 HlsMediaSource.Factory(dataSourceFactory)
                     .setExtractorFactory(hlsExtractor)
@@ -735,17 +861,34 @@ class PrimePlayerEngine(
                     .setLoadErrorHandlingPolicy(errorPolicy)
                     .createMediaSource(mediaItem)
             }
-            url.contains(".mpd", ignoreCase = true) -> {
+            normalizedUri.contains(".mpd", ignoreCase = true) -> {
                 DashMediaSource.Factory(dataSourceFactory)
                     .setLoadErrorHandlingPolicy(errorPolicy)
                     .createMediaSource(mediaItem)
             }
             else -> {
-                val extractors = DefaultExtractorsFactory()
+                val baseExtractors = DefaultExtractorsFactory()
                     .setTsExtractorFlags(TS_FLAGS)
+                    .setTsExtractorTimestampSearchBytes(4 * 1024 * 1024)
                     .setConstantBitrateSeekingEnabled(true)
                     .setConstantBitrateSeekingAlwaysEnabled(true)
-                DefaultMediaSourceFactory(dataSourceFactory, extractors)
+
+                val effectiveExtractors: ExtractorsFactory = if (isLocalOffline) {
+                    val (fileLen, metaDurMs) = resolveLocalMediaInfo(appCtx, normalizedUri)
+                    ExtractorsFactory {
+                        baseExtractors.createExtractors().map { ext ->
+                            if (ext is TsExtractor) {
+                                SeekGuaranteedTsExtractor(ext, fileLen, metaDurMs)
+                            } else {
+                                ext
+                            }
+                        }.toTypedArray()
+                    }
+                } else {
+                    baseExtractors
+                }
+
+                DefaultMediaSourceFactory(dataSourceFactory, effectiveExtractors)
                     .setLoadErrorHandlingPolicy(errorPolicy)
                     .createMediaSource(mediaItem)
             }
@@ -753,8 +896,8 @@ class PrimePlayerEngine(
     }
 
     /**
-     * إعدادات Buffer احترافية مثل Netflix/Stremio:
-     * - إقلاع فوري في 0.25 ثانية (250ms) فور وصول أول قطعة فيديو
+     * إعدادات Buffer احترافية مثل Netflix/Prime OTT:
+     * - إقلاع فوري في 0.20 ثانية (200ms) فور وصول أول قطعة فيديو
      * - تخزين خلفي 20 ثانية للرجوع للخلف فوراً بدون تحميل
      * - تخزين أمامي ذكي (35-65 ثانية) حسب ذاكرة الجهاز لمنع التقطيع
      */
@@ -775,13 +918,20 @@ class PrimePlayerEngine(
             .setBufferDurationsMs(
                 15_000,        // minBufferMs
                 maxBufferMs,   // maxBufferMs
-                250,           // bufferForPlaybackMs (إقلاع في ربع ثانية!)
-                1_200          // bufferForPlaybackAfterRebufferMs
+                200,           // bufferForPlaybackMs (إقلاع فوري في 0.2ث!)
+                1_000          // bufferForPlaybackAfterRebufferMs
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .setTargetBufferBytes(C.LENGTH_UNSET)
             .setBackBuffer(20_000, true)
             .build()
+    }
+
+    private fun isLocalOfflineUri(url: String): Boolean {
+        val lower = url.trim().lowercase(Locale.ROOT)
+        return lower.startsWith("file://") ||
+                lower.startsWith("content://") ||
+                lower.startsWith("/")
     }
 
     private fun isHlsUrl(url: String): Boolean {
@@ -795,6 +945,7 @@ class PrimePlayerEngine(
     }
 
     private fun isLiveStreamUrl(url: String): Boolean {
+        if (isLocalOfflineUri(url)) return false
         val lower = url.lowercase(Locale.ROOT)
         return lower.contains("/live/") || lower.endsWith(".ts")
     }

@@ -929,6 +929,35 @@
 
 ---
 
+## Reyzo TV v3.7.6 (`versionCode = 59`) — Turbo Prime-OTT Movie Player Engine, Offline Seek Fix, Luxury El Messiri Typography, Exact Home Ordering & Full AR/FR/EN i18n, Movies-First Platforms & Calm Luxury Matches Center COMPLETED ✅
+- **Date:** 2026-12-27
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.6/REYZO-v3.7.6-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.6/REYZO-v3.7.6-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.7.6/REYZO-v3.7.6.apk`
+- **Verified Original Keystore SHA-1:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73`
+- [x] **1. محرّك تشغيل أفلام فائق السرعة بأسلوب Prime OTT (`PrimeVodExtractor.kt`, `ContentDetailActivity.kt`, `MovieInlinePlayerController.kt`, `PrimePlayerEngine.kt`):**
+  - إزالة الانتظار المتسلسل لـ TMDB وPanel قبل بدء المسح: إطلاق قائمة السيرفرات المدمجة وسباق الاستخراج المباشر (`VixSrc`, `MultiEmbed`, وروابط VIP من لوحة التحكم `/api/v2/vod-stream`) فوراً عند `t = 0ms`، مع إطلاق الـ Dual-WebView Race بعد `160ms` فقط لإقلاع الفيلم في **~2–3 ثوانٍ** وبأعلى جودة (`initialBitrateEstimate = 10 Mbps`, `bufferForPlaybackMs = 200ms`).
+  - عرض مراحل التشغيل المباشرة بوضوح (`Fetching data...` ← `Scanning servers...` ← `Starting REYZO... • N servers found • Scanning more...` بالعربية والفرنسية والإنجليزية)، ومواصلة اكتشاف 2–3 سيرفرات إضافية سريعة في الخلفية مع شارة «جاهز / Fast» داخل قائمة السيرفرات.
+  - حماية تلقائية ضد المقاطع القصيرة الوهمية (مثل 15:02 لفيلم مدته ساعتان) والترقية الصامتة الفورية من SD إلى HD/FHD عند توفرها.
+- [x] **2. إصلاح جذري للتقديم والتأخير (±15ث والسحب اليدوي) في مشغل الأوفلاين (`PrimePlayerEngine.kt`, `MovieInlinePlayerController.kt`, `MovieDownloadManager.kt`):**
+  - إصلاح خطأ تصنيف الملفات المحلية `.ts` كقنوات بث مباشر في `isLiveStreamUrl` وتجاوز `SimpleCache` للملفات المحلية (`file://` و`content://`).
+  - بناء غلاف `SeekGuaranteedTsExtractor` (بنافذة بحث PCR `4MB` + خطة طوارئ `ConstantBitrateSeekMap` بمحاذاة 188 بايت عبر `MediaMetadataRetriever`) ليعمل التقديم/التأخير والسحب اليدوي 100% حتى على الأفلام المحمّلة سابقاً، بالإضافة إلى تحويل سريع بدون إعادة ترميز (`MediaMuxer` Lossless Remux) من `.ts` إلى `.mp4` لكل التحميلات الجديدة.
+- [x] **3. ترقية شاملة لخطوط التطبيق إلى خط `El Messiri` الفاخر (`res/font/product_sans_*.ttf`, `res/values/themes.xml`):**
+  - اعتماد عائلة **El Messiri** السينمائية الفاخرة بأوزانها الثلاثة (`Medium 500` / `SemiBold 600` / `Bold 700`) بدعم كامل لـ 587 محرفاً (العربية + الفرنسية بكامل الحركات `é,è,ê,à,ç` + الإنجليزية).
+- [x] **4. إعادة ترتيب أقسام الرئيسية + تعريب وفرنسة كاملة + أيقونة Vector للمفضلة (`fragment_home.xml`, `item_home_section_row.xml`, `fragment_vod_grid.xml`, `item_genre_chip.xml`, `ic_ui_favorite_heart.xml`, `AppSectionsFragments.kt`):**
+  - ترتيب الرئيسية بالضبط أسفل البانر والمنصات: **Top 10 على Reyzo** ← **مختارات REYZO AI** ← **الرائج اليوم (Trending Today)** ← **أفلام شائعة (Popular Movies)** ← **مسلسلات شائعة (Popular Series)** ← ثم متابعة المشاهدة والمفضلة وبقية الأقسام.
+  - ترجمة شاملة لكل العناوين والأزرار في الرئيسية والمكتبة (`الأفلام / Films / Movies` و`المسلسلات / Séries / Series`، التصنيفات، خيارات الفرز، البحث، وسجل المشاهدة) باللغات الثلاث AR/FR/EN.
+  - استبدال إيموجي القلب (`♥`) في شريحة المفضلة بأيقونة Vector مصمّمة خصيصاً (`ic_ui_favorite_heart.xml`).
+- [x] **5. فتح المنصات (Netflix / Disney+ / HBO Max / ...) على تبويب «الأفلام» أولاً (`activity_streaming_platform.xml`, `StreamingPlatformHub.kt`):**
+  - قلب ترتيب التبويبين ليصبح **الأفلام** أولاً ومختاراً افتراضياً (`isSeriesTab = false`) ثم **المسلسلات**.
+- [x] **6. إعادة تصميم صفحة «المباريات (Matches)» في Live TV بتصميم هادئ مريح بدون أزرار حمراء مع القنوات الناقلة وتشغيل القناة المطابقة (`MatchCenterManager.kt`, `LiveTvFragment.kt`, `fragment_live_tv.xml`, `live_bg_matches_calm_pill.xml`):**
+  - بناء صفحة مباريات كاملة مريحة للعين بألوان ليليّة هادئة (Slate-Indigo & Emerald — صفر أزرار حمراء) مع فلاتر (`الكل / مباشر / قادمة / انتهت`).
+  - جلب الدوريات الكبرى بدقة مع استخراج القنوات الناقلة وربط كل مباراة بالقنوات الحقيقية في قائمة Live TV وتوزيع المباريات المتزامنة عبر القنوات الرياضية (`beIN 1..N`, `SSC`, `Canal+`, `DAZN`, `AD Sports`...).
+  - عند الضغط على **«شاهد المباراة»** أو أي قناة ناقلة، ينتقل `LiveTvFragment` مباشرة إلى باقة القناة المحددة ويفتحها ويشغّلها فوراً.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

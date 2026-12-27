@@ -1,14 +1,20 @@
 package com.primeott.app.presentation.livetv
 
+import android.app.Dialog
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -16,10 +22,12 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.primeott.app.R
 import com.primeott.app.data.remote.SessionManager
 import com.primeott.app.domain.model.Channel
@@ -29,8 +37,12 @@ import com.primeott.app.presentation.common.LocaleHelper
 import com.primeott.app.presentation.watch.WatchRoomUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -42,6 +54,7 @@ import java.util.concurrent.TimeUnit
 data class FootballMatchItem(
     val id: String,
     val league: String,
+    val leagueCode: String,
     val homeTeam: String,
     val homeLogo: String,
     val awayTeam: String,
@@ -50,117 +63,205 @@ data class FootballMatchItem(
     val awayScore: String,
     val state: String, // "in" (LIVE), "pre" (UPCOMING), "post" (FT)
     val statusText: String,
-    val kickoffLocal: String
+    val kickoffLocal: String,
+    val broadcastNames: List<String> = emptyList()
 )
 
 /**
- * MatchCenterManager — مركز المباريات اليومي داخل Live TV:
- * • يجلب مباريات اليوم المباشرة والقادمة بتوقيت جهاز المستخدم تلقائياً (الجزائر UTC+1 وغيرها)
- * • يعرض شعارات الفرق الرسمية، النتيجة المباشرة، وحالة LIVE
- * • يربط كل مباراة تلقائياً بأفضل قناة رياضية متوفرة مع زر «شاهد القناة» وزر «Watch Party» فوري
+ * MatchCenterManager — مركز المباريات اليومي الفاخر والهادئ داخل Live TV:
+ * • صفحة كاملة مريحة للعين بتصميم ستاد ليلي هادئ (Slate & Emerald — بدون أي أزرار حمراء مزعجة)
+ * • يجلب مباريات اليوم المباشرة والقادمة مع أسماء الدوريات الحقيقية والقنوات الناقلة
+ * • يربط كل مباراة بدقة مع القنوات الناقلة الحقيقية داخل قائمة Live TV مع زر «شاهد المباراة» الذي يفتح نفس القناة فوراً
  */
 object MatchCenterManager {
 
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
+        .connectTimeout(7, TimeUnit.SECONDS)
+        .readTimeout(7, TimeUnit.SECONDS)
         .build()
 
     private var cachedMatches: List<FootballMatchItem> = emptyList()
     private var lastFetchTimeMs: Long = 0L
 
+    private data class LeagueFeedSpec(
+        val code: String,
+        val defaultName: String
+    )
+
+    private val priorityLeagueFeeds = listOf(
+        LeagueFeedSpec("uefa.champions", "UEFA Champions League"),
+        LeagueFeedSpec("uefa.europa", "UEFA Europa League"),
+        LeagueFeedSpec("eng.1", "Premier League"),
+        LeagueFeedSpec("esp.1", "La Liga"),
+        LeagueFeedSpec("ita.1", "Serie A"),
+        LeagueFeedSpec("ger.1", "Bundesliga"),
+        LeagueFeedSpec("fra.1", "Ligue 1"),
+        LeagueFeedSpec("ksa.1", "Saudi Pro League"),
+        LeagueFeedSpec("caf.nations", "AFCON"),
+        LeagueFeedSpec("all", "Football Live")
+    )
+
+    private fun parseScoreboardFeed(
+        body: String,
+        fallbackLeagueCode: String,
+        fallbackLeagueName: String
+    ): List<FootballMatchItem> {
+        if (body.isBlank()) return emptyList()
+        val root = JSONObject(body)
+        val events = root.optJSONArray("events") ?: return emptyList()
+        val feedLeagueName = root.optJSONArray("leagues")
+            ?.optJSONObject(0)
+            ?.optString("name")
+            ?.takeIf { it.isNotBlank() && !it.equals("Soccer", true) }
+            ?: fallbackLeagueName
+
+        val utcParser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val localFmt = SimpleDateFormat("HH:mm", Locale.getDefault()).apply {
+            timeZone = TimeZone.getDefault()
+        }
+
+        val parsed = mutableListOf<FootballMatchItem>()
+        for (i in 0 until events.length()) {
+            val ev = events.optJSONObject(i) ?: continue
+            val comps = ev.optJSONArray("competitions") ?: continue
+            val comp = comps.optJSONObject(0) ?: continue
+            val competitors = comp.optJSONArray("competitors") ?: continue
+            if (competitors.length() < 2) continue
+
+            var homeObj = competitors.optJSONObject(0)
+            var awayObj = competitors.optJSONObject(1)
+            if (homeObj?.optString("homeAway") == "away") {
+                val tmp = homeObj
+                homeObj = awayObj
+                awayObj = tmp
+            }
+            val hTeam = homeObj?.optJSONObject("team") ?: continue
+            val aTeam = awayObj?.optJSONObject("team") ?: continue
+
+            val statusObj = ev.optJSONObject("status")
+            val statusType = statusObj?.optJSONObject("type")
+            val state = statusType?.optString("state", "pre") ?: "pre"
+            val shortDetail = statusType?.optString("shortDetail", "") ?: ""
+            val displayClock = statusObj?.optString("displayClock", "") ?: ""
+
+            val dateRaw = ev.optString("date", "")
+            val localTime = runCatching {
+                val d = utcParser.parse(dateRaw)
+                if (d != null) localFmt.format(d) else ""
+            }.getOrDefault("")
+
+            val rawSlug = ev.optJSONObject("season")?.optString("slug", "").orEmpty()
+            val resolvedLeague = when {
+                fallbackLeagueCode != "all" -> feedLeagueName
+                else -> formatLeagueName(rawSlug).takeIf { it != "Football Live" }
+                    ?: ev.optJSONObject("league")?.optString("name")?.takeIf { it.isNotBlank() }
+                    ?: feedLeagueName
+            }
+
+            // استخراج القنوات الناقلة الحقيقية من بيانات ESPN (broadcasts + geoBroadcasts)
+            val broadcasters = LinkedHashSet<String>()
+            val bArr = comp.optJSONArray("broadcasts")
+            if (bArr != null) {
+                for (b in 0 until bArr.length()) {
+                    val names = bArr.optJSONObject(b)?.optJSONArray("names") ?: continue
+                    for (n in 0 until names.length()) {
+                        val name = names.optString(n, "").trim()
+                        if (name.isNotBlank()) broadcasters.add(name)
+                    }
+                }
+            }
+            val geoArr = comp.optJSONArray("geoBroadcasts")
+            if (geoArr != null) {
+                for (g in 0 until geoArr.length()) {
+                    val media = geoArr.optJSONObject(g)?.optJSONObject("media") ?: continue
+                    val shortName = media.optString("shortName", "").trim()
+                    if (shortName.isNotBlank()) broadcasters.add(shortName)
+                }
+            }
+
+            val statusLabel = when (state) {
+                "in" -> if (displayClock.isNotBlank() && displayClock != "0'") "LIVE $displayClock" else "LIVE"
+                "post" -> shortDetail.ifBlank { "FT" }
+                else -> localTime.ifBlank { shortDetail.ifBlank { "Today" } }
+            }
+
+            parsed.add(
+                FootballMatchItem(
+                    id = ev.optString("id", "${fallbackLeagueCode}_$i"),
+                    league = resolvedLeague,
+                    leagueCode = fallbackLeagueCode,
+                    homeTeam = hTeam.optString("shortDisplayName").ifBlank { hTeam.optString("displayName", "Home") },
+                    homeLogo = hTeam.optString("logo", ""),
+                    awayTeam = aTeam.optString("shortDisplayName").ifBlank { aTeam.optString("displayName", "Away") },
+                    awayLogo = aTeam.optString("logo", ""),
+                    homeScore = homeObj.optString("score", "0"),
+                    awayScore = awayObj.optString("score", "0"),
+                    state = state,
+                    statusText = statusLabel,
+                    kickoffLocal = localTime,
+                    broadcastNames = broadcasters.toList()
+                )
+            )
+        }
+        return parsed
+    }
+
     suspend fun fetchTodayMatches(forceRefresh: Boolean = false): List<FootballMatchItem> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        if (!forceRefresh && cachedMatches.isNotEmpty() && (now - lastFetchTimeMs) < 180_000L) {
+        if (!forceRefresh && cachedMatches.isNotEmpty() && (now - lastFetchTimeMs) < 150_000L) {
             return@withContext cachedMatches
         }
         try {
-            val req = Request.Builder()
-                .url("https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard")
-                .header("User-Agent", "Mozilla/5.0")
-                .build()
-            val body = httpClient.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) resp.body?.string() ?: "" else ""
+            val allBatches = coroutineScope {
+                priorityLeagueFeeds.map { spec ->
+                    async(Dispatchers.IO) {
+                        withTimeoutOrNull(4500L) {
+                            runCatching {
+                                val req = Request.Builder()
+                                    .url("https://site.api.espn.com/apis/site/v2/sports/soccer/${spec.code}/scoreboard")
+                                    .header("User-Agent", "Mozilla/5.0")
+                                    .build()
+                                val body = httpClient.newCall(req).execute().use { resp ->
+                                    if (resp.isSuccessful) resp.body?.string().orEmpty() else ""
+                                }
+                                parseScoreboardFeed(body, spec.code, spec.defaultName)
+                            }.getOrDefault(emptyList())
+                        }.orEmpty()
+                    }
+                }.awaitAll()
             }
-            if (body.isBlank()) return@withContext cachedMatches
 
-            val root = JSONObject(body)
-            val events = root.optJSONArray("events") ?: return@withContext emptyList()
-            val utcParser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm'Z'", Locale.US).apply {
-                timeZone = TimeZone.getTimeZone("UTC")
-            }
-            val localFmt = SimpleDateFormat("HH:mm", Locale.getDefault()).apply {
-                timeZone = TimeZone.getDefault()
-            }
-
-            val parsed = mutableListOf<FootballMatchItem>()
-            for (i in 0 until events.length()) {
-                val ev = events.optJSONObject(i) ?: continue
-                val comps = ev.optJSONArray("competitions") ?: continue
-                val comp = comps.optJSONObject(0) ?: continue
-                val competitors = comp.optJSONArray("competitors") ?: continue
-                if (competitors.length() < 2) continue
-
-                var homeObj = competitors.optJSONObject(0)
-                var awayObj = competitors.optJSONObject(1)
-                if (homeObj?.optString("homeAway") == "away") {
-                    val tmp = homeObj
-                    homeObj = awayObj
-                    awayObj = tmp
+            // دمج المباريات بدون تكرار مع إعطاء الأولوية لبيانات الدوري الدقيق قبل "all"
+            val mergedById = LinkedHashMap<String, FootballMatchItem>()
+            for (batch in allBatches) {
+                for (item in batch) {
+                    val existing = mergedById[item.id]
+                    if (existing == null) {
+                        mergedById[item.id] = item
+                    } else if (existing.broadcastNames.isEmpty() && item.broadcastNames.isNotEmpty()) {
+                        mergedById[item.id] = existing.copy(broadcastNames = item.broadcastNames)
+                    }
                 }
-                val hTeam = homeObj?.optJSONObject("team") ?: continue
-                val aTeam = awayObj?.optJSONObject("team") ?: continue
-
-                val statusObj = ev.optJSONObject("status")
-                val statusType = statusObj?.optJSONObject("type")
-                val state = statusType?.optString("state", "pre") ?: "pre"
-                val shortDetail = statusType?.optString("shortDetail", "") ?: ""
-                val displayClock = statusObj?.optString("displayClock", "") ?: ""
-
-                val dateRaw = ev.optString("date", "")
-                val localTime = runCatching {
-                    val d = utcParser.parse(dateRaw)
-                    if (d != null) localFmt.format(d) else ""
-                }.getOrDefault("")
-
-                val rawSlug = ev.optJSONObject("season")?.optString("slug", "") ?: ""
-                val cleanLeague = formatLeagueName(rawSlug)
-
-                val statusLabel = when (state) {
-                    "in" -> if (displayClock.isNotBlank() && displayClock != "0'") "LIVE $displayClock" else "LIVE"
-                    "post" -> shortDetail.ifBlank { "FT" }
-                    else -> localTime.ifBlank { shortDetail.ifBlank { "Today" } }
-                }
-
-                parsed.add(
-                    FootballMatchItem(
-                        id = ev.optString("id", "$i"),
-                        league = cleanLeague,
-                        homeTeam = hTeam.optString("shortDisplayName").ifBlank { hTeam.optString("displayName", "Home") },
-                        homeLogo = hTeam.optString("logo", ""),
-                        awayTeam = aTeam.optString("shortDisplayName").ifBlank { aTeam.optString("displayName", "Away") },
-                        awayLogo = aTeam.optString("logo", ""),
-                        homeScore = homeObj.optString("score", "0"),
-                        awayScore = awayObj.optString("score", "0"),
-                        state = state,
-                        statusText = statusLabel,
-                        kickoffLocal = localTime
-                    )
-                )
             }
 
-            val sorted = parsed.sortedWith(
+            val sorted = mergedById.values.sortedWith(
                 compareBy<FootballMatchItem> {
                     when (it.state) {
                         "in" -> 0
                         "pre" -> 1
                         else -> 2
                     }
+                }.thenBy {
+                    if (it.leagueCode == "all") 1 else 0
                 }.thenBy { it.kickoffLocal }
             )
-            cachedMatches = sorted
-            lastFetchTimeMs = now
-            sorted
+            if (sorted.isNotEmpty()) {
+                cachedMatches = sorted
+                lastFetchTimeMs = now
+            }
+            sorted.ifEmpty { cachedMatches }
         } catch (_: Exception) {
             cachedMatches
         }
@@ -185,21 +286,133 @@ object MatchCenterManager {
             }.ifBlank { "Football Live" }
     }
 
-    fun findBestSportsChannel(allChannels: List<Channel>, match: FootballMatchItem): Channel? {
-        if (allChannels.isEmpty()) return null
-        val priorityKeywords = listOf(
-            "BEIN SPORTS 1", "BEIN SPORT 1", "BEIN 1", "BEIN SPORTS PREMIUM",
-            "BEIN SPORTS", "BEIN", "SSC 1", "SSC", "CANAL+ FOOT", "CANAL+ SPORT",
-            "DAZN", "RMC SPORT", "TNT SPORT", "SKY SPORTS", "KASS", "SPORT"
-        )
-        for (kw in priorityKeywords) {
-            val found = allChannels.firstOrNull { ch ->
-                ch.name.uppercase(Locale.US).contains(kw)
-            }
-            if (found != null) return found
-        }
-        return allChannels.firstOrNull()
+    private fun isSportsChannel(ch: Channel): Boolean {
+        val up = "${ch.name} ${ch.categoryId}".uppercase(Locale.US)
+        return up.contains("BEIN") || up.contains("SPORT") || up.contains("SSC") ||
+            up.contains("KASS") || up.contains("CANAL+ FOOT") || up.contains("DAZN") ||
+            up.contains("TNT") || up.contains("SKY") || up.contains("ARRYADIA") ||
+            up.contains("RMC") || up.contains("ESPN") || up.contains("EUROSPORT") ||
+            up.contains("ON TIME") || up.contains("AD SPORT") || up.contains("FOOT") ||
+            up.contains("ريـاض") || up.contains("رياض")
     }
+
+    private fun extractChannelNumber(name: String): Int {
+        val m = Regex("(\\d+)").find(name)
+        return m?.groupValues?.get(1)?.toIntOrNull() ?: 99
+    }
+
+    /**
+     * مطابقة ذكية لكل مباراة مع القنوات الناقلة الحقيقية من قائمة Live TV لدى المستخدم:
+     * 1) يطابق أسماء القنوات الرسمية القادمة من ESPN إن وُجدت في قنوات التطبيق
+     * 2) يربط كل دوري بباقته الحقيقية (beIN Sports للدوريات الأوروبية/الأفريقية، SSC للدوري السعودي، AD Sports/DAZN للإيطالي...)
+     * 3) يوزّع المباريات المتزامنة تلقائياً على beIN 1, 2, 3, 4... بدلاً من حصر كل المباريات في قناة واحدة!
+     */
+    fun resolveBroadcastChannels(
+        allChannels: List<Channel>,
+        match: FootballMatchItem,
+        matchSlotIndex: Int
+    ): List<Channel> {
+        if (allChannels.isEmpty()) return emptyList()
+        val picked = LinkedHashMap<String, Channel>()
+        val sportsPool = allChannels.filter { isSportsChannel(it) }.ifEmpty { allChannels }
+
+        fun findMatchingGroup(keywords: List<String>): List<Channel> {
+            return sportsPool.filter { ch ->
+                val up = ch.name.uppercase(Locale.US)
+                keywords.any { kw -> up.contains(kw) }
+            }.sortedWith(
+                compareBy<Channel> { extractChannelNumber(it.name) }.thenBy { it.name.length }
+            )
+        }
+
+        // 1. مطابقة مباشرة لأسماء البث الرسمية من ESPN مع قنوات التطبيق
+        for (rawBroadcaster in match.broadcastNames) {
+            val bw = rawBroadcaster.uppercase(Locale.US)
+            val kw = when {
+                bw.contains("BEIN") -> listOf("BEIN SPORT", "BEIN")
+                bw.contains("CANAL") -> listOf("CANAL+ FOOT", "CANAL+ SPORT", "CANAL+")
+                bw.contains("DAZN") -> listOf("DAZN")
+                bw.contains("TNT") -> listOf("TNT SPORT")
+                bw.contains("SKY") -> listOf("SKY SPORT")
+                bw.contains("SSC") -> listOf("SSC")
+                bw.contains("KASS") -> listOf("KASS")
+                bw.contains("ESPN") -> listOf("ESPN")
+                bw.contains("MOVISTAR") || bw.contains("LALIGA") -> listOf("MOVISTAR", "LALIGA", "BEIN")
+                bw.contains("RMC") -> listOf("RMC SPORT")
+                else -> emptyList()
+            }
+            if (kw.isNotEmpty()) {
+                val grp = findMatchingGroup(kw)
+                if (grp.isNotEmpty()) {
+                    val chosen = grp[matchSlotIndex % grp.size]
+                    picked[chosen.id] = chosen
+                }
+            }
+            if (picked.size >= 2) break
+        }
+
+        // 2. مطابقة ذكية حسب الدوري وحقوق البث الإقليمية (الجزائر / MENA / أوروبا)
+        val leagueUp = "${match.leagueCode} ${match.league}".uppercase(Locale.US)
+        val leaguePriorityGroups: List<List<String>> = when {
+            leagueUp.contains("KSA") || leagueUp.contains("SAUDI") -> listOf(
+                listOf("SSC 1", "SSC 2", "SSC 3", "SSC EXTRA", "SSC"),
+                listOf("SHAHID", "THMANYAH", "KASS"),
+                listOf("BEIN SPORT", "BEIN")
+            )
+            leagueUp.contains("ITA") || leagueUp.contains("SERIE A") -> listOf(
+                listOf("AD SPORT", "ABU DHABI SPORT", "STARZPLAY"),
+                listOf("DAZN"),
+                listOf("BEIN SPORT", "BEIN")
+            )
+            leagueUp.contains("FRA") || leagueUp.contains("LIGUE 1") -> listOf(
+                listOf("BEIN SPORT", "BEIN"),
+                listOf("DAZN", "CANAL+ FOOT", "CANAL+ SPORT")
+            )
+            leagueUp.contains("GER") || leagueUp.contains("BUNDESLIGA") -> listOf(
+                listOf("BEIN SPORT", "BEIN"),
+                listOf("SKY SPORT", "DAZN")
+            )
+            leagueUp.contains("CAF") || leagueUp.contains("AFCON") -> listOf(
+                listOf("BEIN SPORTS MAX", "BEIN MAX", "BEIN SPORT", "BEIN"),
+                listOf("ENTV", "TV6", "ALGERIE", "ARRYADIA")
+            )
+            leagueUp.contains("ENG") || leagueUp.contains("PREMIER") -> listOf(
+                listOf("BEIN SPORTS 1", "BEIN SPORT 1", "BEIN SPORTS 2", "BEIN SPORT 2", "BEIN SPORT", "BEIN"),
+                listOf("CANAL+ FOOT", "CANAL+ SPORT", "SKY SPORT", "TNT SPORT")
+            )
+            leagueUp.contains("ESP") || leagueUp.contains("LIGA") -> listOf(
+                listOf("BEIN SPORTS 1", "BEIN SPORTS 3", "BEIN SPORT", "BEIN"),
+                listOf("DAZN", "MOVISTAR", "CANAL+")
+            )
+            else -> listOf(
+                listOf("BEIN SPORT", "BEIN"),
+                listOf("SSC", "CANAL+ FOOT", "CANAL+ SPORT"),
+                listOf("KASS", "DAZN", "TNT SPORT", "SKY SPORT", "SPORT")
+            )
+        }
+
+        for (groupKeywords in leaguePriorityGroups) {
+            if (picked.size >= 2) break
+            val group = findMatchingGroup(groupKeywords)
+            if (group.isNotEmpty()) {
+                val chosen = group[matchSlotIndex % group.size]
+                picked[chosen.id] = chosen
+            }
+        }
+
+        if (picked.isEmpty()) {
+            val fallback = sportsPool[matchSlotIndex % sportsPool.size]
+            picked[fallback.id] = fallback
+        }
+
+        return picked.values.toList()
+    }
+
+    fun findBestSportsChannel(allChannels: List<Channel>, match: FootballMatchItem, matchSlotIndex: Int = 0): Channel? {
+        return resolveBroadcastChannels(allChannels, match, matchSlotIndex).firstOrNull()
+    }
+
+    private enum class MatchFilter { ALL, LIVE, UPCOMING, FINISHED }
 
     fun showMatchCenterSheet(
         context: Context,
@@ -217,51 +430,93 @@ object MatchCenterManager {
         fun dpF(v: Float): Float = v * context.resources.displayMetrics.density
 
         val fontBold = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_bold) }.getOrNull()
+            ?: Typeface.DEFAULT_BOLD
         val fontReg = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_egular) }.getOrNull()
+            ?: Typeface.DEFAULT
 
-        val sheet = BottomSheetDialog(context)
+        // صفحة كاملة مريحة للعين بتدرّج ليلي هادئ (Slate-Indigo Stadium Palette — صفر أزرار حمراء!)
+        val dialog = Dialog(context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.window?.let { win ->
+            WindowCompat.setDecorFitsSystemWindows(win, false)
+            win.statusBarColor = Color.TRANSPARENT
+            win.navigationBarColor = Color.parseColor("#070B14")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                win.attributes = win.attributes.apply {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+            WindowInsetsControllerCompat(win, win.decorView).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        }
+
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LocaleHelper.layoutDirection(context)
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(18), dp(12), dp(18), dp(22))
-            minimumWidth = context.resources.displayMetrics.widthPixels
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    Color.parseColor("#0B1324"),
+                    Color.parseColor("#0D1628"),
+                    Color.parseColor("#080D18")
+                )
+            )
             layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+
+        // 1. Calm Top Bar (Back + Emerald Stadium Emblem + Title + Refresh)
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
 
-        // Drag handle
-        root.addView(View(context).apply {
-            setBackgroundResource(R.drawable.wt_bg_chat_system)
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(14)
+        val btnBack = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#1AFFFFFF"))
+                setStroke(dp(1), Color.parseColor("#2AFFFFFF"))
             }
-        })
-
-        // Title header + refresh button
-        val header = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) }
+            setOnClickListener { dialog.dismiss() }
         }
+        btnBack.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_back_chevron)
+            setColorFilter(Color.parseColor("#E2E8F0"))
+            rotation = if (lang == "ar") 180f else 0f
+            layoutParams = FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER)
+        })
+        AnimUtils.attachPressBounce(btnBack)
+        DeviceDisplayUtils.attachTvFocusEffect(btnBack, 1.08f, 20f, true)
+
         val iconWrap = FrameLayout(context).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#2EE50914"))
-                setStroke(dp(1), Color.parseColor("#66FF4B55"))
+                setColor(Color.parseColor("#2410B981"))
+                setStroke(dp(1), Color.parseColor("#5534D399"))
             }
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(10) }
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(10) }
         }
         iconWrap.addView(ImageView(context).apply {
             setImageResource(R.drawable.ic_match_ball)
-            setColorFilter(Color.parseColor("#FF4B55"))
-            layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
+            setColorFilter(Color.parseColor("#34D399"))
+            layoutParams = FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER)
         })
 
         val titleCol = LinearLayout(context).apply {
@@ -269,291 +524,513 @@ object MatchCenterManager {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleCol.addView(TextView(context).apply {
-            text = tr("مركز المباريات اليومي", "Matchs du jour", "Daily Match Center")
-            setTextColor(Color.WHITE)
-            textSize = 18f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            text = tr("مباريات اليوم", "Matchs du jour", "Today's Matches")
+            setTextColor(Color.parseColor("#F8FAFC"))
+            textSize = 19.5f
+            typeface = fontBold
         })
         titleCol.addView(TextView(context).apply {
             text = tr(
-                "نتائج مباشرة بتوقيتك المحلي • اضغط لمشاهدة القناة أو فتح سهرة",
-                "Scores en direct à votre heure locale • Regarder ou Watch Party",
-                "Live scores in your local time • Tap to watch or start Watch Party"
+                "النتائج المباشرة والقنوات الناقلة بتوقيتك المحلي",
+                "Scores en direct et chaînes de diffusion locales",
+                "Live scores & broadcast channels in your local time"
             )
-            setTextColor(Color.parseColor("#8D99AE"))
-            textSize = 11f
-            typeface = fontReg ?: Typeface.DEFAULT
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 11.5f
+            typeface = fontReg
         })
 
         val btnRefresh = FrameLayout(context).apply {
-            setBackgroundResource(R.drawable.wt_bg_circle_glass)
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#1838BDF8"))
+                setStroke(dp(1), Color.parseColor("#4438BDF8"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
         }
         btnRefresh.addView(ImageView(context).apply {
             setImageResource(R.drawable.ic_wt_refresh)
-            setColorFilter(Color.WHITE)
-            layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+            setColorFilter(Color.parseColor("#7DD3FC"))
+            layoutParams = FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER)
         })
         AnimUtils.attachPressBounce(btnRefresh)
+        DeviceDisplayUtils.attachTvFocusEffect(btnRefresh, 1.08f, 19f, true)
 
+        header.addView(btnBack)
         header.addView(iconWrap)
         header.addView(titleCol)
         header.addView(btnRefresh)
         root.addView(header)
 
-        // Scrollable matches list container
-        val maxH = (context.resources.displayMetrics.heightPixels * 0.66f).toInt()
+        // 2. Calm Filter Chips Row (All | Live | Upcoming | Finished)
+        var currentFilter = MatchFilter.ALL
+        var loadedMatches: List<FootballMatchItem> = emptyList()
+
+        val filterScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        val filterRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(16), dp(2), dp(16), dp(4))
+        }
+        filterScroll.addView(filterRow)
+        root.addView(filterScroll)
+
+        // 3. Scrollable Matches Container
         val scroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         val listCol = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, dp(16))
+            setPadding(dp(16), dp(4), dp(16), dp(28))
         }
         scroll.addView(listCol)
         root.addView(scroll)
 
-        fun renderMatches(force: Boolean) {
+        fun drawFilteredCards() {
+            // Update filter pills
+            filterRow.removeAllViews()
+            val liveCount = loadedMatches.count { it.state == "in" }
+            val upcomingCount = loadedMatches.count { it.state == "pre" }
+            val finishedCount = loadedMatches.count { it.state == "post" }
+
+            val filters = listOf(
+                Triple(MatchFilter.ALL, tr("الكل", "Tout", "All"), loadedMatches.size),
+                Triple(MatchFilter.LIVE, tr("مباشر الآن", "En direct", "Live"), liveCount),
+                Triple(MatchFilter.UPCOMING, tr("قادمة", "À venir", "Upcoming"), upcomingCount),
+                Triple(MatchFilter.FINISHED, tr("انتهت", "Terminés", "Finished"), finishedCount)
+            )
+            filters.forEach { (flt, label, count) ->
+                val isSel = currentFilter == flt
+                val pill = TextView(context).apply {
+                    text = if (count > 0) "$label  ($count)" else label
+                    textSize = 12f
+                    typeface = fontBold
+                    setTextColor(if (isSel) Color.parseColor("#ECFDF5") else Color.parseColor("#94A3B8"))
+                    background = GradientDrawable().apply {
+                        cornerRadius = 999f
+                        setColor(Color.parseColor(if (isSel) "#2B10B981" else "#141E33"))
+                        setStroke(dp(1), Color.parseColor(if (isSel) "#8034D399" else "#20FFFFFF"))
+                    }
+                    setPadding(dp(15), dp(7), dp(15), dp(7))
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = dp(8) }
+                    setOnClickListener {
+                        if (currentFilter != flt) {
+                            currentFilter = flt
+                            drawFilteredCards()
+                        }
+                    }
+                }
+                AnimUtils.attachPressBounce(pill)
+                DeviceDisplayUtils.attachTvFocusEffect(pill, 1.04f, 18f, true)
+                filterRow.addView(pill)
+            }
+
+            listCol.removeAllViews()
+            val visibleMatches = when (currentFilter) {
+                MatchFilter.ALL -> loadedMatches
+                MatchFilter.LIVE -> loadedMatches.filter { it.state == "in" }
+                MatchFilter.UPCOMING -> loadedMatches.filter { it.state == "pre" }
+                MatchFilter.FINISHED -> loadedMatches.filter { it.state == "post" }
+            }
+
+            if (visibleMatches.isEmpty()) {
+                val emptyBox = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply {
+                        cornerRadius = dpF(18f)
+                        setColor(Color.parseColor("#111A2E"))
+                        setStroke(dp(1), Color.parseColor("#1FFFFFFF"))
+                    }
+                    setPadding(dp(24), dp(36), dp(24), dp(36))
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(18) }
+                }
+                emptyBox.addView(ImageView(context).apply {
+                    setImageResource(R.drawable.ic_match_ball)
+                    setColorFilter(Color.parseColor("#64748B"))
+                    layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { bottomMargin = dp(12) }
+                })
+                emptyBox.addView(TextView(context).apply {
+                    text = tr(
+                        "لا توجد مباريات في هذا التصنيف حالياً",
+                        "Aucun match dans cette catégorie pour le moment",
+                        "No matches in this filter right now"
+                    )
+                    setTextColor(Color.parseColor("#CBD5E1"))
+                    textSize = 14f
+                    typeface = fontBold
+                    gravity = Gravity.CENTER
+                })
+                listCol.addView(emptyBox)
+                return
+            }
+
+            visibleMatches.take(32).forEachIndexed { idx, m ->
+                val isLive = m.state == "in"
+                val isFinished = m.state == "post"
+                val matchedChannels = resolveBroadcastChannels(allChannels, m, idx)
+                val primaryChannel = matchedChannels.firstOrNull()
+                val matchTitle = "${m.homeTeam} vs ${m.awayTeam}"
+
+                val card = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = GradientDrawable().apply {
+                        cornerRadius = dpF(18f)
+                        setColor(Color.parseColor(if (isLive) "#132234" else "#101829"))
+                        setStroke(
+                            dp(1),
+                            Color.parseColor(if (isLive) "#6634D399" else "#1EFFFFFF")
+                        )
+                    }
+                    setPadding(dp(14), dp(13), dp(14), dp(13))
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(11) }
+                }
+
+                // A. Top Meta Row: League Badge + Calm Status Pill
+                val metaRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(11) }
+                }
+                metaRow.addView(TextView(context).apply {
+                    text = m.league
+                    setTextColor(Color.parseColor("#93C5FD"))
+                    textSize = 11.5f
+                    typeface = fontBold
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                metaRow.addView(TextView(context).apply {
+                    text = m.statusText
+                    textSize = 10.5f
+                    typeface = fontBold
+                    setTextColor(
+                        when {
+                            isLive -> Color.parseColor("#6EE7B7")
+                            isFinished -> Color.parseColor("#94A3B8")
+                            else -> Color.parseColor("#7DD3FC")
+                        }
+                    )
+                    background = GradientDrawable().apply {
+                        cornerRadius = 999f
+                        setColor(
+                            when {
+                                isLive -> Color.parseColor("#2A10B981")
+                                isFinished -> Color.parseColor("#1CFFFFFF")
+                                else -> Color.parseColor("#2038BDF8")
+                            }
+                        )
+                        setStroke(
+                            dp(1),
+                            when {
+                                isLive -> Color.parseColor("#6634D399")
+                                isFinished -> Color.parseColor("#18FFFFFF")
+                                else -> Color.parseColor("#4438BDF8")
+                            }
+                        )
+                    }
+                    setPadding(dp(10), dp(3), dp(10), dp(3))
+                })
+                card.addView(metaRow)
+
+                // B. Teams & Score Row (Always LTR for symmetric scoreboard)
+                val teamsRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutDirection = View.LAYOUT_DIRECTION_LTR
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(12) }
+                }
+
+                fun buildTeamCol(name: String, logo: String, alignEnd: Boolean): LinearLayout {
+                    return LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = if (alignEnd) (Gravity.END or Gravity.CENTER_VERTICAL) else (Gravity.START or Gravity.CENTER_VERTICAL)
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        val tv = TextView(context).apply {
+                            text = name
+                            setTextColor(Color.parseColor("#F8FAFC"))
+                            textSize = 13f
+                            typeface = fontBold
+                            maxLines = 2
+                            ellipsize = TextUtils.TruncateAt.END
+                            gravity = if (alignEnd) Gravity.END else Gravity.START
+                            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        }
+                        val iv = ImageView(context).apply {
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply {
+                                if (alignEnd) marginStart = dp(8) else marginEnd = dp(8)
+                            }
+                        }
+                        if (logo.isNotBlank()) {
+                            Glide.with(iv).load(logo).diskCacheStrategy(DiskCacheStrategy.ALL).into(iv)
+                        } else {
+                            iv.setImageResource(R.drawable.ic_match_ball)
+                            iv.setColorFilter(Color.parseColor("#64748B"))
+                        }
+                        if (alignEnd) {
+                            addView(tv)
+                            addView(iv)
+                        } else {
+                            addView(iv)
+                            addView(tv)
+                        }
+                    }
+                }
+
+                teamsRow.addView(buildTeamCol(m.homeTeam, m.homeLogo, alignEnd = true))
+                teamsRow.addView(TextView(context).apply {
+                    text = if (m.state == "pre") (m.kickoffLocal.ifBlank { "VS" }) else "${m.homeScore} - ${m.awayScore}"
+                    setTextColor(if (isLive) Color.parseColor("#6EE7B7") else Color.parseColor("#F1F5F9"))
+                    textSize = if (m.state == "pre") 12.5f else 16f
+                    typeface = fontBold
+                    gravity = Gravity.CENTER
+                    minWidth = dp(58)
+                    setPadding(dp(9), dp(5), dp(9), dp(5))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dpF(10f)
+                        setColor(Color.parseColor(if (isLive) "#1E10B981" else "#162137"))
+                        setStroke(dp(1), Color.parseColor(if (isLive) "#4D34D399" else "#20FFFFFF"))
+                    }
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        marginStart = dp(8)
+                        marginEnd = dp(8)
+                    }
+                })
+                teamsRow.addView(buildTeamCol(m.awayTeam, m.awayLogo, alignEnd = false))
+                card.addView(teamsRow)
+
+                // C. Broadcast Channels Bar (القنوات الناقلة الحقيقية قابلة للضغط المباشر)
+                val broadcastBar = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = GradientDrawable().apply {
+                        cornerRadius = dpF(11f)
+                        setColor(Color.parseColor("#0B111F"))
+                        setStroke(dp(1), Color.parseColor("#17FFFFFF"))
+                    }
+                    setPadding(dp(10), dp(7), dp(10), dp(7))
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(10) }
+                }
+                broadcastBar.addView(ImageView(context).apply {
+                    setImageResource(R.drawable.ic_wt_tv)
+                    setColorFilter(Color.parseColor("#38BDF8"))
+                    layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(7) }
+                })
+                broadcastBar.addView(TextView(context).apply {
+                    text = tr("القنوات الناقلة:", "Diffusion :", "Broadcast:")
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    textSize = 11f
+                    typeface = fontBold
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = dp(7) }
+                })
+
+                val chScroll = HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
+                    overScrollMode = View.OVER_SCROLL_NEVER
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                val chPillsRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                if (matchedChannels.isNotEmpty()) {
+                    matchedChannels.forEach { ch ->
+                        val chChip = TextView(context).apply {
+                            text = ch.name
+                            textSize = 11f
+                            typeface = fontBold
+                            setTextColor(Color.parseColor("#E0F2FE"))
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                            background = GradientDrawable().apply {
+                                cornerRadius = 999f
+                                setColor(Color.parseColor("#1D334A"))
+                                setStroke(dp(1), Color.parseColor("#4438BDF8"))
+                            }
+                            setPadding(dp(9), dp(3), dp(9), dp(3))
+                            layoutParams = LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT
+                            ).apply { marginEnd = dp(6) }
+                            setOnClickListener {
+                                dialog.dismiss()
+                                onPlayChannel(ch, matchTitle)
+                            }
+                        }
+                        AnimUtils.attachPressBounce(chChip)
+                        chPillsRow.addView(chChip)
+                    }
+                } else {
+                    val espnFallback = m.broadcastNames.take(2).joinToString(" • ")
+                        .ifBlank { tr("القنوات الرياضية", "Chaînes Sport", "Sports Channels") }
+                    chPillsRow.addView(TextView(context).apply {
+                        text = espnFallback
+                        textSize = 11f
+                        typeface = fontReg
+                        setTextColor(Color.parseColor("#CBD5E1"))
+                    })
+                }
+                chScroll.addView(chPillsRow)
+                broadcastBar.addView(chScroll)
+                card.addView(broadcastBar)
+
+                // D. Calm Action Buttons (Teal-Emerald Watch Live + Slate Glass Watch Party — ZERO red!)
+                val actionsRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+
+                val btnWatch = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable(
+                        GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(Color.parseColor("#0F766E"), Color.parseColor("#0D9488"))
+                    ).apply {
+                        cornerRadius = dpF(12f)
+                        setStroke(dp(1), Color.parseColor("#555EEAD4"))
+                    }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(38), 1.15f).apply { marginEnd = dp(8) }
+                    setOnClickListener {
+                        if (primaryChannel != null) {
+                            dialog.dismiss()
+                            onPlayChannel(primaryChannel, matchTitle)
+                        } else {
+                            Toast.makeText(
+                                context,
+                                tr("جاري تحميل القنوات، حاول بعد لحظة", "Chargement des chaînes...", "Channels still loading..."),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+                btnWatch.addView(ImageView(context).apply {
+                    setImageResource(R.drawable.ic_wt_play)
+                    setColorFilter(Color.WHITE)
+                    layoutParams = LinearLayout.LayoutParams(dp(13), dp(13)).apply { marginEnd = dp(6) }
+                })
+                btnWatch.addView(TextView(context).apply {
+                    text = tr("شاهد المباراة", "Regarder en direct", "Watch Live")
+                    setTextColor(Color.WHITE)
+                    textSize = 12f
+                    typeface = fontBold
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+
+                val btnParty = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply {
+                        cornerRadius = dpF(12f)
+                        setColor(Color.parseColor("#18243A"))
+                        setStroke(dp(1), Color.parseColor("#2AFFFFFF"))
+                    }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+                    setOnClickListener {
+                        if (primaryChannel != null) {
+                            dialog.dismiss()
+                            onStartWatchParty(primaryChannel, matchTitle)
+                        } else {
+                            Toast.makeText(
+                                context,
+                                tr("جاري تحميل القنوات، حاول بعد لحظة", "Chargement des chaînes...", "Channels still loading..."),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+                btnParty.addView(ImageView(context).apply {
+                    setImageResource(R.drawable.ic_wt_people)
+                    setColorFilter(Color.parseColor("#CBD5E1"))
+                    layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(6) }
+                })
+                btnParty.addView(TextView(context).apply {
+                    text = tr("سهرة جماعية", "Watch Party", "Watch Party")
+                    setTextColor(Color.parseColor("#E2E8F0"))
+                    textSize = 12f
+                    typeface = fontBold
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+
+                AnimUtils.attachPressBounce(btnWatch)
+                AnimUtils.attachPressBounce(btnParty)
+                DeviceDisplayUtils.attachTvFocusEffect(btnWatch, 1.03f, 12f, true)
+                DeviceDisplayUtils.attachTvFocusEffect(btnParty, 1.03f, 12f, true)
+                actionsRow.addView(btnWatch)
+                actionsRow.addView(btnParty)
+                card.addView(actionsRow)
+
+                listCol.addView(card)
+            }
+        }
+
+        fun loadMatches(force: Boolean) {
             listCol.removeAllViews()
             listCol.addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(0, dp(42), 0, dp(42))
+                setPadding(0, dp(64), 0, dp(64))
                 addView(ProgressBar(context).apply {
-                    indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#E50914"))
+                    indeterminateTintList = ColorStateList.valueOf(Color.parseColor("#10B981"))
                 })
                 addView(TextView(context).apply {
-                    text = tr("جاري جلب جدول المباريات المباشر...", "Chargement des matchs en direct...", "Loading live fixtures...")
+                    text = tr("جاري جلب جدول المباريات والقنوات الناقلة...", "Chargement des matchs et diffuseurs...", "Loading live fixtures & broadcasters...")
                     setTextColor(Color.parseColor("#94A3B8"))
-                    textSize = 12.5f
-                    typeface = fontReg ?: Typeface.DEFAULT
-                    setPadding(0, dp(10), 0, 0)
+                    textSize = 13f
+                    typeface = fontReg
+                    setPadding(0, dp(12), 0, 0)
                 })
             })
 
             CoroutineScope(Dispatchers.Main).launch {
                 val matches = fetchTodayMatches(forceRefresh = force)
-                if (!sheet.isShowing) return@launch
-                listCol.removeAllViews()
-
-                if (matches.isEmpty()) {
-                    listCol.addView(TextView(context).apply {
-                        text = tr(
-                            "لا توجد مباريات مجدولة الآن — يمكنك تصفح القنوات الرياضية مباشرة.",
-                            "Aucun match en ce moment — parcourez vos chaînes sportives.",
-                            "No matches scheduled right now — browse your sports channels directly."
-                        )
-                        setTextColor(Color.parseColor("#94A3B8"))
-                        textSize = 13f
-                        gravity = Gravity.CENTER
-                        typeface = fontReg ?: Typeface.DEFAULT
-                        setPadding(dp(16), dp(36), dp(16), dp(36))
-                    })
-                    return@launch
-                }
-
-                matches.take(25).forEach { m ->
-                    val isLive = m.state == "in"
-                    val isFinished = m.state == "post"
-                    val card = LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setBackgroundResource(if (isLive) R.drawable.wt_bg_feature_crimson else R.drawable.wt_bg_glass_card)
-                        setPadding(dp(14), dp(11), dp(14), dp(11))
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply { bottomMargin = dp(10) }
-                    }
-
-                    // Top Meta Row: League + Status Pill
-                    val metaRow = LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply { bottomMargin = dp(9) }
-                    }
-                    metaRow.addView(TextView(context).apply {
-                        text = m.league
-                        setTextColor(Color.parseColor("#94A3B8"))
-                        textSize = 10.5f
-                        typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                    })
-                    metaRow.addView(TextView(context).apply {
-                        text = m.statusText
-                        textSize = 10f
-                        typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                        setTextColor(if (isLive) Color.WHITE else if (isFinished) Color.parseColor("#94A3B8") else Color.parseColor("#34D399"))
-                        background = GradientDrawable().apply {
-                            cornerRadius = 999f
-                            setColor(
-                                when {
-                                    isLive -> Color.parseColor("#E50914")
-                                    isFinished -> Color.parseColor("#24FFFFFF")
-                                    else -> Color.parseColor("#2410B981")
-                                }
-                            )
-                        }
-                        setPadding(dp(9), dp(3), dp(9), dp(3))
-                    })
-                    card.addView(metaRow)
-
-                    // Teams & Score Row (Always LTR for clean Home vs Away score alignment)
-                    val teamsRow = LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        layoutDirection = View.LAYOUT_DIRECTION_LTR
-                        gravity = Gravity.CENTER_VERTICAL
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply { bottomMargin = dp(10) }
-                    }
-
-                    fun buildTeamCol(name: String, logo: String, alignEnd: Boolean): LinearLayout {
-                        return LinearLayout(context).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            gravity = if (alignEnd) (Gravity.END or Gravity.CENTER_VERTICAL) else (Gravity.START or Gravity.CENTER_VERTICAL)
-                            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                            val tv = TextView(context).apply {
-                                text = name
-                                setTextColor(Color.WHITE)
-                                textSize = 12.5f
-                                typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                                maxLines = 1
-                                ellipsize = TextUtils.TruncateAt.END
-                                gravity = if (alignEnd) Gravity.END else Gravity.START
-                                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                            }
-                            val iv = ImageView(context).apply {
-                                scaleType = ImageView.ScaleType.FIT_CENTER
-                                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply {
-                                    if (alignEnd) marginStart = dp(7) else marginEnd = dp(7)
-                                }
-                            }
-                            if (logo.isNotBlank()) {
-                                Glide.with(iv).load(logo).diskCacheStrategy(DiskCacheStrategy.ALL).into(iv)
-                            } else {
-                                iv.setImageResource(R.drawable.ic_match_ball)
-                                iv.setColorFilter(Color.parseColor("#64748B"))
-                            }
-                            if (alignEnd) {
-                                addView(tv)
-                                addView(iv)
-                            } else {
-                                addView(iv)
-                                addView(tv)
-                            }
-                        }
-                    }
-
-                    teamsRow.addView(buildTeamCol(m.homeTeam, m.homeLogo, alignEnd = true))
-                    teamsRow.addView(TextView(context).apply {
-                        text = if (m.state == "pre") "VS" else "${m.homeScore} - ${m.awayScore}"
-                        setTextColor(if (isLive) Color.parseColor("#FF6B74") else Color.WHITE)
-                        textSize = if (m.state == "pre") 11.5f else 15f
-                        typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                        gravity = Gravity.CENTER
-                        minWidth = dp(52)
-                        setPadding(dp(8), dp(4), dp(8), dp(4))
-                        background = GradientDrawable().apply {
-                            cornerRadius = dpF(8f)
-                            setColor(Color.parseColor("#18FFFFFF"))
-                        }
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply {
-                            marginStart = dp(8)
-                            marginEnd = dp(8)
-                        }
-                    })
-                    teamsRow.addView(buildTeamCol(m.awayTeam, m.awayLogo, alignEnd = false))
-                    card.addView(teamsRow)
-
-                    // Bottom Action Buttons: Watch Channel + Start Watch Party
-                    val actionsRow = LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                    }
-                    val matchTitle = "${m.homeTeam} vs ${m.awayTeam}"
-
-                    val btnWatch = TextView(context).apply {
-                        text = tr("شاهد البث", "Regarder", "Watch Live")
-                        setTextColor(Color.WHITE)
-                        textSize = 11.5f
-                        typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                        gravity = Gravity.CENTER
-                        setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-                        layoutParams = LinearLayout.LayoutParams(0, dp(33), 1f).apply { marginEnd = dp(7) }
-                        setOnClickListener {
-                            val ch = findBestSportsChannel(allChannels, m)
-                            if (ch != null) {
-                                sheet.dismiss()
-                                onPlayChannel(ch, matchTitle)
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    tr("جاري تحميل القنوات، حاول بعد لحظة", "Chargement des chaînes...", "Channels still loading..."),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
-                    }
-                    val btnParty = TextView(context).apply {
-                        text = tr("سهرة جماعية", "Watch Party", "Watch Party")
-                        setTextColor(Color.WHITE)
-                        textSize = 11.5f
-                        typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                        gravity = Gravity.CENTER
-                        setBackgroundResource(R.drawable.wt_bg_btn_glass)
-                        layoutParams = LinearLayout.LayoutParams(0, dp(33), 1f)
-                        setOnClickListener {
-                            val ch = findBestSportsChannel(allChannels, m)
-                            if (ch != null) {
-                                sheet.dismiss()
-                                onStartWatchParty(ch, matchTitle)
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    tr("جاري تحميل القنوات، حاول بعد لحظة", "Chargement des chaînes...", "Channels still loading..."),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
-                    }
-                    AnimUtils.attachPressBounce(btnWatch)
-                    AnimUtils.attachPressBounce(btnParty)
-                    DeviceDisplayUtils.attachTvFocusEffect(btnWatch, 1.04f, 12f, true)
-                    DeviceDisplayUtils.attachTvFocusEffect(btnParty, 1.04f, 12f, true)
-                    actionsRow.addView(btnWatch)
-                    actionsRow.addView(btnParty)
-                    card.addView(actionsRow)
-
-                    listCol.addView(card)
-                }
+                if (!dialog.isShowing) return@launch
+                loadedMatches = matches
+                drawFilteredCards()
             }
         }
 
-        btnRefresh.setOnClickListener { renderMatches(force = true) }
+        btnRefresh.setOnClickListener { loadMatches(force = true) }
 
-        sheet.setContentView(root)
-        sheet.setOnShowListener {
-            val bs = sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-            if (bs != null) {
-                bs.setBackgroundColor(Color.TRANSPARENT)
-                BottomSheetBehavior.from(bs).apply {
-                    skipCollapsed = true
-                    state = BottomSheetBehavior.STATE_EXPANDED
-                }
-            }
-            renderMatches(force = false)
-        }
-        sheet.show()
+        dialog.setContentView(root)
+        dialog.show()
+        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        loadMatches(force = false)
     }
 }

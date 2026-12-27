@@ -7,6 +7,7 @@
     android:clickable="true"
     android:focusable="true"
     android:gravity="center"
+    android:layoutDirection="locale"
     android:orientation="horizontal"
     android:paddingHorizontal="12dp">
 
@@ -16,6 +17,14 @@
         android:layout_height="6dp"
         android:layout_marginEnd="7dp"
         android:background="@drawable/bg_chip_active_dot"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/ivChipIcon"
+        android:layout_width="14dp"
+        android:layout_height="14dp"
+        android:layout_marginEnd="6dp"
+        android:src="@drawable/ic_ui_favorite_heart"
         android:visibility="gone" />
 
     <TextView

@@ -97,8 +97,8 @@ object PrimeVodExtractor {
 
     // مشاركة نفس CookieJar و ConnectionPool الموسّع مع المشغل لتفادي 403 وتسريع استخراج الروابط
     private val fastClient: OkHttpClient = PrimePlayerEngine.vodOkHttpClient.newBuilder()
-        .connectTimeout(2200, TimeUnit.MILLISECONDS)
-        .readTimeout(2600, TimeUnit.MILLISECONDS)
+        .connectTimeout(1900, TimeUnit.MILLISECONDS)
+        .readTimeout(2200, TimeUnit.MILLISECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
@@ -381,6 +381,61 @@ object PrimeVodExtractor {
         }
     }
 
+    private fun buildDefaultFallbackPoolUrls(
+        cleanTmdbId: String,
+        imdbId: String,
+        isSeries: Boolean,
+        season: Int,
+        episode: Int
+    ): List<Pair<String, String>> {
+        val targetId = imdbId.ifBlank { cleanTmdbId }
+        return listOf(
+            "REYZO Ultra" to if (isSeries) "https://vidlink.pro/tv/$cleanTmdbId/$season/$episode?autoplay=true"
+            else "https://vidlink.pro/movie/$cleanTmdbId?autoplay=true",
+            "REYZO Multi" to if (isSeries) "https://vidfast.pro/tv/$targetId/$season/$episode?autoPlay=true&theme=E50914&sub=ar"
+            else "https://vidfast.pro/movie/$targetId?autoPlay=true&theme=E50914&sub=ar",
+            "REYZO Original" to if (isSeries) "https://vixsrc.to/tv/$cleanTmdbId/$season/$episode"
+            else "https://vixsrc.to/movie/$cleanTmdbId",
+            "REYZO Prime" to if (isSeries) "https://player.videasy.net/tv/$cleanTmdbId/$season/$episode?autoPlay=true"
+            else "https://player.videasy.net/movie/$cleanTmdbId?autoPlay=true",
+            "REYZO HD" to if (isSeries) "https://vidsrc.cc/v2/embed/tv/$cleanTmdbId/$season/$episode?autoPlay=true"
+            else "https://vidsrc.cc/v2/embed/movie/$cleanTmdbId?autoPlay=true",
+            "REYZO Plus" to if (isSeries) "https://player.autoembed.cc/embed/tv/$cleanTmdbId/$season/$episode?autoplay=true"
+            else "https://player.autoembed.cc/embed/movie/$cleanTmdbId?autoplay=true",
+            "REYZO Global" to if (isSeries) "https://embed.su/embed/tv/$cleanTmdbId/$season/$episode"
+            else "https://embed.su/embed/movie/$cleanTmdbId",
+            "REYZO Backup" to if (isSeries) {
+                if (imdbId.isNotBlank()) "https://multiembed.mov/directstream.php?video_id=$imdbId&s=$season&e=$episode"
+                else "https://multiembed.mov/directstream.php?video_id=$cleanTmdbId&tmdb=1&s=$season&e=$episode"
+            } else {
+                if (imdbId.isNotBlank()) "https://multiembed.mov/directstream.php?video_id=$imdbId"
+                else "https://multiembed.mov/directstream.php?video_id=$cleanTmdbId&tmdb=1"
+            }
+        )
+    }
+
+    fun buildInstantDefaultServers(
+        tmdbId: String,
+        imdbId: String = "",
+        isSeries: Boolean = false,
+        season: Int = 1,
+        episode: Int = 1
+    ): List<StreamSource> {
+        val clean = cleanId(tmdbId)
+        if (clean.isEmpty()) return emptyList()
+        return buildDefaultFallbackPoolUrls(clean, imdbId, isSeries, season, episode).map { (label, u) ->
+            val origin = runCatching { val p = Uri.parse(u); "${p.scheme}://${p.host}" }.getOrDefault("https://vidlink.pro")
+            StreamSource(
+                label = label,
+                url = u,
+                referer = "$origin/",
+                origin = origin,
+                userAgent = BROWSER_UA,
+                isDirectStream = false
+            )
+        }
+    }
+
     private fun enrichPanelServersPreservingOrder(
         panelServers: List<StreamSource>,
         cleanTmdbId: String,
@@ -389,47 +444,14 @@ object PrimeVodExtractor {
         season: Int,
         episode: Int
     ): List<StreamSource> {
-        val imdb = meta.imdbId
-        val targetId = imdb.ifBlank { cleanTmdbId }
-
-        val fallbackEnginePool = listOf(
-            "https://vidfast.pro".let { host ->
-                if (isSeries) "$host/tv/$targetId/$season/$episode?autoPlay=true&theme=E50914&sub=ar" else "$host/movie/$targetId?autoPlay=true&theme=E50914&sub=ar"
-            },
-            "https://vidlink.pro".let { host ->
-                if (isSeries) "$host/tv/$cleanTmdbId/$season/$episode?autoplay=true" else "$host/movie/$cleanTmdbId?autoplay=true"
-            },
-            "https://vixsrc.to".let { host ->
-                if (isSeries) "$host/tv/$cleanTmdbId/$season/$episode" else "$host/movie/$cleanTmdbId"
-            },
-            "https://player.videasy.net".let { host ->
-                if (isSeries) "$host/tv/$cleanTmdbId/$season/$episode?autoPlay=true" else "$host/movie/$cleanTmdbId?autoPlay=true"
-            },
-            "https://vidsrc.cc".let { host ->
-                if (isSeries) "$host/v2/embed/tv/$cleanTmdbId/$season/$episode?autoPlay=true" else "$host/v2/embed/movie/$cleanTmdbId?autoPlay=true"
-            },
-            "https://player.autoembed.cc".let { host ->
-                if (isSeries) "$host/embed/tv/$cleanTmdbId/$season/$episode?autoplay=true" else "$host/embed/movie/$cleanTmdbId?autoplay=true"
-            },
-            "https://embed.su".let { host ->
-                if (isSeries) "$host/embed/tv/$cleanTmdbId/$season/$episode" else "$host/embed/movie/$cleanTmdbId"
-            },
-            "https://multiembed.mov".let { host ->
-                if (isSeries) {
-                    if (imdb.isNotBlank()) "$host/directstream.php?video_id=$imdb&s=$season&e=$episode"
-                    else "$host/directstream.php?video_id=$cleanTmdbId&tmdb=1&s=$season&e=$episode"
-                } else {
-                    if (imdb.isNotBlank()) "$host/directstream.php?video_id=$imdb"
-                    else "$host/directstream.php?video_id=$cleanTmdbId&tmdb=1"
-                }
-            }
-        )
+        val labeledPool = buildDefaultFallbackPoolUrls(cleanTmdbId, meta.imdbId, isSeries, season, episode)
+        val fallbackEnginePool = labeledPool.map { it.second }
 
         if (panelServers.isEmpty()) {
-            return fallbackEnginePool.mapIndexed { idx, u ->
-                val origin = runCatching { val p = Uri.parse(u); "${p.scheme}://${p.host}" }.getOrDefault("https://vidfast.pro")
+            return labeledPool.map { (label, u) ->
+                val origin = runCatching { val p = Uri.parse(u); "${p.scheme}://${p.host}" }.getOrDefault("https://vidlink.pro")
                 StreamSource(
-                    label = "REYZO ${idx + 1}",
+                    label = label,
                     url = u,
                     referer = "$origin/",
                     origin = origin,
@@ -677,11 +699,11 @@ object PrimeVodExtractor {
     }
 
     /**
-     * استخراج فائق السرعة مع:
-     * 1) فحص الكاش أولاً (0ms)
-     * 2) الانضمام للتسخين المسبق الجاري (in-flight prefetch)
-     * 3) سباق فوري لـ VixSrc Direct M3U8 في اللحظة t=0 بالتوازي مع Cloudflare Panel بدون انتظار!
-     * 4) إطلاق قائمة السيرفرات فوراً عبر onServersListReady بمجرد عودة الـ Panel دون حجز المشغل
+     * استخراج فائق السرعة بأسلوب Prime OTT (إقلاع في ~2-3 ثوانٍ):
+     * 1) فحص الكاش الفوري (0ms)
+     * 2) إطلاق السيرفرات المدمجة فوراً في t=0ms بدون أي انتظار لـ TMDB أو Panel!
+     * 3) سباق متوازٍ في اللحظة t=0ms: VixSrc Direct + MultiEmbed Direct + Panel VIP Override
+     * 4) تمرير كل سيرفر إضافي يتم استخراجه في الخلفية عبر onAdditionalDirectReady للتبديل الفوري
      */
     suspend fun fetchSmartPanelSelection(
         tmdbId: String,
@@ -691,10 +713,13 @@ object PrimeVodExtractor {
         season: Int = 1,
         episode: Int = 1,
         onFastestDirectReady: (Int, StreamSource) -> Unit = { _, _ -> },
-        onServersListReady: (List<StreamSource>, Int, Int) -> Unit = { _, _, _ -> }
+        onServersListReady: (List<StreamSource>, Int, Int) -> Unit = { _, _, _ -> },
+        onAdditionalDirectReady: (Int, StreamSource) -> Unit = { _, _ -> },
+        onVodHiddenByAdmin: () -> Unit = {}
     ): SmartServerSelection {
         val cleanTmdbId = cleanId(tmdbId)
         if (OttRepository.isVodHidden(cleanTmdbId, isSeries)) {
+            onVodHiddenByAdmin()
             return SmartServerSelection(emptyList(), 0, 0, emptyList())
         }
         val cacheKey = buildCacheKey(cleanTmdbId, isSeries, season, episode)
@@ -718,9 +743,11 @@ object PrimeVodExtractor {
             }
         }
 
-        // 1. إذا كان هناك Prefetch قيد التشغيل عند نقر الكرت، ننتظره بدلاً من تكرار الطلبات
+        // 1. إذا كان هناك Prefetch قيد التشغيل عند نقر الكرت، ننتظره بحد أقصى 900ms فقط حتى لا نؤخر المشغل
         inFlightPrefetches[cacheKey]?.let { activeDeferred ->
-            val prefetched = runCatching { activeDeferred.await() }.getOrNull()
+            val prefetched = withTimeoutOrNull(900L) {
+                runCatching { activeDeferred.await() }.getOrNull()
+            }
             if (prefetched != null && prefetched.servers.isNotEmpty()) {
                 val directIdx = prefetched.servers.indexOfFirst { it.isDirectStream }
                 if (directIdx != -1) {
@@ -743,7 +770,9 @@ object PrimeVodExtractor {
             season = season,
             episode = episode,
             onFastestDirectReady = onFastestDirectReady,
-            onServersListReady = onServersListReady
+            onServersListReady = onServersListReady,
+            onAdditionalDirectReady = onAdditionalDirectReady,
+            onVodHiddenByAdmin = onVodHiddenByAdmin
         )
     }
 
@@ -755,24 +784,70 @@ object PrimeVodExtractor {
         season: Int,
         episode: Int,
         onFastestDirectReady: (Int, StreamSource) -> Unit,
-        onServersListReady: (List<StreamSource>, Int, Int) -> Unit
+        onServersListReady: (List<StreamSource>, Int, Int) -> Unit,
+        onAdditionalDirectReady: (Int, StreamSource) -> Unit = { _, _ -> },
+        onVodHiddenByAdmin: () -> Unit = {}
     ): SmartServerSelection = coroutineScope {
         if (OttRepository.isVodHidden(cleanTmdbId, isSeries)) {
+            onVodHiddenByAdmin()
             return@coroutineScope SmartServerSelection(emptyList(), 0, 0, emptyList())
         }
         val cacheKey = buildCacheKey(cleanTmdbId, isSeries, season, episode)
         val fastestDispatched = AtomicBoolean(false)
         val vodHiddenByServer = AtomicBoolean(false)
 
-        // أ. سباق فوري t=0ms على VixSrc Direct M3U8 بدون انتظار Panel أو TMDB!
+        // أ. إطلاق السيرفرات المدمجة فوراً في t=0ms حتى يبدأ المسح والتشغيل في رمشة عين دون انتظار Panel/TMDB!
+        val instantDefaults = buildInstantDefaultServers(
+            tmdbId = cleanTmdbId,
+            imdbId = imdbId,
+            isSeries = isSeries,
+            season = season,
+            episode = episode
+        )
+        if (instantDefaults.isNotEmpty()) {
+            onServersListReady(instantDefaults, 0, if (instantDefaults.size > 1) 1 else 0)
+        }
+
+        // ب. سباق فوري t=0ms على VixSrc Direct Master HLS (جودة FHD أصلية في ~0.5ث بدون WebView!)
         val speculativeVixSrcDeferred = async(Dispatchers.IO) {
             val vixUrl = if (isSeries) "https://vixsrc.to/tv/$cleanTmdbId/$season/$episode"
             else "https://vixsrc.to/movie/$cleanTmdbId"
             val specSource = StreamSource(
-                label = "REYZO 1",
+                label = "REYZO Original",
                 url = vixUrl,
                 referer = "https://vixsrc.to/",
                 origin = "https://vixsrc.to",
+                userAgent = BROWSER_UA,
+                isDirectStream = false
+            )
+            withTimeoutOrNull(1400L) {
+                tryExtractM3u8FromAdminServer(specSource)
+            }?.also { extracted ->
+                if (!vodHiddenByServer.get()) {
+                    fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to extracted
+                    if (fastestDispatched.compareAndSet(false, true)) {
+                        onFastestDirectReady(2, extracted)
+                    } else {
+                        onAdditionalDirectReady(2, extracted)
+                    }
+                }
+            }
+        }
+
+        // ج. سباق متوازٍ t=0ms على MultiEmbed Direct HTTP Extractor
+        val speculativeMultiDeferred = async(Dispatchers.IO) {
+            val mUrl = if (isSeries) {
+                if (imdbId.isNotBlank()) "https://multiembed.mov/directstream.php?video_id=$imdbId&s=$season&e=$episode"
+                else "https://multiembed.mov/directstream.php?video_id=$cleanTmdbId&tmdb=1&s=$season&e=$episode"
+            } else {
+                if (imdbId.isNotBlank()) "https://multiembed.mov/directstream.php?video_id=$imdbId"
+                else "https://multiembed.mov/directstream.php?video_id=$cleanTmdbId&tmdb=1"
+            }
+            val specSource = StreamSource(
+                label = "REYZO Backup",
+                url = mUrl,
+                referer = "https://multiembed.mov/",
+                origin = "https://multiembed.mov",
                 userAgent = BROWSER_UA,
                 isDirectStream = false
             )
@@ -780,22 +855,25 @@ object PrimeVodExtractor {
                 tryExtractM3u8FromAdminServer(specSource)
             }?.also { extracted ->
                 if (!vodHiddenByServer.get()) {
-                    fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to extracted
                     if (fastestDispatched.compareAndSet(false, true)) {
-                        onFastestDirectReady(-1, extracted)
+                        fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to extracted
+                        onFastestDirectReady(7, extracted)
+                    } else {
+                        onAdditionalDirectReady(7, extracted)
                     }
                 }
             }
         }
 
         val metaDeferred = async(Dispatchers.IO) {
-            withTimeoutOrNull(1800L) {
+            withTimeoutOrNull(1200L) {
                 resolveTmdbContentMeta(cleanTmdbId, imdbId, isSeries)
             } ?: TmdbContentMeta(imdbId, "en", emptySet(), ContentProfile.WESTERN_GLOBAL)
         }
 
+        // د. التحقق المتوازي من روابط VIP المخصصة في لوحة التحكم (Cloudflare D1 /api/v2/vod-stream)
         val rawPanelDeferred = async(Dispatchers.IO) {
-            withTimeoutOrNull(2400L) {
+            withTimeoutOrNull(1500L) {
                 val list = ArrayList<StreamSource>()
                 try {
                     val typeStr = if (isSeries) "tv" else "movie"
@@ -814,7 +892,7 @@ object PrimeVodExtractor {
                             val o = arr.optJSONObject(i) ?: continue
                             val rawUrl = o.optString("url", "").trim()
                             if (rawUrl.isEmpty()) continue
-                            val srvName = o.optString("server_name", o.optString("label", "REYZO ${i + 1}"))
+                            val srvName = o.optString("server_name", o.optString("label", "REYZO VIP ${i + 1}"))
                             list.add(
                                 StreamSource(
                                     label = srvName,
@@ -832,11 +910,14 @@ object PrimeVodExtractor {
             } ?: emptyList()
         }
 
-        val meta = metaDeferred.await()
         val rawStreams = rawPanelDeferred.await()
         if (vodHiddenByServer.get()) {
+            onVodHiddenByAdmin()
             return@coroutineScope SmartServerSelection(emptyList(), 0, 0, emptyList())
         }
+
+        // إذا أضاف الأدمن روابط VIP مباشرة في البانل، نعطيها الأولوية المطلقة فوراً!
+        val meta = metaDeferred.await()
         val normalizedPanelList = rawStreams.map { srv ->
             srv.copy(
                 url = normalizePanelServerUrl(
@@ -850,8 +931,16 @@ object PrimeVodExtractor {
             )
         }
 
+        // دمج روابط VIP من البانل (إن وُجدت) مع السيرفرات المدمجة عالية السرعة كنسخ احتياطية
+        val combinedRaw = if (normalizedPanelList.isNotEmpty()) {
+            val defaults = buildInstantDefaultServers(cleanTmdbId, meta.imdbId, isSeries, season, episode)
+            normalizedPanelList + defaults.filter { d -> normalizedPanelList.none { it.url == d.url } }
+        } else {
+            emptyList()
+        }
+
         val enrichedPanelServers = enrichPanelServersPreservingOrder(
-            panelServers = normalizedPanelList,
+            panelServers = combinedRaw,
             cleanTmdbId = cleanTmdbId,
             meta = meta,
             isSeries = isSeries,
@@ -863,15 +952,19 @@ object PrimeVodExtractor {
             return@coroutineScope SmartServerSelection(emptyList(), 0, 0, emptyList())
         }
 
-        // إطلاق أي رابط مباشر من الـ Panel فوراً بدون انتظار التحقق المزدوج
+        // إطلاق أي رابط VIP مباشر من الـ Panel فوراً
         enrichedPanelServers.forEachIndexed { idx, srv ->
-            if (srv.isDirectStream && fastestDispatched.compareAndSet(false, true)) {
+            if (srv.isDirectStream) {
                 fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to srv
-                onFastestDirectReady(idx, srv)
+                if (fastestDispatched.compareAndSet(false, true)) {
+                    onFastestDirectReady(idx, srv)
+                } else {
+                    onAdditionalDirectReady(idx, srv)
+                }
             }
         }
 
-        // حساب الترتيب المبدئي بالـ Affinity لأفضل سيرفرات FHD + ترجمة (VidFast / VidLink / VixSrc / Videasy)
+        // حساب الترتيب الذكي لأفضل سيرفرات FHD + ترجمة حسب نوع المحتوى
         val initialAffinityOrder = enrichedPanelServers.indices.sortedByDescending { idx ->
             val s = enrichedPanelServers[idx]
             computeEngineAffinityForProfile(detectServerEngine(s.url, s.isDirectStream), meta.profile)
@@ -879,69 +972,57 @@ object PrimeVodExtractor {
         val initialBest = initialAffinityOrder.firstOrNull() ?: 0
         val initialSecond = initialAffinityOrder.firstOrNull { it != initialBest } ?: initialBest
 
-        // إبلاغ الواجهة بقائمة السيرفرات فوراً ليبدأ WebView Sniffer السريع بالتوازي إذا لم ينجح الاستخراج المباشر
-        onServersListReady(enrichedPanelServers, initialBest, initialSecond)
+        if (normalizedPanelList.isNotEmpty() || meta.profile != ContentProfile.WESTERN_GLOBAL) {
+            onServersListReady(enrichedPanelServers, initialBest, initialSecond)
+        }
 
         val specVixResult = speculativeVixSrcDeferred.await()
+        val specMultiResult = speculativeMultiDeferred.await()
 
-        // فحص واستخراج سريع بالتوازي مع سقف زمني ضيق جداً (850ms) حتى لا نؤخر المشغل أبداً
         val probedResults = enrichedPanelServers.mapIndexed { idx, srv ->
             async(Dispatchers.IO) {
                 val initialEngine = detectServerEngine(srv.url, srv.isDirectStream)
-                val t0 = System.currentTimeMillis()
 
                 if (srv.isDirectStream) {
-                    if (fastestDispatched.compareAndSet(false, true)) {
-                        fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to srv
-                        onFastestDirectReady(idx, srv)
-                    }
-                    return@async ProbedServerResult(idx, srv, ServerEngine.DIRECT_STREAM, true, 10L, 2000)
+                    return@async ProbedServerResult(idx, srv, ServerEngine.DIRECT_STREAM, true, 10L, 2100)
                 }
 
-                // إعادة استخدام نتيجة VixSrc المستخرجة في اللحظة t=0 بدون طلب HTTP ثاني!
                 if (initialEngine == ServerEngine.VIXSRC) {
                     if (specVixResult != null) {
                         val labeled = specVixResult.copy(label = srv.label)
                         fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to labeled
                         if (fastestDispatched.compareAndSet(false, true)) {
                             onFastestDirectReady(idx, labeled)
+                        } else {
+                            onAdditionalDirectReady(idx, labeled)
                         }
-                        return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 120L, 1950)
+                        return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 120L, 1980)
                     }
-                    // إذا حظر Cloudflare طلب OkHttp المباشر على VixSrc، يبقى السيرفر صالحاً بجودة FHD داخل WebView!
                     val vixAffinity = computeEngineAffinityForProfile(initialEngine, meta.profile)
-                    return@async ProbedServerResult(idx, srv, initialEngine, true, 350L, vixAffinity)
+                    return@async ProbedServerResult(idx, srv, initialEngine, true, 320L, vixAffinity)
                 }
 
-                val isFastHtmlExtractor = initialEngine == ServerEngine.VIDSRC_ICU ||
-                        initialEngine == ServerEngine.MULTIEMBED
-
-                if (isFastHtmlExtractor && !fastestDispatched.get()) {
-                    val extracted = withTimeoutOrNull(1150L) {
-                        tryExtractM3u8FromAdminServer(srv)
+                if (initialEngine == ServerEngine.MULTIEMBED && specMultiResult != null) {
+                    val labeled = specMultiResult.copy(label = srv.label)
+                    if (fastestDispatched.compareAndSet(false, true)) {
+                        fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to labeled
+                        onFastestDirectReady(idx, labeled)
+                    } else {
+                        onAdditionalDirectReady(idx, labeled)
                     }
-                    val latency = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
-                    if (extracted != null) {
-                        fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to extracted
-                        if (fastestDispatched.compareAndSet(false, true)) {
-                            onFastestDirectReady(idx, extracted)
-                        }
-                        val score = 1850 - (latency / 10).toInt()
-                        return@async ProbedServerResult(idx, extracted, ServerEngine.DIRECT_STREAM, true, latency, score)
-                    }
+                    return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 180L, 1860)
                 }
 
                 val baseAffinity = computeEngineAffinityForProfile(initialEngine, meta.profile)
-                // إذا تم العثور على بث مباشر شغّال بالفعل، لا نضيع شبكة الجهاز في عمل probe لكل السيرفرات الأخرى
                 if (fastestDispatched.get()) {
-                    return@async ProbedServerResult(idx, srv, initialEngine, true, 300L, baseAffinity)
+                    return@async ProbedServerResult(idx, srv, initialEngine, true, 260L, baseAffinity)
                 }
 
-                val (alive, latency) = withTimeoutOrNull(850L) {
+                val (alive, latency) = withTimeoutOrNull(750L) {
                     quickProbeEmbedAliveAndLatency(srv)
-                } ?: (true to 850L)
+                } ?: (true to 750L)
 
-                val speedBonus = ((1000L - latency.coerceAtMost(1000L)) / 6L).toInt()
+                val speedBonus = ((900L - latency.coerceAtMost(900L)) / 6L).toInt()
                 val finalScore = if (alive) baseAffinity + speedBonus else -800
                 ProbedServerResult(idx, srv, initialEngine, alive, latency, finalScore)
             }

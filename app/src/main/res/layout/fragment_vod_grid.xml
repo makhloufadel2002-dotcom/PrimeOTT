@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/transparent"
-    android:layoutDirection="ltr"
+    android:layoutDirection="locale"
     android:orientation="vertical"
     android:paddingTop="12dp">
 
@@ -38,7 +38,7 @@
             android:shadowDy="3"
             android:shadowRadius="10"
             android:singleLine="true"
-            android:text="MOVIES"
+            android:text="@string/lib_movies"
             android:textColor="#FFFFFF"
             android:textSize="20.5sp" />
 
@@ -68,7 +68,7 @@
                 android:fontFamily="@font/product_sans_egular"
                 android:maxLines="1"
                 android:singleLine="true"
-                android:text="Order by Popular"
+                android:text="@string/lib_movies"
                 android:textColor="#F1F5F9"
                 android:textSize="11.5sp" />
 
