@@ -783,6 +783,32 @@
 
 ---
 
+## Reyzo TV v3.6.1 (`versionCode = 52`) — Global RTL/LTR Layout Fix, Cinema Nav Vignette, Watch Together Visual Polish, Profile/AI Luxury Upgrade & Downloads Quick Settings COMPLETED ✅
+- **Date:** 2026-12-27
+- **Branch:** `cleanup/restructure`
+- **Lean `arm64-v8a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.6.1/REYZO-v3.6.1-arm64-v8a.apk`
+- **Lean `armeabi-v7a` APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.6.1/REYZO-v3.6.1-armeabi-v7a.apk`
+- **Universal APK:** `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.6.1/REYZO-v3.6.1.apk`
+- [x] **1. إصلاح شامل لاتجاه الواجهات (RTL/LTR) في كامل التطبيق (`MainActivity.kt`, `ProfileFragment.kt`, `ProfileSettingsActivity.kt`):**
+  - فرض `LocaleHelper.applyLayoutDirection(this)` صراحةً في `MainActivity` و`ProfileFragment` و`ProfileSettingsBinder` لحل مشكلة انقلاب واجهة الحساب (`Compte` / `Profile`) إلى اليمين عند اختيار الفرنسية أو الإنجليزية على هواتف ذات لغة نظام عربية، مع ضمان اتجاه صحيح لجميع الأسهم والعناصر.
+- [x] **2. تدرّج سينمائي سفلي خلف شريط التنقل العائم (`activity_main.xml`, `bg_nav_bottom_vignette.xml`, `MainActivity.kt`):**
+  - إضافة تدرّج سفلي داكن ناعم (`bottomNavVignette`) خلف `floatingBottomBar` ليختفي المحتوى بسلاسة أثناء التمرير بدون تداخل بصري مع الشريط العائم، مع مزامنة تلقائية لحالة الإظهار والإخفاء.
+- [x] **3. ترقية بصرية شاملة لواجهة المشاهدة الجماعية (`WatchRoomAdapters.kt`, `WatchRoomActivity.kt`, `WatchLobbyManager.kt`, `activity_watch_room.xml`, `wt_bg_party_pill_glass.xml`, `wt_bg_offline_dot_cutout.xml`):**
+  - عرض الشعارات الحقيقية الدائرية للقنوات في قسم `Matchs & Chaînes en direct` عبر Glide مع شارة `LIVE` حادة بدون أي رموز نصية.
+  - حذف التكرار المزدوج لزر الانضمام بالكود (`btnHeroJoinCode`) وتكثيف البطاقة الترحيبية لتظهر بوسترات `Idées de soirée` بوضوح أكبر.
+  - إعادة تموضع شارة التقييم الزجاجية في الزاوية العلوية للبطاقات لحماية عناوين البوسترات، وترقية زر `Party` لتدرّج قرمزي مع أيقونة تشغيل Vector وحركة `AnimUtils.attachPressBounce`.
+  - ترقية شريط الأصدقاء بشارة `LIVE` حمراء لمن داخل غرفة ونقطة رمادية هادئة لمن هو غير متصل.
+- [x] **4. ترقية صفحة الحساب وبطاقة `REYZO AI` (`fragment_profile_settings.xml`, `ProfileSettingsActivity.kt`, `ic_ai_sparkle.xml`, `values*/strings.xml`):**
+  - استبدال الرمز النصي `✦` في بطاقة `REYZO AI` بأيقونة Vector ثنائية النجوم (`ic_ai_sparkle.xml`) مع عنوان نظيف وشريط تقدّم مصغّر يوضح الرصيد المتبقي (`50/50`) ديناميكياً.
+  - إزالة تكرار رقم الإصدار أسفل «الدعم الفني وحول التطبيق» واستبداله بوصف مفيد مترجم بـ 3 لغات، مع توحيد اسم الإصدار في التذييل إلى `Reyzo TV • v3.6.1`.
+  - تلوين وتناسق أيقونات الإعدادات بألوان سينمائية هادئة تميّز كل قسم بصرياً مع الحفاظ على هوية OLED الداكنة.
+- [x] **5. ترقية مركز التحميلات وإضافة إعدادات التحميل الذكي (`DownloadsActivity.kt`, `MovieDownloadManager.kt`):**
+  - توحيد تصميم أزرار الفلترة مع أزرار Watch Together القرمزية (`wt_bg_chip_active` / `wt_bg_chip_inactive`).
+  - عرض السعة الإجمالية للهاتف في شريط التخزين (`Libre : XX GB / 128 GB`) مع شريط قرمزي متدرّج بسمك `8dp`.
+  - إضافة زر ونافذة **إعدادات التحميل الذكي** (خيار **التحميل عبر Wi-Fi فقط** المُفعّل فعلياً داخل `MovieDownloadManager` + اختيار جودة التحميل المفضلة `Auto / 1080p / 720p / 480p`) مع شارة ملخصة سريعة داخل بطاقة التخزين.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

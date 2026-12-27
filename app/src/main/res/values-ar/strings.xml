@@ -73,6 +73,7 @@
     <string name="profile_sec_audio_custom">إعدادات صوت مخصصة</string>
     <string name="profile_sec_lang">اللغة والذاكرة المؤقتة</string>
     <string name="profile_sec_support">الدعم الفني وحول التطبيق</string>
+    <string name="profile_sec_support_sub">المساعدة، التواصل ومعلومات التطبيق</string>
     <string name="profile_logout">تسجيل الخروج</string>
     <string name="profile_logout_title">تسجيل الخروج؟</string>
     <string name="profile_logout_sub">يمكنك العودة لحسابك في أي وقت عبر شاشة الدخول</string>
@@ -325,7 +326,7 @@
     <string name="profile_quality_sub">اختر الجودة المفضلة لتشغيل الأفلام والقنوات</string>
     <string name="profile_quality_saved">تم ضبط الجودة: %1$s</string>
     <string name="profile_support_telegram">مراسلة الدعم عبر تيليجرام (@REYZO_Support)</string>
-    <string name="profile_version_label">REYZO • الإصدار v%1$s</string>
+    <string name="profile_version_label">Reyzo TV • الإصدار v%1$s</string>
     <string name="wt_host_settings_title">إعدادات المضيف</string>
     <string name="wt_host_lock_chat">قفل الدردشة للضيوف</string>
     <string name="wt_host_make_private">جعل الغرفة خاصة</string>

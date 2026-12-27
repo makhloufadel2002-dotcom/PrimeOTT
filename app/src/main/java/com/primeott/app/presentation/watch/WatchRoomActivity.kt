@@ -1502,6 +1502,7 @@ class WatchTogetherController(
                         title = ch.name,
                         subtitle = hostContext.getString(R.string.wt_media_live_sub),
                         streamUrl = url,
+                        posterUrl = PrimePlayerEngine.sanitizeImageUrl(ch.logoUrl),
                         isMovie = false
                     )
                 )

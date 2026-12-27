@@ -316,7 +316,7 @@
             </LinearLayout>
         </FrameLayout>
 
-        <!-- ✦ Compact REYZO AI VIP Quick Banner -->
+        <!-- Compact REYZO AI VIP Quick Banner -->
         <LinearLayout
             android:id="@+id/cardSectionReyzoAi"
             android:layout_width="match_parent"
@@ -330,16 +330,19 @@
             android:paddingHorizontal="13dp"
             android:paddingVertical="11dp">
 
-            <TextView
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+            <FrameLayout
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:layout_marginEnd="11dp"
-                android:background="@drawable/bg_ai_pill_glow"
-                android:fontFamily="@font/product_sans_bold"
-                android:gravity="center"
-                android:text="✦"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp" />
+                android:background="@drawable/bg_ai_pill_glow">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_ai_sparkle"
+                    app:tint="#FFFFFF" />
+            </FrameLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -351,7 +354,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/product_sans_bold"
-                    android:text="@string/ai_title"
+                    android:letterSpacing="0.03"
+                    android:text="REYZO AI"
                     android:textColor="#FFFFFF"
                     android:textSize="13.5sp" />
 
@@ -362,24 +366,57 @@
                     android:layout_marginTop="1dp"
                     android:ellipsize="end"
                     android:fontFamily="@font/product_sans_egular"
-                    android:maxLines="2"
+                    android:maxLines="1"
                     android:text="@string/settings_ai_card_sub"
                     android:textColor="#CBD5E1"
                     android:textSize="10.5sp" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/tvSettingsAiQuotaBadge"
+            <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="22dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:layout_marginEnd="6dp"
-                android:background="@drawable/wt_bg_btn_glass"
-                android:fontFamily="@font/product_sans_bold"
-                android:gravity="center"
-                android:paddingHorizontal="8dp"
-                android:text="20/20"
-                android:textColor="#E9D5FF"
-                android:textSize="10sp" />
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvSettingsAiQuotaBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="21dp"
+                    android:background="@drawable/wt_bg_btn_glass"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:gravity="center"
+                    android:minWidth="46dp"
+                    android:paddingHorizontal="8dp"
+                    android:text="50/50"
+                    android:textColor="#F3E8FF"
+                    android:textSize="10sp" />
+
+                <LinearLayout
+                    android:id="@+id/llSettingsAiQuotaTrack"
+                    android:layout_width="44dp"
+                    android:layout_height="3dp"
+                    android:layout_marginTop="4dp"
+                    android:background="#26FFFFFF"
+                    android:layoutDirection="ltr"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/vSettingsAiQuotaFill"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="100"
+                        android:background="#C084FC" />
+
+                    <View
+                        android:id="@+id/vSettingsAiQuotaEmpty"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="0"
+                        android:background="@android:color/transparent" />
+                </LinearLayout>
+            </LinearLayout>
 
             <ImageView
                 android:layout_width="14dp"
@@ -432,7 +469,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_wt_tv"
-                        app:tint="#E2E8F0" />
+                        app:tint="#93C5FD" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -496,7 +533,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_wt_speaker_on"
-                        app:tint="#E2E8F0" />
+                        app:tint="#34D399" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -560,7 +597,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_download_cloud"
-                        app:tint="#E2E8F0" />
+                        app:tint="#FB7185" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -624,7 +661,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_auth_bell"
-                        app:tint="#E2E8F0" />
+                        app:tint="#FBBF24" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -688,7 +725,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_auth_lang"
-                        app:tint="#E2E8F0" />
+                        app:tint="#A78BFA" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -847,7 +884,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_auth_shield"
-                        app:tint="#E2E8F0" />
+                        app:tint="#38BDF8" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -944,7 +981,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_telegram_channel"
-                        app:tint="#E2E8F0" />
+                        app:tint="#60A5FA" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -1008,7 +1045,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_auth_help"
-                        app:tint="#E2E8F0" />
+                        app:tint="#F472B6" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -1031,7 +1068,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
                         android:fontFamily="@font/product_sans_egular"
-                        android:text="REYZO"
+                        android:text="@string/profile_sec_support_sub"
                         android:textColor="#7D899C"
                         android:textSize="10.5sp" />
                 </LinearLayout>
@@ -1066,7 +1103,7 @@
             android:layout_marginTop="12dp"
             android:fontFamily="@font/product_sans_egular"
             android:gravity="center"
-            android:text="REYZO"
+            android:text="Reyzo TV"
             android:textColor="#475569"
             android:textSize="10.5sp" />
     </LinearLayout>

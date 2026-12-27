@@ -387,6 +387,31 @@ object MovieDownloadManager {
         val key = buildDownloadKey(vod.id, vod.isSeries, season, episode)
         if (runningJobs[key]?.isActive == true) return key
 
+        // Enforce Wi-Fi Only preference if enabled by the user in Downloads Settings
+        val dlPrefs = appCtx.getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+        if (dlPrefs.getBoolean("dl_wifi_only", false)) {
+            val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            val onUnmetered = if (cm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+                caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true ||
+                    caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) == true
+            } else {
+                true
+            }
+            if (!onUnmetered) {
+                val lang = SessionManager.getLanguage(appCtx)
+                val msg = when (lang) {
+                    "fr" -> "Téléchargement bloqué : activez le Wi-Fi ou désactivez « Wi-Fi uniquement »."
+                    "en" -> "Download paused: connect to Wi-Fi or turn off Wi-Fi Only in Download Settings."
+                    else -> "التحميل متوقف: اتصل بشبكة Wi-Fi أو أوقف خيار (Wi-Fi فقط) في إعدادات التحميل."
+                }
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    android.widget.Toast.makeText(appCtx, msg, android.widget.Toast.LENGTH_LONG).show()
+                }
+                return key
+            }
+        }
+
         val displayTitle = if (vod.isSeries) {
             "${vod.title} • S${season}E${episode}"
         } else {

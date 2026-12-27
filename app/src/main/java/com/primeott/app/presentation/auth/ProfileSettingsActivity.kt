@@ -211,6 +211,10 @@ object ProfileSettingsBinder {
         isStandalone: Boolean,
         photoPickLauncher: ActivityResultLauncher<Intent>? = null
     ) {
+        val appDir = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(hostContext)
+        rootView.layoutDirection = appDir
+        rootView.findViewById<View>(R.id.profileSettingsContent)?.layoutDirection = appDir
+
         val prefs = hostContext.getSharedPreferences("royal_auth_prefs", Context.MODE_PRIVATE)
         val fontBold = runCatching { ResourcesCompat.getFont(hostContext, R.font.product_sans_bold) }.getOrNull()
         val fontRegular = runCatching { ResourcesCompat.getFont(hostContext, R.font.product_sans_egular) }.getOrNull()
@@ -228,6 +232,8 @@ object ProfileSettingsBinder {
         val tvSubAccountSecurity = rootView.findViewById<TextView>(R.id.tvSubAccountSecurity)
         val cardSectionReyzoAi = rootView.findViewById<View>(R.id.cardSectionReyzoAi)
         val tvSettingsAiQuotaBadge = rootView.findViewById<TextView>(R.id.tvSettingsAiQuotaBadge)
+        val vSettingsAiQuotaFill = rootView.findViewById<View>(R.id.vSettingsAiQuotaFill)
+        val vSettingsAiQuotaEmpty = rootView.findViewById<View>(R.id.vSettingsAiQuotaEmpty)
         val tvProfileFooterVersion = rootView.findViewById<TextView>(R.id.tvProfileFooterVersion)
 
         // Ensure floating bottom navigation bar never overlaps Logout on any phone / inset configuration
@@ -241,6 +247,18 @@ object ProfileSettingsBinder {
                     dp(156) + navBottom
                 )
                 insets
+            }
+        }
+
+        // Tactile press bounce on key hero and CTA surfaces
+        listOf(
+            R.id.btnCopyFriendHandle,
+            R.id.btnEditProfileInfo,
+            R.id.cardSectionReyzoAi,
+            R.id.btnLogoutFromProfile
+        ).forEach { id ->
+            rootView.findViewById<View>(id)?.let {
+                com.primeott.app.presentation.common.AnimUtils.attachPressBounce(it)
             }
         }
 
@@ -392,12 +410,26 @@ object ProfileSettingsBinder {
 
             // REYZO AI VIP shortcut visibility & live daily quota
             cardSectionReyzoAi?.visibility = if (SessionManager.AI_ENABLED) View.VISIBLE else View.GONE
+            fun updateAiQuotaBar(remaining: Int, limit: Int) {
+                val safeLimit = limit.coerceAtLeast(1)
+                val pct = ((remaining.toFloat() / safeLimit.toFloat()) * 100f).coerceIn(0f, 100f)
+                (vSettingsAiQuotaFill?.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                    lp.weight = pct
+                    vSettingsAiQuotaFill.layoutParams = lp
+                }
+                (vSettingsAiQuotaEmpty?.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                    lp.weight = (100f - pct).coerceAtLeast(0f)
+                    vSettingsAiQuotaEmpty.layoutParams = lp
+                }
+            }
             if (SessionManager.AI_ENABLED) {
                 tvSettingsAiQuotaBadge?.text = "${SessionManager.AI_DAILY_LIMIT}/${SessionManager.AI_DAILY_LIMIT}"
+                updateAiQuotaBar(SessionManager.AI_DAILY_LIMIT, SessionManager.AI_DAILY_LIMIT)
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
                     val q = runCatching { com.primeott.app.data.repository.ReyzoAiRepository.fetchQuota(hostContext) }.getOrNull()
                     if (q != null) {
                         tvSettingsAiQuotaBadge?.text = "${q.remaining}/${q.limit}"
+                        updateAiQuotaBar(q.remaining, q.limit)
                     }
                 }
             }
@@ -468,7 +500,7 @@ object ProfileSettingsBinder {
             val lang = SessionManager.getLanguage(hostContext)
             tvSubLang?.text = when (lang) { "fr" -> "Français"; "en" -> "English"; else -> "العربية" }
             val vText = hostContext.getString(R.string.profile_version_label, com.primeott.app.BuildConfig.VERSION_NAME)
-            tvSubSupport?.text = vText
+            tvSubSupport?.text = hostContext.getString(R.string.profile_sec_support_sub)
             tvProfileFooterVersion?.text = vText
         }
         refreshProfileHeader()

@@ -21,6 +21,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -31,6 +32,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.primeott.app.R
 import com.primeott.app.data.remote.DownloadedVodRecord
 import com.primeott.app.data.remote.SessionManager
@@ -71,6 +74,7 @@ class DownloadsActivity : AppCompatActivity() {
     private lateinit var mainColumn: LinearLayout
     private lateinit var btnEdit: TextView
     private lateinit var tvStorageSummary: TextView
+    private lateinit var tvDlPrefsPill: TextView
     private lateinit var barReyzoSegment: View
     private lateinit var barOtherSegment: View
     private lateinit var barFreeSegment: View
@@ -211,6 +215,25 @@ class DownloadsActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
 
+        val btnSettings = FrameLayout(this).apply {
+            background = LiquidGlassDrawable(
+                cornerRadiusPx = 999f,
+                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
+                strokeWidthPx = dpF(1f)
+            )
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener { showDownloadSettingsSheet() }
+        }
+        btnSettings.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_wt_settings)
+            setColorFilter(Color.parseColor("#E2E8F0"))
+            layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
+        })
+        AnimUtils.attachPressBounce(btnSettings)
+        DeviceDisplayUtils.attachTvFocusEffect(btnSettings, 1.08f, 19f, true)
+
         btnEdit = TextView(this).apply {
             textSize = 12.5f
             setTextColor(Color.WHITE)
@@ -233,6 +256,7 @@ class DownloadsActivity : AppCompatActivity() {
         headerRow.addView(btnBack)
         headerRow.addView(titleIconWrap)
         headerRow.addView(tvHeaderTitle)
+        headerRow.addView(btnSettings)
         headerRow.addView(btnEdit)
         mainColumn.addView(headerRow)
 
@@ -269,9 +293,11 @@ class DownloadsActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(8) }
         })
         tvStorageSummary = TextView(this).apply {
-            textSize = 12f
+            textSize = 11.8f
             setTextColor(Color.parseColor("#E2E8F0"))
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         storageTopRow.addView(tvStorageSummary)
@@ -291,11 +317,16 @@ class DownloadsActivity : AppCompatActivity() {
                 }
             }
             clipToOutline = true
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(7)).apply {
-                bottomMargin = dp(8)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)).apply {
+                bottomMargin = dp(9)
             }
         }
-        barReyzoSegment = View(this).apply { setBackgroundColor(Color.parseColor("#E50914")) }
+        barReyzoSegment = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#FF3B47"), Color.parseColor("#D80814"))
+            )
+        }
         barOtherSegment = View(this).apply { setBackgroundColor(Color.parseColor("#64748B")) }
         barFreeSegment = View(this).apply { setBackgroundColor(Color.parseColor("#18161C")) }
         barContainer.addView(barReyzoSegment, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
@@ -323,12 +354,29 @@ class DownloadsActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = dp(14) }
+                ).apply { marginEnd = dp(12) }
             })
         }
         addLegendDot("#E50914", "Reyzo TV")
         addLegendDot("#64748B", tr("النظام", "Système", "Used"))
         addLegendDot("#2A2730", tr("متاح", "Libre", "Free"))
+        legendRow.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        })
+        tvDlPrefsPill = TextView(this).apply {
+            textSize = 10f
+            setTextColor(Color.parseColor("#CBD5E1"))
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                cornerRadius = 999f
+                setColor(Color.parseColor("#18FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#24FFFFFF"))
+            }
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setOnClickListener { showDownloadSettingsSheet() }
+        }
+        AnimUtils.attachPressBounce(tvDlPrefsPill)
+        legendRow.addView(tvDlPrefsPill)
         storageCard.addView(legendRow)
         mainColumn.addView(storageCard)
 
@@ -445,15 +493,202 @@ class DownloadsActivity : AppCompatActivity() {
         }
     }
 
+    private fun refreshDlPrefsBadge() {
+        val prefs = getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+        val wifiOnly = prefs.getBoolean("dl_wifi_only", false)
+        val quality = prefs.getString("dl_pref_quality", "auto") ?: "auto"
+        val qLabel = when (quality) {
+            "1080p" -> "1080p"
+            "720p" -> "720p"
+            "480p" -> "480p"
+            else -> tr("تلقائي", "Auto", "Auto")
+        }
+        tvDlPrefsPill.text = if (wifiOnly) "Wi-Fi • $qLabel" else qLabel
+    }
+
+    private fun showDownloadSettingsSheet() {
+        val prefs = getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+        var wifiOnly = prefs.getBoolean("dl_wifi_only", false)
+        var selectedQuality = prefs.getString("dl_pref_quality", "auto") ?: "auto"
+        val dir = if (lang == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+
+        val sheet = BottomSheetDialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = dir
+            setBackgroundResource(R.drawable.wt_bg_sheet)
+            setPadding(dp(22), dp(14), dp(22), dp(26))
+            minimumWidth = resources.displayMetrics.widthPixels
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        root.addView(View(this).apply {
+            setBackgroundResource(R.drawable.wt_bg_chat_system)
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(16)
+            }
+        })
+        root.addView(TextView(this).apply {
+            text = tr("إعدادات التحميل الذكي", "Paramètres de téléchargement", "Download Settings")
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+        })
+        root.addView(TextView(this).apply {
+            text = tr(
+                "تحكّم في استهلاك البيانات وجودة الحفظ للمشاهدة بدون إنترنت",
+                "Contrôlez vos données mobiles et la qualité hors ligne",
+                "Control data usage and preferred offline video quality"
+            )
+            setTextColor(Color.parseColor("#8D99AE"))
+            textSize = 12f
+            typeface = fontReg ?: Typeface.DEFAULT
+            setPadding(0, dp(3), 0, dp(16))
+        })
+
+        // Wi-Fi Only Row
+        val wifiRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.wt_bg_glass_card)
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
+        }
+        val wifiTextCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(12)
+            }
+        }
+        wifiTextCol.addView(TextView(this).apply {
+            text = tr("التحميل عبر Wi-Fi فقط", "Télécharger en Wi-Fi uniquement", "Wi-Fi Only Downloads")
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+        })
+        wifiTextCol.addView(TextView(this).apply {
+            text = tr(
+                "تجنّب استهلاك رصيد الإنترنت عند تحميل الأفلام",
+                "Économisez vos données mobiles lors des téléchargements",
+                "Avoid using mobile data when downloading titles"
+            )
+            setTextColor(Color.parseColor("#8D99AE"))
+            textSize = 11f
+            typeface = fontReg ?: Typeface.DEFAULT
+        })
+        val swWifi = Switch(this).apply {
+            isChecked = wifiOnly
+            setOnCheckedChangeListener { _, checked -> wifiOnly = checked }
+        }
+        wifiRow.addView(wifiTextCol)
+        wifiRow.addView(swWifi)
+        root.addView(wifiRow)
+
+        // Preferred Quality Section
+        root.addView(TextView(this).apply {
+            text = tr("جودة التحميل المفضلة", "Qualité de téléchargement préférée", "Preferred Download Quality")
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 11.5f
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            setPadding(dp(2), 0, dp(2), dp(8))
+        })
+
+        val qualityOptions = listOf(
+            "auto" to tr("تلقائي ذكي (الأفضل لمساحتك)", "Auto intelligent (recommandé)", "Smart Auto (Recommended)"),
+            "1080p" to tr("جودة عالية جداً (1080p Full HD)", "Très haute qualité (1080p FHD)", "High Definition (1080p Full HD)"),
+            "720p" to tr("جودة متوازنة (720p HD)", "Qualité équilibrée (720p HD)", "Balanced (720p HD)"),
+            "480p" to tr("توفير المساحة والبيانات (480p)", "Économie d'espace (480p)", "Storage Saver (480p)")
+        )
+        val optionViews = mutableListOf<Pair<String, TextView>>()
+        fun refreshOptionStyles() {
+            optionViews.forEach { (key, tv) ->
+                val active = key == selectedQuality
+                tv.setBackgroundResource(if (active) R.drawable.wt_bg_feature_crimson else R.drawable.wt_bg_glass_card)
+                tv.setTextColor(if (active) Color.WHITE else Color.parseColor("#CBD5E1"))
+            }
+        }
+        qualityOptions.forEach { (key, label) ->
+            val tv = TextView(this).apply {
+                text = label
+                textSize = 13.5f
+                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setPadding(dp(16), dp(13), dp(16), dp(13))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+                setOnClickListener {
+                    selectedQuality = key
+                    refreshOptionStyles()
+                }
+            }
+            AnimUtils.attachPressBounce(tv)
+            optionViews.add(key to tv)
+            root.addView(tv)
+        }
+        refreshOptionStyles()
+
+        val btnSave = TextView(this).apply {
+            text = tr("حفظ الإعدادات", "Enregistrer", "Save Settings")
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(46)
+            ).apply { topMargin = dp(8) }
+            setOnClickListener {
+                prefs.edit()
+                    .putBoolean("dl_wifi_only", wifiOnly)
+                    .putString("dl_pref_quality", selectedQuality)
+                    .apply()
+                refreshDlPrefsBadge()
+                sheet.dismiss()
+                Toast.makeText(
+                    this@DownloadsActivity,
+                    tr("تم حفظ إعدادات التحميل", "Paramètres enregistrés", "Download settings saved"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        AnimUtils.attachPressBounce(btnSave)
+        root.addView(btnSave)
+
+        sheet.setContentView(root)
+        sheet.setOnShowListener {
+            val bs = sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
+            if (bs != null) {
+                bs.setBackgroundColor(Color.TRANSPARENT)
+                BottomSheetBehavior.from(bs).apply {
+                    skipCollapsed = true
+                    state = BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
+        }
+        sheet.show()
+    }
+
     private fun updateStorageMeter() {
         val stats = MovieDownloadManager.getStorageStats(this)
         val reyzoStr = if (stats.reyzoDownloadsBytes > 0L) MovieDownloadManager.formatBytes(stats.reyzoDownloadsBytes) else "0 MB"
         val freeStr = if (stats.freeBytes > 0L) MovieDownloadManager.formatBytes(stats.freeBytes) else "--"
+        val totalStr = if (stats.totalBytes > 0L) MovieDownloadManager.formatBytes(stats.totalBytes) else ""
+        val freeWithTotal = if (totalStr.isNotEmpty()) "$freeStr / $totalStr" else freeStr
         tvStorageSummary.text = tr(
-            "مساحة التحميلات: $reyzoStr  •  المتاح: $freeStr",
-            "Reyzo TV : $reyzoStr  •  Libre : $freeStr",
-            "Reyzo TV: $reyzoStr  •  Free: $freeStr"
+            "Reyzo TV: $reyzoStr  •  المتاح: $freeWithTotal",
+            "Reyzo TV : $reyzoStr  •  Libre : $freeWithTotal",
+            "Reyzo TV: $reyzoStr  •  Free: $freeWithTotal"
         )
+        refreshDlPrefsBadge()
         if (stats.totalBytes > 0L) {
             val total = stats.totalBytes.toFloat()
             val usedByOthers = (stats.totalBytes - stats.freeBytes - stats.reyzoDownloadsBytes).coerceAtLeast(0L)
@@ -482,14 +717,10 @@ class DownloadsActivity : AppCompatActivity() {
             val pill = TextView(this).apply {
                 text = if (count > 0) "$label  ($count)" else label
                 textSize = 12.5f
-                setTextColor(Color.WHITE)
+                setTextColor(if (selected) Color.WHITE else Color.parseColor("#CBD5E1"))
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                background = LiquidGlassDrawable(
-                    cornerRadiusPx = 999f,
-                    style = if (selected) LiquidGlassDrawable.Style.CRIMSON_ACTIVE else LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                    strokeWidthPx = dpF(1f)
-                )
+                setBackgroundResource(if (selected) R.drawable.wt_bg_chip_active else R.drawable.wt_bg_chip_inactive)
                 setPadding(dp(15), dp(8), dp(15), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,

@@ -73,6 +73,7 @@
     <string name="profile_sec_audio_custom">Custom audio settings</string>
     <string name="profile_sec_lang">Language &amp; Cache</string>
     <string name="profile_sec_support">Support &amp; About</string>
+    <string name="profile_sec_support_sub">Help, contact &amp; app info</string>
     <string name="profile_logout">Log Out</string>
     <string name="profile_logout_title">Log Out?</string>
     <string name="profile_logout_sub">You can sign back in anytime</string>
@@ -325,7 +326,7 @@
     <string name="profile_quality_sub">Choose preferred streaming quality</string>
     <string name="profile_quality_saved">Quality set to: %1$s</string>
     <string name="profile_support_telegram">Contact Support on Telegram (@REYZO_Support)</string>
-    <string name="profile_version_label">REYZO • v%1$s</string>
+    <string name="profile_version_label">Reyzo TV • v%1$s</string>
     <string name="wt_host_settings_title">Host Settings</string>
     <string name="wt_host_lock_chat">Lock chat for guests</string>
     <string name="wt_host_make_private">Make room private</string>

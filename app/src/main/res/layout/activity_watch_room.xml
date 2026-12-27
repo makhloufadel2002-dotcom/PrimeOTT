@@ -448,12 +448,12 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginHorizontal="16dp"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="8dp"
                         android:background="@drawable/wt_bg_lobby_hero_card"
                         android:orientation="vertical"
-                        android:paddingHorizontal="16dp"
-                        android:paddingTop="16dp"
-                        android:paddingBottom="14dp"
+                        android:paddingHorizontal="14dp"
+                        android:paddingTop="13dp"
+                        android:paddingBottom="13dp"
                         android:visibility="visible">
 
                         <!-- Compact Horizontal Emblem + Copy -->
@@ -464,14 +464,14 @@
                             android:orientation="horizontal">
 
                             <FrameLayout
-                                android:layout_width="46dp"
-                                android:layout_height="46dp"
-                                android:layout_marginEnd="12dp"
+                                android:layout_width="42dp"
+                                android:layout_height="42dp"
+                                android:layout_marginEnd="11dp"
                                 android:background="@drawable/wt_bg_live_pill">
 
                                 <ImageView
-                                    android:layout_width="22dp"
-                                    android:layout_height="22dp"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:src="@drawable/ic_wt_movie"
                                     app:tint="#FF2A36" />
@@ -489,7 +489,7 @@
                                     android:fontFamily="@font/product_sans_bold"
                                     android:text="@string/wt_hero_title"
                                     android:textColor="#FFFFFF"
-                                    android:textSize="16sp"
+                                    android:textSize="15.5sp"
                                     android:textStyle="bold" />
 
                                 <TextView
@@ -508,13 +508,13 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
+                            android:layout_marginTop="12dp"
                             android:orientation="horizontal">
 
                             <LinearLayout
                                 android:id="@+id/btnHeroStartMovie"
                                 android:layout_width="0dp"
-                                android:layout_height="44dp"
+                                android:layout_height="41dp"
                                 android:layout_marginEnd="6dp"
                                 android:layout_weight="1"
                                 android:background="@drawable/wt_bg_btn_crimson"
@@ -546,7 +546,7 @@
                             <LinearLayout
                                 android:id="@+id/btnHeroStartLive"
                                 android:layout_width="0dp"
-                                android:layout_height="44dp"
+                                android:layout_height="41dp"
                                 android:layout_marginStart="6dp"
                                 android:layout_weight="1"
                                 android:background="@drawable/wt_bg_btn_outlined_crimson"
@@ -576,34 +576,25 @@
                             </LinearLayout>
                         </LinearLayout>
 
-                        <!-- Subtle 1-line link for Join by Code (no bulky 3rd button) -->
+                        <!-- Hidden duplicate code link (top bar already has the dedicated Key circle button) -->
                         <LinearLayout
                             android:id="@+id/btnHeroJoinCode"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_gravity="center_horizontal"
-                            android:layout_marginTop="10dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center"
                             android:orientation="horizontal"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="3dp">
+                            android:visibility="gone">
 
                             <ImageView
                                 android:layout_width="13dp"
                                 android:layout_height="13dp"
-                                android:layout_marginEnd="5dp"
                                 android:src="@drawable/ic_wt_key"
                                 app:tint="#FBBF24" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:fontFamily="@font/product_sans_bold"
-                                android:text="@string/wt_hero_code_link"
-                                android:textColor="#B8C4D8"
-                                android:textSize="11.5sp" />
+                                android:text="@string/wt_hero_code_link" />
                         </LinearLayout>
                     </LinearLayout>
 

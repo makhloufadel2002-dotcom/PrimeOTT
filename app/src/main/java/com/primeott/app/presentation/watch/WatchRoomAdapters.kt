@@ -400,9 +400,9 @@ class QuickPartyPicksAdapter(
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    Color.parseColor("#2A000000"),
-                    Color.parseColor("#24000000"),
-                    Color.parseColor("#FA050508")
+                    Color.parseColor("#18000000"),
+                    Color.parseColor("#38050609"),
+                    Color.parseColor("#F5050609")
                 )
             )
             layoutParams = FrameLayout.LayoutParams(
@@ -413,21 +413,22 @@ class QuickPartyPicksAdapter(
 
         val tvRating = TextView(context).apply {
             setTextColor(Color.parseColor("#FBBF24"))
-            textSize = 10f
+            textSize = 9.5f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(999).toFloat()
-                setColor(Color.parseColor("#CC0A0B0F"))
+                setColor(Color.parseColor("#BD080A10"))
+                setStroke(dp(1), Color.parseColor("#24FFFFFF"))
             }
-            setPadding(dp(7), dp(2), dp(7), dp(2))
+            setPadding(dp(6), dp(2), dp(6), dp(2))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.START
+                Gravity.TOP or Gravity.END
             ).apply {
                 topMargin = dp(7)
-                marginStart = dp(7)
+                marginEnd = dp(7)
             }
         }
 
@@ -451,13 +452,19 @@ class QuickPartyPicksAdapter(
         }
 
         val tvPartyPill = TextView(context).apply {
-            text = "▶ ${context.getString(R.string.wt_quick_party_cta)}"
+            text = context.getString(R.string.wt_quick_party_cta)
             setTextColor(Color.WHITE)
             textSize = 10f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.wt_bg_party_pill_glass)
             setPadding(dp(8), dp(4), dp(8), dp(4))
+            compoundDrawablePadding = dp(4)
+            ContextCompat.getDrawable(context, R.drawable.ic_wt_play)?.mutate()?.let { icon ->
+                icon.setBounds(0, 0, dp(10), dp(10))
+                icon.setTint(Color.WHITE)
+                setCompoundDrawablesRelative(icon, null, null, null)
+            }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -471,6 +478,7 @@ class QuickPartyPicksAdapter(
         card.addView(scrim)
         card.addView(tvRating)
         card.addView(bottomCol)
+        com.primeott.app.presentation.common.AnimUtils.attachPressBounce(card)
 
         return VH(card, ivPoster, tvRating, tvTitle, tvPartyPill)
     }
@@ -496,7 +504,7 @@ class QuickPartyPicksAdapter(
 }
 
 /**
- * Horizontal "Popular Live TV Channels" carousel for 1-tap Match / Live Party launch.
+ * Horizontal "Popular Live TV Channels" carousel for 1-tap Match / Live Party launch with real circular channel logos.
  */
 class QuickLiveChannelsAdapter(
     private val context: Context,
@@ -509,6 +517,8 @@ class QuickLiveChannelsAdapter(
 
     inner class VH(
         val card: LinearLayout,
+        val ivLogo: ImageView,
+        val ivFallbackIcon: ImageView,
         val tvName: TextView,
         val tvCta: TextView
     ) : RecyclerView.ViewHolder(card)
@@ -523,8 +533,8 @@ class QuickLiveChannelsAdapter(
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.wt_bg_live_quick_card)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            layoutParams = RecyclerView.LayoutParams(dp(158), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            layoutParams = RecyclerView.LayoutParams(dp(166), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginEnd = dp(10)
             }
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
@@ -539,23 +549,65 @@ class QuickLiveChannelsAdapter(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val tvLivePill = TextView(context).apply {
-            text = "● LIVE"
-            setTextColor(Color.parseColor("#6EE7B7"))
-            textSize = 9.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            setBackgroundResource(R.drawable.wt_bg_live_pill_green)
-            setPadding(dp(7), dp(2), dp(7), dp(2))
+
+        // Real circular channel logo plaque (matches Live TV circular logos!)
+        val logoCircle = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#1D2230"))
+                setStroke(dp(1), Color.parseColor("#2AFFFFFF"))
+            }
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
         }
-        val spacer = View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }
-        val ivTv = ImageView(context).apply {
+        val ivFallbackIcon = ImageView(context).apply {
             setImageResource(R.drawable.ic_wt_tv)
             setColorFilter(Color.parseColor("#94A3B8"))
-            layoutParams = LinearLayout.LayoutParams(dp(14), dp(14))
+            layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
         }
-        topRow.addView(tvLivePill)
+        val ivLogo = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        logoCircle.addView(ivFallbackIcon)
+        logoCircle.addView(ivLogo)
+
+        val spacer = View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }
+
+        val livePillRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.wt_bg_live_pill_green)
+            setPadding(dp(7), dp(3), dp(7), dp(3))
+        }
+        livePillRow.addView(View(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#34D399"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(5), dp(5)).apply { marginEnd = dp(4) }
+        })
+        livePillRow.addView(TextView(context).apply {
+            text = "LIVE"
+            setTextColor(Color.parseColor("#6EE7B7"))
+            textSize = 9f
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            letterSpacing = 0.05f
+        })
+
+        topRow.addView(logoCircle)
         topRow.addView(spacer)
-        topRow.addView(ivTv)
+        topRow.addView(livePillRow)
 
         val tvName = TextView(context).apply {
             setTextColor(Color.WHITE)
@@ -563,30 +615,50 @@ class QuickLiveChannelsAdapter(
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(8), 0, dp(8))
+            setPadding(0, dp(9), 0, dp(9))
         }
 
         val tvCta = TextView(context).apply {
-            text = "▶ ${context.getString(R.string.wt_quick_party_cta)}"
+            text = context.getString(R.string.wt_quick_party_cta)
             setTextColor(Color.WHITE)
             textSize = 10.5f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.wt_bg_party_pill_glass)
             setPadding(dp(10), dp(4), dp(10), dp(4))
+            compoundDrawablePadding = dp(4)
+            ContextCompat.getDrawable(context, R.drawable.ic_wt_play)?.mutate()?.let { icon ->
+                icon.setBounds(0, 0, dp(10), dp(10))
+                icon.setTint(Color.WHITE)
+                setCompoundDrawablesRelative(icon, null, null, null)
+            }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
         card.addView(topRow)
         card.addView(tvName)
         card.addView(tvCta)
+        com.primeott.app.presentation.common.AnimUtils.attachPressBounce(card)
 
-        return VH(card, tvName, tvCta)
+        return VH(card, ivLogo, ivFallbackIcon, tvName, tvCta)
     }
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val ch = items[position]
         holder.tvName.text = ch.title
+        val logoUrl = ch.posterUrl.trim()
+        if (logoUrl.isNotBlank() && logoUrl.startsWith("http")) {
+            holder.ivLogo.visibility = View.VISIBLE
+            holder.ivFallbackIcon.visibility = View.GONE
+            Glide.with(context)
+                .load(logoUrl)
+                .fitCenter()
+                .transition(DrawableTransitionOptions.withCrossFade(180))
+                .into(holder.ivLogo)
+        } else {
+            holder.ivLogo.visibility = View.GONE
+            holder.ivFallbackIcon.visibility = View.VISIBLE
+        }
         holder.card.setOnClickListener { onChannelClick(ch) }
         holder.tvCta.setOnClickListener { onChannelClick(ch) }
     }

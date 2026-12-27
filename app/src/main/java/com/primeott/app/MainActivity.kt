@@ -66,6 +66,11 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        com.primeott.app.presentation.common.LocaleHelper.applyLayoutDirection(this)
+        val appDir = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this)
+        binding.fragmentContainer.layoutDirection = appDir
+        binding.floatingBottomBar.layoutDirection = appDir
+        binding.navTabsRow.layoutDirection = appDir
 
         val d = resources.displayMetrics.density
         ambientBgDrawable = FlixVisionStandardBgDrawable()
@@ -83,6 +88,7 @@ class MainActivity : AppCompatActivity() {
         ) { imeVisible, _ ->
             if (imeVisible) {
                 binding.floatingBottomBar.visibility = View.GONE
+                binding.bottomNavVignette.visibility = View.GONE
             } else {
                 ensureBottomNavState()
             }
@@ -907,6 +913,7 @@ class MainActivity : AppCompatActivity() {
         bottomBarScrollHandler.removeCallbacks(expandBottomBarRunnable)
         isBottomBarCompact = false
         if (visible) {
+            binding.bottomNavVignette.visibility = View.VISIBLE
             binding.floatingBottomBar.animate().cancel()
             binding.floatingBottomBar.visibility = View.VISIBLE
             binding.floatingBottomBar.alpha = 1f
@@ -917,6 +924,7 @@ class MainActivity : AppCompatActivity() {
             binding.floatingBottomBar.bringToFront()
             binding.floatingBottomBar.requestLayout()
         } else {
+            binding.bottomNavVignette.visibility = View.GONE
             binding.floatingBottomBar.animate().cancel()
             binding.floatingBottomBar.visibility = View.GONE
             binding.floatingBottomBar.alpha = 0f

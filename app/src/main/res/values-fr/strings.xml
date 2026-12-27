@@ -73,6 +73,7 @@
     <string name="profile_sec_audio_custom">Paramètres audio personnalisés</string>
     <string name="profile_sec_lang">Langue et cache</string>
     <string name="profile_sec_support">Support et à propos</string>
+    <string name="profile_sec_support_sub">Aide, contact et informations</string>
     <string name="profile_logout">Déconnexion</string>
     <string name="profile_logout_title">Se déconnecter ?</string>
     <string name="profile_logout_sub">Vous pourrez vous reconnecter à tout moment</string>
@@ -325,7 +326,7 @@
     <string name="profile_quality_sub">Choisissez la qualité de lecture préférée</string>
     <string name="profile_quality_saved">Qualité définie : %1$s</string>
     <string name="profile_support_telegram">Contacter le support sur Telegram (@REYZO_Support)</string>
-    <string name="profile_version_label">REYZO • v%1$s</string>
+    <string name="profile_version_label">Reyzo TV • v%1$s</string>
     <string name="wt_host_settings_title">Paramètres de l\'hôte</string>
     <string name="wt_host_lock_chat">Verrouiller le chat pour les invités</string>
     <string name="wt_host_make_private">Rendre la salle privée</string>

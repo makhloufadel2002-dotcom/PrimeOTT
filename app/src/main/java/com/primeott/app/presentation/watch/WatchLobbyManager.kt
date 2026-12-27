@@ -751,13 +751,23 @@ class WatchLobbyManager(
 
         if (inRoom) {
             ringFrame.addView(TextView(hostContext).apply {
-                text = "▶"
+                text = "LIVE"
                 setTextColor(Color.WHITE)
-                textSize = 8.5f
+                textSize = 7.5f
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setBackgroundResource(R.drawable.wt_bg_circle_crimson)
-                layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.BOTTOM or Gravity.END)
+                letterSpacing = 0.04f
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(999).toFloat()
+                    setColor(Color.parseColor("#E50914"))
+                    setStroke(dp(1), Color.parseColor("#06070B"))
+                }
+                setPadding(dp(5), dp(1), dp(5), dp(1))
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                )
             })
         } else if (isOnline) {
             // Crisp green dot with 2dp pure-black cutout border (Discord/Instagram style)
@@ -766,6 +776,15 @@ class WatchLobbyManager(
                 layoutParams = FrameLayout.LayoutParams(dp(14), dp(14), Gravity.BOTTOM or Gravity.END).apply {
                     bottomMargin = dp(1)
                     marginEnd = dp(1)
+                }
+            })
+        } else {
+            // Subtle slate offline cutout dot so offline vs online state is clear at a glance
+            ringFrame.addView(View(hostContext).apply {
+                setBackgroundResource(R.drawable.wt_bg_offline_dot_cutout)
+                layoutParams = FrameLayout.LayoutParams(dp(12), dp(12), Gravity.BOTTOM or Gravity.END).apply {
+                    bottomMargin = dp(2)
+                    marginEnd = dp(2)
                 }
             })
         }
@@ -789,6 +808,7 @@ class WatchLobbyManager(
 
         col.addView(ringFrame)
         col.addView(label)
+        com.primeott.app.presentation.common.AnimUtils.attachPressBounce(col)
         return col
     }
 

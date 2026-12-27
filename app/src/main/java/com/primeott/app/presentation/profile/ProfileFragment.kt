@@ -33,6 +33,7 @@ class ProfileFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         rootViewRef = view
+        view.layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(requireContext())
         (activity as? com.primeott.app.MainActivity)?.attachBottomBarScrollBehavior(view)
         ProfileSettingsBinder.bind(
             hostContext = requireContext(),
@@ -47,6 +48,7 @@ class ProfileFragment : Fragment() {
         super.onResume()
         val v = rootViewRef
         if (!isHidden && v != null && context != null) {
+            v.layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(requireContext())
             ProfileSettingsBinder.bind(
                 hostContext = requireContext(),
                 rootView = v,
@@ -61,6 +63,7 @@ class ProfileFragment : Fragment() {
         super.onHiddenChanged(hidden)
         val v = rootViewRef
         if (!hidden && v != null && context != null) {
+            v.layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(requireContext())
             ProfileSettingsBinder.bind(
                 hostContext = requireContext(),
                 rootView = v,

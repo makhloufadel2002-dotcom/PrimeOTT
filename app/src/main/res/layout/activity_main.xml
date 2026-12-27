@@ -10,6 +10,16 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Soft Cinema Bottom Vignette behind floating pill nav so scrolling content never clashes -->
+    <View
+        android:id="@+id/bottomNavVignette"
+        android:layout_width="match_parent"
+        android:layout_height="96dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_nav_bottom_vignette"
+        android:clickable="false"
+        android:focusable="false" />
+
     <!-- 5-Tab Floating Glass Bottom Bar with Labels under Icons -->
     <FrameLayout
         android:id="@+id/floatingBottomBar"
