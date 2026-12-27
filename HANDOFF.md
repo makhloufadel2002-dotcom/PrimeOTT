@@ -962,9 +962,9 @@
 - **Date:** 2026-12-27
 - **Live Shareable URL:** `https://reyzo-tv.pages.dev` (Cloudflare Pages project `reyzo-tv`)
 - **Source Directory:** `reyzo-web/` (`index.html`, `styles.css`, `app.js`, `_headers`, `assets/`)
-- **Auto-Sync Architecture (Zero Manual Updates Forever):**
-  - يجلب الموقع تلقائياً آخر إصدار من **مصدرين متوازيين**: `GitHub Releases Latest API` + `reyzo-api /api/app/config?vc=9999`؛ بمجرد نشر أي إصدار جديد (`v3.8.1` وما بعدها)، تتحدّث تلقائياً شارة الإصدار، روابط ملفات APK الثلاثة (`arm64-v8a` / `armeabi-v7a` / `Universal`)، الأحجام بالميغابايت، سجل التغييرات المترجم (AR/FR/EN)، ورابط قناة تيليغرام والدعم بدون أي تعديل يدوي على الموقع.
-  - واجهة سينمائية داكنة متجاوبة بالكامل مع دعم 3 لغات (**AR / FR / EN**) + بطاقة معاينة غنية عند مشاركة الرابط في واتساب وتيليغرام (`og:image`) + زر مشاركة مباشر + نافذة **QR Code** للتحميل السريع على الهاتف أو التلفاز + دليل تثبيت مختصر في 3 خطوات.
+- **Ultra-Minimal Download-Only Design (Universal APK Only + Telegram):**
+  - تصميم سينمائي داكن فائق البساطة في بطاقة مركزية واحدة بدون أي نصوص زائدة: أيقونة Reyzo TV بهالة متوهجة + رقم أحدث إصدار وحجمه + زر تحميل **النسخة الشاملة فقط (`REYZO-vX.Y.Z.apk`)** + زر **قناة تيليغرام الرسمية** + زر مشاركة سريع وتبديل اللغات الثلاث (**AR / FR / EN**).
+  - يتحدّث تلقائياً فور إطلاق أي إصدار جديد من مصدرين متوازيين (`GitHub Releases Latest API` + `reyzo-api /api/app/config?vc=9999&abi=universal`) بدون أي تعديل يدوي على الموقع.
 
 ---
 

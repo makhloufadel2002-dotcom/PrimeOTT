@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Reyzo TV — التحميل الرسمي لأحدث إصدار | Android &amp; Android TV</title>
-  <meta name="description" content="حمّل أحدث إصدار رسمي من تطبيق Reyzo TV للأندرويد وأندرويد تيفي مجاناً: قنوات مباشرة 4K، أفلام ومسلسلات، مشاهدة جماعية مع الأصدقاء، Reyzo Reels ومساعد REYZO AI الذكي." />
-  <meta name="theme-color" content="#09090B" />
+  <title>Reyzo TV — التحميل الرسمي</title>
+  <meta name="description" content="حمّل أحدث إصدار رسمي من تطبيق Reyzo TV (النسخة الشاملة لجميع أجهزة أندرويد والتلفاز)." />
+  <meta name="theme-color" content="#070709" />
 
   <!-- Open Graph / WhatsApp / Telegram Share Preview -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Reyzo TV — التحميل الرسمي لأحدث إصدار" />
-  <meta property="og:description" content="شاهد القنوات المباشرة، الأفلام والمسلسلات، واستمتع بالمشاهدة الجماعية مع أصدقائك. رابط رسمي يتحدث تلقائياً بآخر إصدار." />
+  <meta property="og:description" content="حمّل أحدث إصدار رسمي من تطبيق Reyzo TV بضغطة زر — النسخة الشاملة للهاتف والتلفاز." />
   <meta property="og:image" content="https://reyzo-tv.pages.dev/assets/hero-cinema.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Reyzo TV — Official Download" />
@@ -25,257 +25,67 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="cinema-backdrop" aria-hidden="true"></div>
+  <div class="stage-bg" aria-hidden="true">
+    <img src="./assets/hero-cinema.jpg" alt="" class="stage-bg-img" />
+    <div class="stage-bg-vignette"></div>
+  </div>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a href="#top" class="brand-lockup" aria-label="Reyzo TV">
-        <img src="./assets/reyzo-icon.png" alt="Reyzo TV" class="brand-icon" width="38" height="38" />
-        <span class="brand-wordmark">
-          <span>REYZO</span>
-          <span class="brand-tv-tag">TV</span>
-        </span>
-      </a>
-
-      <div class="header-actions">
-        <a id="headerTelegramLink" href="https://t.me/reyzo_official" target="_blank" rel="noopener noreferrer" class="header-tg-link">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
-          </svg>
-          <span data-i18n="nav_telegram">تيليغرام</span>
-        </a>
-
-        <div class="lang-switcher" role="group" aria-label="Language">
-          <button type="button" id="langBtnAr" class="lang-btn is-active" data-lang="ar">عربي</button>
-          <button type="button" id="langBtnFr" class="lang-btn" data-lang="fr">FR</button>
-          <button type="button" id="langBtnEn" class="lang-btn" data-lang="en">EN</button>
-        </div>
-      </div>
+  <header class="top-bar">
+    <div class="lang-switcher" role="group" aria-label="Language">
+      <button type="button" id="langBtnAr" class="lang-btn is-active" data-lang="ar">عربي</button>
+      <button type="button" id="langBtnFr" class="lang-btn" data-lang="fr">FR</button>
+      <button type="button" id="langBtnEn" class="lang-btn" data-lang="en">EN</button>
     </div>
+
+    <button type="button" id="btnShareLink" class="btn-share-top" aria-label="Share">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+      </svg>
+      <span data-i18n="share_btn">مشاركة</span>
+    </button>
   </header>
 
-  <main id="top">
-    <!-- Hero & Auto-Synced Download Module -->
-    <section class="hero-section">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <div class="hero-eyebrow">
-            <span data-i18n="eyebrow_platform">Android &amp; Android TV</span>
-            <span id="liveVersionBadge" class="version-chip">v3.8.1</span>
-          </div>
-
-          <h1 class="hero-title" data-i18n="hero_title">السينما، القنوات المباشرة والسهرات الجماعية في تطبيق واحد.</h1>
-          <p class="hero-subtitle" data-i18n="hero_subtitle">حمّل النسخة الرسمية الموقّعة من Reyzo TV مباشرة. هذه الصفحة مرتبطة تلقائياً بآخر إصدار لتجد دائماً أحدث نسخة فور صدورها.</p>
-
-          <div class="download-panel">
-            <div class="variant-tabs" role="tablist" aria-label="APK architecture">
-              <button type="button" id="tabArm64" class="variant-tab is-active" data-variant="arm64" role="tab" aria-selected="true">
-                <span class="variant-tab-name" data-i18n="var_arm64_name">الهواتف الحديثة</span>
-                <span id="sizeArm64" class="variant-tab-meta">arm64 • 25.5 MB</span>
-              </button>
-              <button type="button" id="tabArmv7" class="variant-tab" data-variant="armv7" role="tab" aria-selected="false">
-                <span class="variant-tab-name" data-i18n="var_armv7_name">أجهزة أقدم / TV Box</span>
-                <span id="sizeArmv7" class="variant-tab-meta">armv7 • 24.6 MB</span>
-              </button>
-              <button type="button" id="tabUniversal" class="variant-tab" data-variant="universal" role="tab" aria-selected="false">
-                <span class="variant-tab-name" data-i18n="var_uni_name">النسخة الشاملة</span>
-                <span id="sizeUniversal" class="variant-tab-meta">Universal • 44.4 MB</span>
-              </button>
-            </div>
-
-            <div class="primary-cta-row">
-              <a id="primaryDownloadBtn" href="https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.8.1/REYZO-v3.8.1-arm64-v8a.apk" class="btn-download-primary">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                  <polyline points="7 10 12 15 17 10"/>
-                  <line x1="12" y1="15" x2="12" y2="3"/>
-                </svg>
-                <span id="primaryDownloadLabel">تحميل Reyzo TV v3.8.1</span>
-              </a>
-
-              <button type="button" id="btnShareLink" class="btn-icon-secondary" title="مشاركة الرابط مع الأصدقاء" aria-label="Share">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-                </svg>
-              </button>
-
-              <button type="button" id="btnShowQr" class="btn-icon-secondary" title="رمز QR للتحميل السريع" aria-label="QR Code">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-                  <rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/>
-                </svg>
-              </button>
-            </div>
-
-            <div class="download-meta-row">
-              <span class="meta-pill-inline">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
-                </svg>
-                <span data-i18n="meta_signed">توقيع رسمي موثّق • مجاني 100%</span>
-              </span>
-              <span id="metaReleaseInfo">Android 7.0+ • 25.5 MB</span>
-            </div>
-
-            <div class="variant-hint">
-              <span id="variantHintText" data-i18n="hint_arm64">النسخة الأخف والأسرع لمعظم هواتف أندرويد الحديثة (64-bit).</span>
-              <span class="auto-sync-note" data-i18n="auto_sync_label">تحديث تلقائي للرابط</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="hero-visual">
-          <div class="showcase-frame">
-            <img src="./assets/hero-cinema.jpg" alt="Reyzo TV Cinema Experience" class="showcase-image" width="800" height="500" />
-            <div class="showcase-overlay">
-              <div class="showcase-top">
-                <div class="showcase-app-badge">
-                  <img src="./assets/reyzo-icon-round.png" alt="Reyzo Icon" width="30" height="30" />
-                  <span id="cardVersionLabel">Reyzo TV v3.8.1</span>
-                </div>
-              </div>
-
-              <div class="showcase-stats">
-                <div class="stat-cell">
-                  <span id="statVersion" class="stat-value">v3.8.1</span>
-                  <span class="stat-label" data-i18n="stat_latest">أحدث إصدار</span>
-                </div>
-                <div class="stat-cell">
-                  <span id="statSize" class="stat-value">25.5 MB</span>
-                  <span class="stat-label" data-i18n="stat_size">حجم خفيف</span>
-                </div>
-                <div class="stat-cell">
-                  <span class="stat-value">AR/FR/EN</span>
-                  <span class="stat-label" data-i18n="stat_langs">دعم 3 لغات</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+  <main class="stage-main">
+    <section class="download-card" aria-label="Reyzo TV Download">
+      <div class="emblem-wrap">
+        <div class="emblem-glow" aria-hidden="true"></div>
+        <img src="./assets/reyzo-icon.png" alt="Reyzo TV" class="emblem-icon" width="92" height="92" />
       </div>
-    </section>
 
-    <!-- Live Release Notes -->
-    <section class="section-block" id="changelog">
-      <div class="container">
-        <div class="section-header">
-          <div>
-            <h2 class="section-title" data-i18n="changelog_title">ما الجديد في آخر إصدار</h2>
-            <p class="section-caption" data-i18n="changelog_sub">يتم جلب سجل التحديثات وروابط التحميل مباشرة وبشكل تلقائي من خادم Reyzo الرسمي.</p>
-          </div>
-        </div>
+      <h1 class="brand-heading">
+        <span>REYZO</span>
+        <span class="brand-tv-mark">TV</span>
+      </h1>
 
-        <div class="changelog-surface">
-          <div class="changelog-meta">
-            <span id="changelogTag" class="changelog-tag">Reyzo TV v3.8.1</span>
-            <span id="changelogDate" class="changelog-date">—</span>
-          </div>
-          <ul id="changelogList" class="changelog-list">
-            <li>تحديثات مستمرة وتحسينات في سرعة التشغيل والبث المباشر.</li>
-          </ul>
-          <div class="changelog-footer">
-            <span data-i18n="sha_label">بصمة التوقيع الأصلية (SHA-1):</span>
-            <code class="sha-code">7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73</code>
-          </div>
-        </div>
+      <p class="tagline" data-i18n="tagline">أحدث إصدار رسمي — جاهز للتحميل المباشر</p>
+
+      <div class="release-line">
+        <span class="release-dot" aria-hidden="true"></span>
+        <span id="liveVersion">v3.8.1</span>
+        <span class="release-sep">•</span>
+        <span id="liveSize">44.4 MB</span>
       </div>
-    </section>
 
-    <!-- Features Section -->
-    <section class="section-block" id="features">
-      <div class="container">
-        <div class="section-header">
-          <div>
-            <h2 class="section-title" data-i18n="features_title">كل ما تحتاجه لتجربة مشاهدة متكاملة</h2>
-            <p class="section-caption" data-i18n="features_sub">مصمم ليعمل بسلاسة فائقة على الهاتف، التابلت، وAndroid TV.</p>
-          </div>
-        </div>
+      <a id="downloadUniversalBtn" href="https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/v3.8.1/REYZO-v3.8.1.apk" class="btn-download">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span id="downloadBtnLabel">تحميل التطبيق</span>
+      </a>
 
-        <div class="features-grid">
-          <article class="feature-item">
-            <span class="feature-num">01</span>
-            <h3 data-i18n="feat_1_title">بث مباشر 4K ومركز المباريات</h3>
-            <p data-i18n="feat_1_desc">قنوات رياضية وترفيهية متعددة السيرفرات مع تبديل تلقائي ذكي عند انقطاع أي سيرفر، ومركز مباريات يومي يفتح القناة الناقلة بلمسة واحدة.</p>
-          </article>
+      <a id="telegramBtn" href="https://t.me/reyzo_official" target="_blank" rel="noopener noreferrer" class="btn-telegram">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
+        </svg>
+        <span data-i18n="telegram_btn">قناة تيليغرام الرسمية</span>
+      </a>
 
-          <article class="feature-item">
-            <span class="feature-num">02</span>
-            <h3 data-i18n="feat_2_title">أفلام، مسلسلات وReyzo Reels</h3>
-            <p data-i18n="feat_2_desc">مشغّل أفلام فائق السرعة مع تحميل للمشاهدة بدون إنترنت، بث للشاشة الذكية (Smart TV Cast)، وتريلرات سريعة في Reyzo Reels.</p>
-          </article>
-
-          <article class="feature-item">
-            <span class="feature-num">03</span>
-            <h3 data-i18n="feat_3_title">المشاهدة الجماعية Watch Together</h3>
-            <p data-i18n="feat_3_desc">أنشئ غرفة عامة أو خاصة مع أصدقائك، شاهدوا نفس الفيلم أو المباراة بتزامن لحظي مع دردشة فورية، صوت حي، ولعبة Match de soirée.</p>
-          </article>
-
-          <article class="feature-item">
-            <span class="feature-num">04</span>
-            <h3 data-i18n="feat_4_title">مساعد REYZO AI الذكي</h3>
-            <p data-i18n="feat_4_desc">صف أي فيلم نسيت اسمه بالعربية، الدارجة، الفرنسية أو الإنجليزية، أو اطلب ترشيحات حسب مزاجك وملخصات بدون حرق في ثوانٍ.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3-Step Installation Guide -->
-    <section class="section-block" id="install">
-      <div class="container">
-        <div class="section-header">
-          <div>
-            <h2 class="section-title" data-i18n="install_title">طريقة التثبيت في 20 ثانية</h2>
-            <p class="section-caption" data-i18n="install_sub">التطبيق يحدّث نفسه تلقائياً من الداخل لاحقاً بحجم لا يتجاوز 3 MB.</p>
-          </div>
-        </div>
-
-        <div class="steps-grid">
-          <div class="step-card">
-            <span class="step-index">1</span>
-            <h3 data-i18n="step_1_title">حمّل ملف APK</h3>
-            <p data-i18n="step_1_desc">اضغط زر التحميل في الأعلى لتحميل أحدث نسخة رسمية متوافقة مع هاتفك أو جهازك.</p>
-          </div>
-          <div class="step-card">
-            <span class="step-index">2</span>
-            <h3 data-i18n="step_2_title">اسمح بالتثبيت مرة واحدة</h3>
-            <p data-i18n="step_2_desc">عند فتح الملف لأول مرة، فعّل خيار «السماح من هذا المصدر» في إعدادات أندرويد.</p>
-          </div>
-          <div class="step-card">
-            <span class="step-index">3</span>
-            <h3 data-i18n="step_3_title">ثبّت واستمتع</h3>
-            <p data-i18n="step_3_desc">اضغط تثبيت وافتح Reyzo TV — ستصلك كل التحديثات القادمة تلقائياً داخل التطبيق.</p>
-          </div>
-        </div>
-      </div>
+      <p class="universal-caption" data-i18n="universal_caption">النسخة الشاملة • Android &amp; Android TV</p>
     </section>
   </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <p class="footer-copy" data-i18n="footer_copy">© Reyzo TV — الموقع الرسمي لتحميل أحدث إصدار.</p>
-      <div class="footer-links">
-        <a id="footerTelegramLink" href="https://t.me/reyzo_official" target="_blank" rel="noopener noreferrer" class="footer-pill" data-i18n="footer_telegram">قناة تيليغرام الرسمية</a>
-        <a id="footerSupportLink" href="https://t.me/REYZO_Support" target="_blank" rel="noopener noreferrer" class="footer-pill" data-i18n="footer_support">الدعم الفني</a>
-        <a id="footerGithubLink" href="https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/latest" target="_blank" rel="noopener noreferrer" class="footer-pill" data-i18n="footer_releases">كل الإصدارات</a>
-      </div>
-    </div>
-  </footer>
-
-  <!-- QR Code Modal -->
-  <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
-    <div class="modal-card">
-      <h3 id="qrModalTitle" class="modal-title" data-i18n="qr_title">امسح الرمز للتحميل مباشرة</h3>
-      <p class="modal-desc" data-i18n="qr_desc">وجّه كاميرا هاتفك لفتح رابط التحميل الرسمي لأحدث إصدار.</p>
-      <div class="qr-frame">
-        <img id="qrImage" alt="QR Code" width="186" height="186" />
-      </div>
-      <div class="modal-actions">
-        <button type="button" id="btnCopyFromQr" class="btn-modal-primary" data-i18n="qr_copy">نسخ الرابط</button>
-        <button type="button" id="btnCloseQr" class="btn-modal-close" data-i18n="qr_close">إغلاق</button>
-      </div>
-    </div>
-  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
