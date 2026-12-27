@@ -301,6 +301,26 @@ button {
   color: var(--text-dim);
 }
 
+.release-dl-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.release-dl-wrap.is-hidden {
+  display: none;
+}
+
+.release-dl-count {
+  color: #4ade80;
+  font-weight: 800;
+  transition: transform 260ms var(--ease);
+}
+
+.release-dl-count.is-pop {
+  transform: scale(1.22);
+}
+
 /* Primary Universal Download CTA */
 .btn-download {
   position: relative;

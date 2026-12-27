@@ -648,6 +648,185 @@ export async function handlePublicUpdateCheck(request, env, helpers) {
   });
 }
 
+function detectDeviceFromUa(uaRaw) {
+  const ua = String(uaRaw || "");
+  if (/Android.*(TV|AFT|BRAVIA|SHIELD|MIBOX|SmartTV|GoogleTV)/i.test(ua) || /TV/i.test(ua)) return "Android TV";
+  if (/iPad|Tablet/i.test(ua)) return "Tablet";
+  if (/Android/i.test(ua)) return "Android";
+  if (/iPhone|iPod/i.test(ua)) return "iPhone";
+  if (/Windows|Macintosh|Linux|X11|CrOS/i.test(ua)) return "Desktop";
+  return "Android";
+}
+
+function resolveUniversalApkInfo(cfg) {
+  const verName = String(cfg.latest_version_name || "3.8.1").replace(/^v/i, "").trim() || "3.8.1";
+  const tag = `v${verName}`;
+  const rawUrl = String(cfg.update_url || "").trim();
+  const universalUrl = (rawUrl && /\.apk$/i.test(rawUrl) && !/arm64-v8a|armeabi-v7a/i.test(rawUrl))
+    ? rawUrl
+    : `https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/download/${tag}/REYZO-${tag}.apk`;
+  return {
+    tag,
+    versionName: verName,
+    universalUrl,
+    universalSizeBytes: Number(cfg.full_apk_size_bytes || 0)
+  };
+}
+
+/**
+ * Public GET /download/latest (and /api/site/download):
+ * Logs every real download in D1 (country, city, device, version, unique ip_hash)
+ * with 30s double-tap dedupe, then 302-redirects straight to the latest Universal APK!
+ */
+export async function handlePublicSiteDownload(request, env, helpers) {
+  const { sha256Hex } = helpers;
+  const url = new URL(request.url);
+  const lang = (url.searchParams.get("lang") || "ar").toLowerCase().slice(0, 2);
+  const { map, latestUpdatedAt, latestUpdatedBy } = await loadAppConfigMap(env.DB);
+  const cfg = buildStructuredConfig(map, latestUpdatedAt, latestUpdatedBy, false);
+  const info = resolveUniversalApkInfo(cfg);
+
+  try {
+    const ip = (request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "").split(",")[0].trim();
+    const ipHash = ip ? (await sha256Hex(`${ip}:reyzo_site_dl`)).slice(0, 24) : "";
+    const country = String(request.cf?.country || request.headers.get("CF-IPCountry") || "").toUpperCase().slice(0, 4);
+    const city = String(request.cf?.city || "").trim().slice(0, 60);
+    const deviceType = detectDeviceFromUa(request.headers.get("User-Agent") || "");
+    const now = Date.now();
+
+    let isRecentDuplicate = false;
+    if (ipHash) {
+      const recent = await env.DB.prepare(
+        "SELECT id FROM site_downloads WHERE ip_hash = ? AND created_at > ? LIMIT 1"
+      ).bind(ipHash, now - 30_000).first().catch(() => null);
+      if (recent && recent.id) isRecentDuplicate = true;
+    }
+
+    if (!isRecentDuplicate) {
+      await env.DB.prepare(
+        `INSERT INTO site_downloads (version, device_type, country, city, lang, ip_hash, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).bind(info.tag, deviceType, country, city, lang, ipHash, now).run();
+    }
+  } catch (_) {}
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      "Location": info.universalUrl,
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "Access-Control-Allow-Origin": "*"
+    }
+  });
+}
+
+/**
+ * Public GET /api/site/stats:
+ * Fast public download counter + latest Universal release metadata for reyzo-tv.pages.dev.
+ */
+export async function handlePublicSiteStats(request, env, helpers) {
+  const { jsonResp } = helpers;
+  const now = Date.now();
+  const dayAgo = now - 24 * 3600 * 1000;
+  const [{ map, latestUpdatedAt, latestUpdatedBy }, counts] = await Promise.all([
+    loadAppConfigMap(env.DB),
+    env.DB.prepare(`
+      SELECT
+        COUNT(*) AS total,
+        COUNT(DISTINCT CASE WHEN ip_hash != '' THEN ip_hash ELSE CAST(id AS TEXT) END) AS uniq,
+        SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today
+      FROM site_downloads
+    `).bind(dayAgo).first().catch(() => ({ total: 0, uniq: 0, today: 0 }))
+  ]);
+
+  const cfg = buildStructuredConfig(map, latestUpdatedAt, latestUpdatedBy, false);
+  const info = resolveUniversalApkInfo(cfg);
+
+  return jsonResp({
+    status: "success",
+    total_downloads: Number(counts?.total || 0),
+    unique_downloaders: Number(counts?.uniq || 0),
+    today_downloads: Number(counts?.today || 0),
+    latest_version: info.tag,
+    universal_url: info.universalUrl,
+    universal_size_bytes: info.universalSizeBytes,
+    telegram_url: cfg.telegram_channel_url || DEFAULT_TELEGRAM_CHANNEL_URL
+  });
+}
+
+async function loadSiteDownloadsAnalytics(db, now) {
+  const dayAgo = now - 24 * 3600 * 1000;
+  const weekAgo = now - 7 * 24 * 3600 * 1000;
+  try {
+    const [summary, weekRows, countriesRes, devicesRes, recentRes] = await Promise.all([
+      db.prepare(`
+        SELECT
+          COUNT(*) AS total,
+          COUNT(DISTINCT CASE WHEN ip_hash != '' THEN ip_hash ELSE CAST(id AS TEXT) END) AS uniq,
+          SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today,
+          SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS last7d
+        FROM site_downloads
+      `).bind(dayAgo, weekAgo).first(),
+      db.prepare("SELECT created_at FROM site_downloads WHERE created_at >= ? ORDER BY created_at ASC").bind(weekAgo).all(),
+      db.prepare(`
+        SELECT CASE WHEN country = '' THEN 'OTHER' ELSE country END AS country, COUNT(*) AS count
+        FROM site_downloads
+        GROUP BY country
+        ORDER BY count DESC
+        LIMIT 6
+      `).all(),
+      db.prepare(`
+        SELECT device_type AS device, COUNT(*) AS count
+        FROM site_downloads
+        GROUP BY device_type
+        ORDER BY count DESC
+        LIMIT 6
+      `).all(),
+      db.prepare(`
+        SELECT id, version, device_type, country, city, lang, created_at
+        FROM site_downloads
+        ORDER BY created_at DESC
+        LIMIT 12
+      `).all()
+    ]);
+
+    const dayMap = new Map();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now - i * 86400000);
+      const iso = d.toISOString().slice(0, 10);
+      dayMap.set(iso, { date: iso, label: iso.slice(5), count: 0 });
+    }
+    for (const r of (weekRows.results || [])) {
+      const ts = Number(r.created_at || 0);
+      if (ts > 0) {
+        const iso = new Date(ts).toISOString().slice(0, 10);
+        if (dayMap.has(iso)) dayMap.get(iso).count += 1;
+      }
+    }
+
+    return {
+      total: Number(summary?.total || 0),
+      unique: Number(summary?.uniq || 0),
+      today: Number(summary?.today || 0),
+      last7d: Number(summary?.last7d || 0),
+      byDay: Array.from(dayMap.values()),
+      byCountry: (countriesRes.results || []).map(r => ({ country: r.country, count: Number(r.count || 0) })),
+      byDevice: (devicesRes.results || []).map(r => ({ device: r.device || "Android", count: Number(r.count || 0) })),
+      recent: (recentRes.results || []).map(r => ({
+        id: r.id,
+        version: r.version || "",
+        device: r.device_type || "Android",
+        country: r.country || "",
+        city: r.city || "",
+        lang: r.lang || "ar",
+        createdAt: Number(r.created_at || 0)
+      }))
+    };
+  } catch (_) {
+    return { total: 0, unique: 0, today: 0, last7d: 0, byDay: [], byCountry: [], byDevice: [], recent: [] };
+  }
+}
+
 function toAdminUserSummary(row) {
   return {
     id: row.id,
@@ -963,11 +1142,15 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
     const d1WritePct = roundPct(d1RowsWritten, d1WritesLimit);
     const maxPct = Math.max(workersPct, kvPct, d1ReadPct, d1WritePct);
 
-    const cfg = buildStructuredConfig(configData.map, configData.latestUpdatedAt, configData.latestUpdatedBy, true);
+    const [cfg, siteDownloads] = await Promise.all([
+      Promise.resolve(buildStructuredConfig(configData.map, configData.latestUpdatedAt, configData.latestUpdatedBy, true)),
+      loadSiteDownloadsAnalytics(env.DB, now)
+    ]);
 
     return jsonResp({
       success: true,
       timestamp: now,
+      siteDownloads,
       users: {
         total: Number(userCounts?.total || 0),
         banned: Number(userCounts?.banned || 0),

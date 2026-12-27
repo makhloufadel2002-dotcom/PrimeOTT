@@ -2379,3 +2379,79 @@ html[data-theme="light"] .status-banned { color: #dc2626; }
 @media (max-width: 520px) {
   .kpi-grid { grid-template-columns: 1fr; }
 }
+
+/* ==================== SITE DOWNLOADS LIVE ANALYTICS ==================== */
+.site-dl-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.site-dl-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.site-dl-stat {
+  background: var(--bg-subtle, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.site-dl-stat-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.site-dl-stat-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.15;
+  font-family: "JetBrains Mono", monospace;
+}
+.site-dl-pills-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+.site-dl-subhead {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.site-dl-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.site-dl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.site-dl-chip strong {
+  font-family: "JetBrains Mono", monospace;
+  color: #f87171;
+}
+.site-dl-recent-wrap {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+@media (max-width: 720px) {
+  .site-dl-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-dl-pills-grid { grid-template-columns: 1fr; }
+}

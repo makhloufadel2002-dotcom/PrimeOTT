@@ -425,6 +425,111 @@ function renderAnalyticsCharts(charts, rooms) {
   }
 }
 
+function countryCodeToFlag(cc) {
+  const code = String(cc || "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) return "🌍";
+  return String.fromCodePoint(...[...code].map((c) => 127397 + c.charCodeAt(0)));
+}
+
+function renderSiteDownloads(sd) {
+  if (!sd) return;
+  const fmtNum = (n) => Number(n || 0).toLocaleString("en-US");
+  if ($("siteDlTotal")) $("siteDlTotal").textContent = fmtNum(sd.total);
+  if ($("siteDlUnique")) $("siteDlUnique").textContent = fmtNum(sd.unique);
+  if ($("siteDlToday")) $("siteDlToday").textContent = `+${fmtNum(sd.today)}`;
+  if ($("siteDlWeek")) $("siteDlWeek").textContent = fmtNum(sd.last7d);
+
+  // 7-day bar chart
+  const chartWrap = $("siteDlChartWrap");
+  const days = Array.isArray(sd.byDay) ? sd.byDay : [];
+  if (chartWrap && days.length > 0) {
+    const maxVal = Math.max(1, ...days.map((d) => Number(d.count || 0)));
+    const barW = 34;
+    const gap = 14;
+    const chartH = 104;
+    const svgW = Math.max(320, days.length * (barW + gap) + 16);
+    const bars = days.map((d, idx) => {
+      const cnt = Number(d.count || 0);
+      const h = Math.max(5, Math.round((cnt / maxVal) * (chartH - 30)));
+      const x = 8 + idx * (barW + gap);
+      const y = chartH - 20 - h;
+      const fill = cnt > 0 ? "url(#reyzoDlGrad)" : "rgba(161,161,170,0.14)";
+      return `
+        <g>
+          <title>${escapeHtml(d.label || "")}: ${cnt}</title>
+          <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="7" fill="${fill}" />
+          ${cnt > 0 ? `<text x="${x + barW / 2}" y="${y - 5}" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="700" font-family="JetBrains Mono">${cnt}</text>` : ""}
+          <text x="${x + barW / 2}" y="${chartH - 4}" text-anchor="middle" fill="#71717a" font-size="9.5" font-family="JetBrains Mono">${escapeHtml(d.label || "")}</text>
+        </g>
+      `;
+    }).join("");
+    chartWrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${chartH}" width="100%" height="110" role="img" aria-label="7 day downloads">
+      <defs>
+        <linearGradient id="reyzoDlGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#22c55e" />
+          <stop offset="100%" stop-color="#15803d" />
+        </linearGradient>
+      </defs>
+      ${bars}
+    </svg>`;
+  }
+
+  // Countries
+  const cWrap = $("siteDlCountries");
+  if (cWrap) {
+    const list = Array.isArray(sd.byCountry) ? sd.byCountry : [];
+    cWrap.innerHTML = list.length === 0
+      ? `<span class="muted-text">—</span>`
+      : list.map((item) => `
+          <span class="site-dl-chip">
+            <span>${countryCodeToFlag(item.country)}</span>
+            <span>${escapeHtml(item.country || "—")}</span>
+            <strong>${fmtNum(item.count)}</strong>
+          </span>
+        `).join("");
+  }
+
+  // Devices
+  const dWrap = $("siteDlDevices");
+  if (dWrap) {
+    const list = Array.isArray(sd.byDevice) ? sd.byDevice : [];
+    dWrap.innerHTML = list.length === 0
+      ? `<span class="muted-text">—</span>`
+      : list.map((item) => `
+          <span class="site-dl-chip">
+            <span>${escapeHtml(item.device || "Android")}</span>
+            <strong>${fmtNum(item.count)}</strong>
+          </span>
+        `).join("");
+  }
+
+  // Live recent downloads feed
+  const rWrap = $("siteDlRecentList");
+  if (rWrap) {
+    const recent = Array.isArray(sd.recent) ? sd.recent : [];
+    if (recent.length === 0) {
+      rWrap.innerHTML = `<div class="empty-state">${escapeHtml(t("site_dl_empty"))}</div>`;
+    } else {
+      rWrap.innerHTML = recent.slice(0, 8).map((item) => {
+        const flag = countryCodeToFlag(item.country);
+        const loc = [item.city, item.country].filter(Boolean).join(", ") || "—";
+        return `
+          <div class="list-row">
+            <div class="list-row-start">
+              <span class="mini-avatar" style="font-size:1rem">${flag}</span>
+              <div style="min-width:0">
+                <div class="list-row-title">${escapeHtml(loc)} <span class="muted-text mono">${escapeHtml(item.device || "Android")}</span></div>
+                <div class="list-row-sub mono">${escapeHtml(fmtDate(item.createdAt))}</div>
+              </div>
+            </div>
+            <span class="count-chip mono">${escapeHtml(item.version || "v3.8.1")}</span>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+}
+
 function renderDashboard(data) {
   if (!data) return;
   const u = data.users || {};
@@ -474,6 +579,7 @@ function renderDashboard(data) {
 
   renderUsageMonitor(data.usage);
   renderAnalyticsCharts(data.charts, r);
+  renderSiteDownloads(data.siteDownloads);
 
   // Online users list
   const onlineList = p.onlineUsers || [];
@@ -1301,6 +1407,21 @@ function bindEvents() {
 
   // Dashboard refresh & Quick Toggles
   $("btnRefreshDash").addEventListener("click", () => loadDashboard(false));
+  $("btnCopyDownloadSite")?.addEventListener("click", async () => {
+    const url = "https://reyzo-tv.pages.dev";
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(t("site_dl_copied"), "success");
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      showToast(t("site_dl_copied"), "success");
+    }
+  });
   $("quickMaintToggle")?.addEventListener("change", async (e) => {
     const val = e.target.checked;
     try {

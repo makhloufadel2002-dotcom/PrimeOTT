@@ -401,6 +401,59 @@
                 </div>
               </div>
 
+              <!-- Live Site Downloads Analytics (reyzo-tv.pages.dev) -->
+              <div class="panel site-dl-panel">
+                <div class="panel-header">
+                  <div class="panel-header-title">
+                    <span class="panel-header-icon"><svg class="svg-ic svg-ic-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+                    <h2 data-i18n="site_dl_title">تحميلات الموقع الرسمي</h2>
+                  </div>
+                  <div class="site-dl-actions">
+                    <button type="button" id="btnCopyDownloadSite" class="btn btn-ghost btn-sm" data-i18n="site_dl_copy_link">نسخ الرابط</button>
+                    <a href="https://reyzo-tv.pages.dev" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" dir="ltr">reyzo-tv.pages.dev</a>
+                  </div>
+                </div>
+
+                <div class="site-dl-metrics">
+                  <div class="site-dl-stat">
+                    <span class="site-dl-stat-label" data-i18n="site_dl_total">إجمالي التحميلات</span>
+                    <strong id="siteDlTotal" class="site-dl-stat-value accent-red">0</strong>
+                  </div>
+                  <div class="site-dl-stat">
+                    <span class="site-dl-stat-label" data-i18n="site_dl_unique">أشخاص فريدون</span>
+                    <strong id="siteDlUnique" class="site-dl-stat-value">0</strong>
+                  </div>
+                  <div class="site-dl-stat">
+                    <span class="site-dl-stat-label" data-i18n="site_dl_today">اليوم (24 ساعة)</span>
+                    <strong id="siteDlToday" class="site-dl-stat-value accent-green">0</strong>
+                  </div>
+                  <div class="site-dl-stat">
+                    <span class="site-dl-stat-label" data-i18n="site_dl_week">آخر 7 أيام</span>
+                    <strong id="siteDlWeek" class="site-dl-stat-value">0</strong>
+                  </div>
+                </div>
+
+                <div id="siteDlChartWrap" class="chart-svg-wrap" style="margin-top:12px"></div>
+
+                <div class="site-dl-pills-grid">
+                  <div>
+                    <div class="site-dl-subhead" data-i18n="site_dl_countries">أكثر الدول تحميلاً</div>
+                    <div id="siteDlCountries" class="site-dl-chip-row"></div>
+                  </div>
+                  <div>
+                    <div class="site-dl-subhead" data-i18n="site_dl_devices">الأجهزة</div>
+                    <div id="siteDlDevices" class="site-dl-chip-row"></div>
+                  </div>
+                </div>
+
+                <div class="site-dl-recent-wrap">
+                  <div class="site-dl-subhead" data-i18n="site_dl_recent">آخر التحميلات المباشرة</div>
+                  <div id="siteDlRecentList" class="list-stack">
+                    <div class="empty-state" data-i18n="site_dl_empty">لا توجد تحميلات مسجّلة من الموقع بعد</div>
+                  </div>
+                </div>
+              </div>
+
               <!-- 14-Day Growth Chart -->
               <div class="panel">
                 <div class="panel-header">

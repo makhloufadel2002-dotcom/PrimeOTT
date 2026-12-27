@@ -3,7 +3,8 @@
 
   const REPO = "makhloufadel2002-dotcom/PrimeOTT";
   const GITHUB_LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
-  const REYZO_API_CONFIG = "https://reyzo-api.reyzo-app.workers.dev/api/app/config?vc=9999&abi=universal";
+  const REYZO_API_BASE = "https://reyzo-api.reyzo-app.workers.dev";
+  const SITE_STATS_API = `${REYZO_API_BASE}/api/site/stats`;
 
   const I18N = {
     ar: {
@@ -47,9 +48,10 @@
   const state = {
     lang: detectInitialLang(),
     versionTag: "v3.8.1",
-    universalUrl: `https://github.com/${REPO}/releases/download/v3.8.1/REYZO-v3.8.1.apk`,
     universalSize: "44.4 MB",
-    telegramUrl: "https://t.me/reyzo_official"
+    telegramUrl: "https://t.me/reyzo_official",
+    totalDownloads: 0,
+    animatedOnce: false
   };
 
   function detectInitialLang() {
@@ -67,6 +69,13 @@
     return `${(num / 1048576).toFixed(1)} MB`;
   }
 
+  function formatCount(n) {
+    const num = Number(n || 0);
+    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
+    if (num >= 10000) return `${(num / 1000).toFixed(1)}K`;
+    return num.toLocaleString("en-US");
+  }
+
   function showToast(msg) {
     const el = document.getElementById("toast");
     if (!el) return;
@@ -74,6 +83,37 @@
     el.classList.add("is-visible");
     clearTimeout(showToast._t);
     showToast._t = setTimeout(() => el.classList.remove("is-visible"), 2400);
+  }
+
+  function animateDownloadsCounter(target) {
+    const wrap = document.getElementById("liveDownloadsWrap");
+    const el = document.getElementById("liveDownloadsCount");
+    if (!wrap || !el) return;
+    if (!target || target <= 0) {
+      wrap.classList.add("is-hidden");
+      return;
+    }
+    wrap.classList.remove("is-hidden");
+
+    if (state.animatedOnce) {
+      el.textContent = `↓ ${formatCount(target)}`;
+      el.classList.add("is-pop");
+      setTimeout(() => el.classList.remove("is-pop"), 320);
+      return;
+    }
+
+    state.animatedOnce = true;
+    const start = Math.max(0, target - Math.min(target, 25));
+    const duration = 550;
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const cur = Math.round(start + (target - start) * eased);
+      el.textContent = `↓ ${formatCount(cur)}`;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   function render() {
@@ -97,25 +137,38 @@
     const sizeEl = document.getElementById("liveSize");
     if (sizeEl) sizeEl.textContent = state.universalSize;
 
+    // Always route through our tracked Cloudflare D1 gateway -> instant 302 to latest Universal APK!
     const dlBtn = document.getElementById("downloadUniversalBtn");
-    if (dlBtn) dlBtn.href = state.universalUrl;
+    if (dlBtn) {
+      dlBtn.href = `${REYZO_API_BASE}/download/latest?lang=${encodeURIComponent(state.lang)}`;
+    }
 
     const dlLabel = document.getElementById("downloadBtnLabel");
     if (dlLabel) dlLabel.textContent = `${dict.download_btn} ${state.versionTag}`;
 
     const tgBtn = document.getElementById("telegramBtn");
     if (tgBtn) tgBtn.href = state.telegramUrl;
+
+    if (state.totalDownloads > 0) {
+      animateDownloadsCounter(state.totalDownloads);
+    }
   }
 
-  async function syncLatestUniversalRelease() {
-    const [gh, api] = await Promise.all([
+  async function syncLiveStatsAndRelease() {
+    const [stats, gh] = await Promise.all([
+      fetch(SITE_STATS_API).then(r => (r.ok ? r.json() : null)).catch(() => null),
       fetch(GITHUB_LATEST_API, { headers: { Accept: "application/vnd.github+json" } })
-        .then(r => (r.ok ? r.json() : null))
-        .catch(() => null),
-      fetch(REYZO_API_CONFIG)
         .then(r => (r.ok ? r.json() : null))
         .catch(() => null)
     ]);
+
+    if (stats && stats.status === "success") {
+      if (stats.latest_version) state.versionTag = String(stats.latest_version).trim();
+      if (stats.telegram_url) state.telegramUrl = stats.telegram_url;
+      const sz = formatMb(stats.universal_size_bytes);
+      if (sz) state.universalSize = sz;
+      state.totalDownloads = Number(stats.total_downloads || 0);
+    }
 
     if (gh && gh.tag_name) {
       const tag = String(gh.tag_name).trim();
@@ -124,31 +177,9 @@
       const uniAsset = assets.find(
         a => /\.apk$/i.test(a.name || "") && !/arm64-v8a|armeabi-v7a/i.test(a.name || "")
       );
-      if (uniAsset && uniAsset.browser_download_url) {
-        state.universalUrl = uniAsset.browser_download_url;
+      if (uniAsset && uniAsset.size) {
         const sz = formatMb(uniAsset.size);
         if (sz) state.universalSize = sz;
-      } else {
-        state.universalUrl = `https://github.com/${REPO}/releases/download/${state.versionTag}/REYZO-${state.versionTag}.apk`;
-      }
-    }
-
-    if (api && api.status === "success") {
-      if (api.telegram_channel_url) {
-        state.telegramUrl = api.telegram_channel_url;
-      }
-      const upd = api.update || {};
-      if (!gh && upd.latest_version_name) {
-        const cleanVer = String(upd.latest_version_name).replace(/^v/i, "").trim();
-        if (cleanVer) {
-          state.versionTag = `v${cleanVer}`;
-          const candidateUrl = String(upd.full_apk_url || "");
-          state.universalUrl = candidateUrl && !/arm64-v8a|armeabi-v7a/i.test(candidateUrl)
-            ? candidateUrl
-            : `https://github.com/${REPO}/releases/download/${state.versionTag}/REYZO-${state.versionTag}.apk`;
-          const sz = formatMb(upd.full_apk_size_bytes);
-          if (sz) state.universalSize = sz;
-        }
       }
     }
 
@@ -187,6 +218,8 @@
     if (dlBtn) {
       dlBtn.addEventListener("click", () => {
         showToast((I18N[state.lang] || I18N.ar).toast_downloading);
+        state.totalDownloads = Math.max(0, state.totalDownloads) + 1;
+        animateDownloadsCounter(state.totalDownloads);
       });
     }
 
@@ -194,6 +227,6 @@
     if (shareBtn) shareBtn.addEventListener("click", handleShare);
 
     render();
-    syncLatestUniversalRelease();
+    syncLiveStatsAndRelease();
   });
 })();

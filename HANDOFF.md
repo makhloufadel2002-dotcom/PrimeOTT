@@ -961,10 +961,15 @@
 ## Reyzo TV Official Auto-Updating Download Website (`reyzo-web/` → Cloudflare Pages) COMPLETED ✅
 - **Date:** 2026-12-27
 - **Live Shareable URL:** `https://reyzo-tv.pages.dev` (Cloudflare Pages project `reyzo-tv`)
+- **Evergreen Direct Download Gateway (302 → Latest Universal APK):** `https://reyzo-api.reyzo-app.workers.dev/download/latest`
+- **Public Live Stats API:** `https://reyzo-api.reyzo-app.workers.dev/api/site/stats`
 - **Source Directory:** `reyzo-web/` (`index.html`, `styles.css`, `app.js`, `_headers`, `assets/`)
 - **Ultra-Minimal Download-Only Design (Universal APK Only + Telegram):**
-  - تصميم سينمائي داكن فائق البساطة في بطاقة مركزية واحدة بدون أي نصوص زائدة: أيقونة Reyzo TV بهالة متوهجة + رقم أحدث إصدار وحجمه + زر تحميل **النسخة الشاملة فقط (`REYZO-vX.Y.Z.apk`)** + زر **قناة تيليغرام الرسمية** + زر مشاركة سريع وتبديل اللغات الثلاث (**AR / FR / EN**).
-  - يتحدّث تلقائياً فور إطلاق أي إصدار جديد من مصدرين متوازيين (`GitHub Releases Latest API` + `reyzo-api /api/app/config?vc=9999&abi=universal`) بدون أي تعديل يدوي على الموقع.
+  - تصميم سينمائي داكن فائق البساطة في بطاقة مركزية واحدة بدون أي نصوص زائدة: أيقونة Reyzo TV بهالة متوهجة + رقم أحدث إصدار وحجمه + عدّاد تحميلات حي أنيق (`↓ N`) يظهر تلقائياً عند وجود تحميلات + زر تحميل **النسخة الشاملة فقط (`REYZO-vX.Y.Z.apk`)** + زر **قناة تيليغرام الرسمية** + زر مشاركة سريع وتبديل اللغات الثلاث (**AR / FR / EN**).
+  - يتحدّث تلقائياً فور إطلاق أي إصدار جديد من مصدرين متوازيين (`GitHub Releases Latest API` + `reyzo-api /api/site/stats`) بدون أي تعديل يدوي على الموقع.
+- **Zero-KV Real-Time Download Analytics (D1 `site_downloads` + `reyzo-admin` Dashboard):**
+  - جدول D1 جديد (`reyzo-api/migrations/007_site_downloads.sql` — مطبّق على `reyzo-db`) يسجل كل تحميل حقيقي عبر بوابة `/download/latest` مع الدولة (`cf.country`) والمدينة (`cf.city`) ونوع الجهاز (`Android / Android TV / Desktop / Tablet / iPhone`) ورقم النسخة وبصمة `ip_hash` لتمييز الأشخاص الفريدين ومنع التكرار خلال 30 ثانية.
+  - لوحة تحليلات حية داخل الصفحة الرئيسية لـ **`reyzo-admin` (`https://reyzo-admin.pages.dev`)**: 4 عدادات (إجمالي التحميلات، أشخاص فريدون، اليوم، آخر 7 أيام) + مخطط بياني SVG لآخر 7 أيام + أعلى الدول بالأعلام + توزيع الأجهزة + بث حي لآخر التحميلات + زر نسخ رابط الموقع (`AR / FR / EN`).
 
 ---
 

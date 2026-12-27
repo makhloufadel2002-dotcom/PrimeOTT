@@ -17,6 +17,8 @@ import {
   resolveLocalizedConfig,
   handlePublicAppConfig,
   handlePublicUpdateCheck,
+  handlePublicSiteDownload,
+  handlePublicSiteStats,
   handleAdminRoutes
 } from "./admin.js";
 import {
@@ -1553,6 +1555,12 @@ export default {
     }
     if (path === "/api/update" && request.method === "GET") {
       return handlePublicUpdateCheck(request, env, adminHelpers);
+    }
+    if ((path === "/download/latest" || path === "/api/site/download") && request.method === "GET") {
+      return handlePublicSiteDownload(request, env, adminHelpers);
+    }
+    if (path === "/api/site/stats" && request.method === "GET") {
+      return handlePublicSiteStats(request, env, adminHelpers);
     }
 
     // 0c. Public Live Catalog, VOD Overrides/Streams, Subtitles & Activation (/api/v2/*, /api/app/activate)
