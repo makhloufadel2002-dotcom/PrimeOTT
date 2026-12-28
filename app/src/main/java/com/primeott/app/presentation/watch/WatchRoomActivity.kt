@@ -1174,7 +1174,9 @@ class WatchTogetherController(
         val isHost = room.hostId == localUserId
 
         tvRoomHeaderTitle.text = room.roomName
-        tvRoomHostSubtitle.text = "• ${room.hostName}"
+        com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+            tvRoomHostSubtitle, "• ${room.hostName}", room.hostVerified, room.hostBadge, sizeDp = 13
+        )
         tvRoomCodeBadge.text = "#${room.roomCode}"
         tvOnlineCountBadge.text = "${participantsMap.size}"
         rootView.findViewById<TextView>(R.id.tvRoomStreamTitle)?.text =

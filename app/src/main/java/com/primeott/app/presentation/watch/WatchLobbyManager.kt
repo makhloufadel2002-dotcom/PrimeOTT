@@ -815,8 +815,25 @@ class WatchLobbyManager(
             })
         }
 
+        if (friend.isVerified) {
+            ringFrame.addView(
+                com.primeott.app.presentation.common.VerifiedBadgeHelper.createCornerBadgeView(
+                    context = hostContext,
+                    badgeType = friend.verifiedBadge,
+                    sizeDp = 16,
+                    gravity = Gravity.TOP or Gravity.END
+                )
+            )
+        }
+
         val label = TextView(hostContext).apply {
-            text = displayName.substringBefore(" ")
+            com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                this,
+                displayName.substringBefore(" "),
+                friend.isVerified,
+                friend.verifiedBadge,
+                sizeDp = 11
+            )
             setTextColor(
                 when {
                     inRoom -> Color.parseColor("#FF858D")
@@ -1182,6 +1199,10 @@ class WatchLobbyManager(
                     isMovie = !r.contentType.equals("LIVE", ignoreCase = true),
                     isPlaying = r.isPlaying,
                     playbackPositionMs = r.playbackPositionMs,
+                    hostHandle = r.hostHandle,
+                    hostAvatarBase64 = r.hostAvatarBase64,
+                    hostVerified = r.hostVerified,
+                    hostBadge = r.hostBadge,
                     posterUrl = r.contentPoster
                 )
                 onEnterRoom(model, r.isHost, res)

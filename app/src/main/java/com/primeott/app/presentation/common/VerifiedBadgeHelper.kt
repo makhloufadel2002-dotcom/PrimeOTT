@@ -2,14 +2,23 @@ package com.primeott.app.presentation.common
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.style.ImageSpan
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.primeott.app.R
+import com.primeott.app.data.remote.SessionManager
 import java.util.Locale
 
 /**
@@ -56,6 +65,85 @@ object VerifiedBadgeHelper {
             "gold" -> R.drawable.ic_verified_badge_gold
             "staff" -> R.drawable.ic_verified_badge_staff
             else -> R.drawable.ic_verified_badge_blue
+        }
+    }
+
+    fun badgeLabel(context: Context, badgeType: String?): String {
+        val lang = SessionManager.getLanguage(context)
+        return when (normalizeBadge(badgeType)) {
+            "staff" -> when (lang) {
+                "fr" -> "Équipe officielle REYZO"
+                "en" -> "Official REYZO Staff"
+                else -> "فريق REYZO الرسمي"
+            }
+            "gold" -> when (lang) {
+                "fr" -> "Compte vérifié VIP"
+                "en" -> "VIP Verified"
+                else -> "حساب موثّق VIP"
+            }
+            else -> when (lang) {
+                "fr" -> "Compte vérifié"
+                "en" -> "Verified Account"
+                else -> "حساب موثّق"
+            }
+        }
+    }
+
+    /**
+     * Creates a crisp Telegram/Instagram style verified pill tag (e.g., "✓ Official REYZO Staff").
+     */
+    fun createVerifiedPillView(context: Context, badgeType: String?): TextView {
+        val style = normalizeBadge(badgeType)
+        val density = context.resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * density).toInt()
+
+        val (bgHex, strokeHex, textHex) = when (style) {
+            "staff" -> Triple("#28E50914", "#66E50914", "#FF8A93")
+            "gold" -> Triple("#28F59E0B", "#66F59E0B", "#FCD34D")
+            else -> Triple("#281D9BF0", "#661D9BF0", "#7DD3FC")
+        }
+
+        return TextView(context).apply {
+            applyNameWithBadge(this, badgeLabel(context, style), true, style, sizeDp = 13)
+            setTextColor(Color.parseColor(textHex))
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(9), dp(3), dp(9), dp(3))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(999).toFloat()
+                setColor(Color.parseColor(bgHex))
+                setStroke(dp(1), Color.parseColor(strokeHex))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(5)
+            }
+        }
+    }
+
+    /**
+     * Creates a small circular verified badge overlay for avatar corners (Stories / Profile circles).
+     */
+    fun createCornerBadgeView(
+        context: Context,
+        badgeType: String?,
+        sizeDp: Int = 17,
+        gravity: Int = Gravity.TOP or Gravity.END
+    ): ImageView {
+        val density = context.resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * density).toInt()
+        return ImageView(context).apply {
+            setImageResource(badgeDrawableRes(badgeType))
+            setPadding(dp(1), dp(1), dp(1), dp(1))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#06070B"))
+            }
+            elevation = dp(4).toFloat()
+            layoutParams = FrameLayout.LayoutParams(dp(sizeDp), dp(sizeDp), gravity)
         }
     }
 

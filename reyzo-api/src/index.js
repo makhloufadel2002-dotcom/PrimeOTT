@@ -734,14 +734,16 @@ export class RoomHubDO {
         await this.removeRoom(code);
         return jsonResp({ found: false }, 404);
       }
-      const hostAvatar = await this.resolveAvatar(r.host_handle, r.host_name);
+      const hostMeta = await this.resolveUserMeta(r.host_handle, r.host_name);
       return jsonResp({
         found: true,
         room_code: r.room_code,
         room_name: r.room_name,
         host_name: r.host_name,
         host_handle: r.host_handle || "",
-        host_avatar: hostAvatar,
+        host_avatar: hostMeta.avatarB64,
+        host_verified: hostMeta.isVerified,
+        host_badge: hostMeta.verifiedBadge,
         content_title: r.content_title || "مشاهدة جماعية",
         content_poster: r.content_poster || "",
         participant_count: parts.length,
@@ -1338,124 +1340,248 @@ export class RoomHubDO {
   }
 }
 
+// ==================== SHARED VERIFIED SVG & LOCALE HELPER ====================
+function renderVerifiedSvgInline(isVerified, badgeType) {
+  if (!isVerified) return "";
+  const style = (badgeType || "blue").toString().toLowerCase();
+  const color = style === "gold" ? "#F59E0B" : (style === "staff" ? "#E50914" : "#1D9BF0");
+  return `<svg viewBox="0 0 24 24" style="width:16px;height:16px;vertical-align:-3px;margin-inline-start:5px;flex-shrink:0" aria-label="Verified"><path fill="${color}" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#FFFFFF" d="M10.54 16.2L6.8 12.46l1.42-1.42 2.32 2.32 5.24-5.24 1.42 1.42-6.66 6.66z"/></svg>`;
+}
+
+function detectShareLang(request, url) {
+  const q = (url.searchParams.get("lang") || "").toLowerCase().slice(0, 2);
+  if (q === "ar" || q === "fr" || q === "en") return q;
+  const hdr = (request.headers.get("Accept-Language") || "").toLowerCase();
+  if (hdr.startsWith("fr") || hdr.includes(",fr")) return "fr";
+  if (hdr.startsWith("ar") || hdr.includes(",ar")) return "ar";
+  if (hdr.startsWith("en")) return "en";
+  return "ar";
+}
+
 // ==================== LUXURY /join/CODE LANDING PAGE ====================
-function renderInviteLandingPage(code, roomInfo) {
+function renderInviteLandingPage(code, roomInfo, lang = "ar") {
+  const isRtl = lang === "ar";
+  const copy = lang === "fr"
+    ? {
+        live: "EN DIRECT",
+        viewers: "spectateurs",
+        roomFallback: "Salle Watch Together",
+        ended: "Cette salle est fermée ou terminée",
+        joinBtn: "▶ Rejoindre dans Reyzo TV",
+        downloadBtn: "⬇ Télécharger Reyzo TV",
+        tgBtn: "Telegram officiel",
+        hostFallback: "Hôte REYZO"
+      }
+    : lang === "en"
+    ? {
+        live: "LIVE NOW",
+        viewers: "watching",
+        roomFallback: "Watch Together Room",
+        ended: "This watch party has ended",
+        joinBtn: "▶ Join in Reyzo TV",
+        downloadBtn: "⬇ Download Reyzo TV",
+        tgBtn: "Official Telegram",
+        hostFallback: "REYZO Host"
+      }
+    : {
+        live: "مباشر الآن",
+        viewers: "مشاهد",
+        roomFallback: "غرفة المشاهدة الجماعية",
+        ended: "انتهت هذه الجلسة أو أُغلقت الغرفة",
+        joinBtn: "▶ الانضمام الآن في Reyzo TV",
+        downloadBtn: "⬇ تحميل تطبيق Reyzo TV",
+        tgBtn: "قناة تيليغرام الرسمية",
+        hostFallback: "مضيف REYZO"
+      };
+
   const safeCode = escapeHtml(code);
   const isLive = !!(roomInfo && roomInfo.found);
-  const roomName = escapeHtml(isLive ? roomInfo.room_name : ("غرفة #" + code));
-  const hostName = escapeHtml(isLive ? roomInfo.host_name : "مضيف REYZO");
-  const watchingTitle = escapeHtml(isLive ? (roomInfo.content_title || "مشاهدة جماعية مباشرة") : "انتهت هذه الجلسة أو أُغلقت الغرفة");
+  const roomName = escapeHtml(isLive ? roomInfo.room_name : (`#${code}`));
+  const hostName = escapeHtml(isLive ? roomInfo.host_name : copy.hostFallback);
+  const hostBadgeHtml = isLive ? renderVerifiedSvgInline(roomInfo.host_verified, roomInfo.host_badge) : "";
+  const watchingTitle = escapeHtml(isLive ? (roomInfo.content_title || copy.roomFallback) : copy.ended);
   const viewers = isLive ? (roomInfo.participant_count || 1) : 0;
   const hostAvatarB64 = isLive && roomInfo.host_avatar ? roomInfo.host_avatar : "";
   const posterUrl = isLive && roomInfo.content_poster ? escapeHtml(roomInfo.content_poster) : "";
   const initialChar = escapeHtml((isLive ? roomInfo.host_name : "R").trim().slice(0, 1).toUpperCase() || "R");
 
-  const deepLinkScheme = "primeott://watch?code=" + encodeURIComponent(code);
-  const androidIntentUrl = "intent://watch?code=" + encodeURIComponent(code) + "#Intent;scheme=primeott;package=com.primeott.app;end";
-  const ogTitle = isLive ? ("🎬 " + roomName + " • REYZO Watch Together") : "REYZO • Watch Together";
+  const fallbackSite = "https://reyzo-tv.pages.dev";
+  const androidIntentUrl = `intent://watch?code=${encodeURIComponent(code)}#Intent;scheme=primeott;package=com.primeott.app;S.browser_fallback_url=${encodeURIComponent(fallbackSite)};end`;
+  const downloadUrl = `https://reyzo-api.reyzo-app.workers.dev/download/latest?lang=${encodeURIComponent(lang)}`;
+  const ogTitle = isLive ? `🎬 ${roomName} • Reyzo TV` : "Reyzo TV • Watch Together";
   const ogDesc = isLive
-    ? (hostName + " يدعوك لمشاهدة «" + watchingTitle + "» مباشرة الآن مع " + viewers + " مشاهد • الكود #" + safeCode)
-    : ("افتح تطبيق REYZO للمشاهدة الجماعية مع أصدقائك • الكود #" + safeCode);
+    ? `${hostName} • ${watchingTitle} (${viewers} ${copy.viewers}) • #${safeCode}`
+    : `${copy.roomFallback} • #${safeCode}`;
 
   const avatarHtml = hostAvatarB64
-    ? `<img src="data:image/jpeg;base64,${hostAvatarB64}" alt="${hostName}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #FF2A36" />`
-    : `<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#FF2A36,#B91C1C);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px">${initialChar}</div>`;
+    ? `<img src="data:image/jpeg;base64,${hostAvatarB64}" alt="${hostName}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid #E50914;flex-shrink:0" />`
+    : `<div style="width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#E50914,#991B1B);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;flex-shrink:0">${initialChar}</div>`;
 
   return `<!DOCTYPE html>
-<html lang="ar" dir="rtl"><head>
+<html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}"><head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" />
 <title>${ogTitle}</title>
-<meta name="theme-color" content="#0A0E17" />
+<meta name="theme-color" content="#05070E" />
+<meta property="og:site_name" content="Reyzo TV" />
 <meta property="og:title" content="${ogTitle}" />
 <meta property="og:description" content="${ogDesc}" />
 ${posterUrl ? `<meta property="og:image" content="${posterUrl}" />` : ""}
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{min-height:100vh;font-family:system-ui,-apple-system,sans-serif;background:radial-gradient(circle at 50% 0%,rgba(229,9,20,.28),#070A12 65%);color:#F8FAFC;display:flex;align-items:center;justify-content:center;padding:20px}
-.shell{width:100%;max-width:420px;text-align:center}
-.brand{direction:ltr;font-size:32px;font-weight:900;letter-spacing:.12em;margin-bottom:18px}
-.brand span{color:#FF2A36}
-.card{background:rgba(15,21,36,.92);border:1px solid rgba(255,255,255,.14);border-radius:26px;padding:26px 22px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:rgba(255,42,54,.16);color:#FF6B74;font-weight:700;font-size:12px;margin-bottom:14px}
+body{min-height:100vh;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(circle at 50% 0%,rgba(229,9,20,.26),#05070E 64%);color:#F8FAFC;display:flex;align-items:center;justify-content:center;padding:20px}
+.shell{width:100%;max-width:410px;text-align:center}
+.brand{direction:ltr;font-size:28px;font-weight:900;letter-spacing:.12em;margin-bottom:16px}
+.brand span{color:#E50914}
+.card{background:rgba(13,17,28,.92);border:1px solid rgba(255,255,255,.12);border-radius:26px;padding:24px 20px;box-shadow:0 24px 60px rgba(0,0,0,.65)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:rgba(229,9,20,.16);border:1px solid rgba(229,9,20,.36);color:#FF7A82;font-weight:700;font-size:12px;margin-bottom:14px}
 .host{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0}
-.title{font-size:20px;font-weight:800;margin-bottom:6px}
-.sub{color:#93C5FD;font-size:14px;margin-bottom:16px}
-.code{display:inline-block;padding:8px 18px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-weight:800;letter-spacing:2px;margin-bottom:20px}
-.cta{display:block;width:100%;padding:14px;border-radius:14px;background:linear-gradient(135deg,#FF2A36,#C8102E);color:#fff;text-decoration:none;font-weight:800;font-size:15px}
+.title{font-size:19px;font-weight:800;margin-bottom:4px}
+.hostname{color:#CBD5E1;font-size:13px;display:inline-flex;align-items:center}
+.sub{color:#93C5FD;font-size:13.5px;margin-bottom:14px}
+.code{display:inline-block;padding:7px 18px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);font-weight:800;letter-spacing:2px;margin-bottom:18px;direction:ltr}
+.cta{display:block;width:100%;padding:14px;border-radius:14px;background:linear-gradient(135deg,#E50914,#B91C1C);color:#fff;text-decoration:none;font-weight:800;font-size:15px;box-shadow:0 10px 26px rgba(229,9,20,.34)}
+.cta-sec{display:block;width:100%;margin-top:10px;padding:12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#E2E8F0;text-decoration:none;font-weight:700;font-size:13.5px}
+.tg{display:inline-block;margin-top:14px;color:#38BDF8;font-size:12.5px;font-weight:700;text-decoration:none}
 </style></head>
 <body><div class="shell">
   <div class="brand">REY<span>ZO</span></div>
   <div class="card">
-    <div class="pill">${isLive ? `🔴 مباشر الآن • ${viewers} مشاهد` : "غرفة المشاهدة الجماعية"}</div>
-    <div class="host">${avatarHtml}<div style="text-align:right"><div class="title">${roomName}</div><div style="color:#94A3B8;font-size:13px">${hostName}</div></div></div>
+    <div class="pill">${isLive ? `🔴 ${copy.live} • ${viewers} ${copy.viewers}` : copy.roomFallback}</div>
+    <div class="host">${avatarHtml}<div style="text-align:${isRtl ? "right" : "left"}"><div class="title">${roomName}</div><div class="hostname">${hostName}${hostBadgeHtml}</div></div></div>
     <div class="sub">🎬 ${watchingTitle}</div>
     <div class="code">#${safeCode}</div>
-    <a class="cta" href="${androidIntentUrl}">الانضمام الآن في تطبيق REYZO</a>
+    <a class="cta" href="${androidIntentUrl}">${copy.joinBtn}</a>
+    <a class="cta-sec" href="${downloadUrl}">${copy.downloadBtn}</a>
+    <a class="tg" href="https://t.me/reyzo_official" target="_blank" rel="noopener">✈ ${copy.tgBtn}</a>
   </div>
-</div>
-<script>setTimeout(function(){window.location.href="${deepLinkScheme}";},350);</script>
-</body></html>`;
+</div></body></html>`;
 }
 
 // ==================== LUXURY /reel/:type/:id SHARE LANDING PAGE ====================
-function renderReelShareLandingPage(mediaType, tmdbId, meta) {
+function renderReelShareLandingPage(mediaType, tmdbId, meta, lang = "ar") {
+  const isRtl = lang === "ar";
   const safeType = mediaType === "tv" ? "tv" : "movie";
-  const safeId = escapeHtml(tmdbId);
-  const title = escapeHtml((meta && meta.title) ? meta.title : "REYZO TV");
-  const overview = escapeHtml((meta && meta.overview) ? meta.overview.slice(0, 180) : "شاهد الإعلان الرسمي والفيلم بجودة عالية مجاناً على تطبيق REYZO TV");
+  const copy = lang === "fr"
+    ? {
+        badge: safeType === "tv" ? "REYZO Reels • Série" : "REYZO Reels • Film",
+        fallbackDesc: "Regardez la bande-annonce et le film complet en HD gratuitement sur Reyzo TV.",
+        playTrailer: "▶ Lire la bande-annonce",
+        openApp: "▶ Regarder sur Reyzo TV",
+        downloadApp: "⬇ Télécharger Reyzo TV (APK)",
+        tgBtn: "Rejoindre Telegram officiel"
+      }
+    : lang === "en"
+    ? {
+        badge: safeType === "tv" ? "REYZO Reels • Series" : "REYZO Reels • Movie",
+        fallbackDesc: "Watch the official trailer and full HD stream for free on Reyzo TV.",
+        playTrailer: "▶ Play Official Trailer",
+        openApp: "▶ Watch in Reyzo TV",
+        downloadApp: "⬇ Download Reyzo TV (APK)",
+        tgBtn: "Official Telegram Channel"
+      }
+    : {
+        badge: safeType === "tv" ? "REYZO Reels • مسلسل" : "REYZO Reels • فيلم",
+        fallbackDesc: "شاهد الإعلان الرسمي والفيلم الكامل بجودة عالية مجاناً على تطبيق Reyzo TV.",
+        playTrailer: "▶ تشغيل التريلر الرسمي",
+        openApp: "▶ شاهد الآن في تطبيق Reyzo TV",
+        downloadApp: "⬇ تحميل تطبيق Reyzo TV (أحدث نسخة)",
+        tgBtn: "قناة تيليغرام الرسمية"
+      };
+
+  const title = escapeHtml((meta && meta.title) ? meta.title : "Reyzo TV");
+  const overview = escapeHtml((meta && meta.overview) ? meta.overview.slice(0, 210) : copy.fallbackDesc);
   const posterUrl = (meta && meta.poster) ? escapeHtml(meta.poster) : "";
   const backdropUrl = (meta && meta.backdrop) ? escapeHtml(meta.backdrop) : posterUrl;
   const rating = escapeHtml((meta && meta.rating) ? meta.rating : "");
   const year = escapeHtml((meta && meta.year) ? meta.year : "");
-  const typeBadge = safeType === "tv" ? "مسلسل • TV Series" : "فيلم • Movie";
+  const genres = Array.isArray(meta && meta.genres) ? meta.genres.slice(0, 3).map(escapeHtml) : [];
+  const trailerKey = (meta && meta.trailerKey && /^[a-zA-Z0-9_-]{6,20}$/.test(meta.trailerKey)) ? meta.trailerKey : "";
 
-  const deepLinkScheme = `primeott://reel?id=${encodeURIComponent(tmdbId)}&type=${encodeURIComponent(safeType)}`;
-  const androidIntentUrl = `intent://reel?id=${encodeURIComponent(tmdbId)}&type=${encodeURIComponent(safeType)}#Intent;scheme=primeott;package=com.primeott.app;end`;
-  const ogTitle = `${title}${year ? ` (${year})` : ""} • REYZO Reels`;
-  const ogDesc = overview;
+  const fallbackSite = "https://reyzo-tv.pages.dev";
+  const qTitle = meta && meta.title ? `&t=${encodeURIComponent(meta.title)}` : "";
+  const qYear = meta && meta.year ? `&y=${encodeURIComponent(meta.year)}` : "";
+  const androidIntentUrl = `intent://reel?id=${encodeURIComponent(tmdbId)}&type=${encodeURIComponent(safeType)}${qTitle}${qYear}#Intent;scheme=primeott;package=com.primeott.app;S.browser_fallback_url=${encodeURIComponent(fallbackSite)};end`;
+  const downloadUrl = `https://reyzo-api.reyzo-app.workers.dev/download/latest?lang=${encodeURIComponent(lang)}`;
+  const ogTitle = `${title}${year ? ` (${year})` : ""} • Reyzo TV`;
+  const ogImage = backdropUrl || posterUrl || "https://reyzo-tv.pages.dev/assets/og-banner.jpg";
 
   return `<!DOCTYPE html>
-<html lang="ar" dir="rtl"><head>
+<html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}"><head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" />
 <title>${ogTitle}</title>
-<meta name="theme-color" content="#070A12" />
+<meta name="theme-color" content="#05070E" />
+<meta property="og:site_name" content="Reyzo TV" />
 <meta property="og:type" content="video.other" />
 <meta property="og:title" content="${ogTitle}" />
-<meta property="og:description" content="${ogDesc}" />
-${posterUrl ? `<meta property="og:image" content="${posterUrl}" />` : ""}
+<meta property="og:description" content="${overview}" />
+<meta property="og:image" content="${ogImage}" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="${ogTitle}" />
-<meta name="twitter:description" content="${ogDesc}" />
-${backdropUrl ? `<meta name="twitter:image" content="${backdropUrl}" />` : ""}
+<meta name="twitter:description" content="${overview}" />
+<meta name="twitter:image" content="${ogImage}" />
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{min-height:100vh;font-family:system-ui,-apple-system,sans-serif;background:#05070E;color:#F8FAFC;display:flex;align-items:center;justify-content:center;padding:20px;position:relative;overflow:hidden}
-.bg{position:fixed;inset:0;background-size:cover;background-position:center;filter:blur(26px) brightness(.32);transform:scale(1.12);z-index:0}
-.shell{position:relative;z-index:1;width:100%;max-width:410px;text-align:center}
-.brand{direction:ltr;font-size:30px;font-weight:900;letter-spacing:.12em;margin-bottom:16px}
+body{min-height:100vh;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#05070E;color:#F8FAFC;display:flex;align-items:center;justify-content:center;padding:18px;position:relative;overflow-x:hidden}
+.bg{position:fixed;inset:0;background-size:cover;background-position:center;filter:blur(30px) brightness(.28) saturate(1.25);transform:scale(1.14);z-index:0}
+.vignette{position:fixed;inset:0;background:radial-gradient(circle at 50% 15%,rgba(229,9,20,.18),rgba(5,7,14,.92) 72%);z-index:0}
+.shell{position:relative;z-index:1;width:100%;max-width:430px;text-align:center}
+.brand{direction:ltr;font-size:26px;font-weight:900;letter-spacing:.14em;margin-bottom:14px;display:inline-flex;align-items:center;gap:8px}
 .brand span{color:#E50914}
-.card{background:rgba(13,17,28,.88);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.14);border-radius:26px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.65)}
-.poster{width:146px;height:218px;border-radius:18px;object-fit:cover;margin:0 auto 16px;display:block;border:1px solid rgba(255,255,255,.18);box-shadow:0 16px 36px rgba(0,0,0,.6)}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(229,9,20,.18);border:1px solid rgba(229,9,20,.4);color:#FF6B74;font-weight:700;font-size:11.5px;margin-bottom:10px}
+.card{background:rgba(12,16,26,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.12);border-radius:26px;overflow:hidden;box-shadow:0 28px 70px rgba(0,0,0,.72)}
+.media-box{position:relative;width:100%;aspect-ratio:16/9;background:#090C14;overflow:hidden}
+.media-img{width:100%;height:100%;object-fit:cover;display:block;filter:brightness(.82)}
+.media-grad{position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,16,26,.15) 0%,rgba(12,16,26,.92) 100%)}
+.play-trailer-btn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.32);background:rgba(5,7,14,.74);backdrop-filter:blur(10px);color:#fff;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.55)}
+.play-trailer-btn:hover{background:#E50914;border-color:#E50914}
+.yt-frame{width:100%;height:100%;border:0;display:block}
+.body{padding:18px 20px 22px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(229,9,20,.16);border:1px solid rgba(229,9,20,.38);color:#FF7A82;font-weight:700;font-size:11.5px;margin-bottom:10px}
 .title{font-size:21px;font-weight:800;margin-bottom:8px;line-height:1.3}
-.meta{color:#CBD5E1;font-size:13px;margin-bottom:10px;font-weight:600}
-.desc{color:#94A3B8;font-size:13px;line-height:1.55;margin-bottom:18px}
-.cta{display:block;width:100%;padding:14px;border-radius:14px;background:linear-gradient(135deg,#E50914,#B91C1C);color:#fff;text-decoration:none;font-weight:800;font-size:15px;box-shadow:0 10px 24px rgba(229,9,20,.35)}
+.meta{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;color:#CBD5E1;font-size:12.5px;font-weight:700;margin-bottom:12px}
+.chip{padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-size:11px;color:#E2E8F0}
+.star{color:#FBBF24}
+.desc{color:#94A3B8;font-size:13px;line-height:1.6;margin-bottom:18px}
+.cta{display:block;width:100%;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#E50914,#B91C1C);color:#fff;text-decoration:none;font-weight:800;font-size:15px;box-shadow:0 12px 28px rgba(229,9,20,.36)}
+.cta-sec{display:block;width:100%;margin-top:10px;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#F1F5F9;text-decoration:none;font-weight:700;font-size:13.5px}
+.tg{display:inline-block;margin-top:14px;color:#38BDF8;font-size:12.5px;font-weight:700;text-decoration:none}
 </style></head>
 <body>
 ${backdropUrl ? `<div class="bg" style="background-image:url('${backdropUrl}')"></div>` : ""}
+<div class="vignette"></div>
 <div class="shell">
-  <div class="brand">REY<span>ZO</span></div>
+  <div class="brand">REY<span>ZO</span> TV</div>
   <div class="card">
-    ${posterUrl ? `<img class="poster" src="${posterUrl}" alt="${title}" />` : ""}
-    <div class="pill">REYZO Reels • ${typeBadge}</div>
-    <div class="title">${title}</div>
-    <div class="meta">${[year, rating ? ("★ " + rating) : ""].filter(Boolean).join("  •  ")}</div>
-    <div class="desc">${overview}</div>
-    <a class="cta" href="${androidIntentUrl}">▶ شاهد الآن في تطبيق REYZO</a>
+    <div class="media-box" id="mediaBox">
+      ${(backdropUrl || posterUrl) ? `<img class="media-img" src="${backdropUrl || posterUrl}" alt="${title}" />` : ""}
+      <div class="media-grad"></div>
+      ${trailerKey ? `<button type="button" class="play-trailer-btn" id="btnPlayTrailer">${copy.playTrailer}</button>` : ""}
+    </div>
+    <div class="body">
+      <div class="pill">${copy.badge}</div>
+      <div class="title">${title}</div>
+      <div class="meta">
+        ${rating ? `<span class="chip"><span class="star">★</span> ${rating}</span>` : ""}
+        ${year ? `<span class="chip">${year}</span>` : ""}
+        ${genres.map(g => `<span class="chip">${g}</span>`).join("")}
+      </div>
+      <div class="desc">${overview}</div>
+      <a class="cta" href="${androidIntentUrl}">${copy.openApp}</a>
+      <a class="cta-sec" href="${downloadUrl}">${copy.downloadApp}</a>
+      <a class="tg" href="https://t.me/reyzo_official" target="_blank" rel="noopener">✈ ${copy.tgBtn}</a>
+    </div>
   </div>
 </div>
-<script>setTimeout(function(){window.location.href="${deepLinkScheme}";},350);</script>
+${trailerKey ? `<script>
+(function(){
+  var btn = document.getElementById("btnPlayTrailer");
+  var box = document.getElementById("mediaBox");
+  if (btn && box) {
+    btn.addEventListener("click", function() {
+      box.innerHTML = '<iframe class="yt-frame" src="https://www.youtube.com/embed/${trailerKey}?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+    });
+  }
+})();
+</script>` : ""}
 </body></html>`;
 }
 
@@ -2646,40 +2772,73 @@ export default {
     }
 
     // ==================== 4. REYZO REELS SHARE LANDING PAGE (/reel/:type/:id) ====================
-    if (path.startsWith("/reel") && request.method === "GET") {
-      const parts = path.split("/").filter(Boolean); // ["reel", "movie"|"tv", "550"]
-      const mediaType = (parts[1] === "tv" || url.searchParams.get("type") === "tv") ? "tv" : "movie";
-      const tmdbId = (parts[2] || url.searchParams.get("id") || "").replace(/[^0-9]/g, "");
+    if (
+      (path.startsWith("/reel") || path.startsWith("/trailer") || /^\/(movie|tv)\/\d+/.test(path)) &&
+      (request.method === "GET" || request.method === "HEAD")
+    ) {
+      const lang = detectShareLang(request, url);
+      const tmdbLang = lang === "fr" ? "fr-FR" : (lang === "en" ? "en-US" : "ar-SA");
+      const parts = path.split("/").filter(Boolean);
+      let mediaType = "movie";
+      let tmdbId = "";
+      if (parts[0] === "movie" || parts[0] === "tv") {
+        mediaType = parts[0];
+        tmdbId = (parts[1] || "").replace(/[^0-9]/g, "");
+      } else {
+        const rawType = (parts[1] || url.searchParams.get("type") || "movie").toLowerCase();
+        mediaType = (rawType === "tv" || rawType === "series") ? "tv" : "movie";
+        tmdbId = (parts[2] || url.searchParams.get("id") || "").replace(/[^0-9]/g, "");
+      }
       const fallbackTitle = (url.searchParams.get("t") || "").trim();
       const fallbackYear = (url.searchParams.get("y") || "").trim();
-      let meta = { title: fallbackTitle || "REYZO TV", overview: "", poster: "", backdrop: "", rating: "", year: fallbackYear };
+      let meta = { title: fallbackTitle || "Reyzo TV", overview: "", poster: "", backdrop: "", rating: "", year: fallbackYear, genres: [], trailerKey: "" };
       if (tmdbId) {
         try {
           const tmdbKey = env.TMDB_API_KEY || "8265bd1679663a7ea12ac168da84d2e8";
-          const tmdbRes = await fetch(`https://api.themoviedb.org/3/${mediaType}/${tmdbId}?api_key=${tmdbKey}&language=ar-SA`);
-          if (tmdbRes.ok) {
-            const d = await tmdbRes.json();
-            const title = (mediaType === "tv" ? (d.name || d.original_name) : (d.title || d.original_title)) || fallbackTitle || "REYZO TV";
-            const rawDate = (mediaType === "tv" ? d.first_air_date : d.release_date) || "";
+          const [locRes, enRes] = await Promise.all([
+            fetch(`https://api.themoviedb.org/3/${mediaType}/${tmdbId}?api_key=${tmdbKey}&language=${tmdbLang}&append_to_response=videos`),
+            tmdbLang !== "en-US"
+              ? fetch(`https://api.themoviedb.org/3/${mediaType}/${tmdbId}?api_key=${tmdbKey}&language=en-US&append_to_response=videos`)
+              : Promise.resolve(null)
+          ]);
+          const d = locRes.ok ? await locRes.json() : null;
+          const dEn = (enRes && enRes.ok) ? await enRes.json() : null;
+          const primary = d || dEn;
+          if (primary) {
+            const pickTitle = (obj) => obj ? (mediaType === "tv" ? (obj.name || obj.original_name) : (obj.title || obj.original_title)) : "";
+            const title = pickTitle(d) || pickTitle(dEn) || fallbackTitle || "Reyzo TV";
+            const rawDate = (mediaType === "tv" ? primary.first_air_date : primary.release_date) || "";
+            const overview = ((d && d.overview) || (dEn && dEn.overview) || "").trim();
+            const pickTrailer = (obj) => {
+              const list = (obj && obj.videos && Array.isArray(obj.videos.results)) ? obj.videos.results : [];
+              const yt = list.filter(v => v.site === "YouTube" && v.key);
+              const official = yt.find(v => v.type === "Trailer" && v.official) || yt.find(v => v.type === "Trailer") || yt.find(v => v.type === "Teaser") || yt[0];
+              return official ? official.key : "";
+            };
+            const trailerKey = pickTrailer(d) || pickTrailer(dEn) || "";
             meta = {
               title,
-              overview: (d.overview || "").trim(),
-              poster: d.poster_path ? `https://image.tmdb.org/t/p/w500${d.poster_path}` : "",
-              backdrop: d.backdrop_path ? `https://image.tmdb.org/t/p/w780${d.backdrop_path}` : "",
-              rating: d.vote_average ? Number(d.vote_average).toFixed(1) : "",
-              year: rawDate.length >= 4 ? rawDate.slice(0, 4) : fallbackYear
+              overview,
+              poster: primary.poster_path ? `https://image.tmdb.org/t/p/w500${primary.poster_path}` : "",
+              backdrop: primary.backdrop_path ? `https://image.tmdb.org/t/p/w1280${primary.backdrop_path}` : "",
+              rating: primary.vote_average ? Number(primary.vote_average).toFixed(1) : "",
+              year: rawDate.length >= 4 ? rawDate.slice(0, 4) : fallbackYear,
+              genres: Array.isArray(primary.genres) ? primary.genres.map(g => g.name).filter(Boolean) : [],
+              trailerKey
             };
           }
         } catch (_) {}
       }
-      return new Response(renderReelShareLandingPage(mediaType, tmdbId || "0", meta), {
+      const html = renderReelShareLandingPage(mediaType, tmdbId || "0", meta, lang);
+      return new Response(request.method === "HEAD" ? null : html, {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" }
       });
     }
 
     // ==================== 5. WATCH TOGETHER ROOMS, /join/CODE & WEBSOCKET ====================
-    if ((path.startsWith("/join/") || path === "/watch") && request.method === "GET") {
+    if ((path.startsWith("/join/") || path === "/watch") && (request.method === "GET" || request.method === "HEAD")) {
+      const lang = detectShareLang(request, url);
       const codeRaw = path.startsWith("/join/")
         ? path.slice("/join/".length).split("/")[0]
         : (url.searchParams.get("code") || url.searchParams.get("room") || "");
@@ -2693,7 +2852,8 @@ export default {
           if (r.ok) roomInfo = await r.json();
         } catch (_) {}
       }
-      return new Response(renderInviteLandingPage(code || "REYZO", roomInfo), {
+      const html = renderInviteLandingPage(code || "REYZO", roomInfo, lang);
+      return new Response(request.method === "HEAD" ? null : html, {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
       });

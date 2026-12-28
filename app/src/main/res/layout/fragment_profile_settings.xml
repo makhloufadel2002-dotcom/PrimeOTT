@@ -196,6 +196,21 @@
                         app:tint="#94A3B8" />
                 </LinearLayout>
 
+                <!-- Centered Official Verified Badge Pill (visible only for verified accounts) -->
+                <TextView
+                    android:id="@+id/tvProfileVerifiedPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:gravity="center"
+                    android:paddingHorizontal="11dp"
+                    android:paddingVertical="3dp"
+                    android:textColor="#7DD3FC"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
                 <!-- Subtle Hairline Divider -->
                 <View
                     android:layout_width="match_parent"

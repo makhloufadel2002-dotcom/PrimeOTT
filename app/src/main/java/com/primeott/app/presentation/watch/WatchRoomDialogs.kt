@@ -815,13 +815,22 @@ class WatchRoomDialogs(
         )
         avatarFrame.addView(tvInit)
         avatarFrame.addView(ivPhoto)
+        if (target.isVerified) {
+            avatarFrame.addView(
+                com.primeott.app.presentation.common.VerifiedBadgeHelper.createCornerBadgeView(
+                    hostContext, target.verifiedBadge, sizeDp = 16, gravity = Gravity.BOTTOM or Gravity.END
+                )
+            )
+        }
 
         val infoCol = LinearLayout(hostContext).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         infoCol.addView(TextView(hostContext).apply {
-            text = target.userName
+            com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                this, target.userName, target.isVerified, target.verifiedBadge, sizeDp = 18
+            )
             setTextColor(Color.WHITE)
             textSize = 17.5f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
@@ -836,6 +845,11 @@ class WatchRoomDialogs(
             typeface = fontRegular ?: Typeface.DEFAULT
             setPadding(0, dp(2), 0, 0)
         })
+        if (target.isVerified) {
+            infoCol.addView(
+                com.primeott.app.presentation.common.VerifiedBadgeHelper.createVerifiedPillView(hostContext, target.verifiedBadge)
+            )
+        }
 
         headerRow.addView(avatarFrame)
         headerRow.addView(infoCol)
@@ -1011,13 +1025,22 @@ class WatchRoomDialogs(
         )
         avatarFrame.addView(tvInit)
         avatarFrame.addView(ivPhoto)
+        if (friend.isVerified) {
+            avatarFrame.addView(
+                com.primeott.app.presentation.common.VerifiedBadgeHelper.createCornerBadgeView(
+                    hostContext, friend.verifiedBadge, sizeDp = 17, gravity = Gravity.BOTTOM or Gravity.END
+                )
+            )
+        }
 
         val infoCol = LinearLayout(hostContext).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         infoCol.addView(TextView(hostContext).apply {
-            text = displayName
+            com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                this, displayName, friend.isVerified, friend.verifiedBadge, sizeDp = 19
+            )
             setTextColor(Color.WHITE)
             textSize = 18f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
@@ -1035,6 +1058,11 @@ class WatchRoomDialogs(
             typeface = fontRegular ?: Typeface.DEFAULT
             setPadding(0, dp(2), 0, 0)
         })
+        if (friend.isVerified) {
+            infoCol.addView(
+                com.primeott.app.presentation.common.VerifiedBadgeHelper.createVerifiedPillView(hostContext, friend.verifiedBadge)
+            )
+        }
 
         headerRow.addView(avatarFrame)
         headerRow.addView(infoCol)

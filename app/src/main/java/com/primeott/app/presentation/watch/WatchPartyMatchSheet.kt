@@ -106,11 +106,18 @@ object WatchPartyMatchSheet {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleCol.addView(TextView(context).apply {
-            text = if (friendDisplayName != null) {
+            val titleText = if (friendDisplayName != null) {
                 tr("سهرة مع $friendDisplayName", "Match avec $friendDisplayName", "Match with $friendDisplayName")
             } else {
                 tr("اختر فيلم السهرة", "Match de soirée", "Movie Night Match")
             }
+            com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                this,
+                titleText,
+                partnerFriend?.isVerified == true,
+                partnerFriend?.verifiedBadge,
+                sizeDp = 18
+            )
             setTextColor(Color.WHITE)
             textSize = 20f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD

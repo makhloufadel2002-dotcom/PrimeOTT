@@ -396,6 +396,32 @@ object ProfileSettingsBinder {
                 verifiedBadge,
                 sizeDp = 19
             )
+            rootView.findViewById<TextView>(R.id.tvProfileVerifiedPill)?.let { pill ->
+                if (isVerified) {
+                    val style = com.primeott.app.presentation.common.VerifiedBadgeHelper.normalizeBadge(verifiedBadge)
+                    val (bgHex, strokeHex, textHex) = when (style) {
+                        "staff" -> Triple("#28E50914", "#66E50914", "#FF8A93")
+                        "gold" -> Triple("#28F59E0B", "#66F59E0B", "#FCD34D")
+                        else -> Triple("#281D9BF0", "#661D9BF0", "#7DD3FC")
+                    }
+                    com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                        pill,
+                        com.primeott.app.presentation.common.VerifiedBadgeHelper.badgeLabel(hostContext, style),
+                        true,
+                        style,
+                        sizeDp = 13
+                    )
+                    pill.setTextColor(Color.parseColor(textHex))
+                    pill.background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(999).toFloat()
+                        setColor(Color.parseColor(bgHex))
+                        setStroke(dp(1), Color.parseColor(strokeHex))
+                    }
+                    pill.visibility = View.VISIBLE
+                } else {
+                    pill.visibility = View.GONE
+                }
+            }
             val friendHandle = FriendsManager.getCurrentUserKey(hostContext)
             tvEmail?.text = if (isGuest) hostContext.getString(R.string.common_guest_mode) else "@$friendHandle"
 

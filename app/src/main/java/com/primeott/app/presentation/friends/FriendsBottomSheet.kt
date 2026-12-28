@@ -636,12 +636,17 @@ object FriendsBottomSheet {
                                     marginEnd = dp(10)
                                 }
                             }
+                            val inviteText = context.getString(R.string.friends_invited_you, inv.fromDisplayName)
                             textCol.addView(makeStartText(
-                                context.getString(R.string.friends_invited_you, inv.fromDisplayName),
+                                inviteText,
                                 "#FFFFFF",
                                 13.5f,
                                 bold = true
-                            ))
+                            ).apply {
+                                com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                                    this, inviteText, inv.isVerified, inv.verifiedBadge, sizeDp = 14
+                                )
+                            })
                             val roomSub = buildString {
                                 append(inv.roomName.ifBlank { "#${inv.roomCode}" })
                                 if (inv.streamTitle.isNotBlank()) {
