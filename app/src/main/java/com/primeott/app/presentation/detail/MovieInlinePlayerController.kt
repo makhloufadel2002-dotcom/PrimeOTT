@@ -752,7 +752,8 @@ class MovieInlinePlayerController(
         tvServerSwitchingPill.animate().cancel()
         tvServerSwitchingPill.removeCallbacks(hideStagePillRunnable)
         val combined = if (subBadgeText.isNotBlank()) "$stageText  •  $subBadgeText" else stageText
-        tvServerSwitchingPill.background = makeRoundedBg("#E610131C".toColorInt(), 18f, "#4DFFFFFF".toColorInt(), 0.95f)
+        tvServerSwitchingPill.typeface = com.primeott.app.presentation.common.AppFontManager.getBold(activity)
+        tvServerSwitchingPill.background = makeRoundedBg("#F20D1017".toColorInt(), 20f, "#73E50914".toColorInt(), 1.15f)
         tvServerSwitchingPill.setTextColor(Color.WHITE)
         tvServerSwitchingPill.text = combined
         tvServerSwitchingPill.alpha = 1f
@@ -785,18 +786,23 @@ class MovieInlinePlayerController(
         playerErrorOverlay.visibility = View.GONE
 
         vServerBlackShutter.animate().cancel()
-        vServerBlackShutter.alpha = 0.85f
+        vServerBlackShutter.alpha = 0.88f
         vServerBlackShutter.visibility = View.VISIBLE
 
         setBufferingState(true)
 
         val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
-        val msg = when (lang) {
-            "ar" -> "جاري تشغيل $serverName..."
-            "fr" -> "Démarrage de $serverName..."
-            else -> "Starting $serverName..."
+        val stageMsg = when (lang) {
+            "ar" -> "جاري الاتصال بـ $serverName..."
+            "fr" -> "Connexion à $serverName..."
+            else -> "Connecting to $serverName..."
         }
-        showStreamStageTelemetry(msg)
+        val subMsg = when (lang) {
+            "ar" -> "تجهيز البث السريع"
+            "fr" -> "Préparation du flux"
+            else -> "Preparing stream"
+        }
+        showStreamStageTelemetry(stageMsg, subMsg)
     }
 
     fun onAllServersExhausted() {
@@ -1447,63 +1453,160 @@ class MovieInlinePlayerController(
         val dialog = Dialog(activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setDimAmount(0.74f)
 
-        val widthPx = dp(270)
+        val boldTf = com.primeott.app.presentation.common.AppFontManager.getBold(activity)
+        val regTf = com.primeott.app.presentation.common.AppFontManager.getRegular(activity)
+        val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
+        fun showQualitySwitchStatus(label: String) {
+            val switchingText = when (lang) {
+                "ar" -> "جاري التبديل إلى جودة $label..."
+                "fr" -> "Passage en qualité $label..."
+                else -> "Switching quality to $label..."
+            }
+            val subText = when (lang) {
+                "ar" -> "تحسين البث بدون انقطاع"
+                "fr" -> "Transition fluide en cours"
+                else -> "Smooth transition"
+            }
+            showStreamStageTelemetry(switchingText, subText, autoFadeMs = 2400L)
+        }
+
+        val widthPx = dp(296)
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeRoundedBg("#F210131A".toColorInt(), 18f, "#33FFFFFF".toColorInt(), 1f)
-            setPadding(dp(18), dp(16), dp(18), dp(14))
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(activity)
+            setBackgroundResource(R.drawable.bg_obsidian_popup_card)
+            setPadding(dp(18), 0, dp(18), dp(16))
             layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
-        val header = TextView(activity).apply {
+        card.addView(View(activity).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.TRANSPARENT, Color.parseColor("#E50914"), Color.TRANSPARENT)
+            ).apply { cornerRadius = dp(4).toFloat() }
+            layoutParams = LinearLayout.LayoutParams(dp(96), dp(3)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(16)
+            }
+        })
+
+        val headerRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, dp(4), dp(12))
+        }
+        headerRow.addView(TextView(activity).apply {
             text = activity.getString(R.string.player_quality_title)
             setTextColor(Color.WHITE)
-            textSize = 15.5f
-            typeface = fontBold
-            setPadding(dp(4), 0, dp(4), dp(10))
-        }
-        card.addView(header)
+            textSize = 16.5f
+            typeface = boldTf
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val detectedBadge = engine.getCurrentDetectedQualityLabel()
+        headerRow.addView(TextView(activity).apply {
+            text = detectedBadge
+            setTextColor(Color.parseColor("#FF8A90"))
+            textSize = 11f
+            typeface = boldTf
+            background = makeRoundedBg("#2AE50914".toColorInt(), 999f, "#73E50914".toColorInt(), 1f)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+        })
+        card.addView(headerRow)
 
         val divider = View(activity).apply {
-            setBackgroundColor("#22FFFFFF".toColorInt())
+            setBackgroundColor("#1EFFFFFF".toColorInt())
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                bottomMargin = dp(8)
+                bottomMargin = dp(10)
             }
         }
         card.addView(divider)
 
         val realQualities = engine.getAvailableQualityTracks()
-        val detectedBadge = engine.getCurrentDetectedQualityLabel()
+
+        fun buildQualityRow(title: String, meta: String, isSel: Boolean, onPick: () -> Unit): LinearLayout {
+            return LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = if (isSel) {
+                    makeRoundedBg("#2BE50914".toColorInt(), 13f, "#99E50914".toColorInt(), 1.1f)
+                } else {
+                    makeRoundedBg("#10FFFFFF".toColorInt(), 13f, "#1AFFFFFF".toColorInt(), 0.8f)
+                }
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+
+                val textCol = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                textCol.addView(TextView(activity).apply {
+                    text = title
+                    setTextColor(Color.WHITE)
+                    textSize = 13.8f
+                    typeface = boldTf
+                })
+                if (meta.isNotBlank()) {
+                    textCol.addView(TextView(activity).apply {
+                        text = meta
+                        setTextColor(if (isSel) Color.parseColor("#FECDD3") else Color.parseColor("#94A3B8"))
+                        textSize = 11.2f
+                        typeface = regTf
+                    })
+                }
+                addView(textCol)
+                if (isSel) {
+                    addView(TextView(activity).apply {
+                        text = "✓"
+                        setTextColor(Color.WHITE)
+                        textSize = 12f
+                        typeface = boldTf
+                        gravity = Gravity.CENTER
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(Color.parseColor("#E50914"))
+                        }
+                        layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
+                    })
+                }
+                setOnClickListener { onPick() }
+            }
+        }
 
         val isAutoSelected = selectedQualityHeight == null
-        val autoRow = TextView(activity).apply {
-            text = "Auto ($detectedBadge)"
-            setTextColor(if (isAutoSelected) Color.WHITE else "#CBD5E1".toColorInt())
-            textSize = 13.5f
-            typeface = fontBold
-            background = if (isAutoSelected) makeRoundedBg("#2EE50914".toColorInt(), 11f, "#80FF4D57".toColorInt(), 1f) else null
-            setPadding(dp(12), dp(11), dp(12), dp(11))
-            setOnClickListener {
+        card.addView(
+            buildQualityRow(
+                title = "Auto ($detectedBadge)",
+                meta = when (lang) {
+                    "ar" -> "اختيار ذكي حسب سرعة الإنترنت"
+                    "fr" -> "Adaptation automatique au réseau"
+                    else -> "Smart adaptive quality"
+                },
+                isSel = isAutoSelected
+            ) {
                 selectedQualityHeight = null
                 engine.selectVideoQualityHeight(null)
                 btnTopQualityOnly.text = formatShortQualityLogo(engine.getCurrentDetectedQualityLabel())
+                showQualitySwitchStatus("Auto ($detectedBadge)")
                 dialog.dismiss()
             }
-        }
-        card.addView(autoRow)
+        )
 
         realQualities.forEach { qTrack ->
             val qLabel = when {
-                qTrack.height >= 2160 -> "4K Ultra HD (2160p)"
-                qTrack.height >= 1080 -> "Full HD (1080p)"
-                qTrack.height >= 720 -> "HD (720p)"
-                qTrack.height >= 480 -> "SD (480p)"
+                qTrack.height >= 2160 -> "4K Ultra HD"
+                qTrack.height >= 1080 -> "Full HD • 1080p"
+                qTrack.height >= 720 -> "HD • 720p"
+                qTrack.height >= 480 -> "SD • 480p"
                 else -> "${qTrack.height}p"
             }
-            val mbpsSuffix = if (qTrack.bitrate > 0) {
-                String.format(Locale.US, " • %.1fM", qTrack.bitrate / 1_000_000f)
-            } else ""
+            val mbpsMeta = if (qTrack.bitrate > 0) {
+                String.format(Locale.US, "${qTrack.height}p • %.1f Mbps", qTrack.bitrate / 1_000_000f)
+            } else "${qTrack.height}p"
             val shortBadge = when {
                 qTrack.height >= 2160 -> "4K"
                 qTrack.height >= 1080 -> "FHD"
@@ -1511,26 +1614,25 @@ class MovieInlinePlayerController(
                 else -> "${qTrack.height}p"
             }
             val isSel = selectedQualityHeight == qTrack.height
-            val row = TextView(activity).apply {
-                text = "$qLabel$mbpsSuffix"
-                setTextColor(if (isSel) Color.WHITE else "#CBD5E1".toColorInt())
-                textSize = 13.5f
-                typeface = fontBold
-                background = if (isSel) makeRoundedBg("#2EE50914".toColorInt(), 11f, "#80FF4D57".toColorInt(), 1f) else null
-                setPadding(dp(12), dp(11), dp(12), dp(11))
-                setOnClickListener {
+            card.addView(
+                buildQualityRow(qLabel, mbpsMeta, isSel) {
                     selectedQualityHeight = qTrack.height
                     engine.selectVideoQualityHeight(qTrack.height)
                     btnTopQualityOnly.text = shortBadge
+                    showQualitySwitchStatus(qLabel)
                     dialog.dismiss()
                 }
-            }
-            card.addView(row)
+            )
         }
 
         dialog.setContentView(card)
+        card.alpha = 0f
+        card.scaleX = 0.93f
+        card.scaleY = 0.93f
         dialog.show()
         dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog)
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200L).start()
     }
 
     private fun showAudioTracksDialog(engine: PrimePlayerEngine) {

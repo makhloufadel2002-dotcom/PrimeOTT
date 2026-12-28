@@ -817,6 +817,27 @@ class LiveTvPlayerEngine(
         if (isReleased || playSeq.get() != expectedSeq) return
         val link = currentLink ?: return
 
+        // v4.0.2: Guarantee smooth quality switching — if a manually chosen quality fails/stalls,
+        // gracefully fall back to Smart Auto on the same server before abandoning or disconnecting.
+        if (selectedQualityKey != "AUTO" && activePlayingUrl.isNotBlank()) {
+            val failedUrl = activePlayingUrl.trim()
+            failedQualityUrls.add(failedUrl)
+            selectedQualityKey = "AUTO"
+            retryCount = 0
+            val (autoUrl, autoBadge) = resolveSmartAutoTarget(link)
+            if (autoUrl.isNotBlank() && autoUrl.trim() != failedUrl) {
+                Log.w(TAG, "Manual quality ($activePanelQualityBadge) failed/stalled — recovering seamlessly to Smart AUTO ($autoBadge)")
+                onReconnectStateChanged(0, MAX_RETRIES, false)
+                startStreamInternal(
+                    link = link,
+                    targetPlayUrl = autoUrl,
+                    preferSoftware = forceSoftwareDecoder,
+                    panelQualityLabel = autoBadge
+                )
+                return
+            }
+        }
+
         // إذا انقطع رابط السيرفر الحالي نهائياً (Error / EndReached / Initial Stall) ويوجد سيرفر بديل (Source 2+):
         // ننتقل فوراً (sur place) إلى السيرفر التالي بأعلى جودة يدعمها الاتصال (4K إن كانت الشبكة قوية، وإن لم تستطع يهبط تلقائياً)
         val nextUntriedSourceIdx = if (sourcesList.size > 1) {

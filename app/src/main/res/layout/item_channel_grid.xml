@@ -83,10 +83,10 @@
 
     <ImageView
         android:id="@+id/btnGridFavorite"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
         android:layout_gravity="top|end"
-        android:padding="4dp"
-        android:src="@drawable/ic_mylist_add"
-        app:tint="#9AA4B5" />
+        android:padding="5dp"
+        android:src="@drawable/ic_live_heart_outline"
+        app:tint="#FFFFFF" />
 </FrameLayout>

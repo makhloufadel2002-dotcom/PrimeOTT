@@ -499,9 +499,7 @@ class MainActivity : AppCompatActivity() {
                 val msg = sm.MAINTENANCE_MESSAGE.ifBlank {
                     getString(R.string.gate_maintenance_default_msg)
                 }
-                showRemoteGateDialog(
-                    iconRes = R.drawable.ic_wt_settings,
-                    accentHex = "#F59E0B",
+                showFullscreenMaintenanceScreen(
                     title = getString(R.string.gate_maintenance_title),
                     message = msg,
                     primaryLabel = getString(R.string.gate_retry),
@@ -525,15 +523,16 @@ class MainActivity : AppCompatActivity() {
                     getString(R.string.gate_update_default_msg, verLabel)
                 }
                 val changelog = sm.REMOTE_UPDATE_CHANGELOG.trim()
-                val msg = if (changelog.isNotEmpty()) "$baseMsg\n\n$changelog" else baseMsg
                 val updateUrl = sm.REMOTE_UPDATE_URL.ifBlank {
                     "https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/latest"
                 }
                 showRemoteGateDialog(
                     iconRes = R.drawable.ic_download_cloud,
-                    accentHex = "#38BDF8",
+                    accentHex = "#E50914",
+                    badgeText = "v${BuildConfig.VERSION_NAME}  →  $verLabel",
                     title = getString(R.string.gate_update_title, verLabel),
-                    message = msg,
+                    message = baseMsg,
+                    changelog = changelog,
                     primaryLabel = getString(R.string.gate_update_now),
                     secondaryLabel = getString(R.string.gate_close_app),
                     onPrimary = {
@@ -561,6 +560,245 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showFullscreenMaintenanceScreen(
+        title: String,
+        message: String,
+        primaryLabel: String,
+        secondaryLabel: String,
+        onPrimary: () -> Unit,
+        onSecondary: () -> Unit
+    ) {
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(this)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(this)
+        val accentAmber = Color.parseColor("#F59E0B")
+        val accentCrimson = Color.parseColor("#E50914")
+
+        val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.parseColor("#06070B")))
+            statusBarColor = Color.TRANSPARENT
+            navigationBarColor = Color.parseColor("#06070B")
+        }
+
+        val root = android.widget.FrameLayout(this).apply {
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this@MainActivity)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    Color.parseColor("#FF0B0D14"),
+                    Color.parseColor("#FF07080C"),
+                    Color.parseColor("#FF040508")
+                )
+            )
+        }
+
+        // Ambient Top Cinema Spotlight
+        val glow = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = dp(210).toFloat()
+                colors = intArrayOf(
+                    Color.parseColor("#44F59E0B"),
+                    Color.parseColor("#1AE50914"),
+                    Color.TRANSPARENT
+                )
+            }
+            layoutParams = android.widget.FrameLayout.LayoutParams(dp(360), dp(360), android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = -dp(70)
+            }
+        }
+        root.addView(glow)
+
+        val content = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(28), dp(42), dp(28), dp(36))
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        // Top Brand Pill
+        val brandPill = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(999).toFloat()
+                setColor(Color.parseColor("#16FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#24FFFFFF"))
+            }
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(28) }
+        }
+        brandPill.addView(View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(accentAmber)
+            }
+            layoutParams = android.widget.LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) }
+        })
+        brandPill.addView(android.widget.TextView(this).apply {
+            text = "REYZO TV • SYSTEM STATUS"
+            setTextColor(Color.parseColor("#FDE68A"))
+            textSize = 11f
+            letterSpacing = 0.08f
+            typeface = fontBold
+        })
+        content.addView(brandPill)
+
+        // Pulsing Dual-Ring Maintenance Pod
+        val iconWrap = android.widget.FrameLayout(this).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(dp(116), dp(116)).apply { bottomMargin = dp(26) }
+            clipChildren = false
+        }
+        val outerRing = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.parseColor("#1FF59E0B"))
+                setStroke(dp(1), Color.parseColor("#66F59E0B"))
+            }
+            layoutParams = android.widget.FrameLayout.LayoutParams(dp(110), dp(110), android.view.Gravity.CENTER)
+        }
+        val innerPod = android.widget.FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#FF241B10"), Color.parseColor("#FF141118"))
+            ).apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setStroke(dp(1) + 1, Color.parseColor("#B3F59E0B"))
+            }
+            layoutParams = android.widget.FrameLayout.LayoutParams(dp(78), dp(78), android.view.Gravity.CENTER)
+        }
+        innerPod.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ic_wt_settings)
+            setColorFilter(accentAmber)
+            layoutParams = android.widget.FrameLayout.LayoutParams(dp(36), dp(36), android.view.Gravity.CENTER)
+        })
+        iconWrap.addView(outerRing)
+        iconWrap.addView(innerPod)
+        content.addView(iconWrap)
+
+        val pulseAnim = android.animation.ObjectAnimator.ofPropertyValuesHolder(
+            outerRing,
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.92f, 1.12f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.92f, 1.12f),
+            android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.45f, 0.95f)
+        ).apply {
+            duration = 1650L
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            start()
+        }
+
+        // Title
+        content.addView(android.widget.TextView(this).apply {
+            text = title
+            setTextColor(Color.WHITE)
+            textSize = 24f
+            typeface = fontBold
+            gravity = android.view.Gravity.CENTER
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
+        })
+
+        // Message Card
+        val msgBox = android.widget.TextView(this).apply {
+            text = message
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 14.5f
+            typeface = fontReg
+            setLineSpacing(dp(4).toFloat(), 1.0f)
+            gravity = android.view.Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.parseColor("#12FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#1FFFFFFF"))
+            }
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                minOf((resources.displayMetrics.widthPixels * 0.88).toInt(), dp(440)),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(30) }
+        }
+        content.addView(msgBox)
+
+        val btnMaxW = minOf((resources.displayMetrics.widthPixels * 0.84).toInt(), dp(360))
+        // Primary Retry Button
+        content.addView(android.widget.TextView(this).apply {
+            text = primaryLabel
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            typeface = fontBold
+            gravity = android.view.Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(accentCrimson, Color.parseColor("#FF2E3B"))
+            ).apply { cornerRadius = dp(14).toFloat() }
+            elevation = dp(6).toFloat()
+            layoutParams = android.widget.LinearLayout.LayoutParams(btnMaxW, dp(52)).apply { bottomMargin = dp(12) }
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
+                view = this, scaleOnFocus = 1.04f, cornerRadiusDp = 14f, makeFocusable = true
+            )
+            setOnClickListener {
+                pulseAnim.cancel()
+                onPrimary()
+            }
+        })
+
+        // Secondary Close Button
+        content.addView(android.widget.TextView(this).apply {
+            text = secondaryLabel
+            setTextColor(Color.parseColor("#B8C2D4"))
+            textSize = 14f
+            typeface = fontBold
+            gravity = android.view.Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#16FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#26FFFFFF"))
+            }
+            layoutParams = android.widget.LinearLayout.LayoutParams(btnMaxW, dp(48))
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
+                view = this, scaleOnFocus = 1.04f, cornerRadiusDp = 14f, makeFocusable = true
+            )
+            setOnClickListener {
+                pulseAnim.cancel()
+                runCatching { dialog.dismiss() }
+                onSecondary()
+            }
+        })
+
+        root.addView(content)
+        dialog.setContentView(root)
+        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        dialog.setOnDismissListener {
+            pulseAnim.cancel()
+            if (activeGateDialog === dialog) {
+                activeGateDialog = null
+                activeGateType = ""
+                remoteGateDialogShown = false
+            }
+        }
+        activeGateDialog = dialog
+        content.alpha = 0f
+        content.translationY = dp(20).toFloat()
+        dialog.show()
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog)
+        content.animate().alpha(1f).translationY(0f).setDuration(320L).start()
+    }
+
     private fun showRemoteGateDialog(
         iconRes: Int,
         accentHex: String,
@@ -569,12 +807,14 @@ class MainActivity : AppCompatActivity() {
         primaryLabel: String,
         secondaryLabel: String?,
         onPrimary: () -> Unit,
-        onSecondary: (() -> Unit)?
+        onSecondary: (() -> Unit)?,
+        badgeText: String = "",
+        changelog: String = ""
     ) {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
-        val fontReg = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(this)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(this)
         val accentColor = Color.parseColor(accentHex)
 
         val dialog = android.app.Dialog(this)
@@ -582,39 +822,82 @@ class MainActivity : AppCompatActivity() {
         dialog.setCancelable(false)
         dialog.setCanceledOnTouchOutside(false)
         dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setDimAmount(0.78f)
 
         val card = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this@MainActivity)
-            setBackgroundResource(R.drawable.wt_bg_dialog_card)
-            setPadding(dp(24), dp(28), dp(24), dp(22))
+            setBackgroundResource(R.drawable.bg_obsidian_popup_card)
+            setPadding(dp(24), dp(0), dp(24), dp(22))
             gravity = android.view.Gravity.CENTER_HORIZONTAL
+            clipToPadding = false
         }
 
-        // Symmetrical Glowing Circular Vector Icon Badge
+        // Top Signature Accent Beam
+        card.addView(View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.TRANSPARENT, accentColor, Color.TRANSPARENT)
+            ).apply { cornerRadius = dp(4).toFloat() }
+            layoutParams = android.widget.LinearLayout.LayoutParams(dp(110), dp(3)).apply {
+                bottomMargin = dp(22)
+            }
+        })
+
+        // Dual-Ring Glowing Obsidian Icon Pod
+        val iconWrap = android.widget.FrameLayout(this).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(dp(78), dp(78)).apply { bottomMargin = dp(14) }
+        }
+        iconWrap.addView(View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.argb(30, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setStroke(dp(1), Color.argb(85, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+            }
+            layoutParams = android.widget.FrameLayout.LayoutParams(dp(76), dp(76), android.view.Gravity.CENTER)
+        })
         val iconCircle = android.widget.FrameLayout(this).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(Color.argb(42, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                setStroke(dp(1), Color.argb(115, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setColor(Color.argb(62, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setStroke(dp(1), Color.argb(155, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
             }
-            layoutParams = android.widget.LinearLayout.LayoutParams(dp(62), dp(62)).apply {
-                bottomMargin = dp(16)
-            }
+            layoutParams = android.widget.FrameLayout.LayoutParams(dp(56), dp(56), android.view.Gravity.CENTER)
         }
         iconCircle.addView(android.widget.ImageView(this).apply {
             setImageResource(iconRes)
-            setColorFilter(accentColor)
-            layoutParams = android.widget.FrameLayout.LayoutParams(dp(28), dp(28), android.view.Gravity.CENTER)
+            setColorFilter(Color.WHITE)
+            layoutParams = android.widget.FrameLayout.LayoutParams(dp(26), dp(26), android.view.Gravity.CENTER)
         })
-        card.addView(iconCircle)
+        iconWrap.addView(iconCircle)
+        card.addView(iconWrap)
+
+        // Optional Version / Status Pill
+        if (badgeText.isNotBlank()) {
+            card.addView(android.widget.TextView(this).apply {
+                text = badgeText
+                setTextColor(Color.parseColor("#FF8A90"))
+                textSize = 11.5f
+                typeface = fontBold
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(999).toFloat()
+                    setColor(Color.argb(36, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                    setStroke(dp(1), Color.argb(105, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                }
+                setPadding(dp(14), dp(5), dp(14), dp(5))
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(12) }
+            })
+        }
 
         // Title
         card.addView(android.widget.TextView(this).apply {
             text = title
             setTextColor(Color.WHITE)
-            textSize = 19.5f
-            typeface = fontBold ?: android.graphics.Typeface.DEFAULT_BOLD
+            textSize = 20f
+            typeface = fontBold
             gravity = android.view.Gravity.CENTER
             layoutParams = android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -626,30 +909,59 @@ class MainActivity : AppCompatActivity() {
         card.addView(android.widget.TextView(this).apply {
             text = message
             setTextColor(Color.parseColor("#CBD5E1"))
-            textSize = 14f
-            typeface = fontReg ?: android.graphics.Typeface.DEFAULT
+            textSize = 13.8f
+            typeface = fontReg
             setLineSpacing(dp(3).toFloat(), 1.0f)
             gravity = android.view.Gravity.CENTER
-            setPadding(dp(4), dp(12), dp(4), dp(22))
+            setPadding(dp(4), dp(10), dp(4), if (changelog.isNotBlank()) dp(12) else dp(22))
             layoutParams = android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         })
 
+        // Optional Structured Changelog Box (scrollable if long)
+        if (changelog.isNotBlank()) {
+            val scrollWrap = android.widget.ScrollView(this).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(Color.parseColor("#14FFFFFF"))
+                    setStroke(dp(1), Color.parseColor("#1FFFFFFF"))
+                }
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(20) }
+            }
+            scrollWrap.addView(android.widget.TextView(this).apply {
+                text = changelog
+                setTextColor(Color.parseColor("#E2E8F0"))
+                textSize = 12.5f
+                typeface = fontReg
+                setLineSpacing(dp(3).toFloat(), 1.0f)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                maxLines = 6
+            })
+            card.addView(scrollWrap)
+        }
+
         // Primary Action Button
         card.addView(android.widget.TextView(this).apply {
             text = primaryLabel
             setTextColor(Color.WHITE)
             textSize = 14.5f
-            typeface = fontBold ?: android.graphics.Typeface.DEFAULT_BOLD
+            typeface = fontBold
             gravity = android.view.Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#E50914"), Color.parseColor("#FF2E3B"))
+            ).apply { cornerRadius = dp(14).toFloat() }
+            elevation = dp(4).toFloat()
             layoutParams = android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
             )
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
-                view = this, scaleOnFocus = 1.03f, cornerRadiusDp = 12f, makeFocusable = true
+                view = this, scaleOnFocus = 1.03f, cornerRadiusDp = 14f, makeFocusable = true
             )
             setOnClickListener {
                 onPrimary()
@@ -657,20 +969,24 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        // Secondary Action Button (styled glass pill)
+        // Secondary Action Button (Obsidian Glass Pill)
         if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
             card.addView(android.widget.TextView(this).apply {
                 text = secondaryLabel
-                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextColor(Color.parseColor("#B8C2D4"))
                 textSize = 13.5f
-                typeface = fontBold ?: android.graphics.Typeface.DEFAULT_BOLD
+                typeface = fontBold
                 gravity = android.view.Gravity.CENTER
-                setBackgroundResource(R.drawable.wt_bg_btn_glass)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(Color.parseColor("#14FFFFFF"))
+                    setStroke(dp(1), Color.parseColor("#24FFFFFF"))
+                }
                 layoutParams = android.widget.LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
                 ).apply { topMargin = dp(10) }
                 com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
-                    view = this, scaleOnFocus = 1.03f, cornerRadiusDp = 12f, makeFocusable = true
+                    view = this, scaleOnFocus = 1.03f, cornerRadiusDp = 14f, makeFocusable = true
                 )
                 setOnClickListener {
                     runCatching { dialog.dismiss() }
@@ -680,7 +996,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.setContentView(card)
-        val dialogWidth = minOf((resources.displayMetrics.widthPixels * 0.88).toInt(), dp(460))
+        val dialogWidth = minOf((resources.displayMetrics.widthPixels * 0.89).toInt(), dp(440))
         dialog.window?.setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
         dialog.setOnDismissListener {
             if (activeGateDialog === dialog) {
@@ -693,7 +1009,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
         activeGateDialog = dialog
+        card.alpha = 0f
+        card.scaleX = 0.92f
+        card.scaleY = 0.92f
+        card.translationY = dp(16).toFloat()
         dialog.show()
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog)
+        card.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .translationY(0f)
+            .setDuration(260L)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.08f))
+            .start()
     }
 
     private val shownInviteIds = HashSet<String>()

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Professional Solid Heart Icon for Favorited Live TV Channels -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,20.85C11.58,20.85 11.17,20.7 10.84,20.42C8.55,18.49 2.75,13.75 2.75,8.88C2.75,5.63 5.24,3.25 8.35,3.25C10.04,3.25 11.34,4.06 12,5.19C12.66,4.06 13.96,3.25 15.65,3.25C18.76,3.25 21.25,5.63 21.25,8.88C21.25,13.75 15.45,18.49 13.16,20.42C12.83,20.7 12.42,20.85 12,20.85Z" />
+</vector>

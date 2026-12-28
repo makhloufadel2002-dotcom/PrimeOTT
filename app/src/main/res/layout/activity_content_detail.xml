@@ -263,6 +263,14 @@
                         </FrameLayout>
                     </LinearLayout>
 
+                    <!-- بطاقة الإصدار القادم للأعمال التي لم تصدر بعد (تظهر مكان أزرار Play/Party/Trailer/Download) -->
+                    <FrameLayout
+                        android:id="@+id/upcomingReleaseBannerSlot"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="16dp"
+                        android:visibility="gone" />
+
                     <!-- قسم المواسم والحلقات (للمسلسلات فقط) -->
                     <LinearLayout
                         android:id="@+id/seriesContainer"

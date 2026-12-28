@@ -461,6 +461,28 @@ object SessionManager {
             .apply()
     }
 
+    fun getLiveFavoriteChannelIds(context: Context): Set<String> {
+        val p = prefs(context)
+        val liveCsv = p.getString("live_fav_channel_ids_csv", null)
+        if (liveCsv != null) {
+            return liveCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        }
+        // Seamless one-time migration of existing non-VOD channel favorites
+        val vodIds = getFavoriteVodList(context).map { it.id }.toSet()
+        val migrated = getFavoriteIds(context)
+            .filter { id -> !id.startsWith("tmdb_") && !vodIds.contains(id) }
+            .toSet()
+        saveLiveFavoriteChannelIds(context, migrated)
+        return migrated
+    }
+
+    fun saveLiveFavoriteChannelIds(context: Context, ids: Set<String>) {
+        val clean = ids.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        prefs(context).edit()
+            .putString("live_fav_channel_ids_csv", clean.joinToString(","))
+            .apply()
+    }
+
     fun getFavoriteVodList(context: Context): List<VodItem> {
         val raw = prefs(context).getString(KEY_FAV_VOD_JSON, "[]") ?: "[]"
         val list = ArrayList<VodItem>()

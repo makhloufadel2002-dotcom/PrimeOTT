@@ -157,23 +157,32 @@ object InAppUpdater {
 
         val d = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { ResourcesCompat.getFont(activity, R.font.product_sans_bold) }.getOrNull()
-        val fontReg = runCatching { ResourcesCompat.getFont(activity, R.font.product_sans_egular) }.getOrNull()
-        val accentColor = Color.parseColor("#38BDF8")
+        val fontBold = AppFontManager.getBold(activity)
+        val fontReg = AppFontManager.getRegular(activity)
+        val accentColor = Color.parseColor("#E50914")
 
         val dialog = Dialog(activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setCancelable(!isForce)
         dialog.setCanceledOnTouchOutside(!isForce)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setDimAmount(0.78f)
 
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LocaleHelper.layoutDirection(activity)
-            setBackgroundResource(R.drawable.wt_bg_dialog_card)
-            setPadding(dp(24), dp(26), dp(24), dp(22))
+            setBackgroundResource(R.drawable.bg_obsidian_popup_card)
+            setPadding(dp(24), 0, dp(24), dp(22))
             gravity = Gravity.CENTER_HORIZONTAL
+            clipToPadding = false
         }
+        card.addView(View(activity).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.TRANSPARENT, accentColor, Color.TRANSPARENT)
+            ).apply { cornerRadius = dp(4).toFloat() }
+            layoutParams = LinearLayout.LayoutParams(dp(110), dp(3)).apply { bottomMargin = dp(20) }
+        })
 
         val iconWrap = FrameLayout(activity).apply {
             layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).apply { bottomMargin = dp(12) }

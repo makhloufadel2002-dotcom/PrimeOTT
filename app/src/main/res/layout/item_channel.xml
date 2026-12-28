@@ -99,11 +99,11 @@
     <!-- زر المفضلة -->
     <ImageView
         android:id="@+id/btnChannelFavorite"
-        android:layout_width="30dp"
-        android:layout_height="30dp"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
         android:clickable="true"
         android:focusable="true"
-        android:padding="7dp"
-        android:src="@drawable/ic_mylist_add"
-        app:tint="#9AA4B5" />
+        android:padding="6.5dp"
+        android:src="@drawable/ic_live_heart_outline"
+        app:tint="#FFFFFF" />
 </LinearLayout>

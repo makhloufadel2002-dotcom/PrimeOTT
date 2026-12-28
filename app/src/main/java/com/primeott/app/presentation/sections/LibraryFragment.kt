@@ -32,7 +32,7 @@ class LibraryFragment : Fragment() {
         val ctx = requireContext()
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { ResourcesCompat.getFont(ctx, R.font.product_sans_bold) }.getOrNull()
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -43,38 +43,54 @@ class LibraryFragment : Fragment() {
             )
         }
 
-        // Top Segmented Switcher (Movies | Series) using existing theme chips
-        val switcherBar = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(12), dp(16), dp(6))
+        // Top Obsidian Cinema Segmented Switcher (Movies | Series)
+        val switcherOuter = FrameLayout(ctx).apply {
+            setPadding(dp(14), dp(10), dp(14), dp(4))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
+        val switcherBar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 15f * d
+                setColor(Color.parseColor("#10141F"))
+                setStroke(dp(1), Color.parseColor("#24FFFFFF"))
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(44)
+            )
+        }
 
         tabMovies = TextView(ctx).apply {
             text = getString(R.string.lib_movies)
-            textSize = 13f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            textSize = 13.5f
+            typeface = fontBold
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginEnd = dp(4)
+            }
             setOnClickListener { selectTab(series = false) }
         }
 
         tabSeries = TextView(ctx).apply {
             text = getString(R.string.lib_series)
-            textSize = 13f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            textSize = 13.5f
+            typeface = fontBold
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             setOnClickListener { selectTab(series = true) }
         }
 
         switcherBar.addView(tabMovies)
         switcherBar.addView(tabSeries)
-        root.addView(switcherBar)
+        switcherOuter.addView(switcherBar)
+        root.addView(switcherOuter)
 
         val contentFrame = FrameLayout(ctx).apply {
             id = containerId
@@ -102,10 +118,18 @@ class LibraryFragment : Fragment() {
 
     private fun selectTab(series: Boolean) {
         showingSeries = series
-        tabMovies.setBackgroundResource(if (!series) R.drawable.wt_bg_chip_active else R.drawable.wt_bg_chip_inactive)
-        tabMovies.setTextColor(if (!series) Color.WHITE else Color.parseColor("#C2CCDC"))
-        tabSeries.setBackgroundResource(if (series) R.drawable.wt_bg_chip_active else R.drawable.wt_bg_chip_inactive)
-        tabSeries.setTextColor(if (series) Color.WHITE else Color.parseColor("#C2CCDC"))
+        val d = resources.displayMetrics.density
+        fun pillBg(active: Boolean): android.graphics.drawable.Drawable =
+            android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 11.5f * d
+                setColor(if (active) Color.parseColor("#E50914") else Color.TRANSPARENT)
+            }
+
+        tabMovies.background = pillBg(!series)
+        tabMovies.setTextColor(if (!series) Color.WHITE else Color.parseColor("#94A3B8"))
+        tabSeries.background = pillBg(series)
+        tabSeries.setTextColor(if (series) Color.WHITE else Color.parseColor("#94A3B8"))
 
         val targetTag = if (series) "LIB_SERIES" else "LIB_MOVIES"
         val otherTag = if (series) "LIB_MOVIES" else "LIB_SERIES"

@@ -216,8 +216,8 @@ object InAppNotificationManager {
         dialogOpen = true
         val d = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { ResourcesCompat.getFont(activity, R.font.product_sans_bold) }.getOrNull()
-        val fontReg = runCatching { ResourcesCompat.getFont(activity, R.font.product_sans_egular) }.getOrNull()
+        val fontBold = AppFontManager.getBold(activity)
+        val fontReg = AppFontManager.getRegular(activity)
         val accentColor = Color.parseColor(accentHex)
 
         val dialog = Dialog(activity)
@@ -225,6 +225,7 @@ object InAppNotificationManager {
         dialog.setCancelable(true)
         dialog.setCanceledOnTouchOutside(true)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setDimAmount(0.76f)
 
         var handled = false
         fun finishOnce() {
@@ -238,38 +239,61 @@ object InAppNotificationManager {
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LocaleHelper.layoutDirection(activity)
-            setBackgroundResource(R.drawable.wt_bg_dialog_card)
-            setPadding(dp(24), dp(26), dp(24), dp(22))
+            setBackgroundResource(R.drawable.bg_obsidian_popup_card)
+            setPadding(dp(24), 0, dp(24), dp(22))
             gravity = Gravity.CENTER_HORIZONTAL
+            clipToPadding = false
         }
 
-        // Circular Tinted Icon Badge (clean vector icon, no raw emoji)
+        // Top Signature Accent Beam
+        card.addView(android.view.View(activity).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.TRANSPARENT, accentColor, Color.TRANSPARENT)
+            ).apply { cornerRadius = dp(4).toFloat() }
+            layoutParams = LinearLayout.LayoutParams(dp(106), dp(3)).apply { bottomMargin = dp(20) }
+        })
+
+        // Dual-Ring Tinted Icon Pod
+        val iconWrap = FrameLayout(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(74), dp(74)).apply { bottomMargin = dp(12) }
+        }
+        iconWrap.addView(android.view.View(activity).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(26, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setStroke(dp(1), Color.argb(80, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+            }
+            layoutParams = FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER)
+        })
         val iconCircle = FrameLayout(activity).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(42, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                setStroke(dp(1), Color.argb(115, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setColor(Color.argb(54, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setStroke(dp(1), Color.argb(145, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
             }
-            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58)).apply { bottomMargin = dp(14) }
+            layoutParams = FrameLayout.LayoutParams(dp(54), dp(54), Gravity.CENTER)
         }
         iconCircle.addView(ImageView(activity).apply {
             setImageResource(iconRes)
-            setColorFilter(accentColor)
-            layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+            setColorFilter(Color.WHITE)
+            layoutParams = FrameLayout.LayoutParams(dp(25), dp(25), Gravity.CENTER)
         })
-        card.addView(iconCircle)
+        iconWrap.addView(iconCircle)
+        card.addView(iconWrap)
 
         // Category Pill
         card.addView(TextView(activity).apply {
             text = badgeText
             setTextColor(accentColor)
-            textSize = 11.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            textSize = 11f
+            letterSpacing = 0.06f
+            typeface = fontBold
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(999).toFloat()
-                setColor(Color.argb(32, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                setStroke(dp(1), Color.argb(85, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setColor(Color.argb(30, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setStroke(dp(1), Color.argb(90, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
             }
             setPadding(dp(14), dp(5), dp(14), dp(5))
             layoutParams = LinearLayout.LayoutParams(
@@ -282,28 +306,33 @@ object InAppNotificationManager {
         card.addView(TextView(activity).apply {
             text = title
             setTextColor(Color.WHITE)
-            textSize = 18.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            textSize = 19.5f
+            typeface = fontBold
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
+            ).apply { bottomMargin = dp(10) }
         })
 
-        // Body
+        // Message Surface Box
         card.addView(TextView(activity).apply {
             text = body
-            setTextColor(Color.parseColor("#CBD5E1"))
-            textSize = 14f
-            typeface = fontReg ?: Typeface.DEFAULT
-            setLineSpacing(dp(3).toFloat(), 1.0f)
+            setTextColor(Color.parseColor("#D6DFEC"))
+            textSize = 13.8f
+            typeface = fontReg
+            setLineSpacing(dp(4).toFloat(), 1.0f)
             gravity = Gravity.CENTER
-            setPadding(dp(4), 0, dp(4), dp(22))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#10FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#1AFFFFFF"))
+            }
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+            ).apply { bottomMargin = dp(20) }
         })
 
         val hasActionUrl = actionUrl.startsWith("http://") || actionUrl.startsWith("https://")
@@ -312,11 +341,14 @@ object InAppNotificationManager {
                 text = activity.getString(R.string.notif_open_link)
                 setTextColor(Color.WHITE)
                 textSize = 14.5f
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                typeface = fontBold
                 gravity = Gravity.CENTER
-                setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.parseColor("#E50914"), Color.parseColor("#FF2E3B"))
+                ).apply { cornerRadius = dp(14).toFloat() }
                 layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(46)
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
                 ).apply { bottomMargin = dp(10) }
                 setOnClickListener {
                     runCatching {
@@ -332,9 +364,20 @@ object InAppNotificationManager {
             text = activity.getString(R.string.common_close)
             setTextColor(if (!hasActionUrl) Color.WHITE else Color.parseColor("#CBD5E1"))
             textSize = 14f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            typeface = fontBold
             gravity = Gravity.CENTER
-            setBackgroundResource(if (!hasActionUrl) R.drawable.wt_bg_btn_crimson else R.drawable.wt_bg_btn_glass)
+            background = if (!hasActionUrl) {
+                GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.parseColor("#E50914"), Color.parseColor("#FF2E3B"))
+                ).apply { cornerRadius = dp(14).toFloat() }
+            } else {
+                GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(Color.parseColor("#14FFFFFF"))
+                    setStroke(dp(1), Color.parseColor("#24FFFFFF"))
+                }
+            }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(46)
             )
@@ -342,11 +385,22 @@ object InAppNotificationManager {
         })
 
         dialog.setContentView(card)
-        dialog.window?.setLayout(
-            (activity.resources.displayMetrics.widthPixels * 0.88).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
+        val dialogWidth = minOf((activity.resources.displayMetrics.widthPixels * 0.89).toInt(), dp(440))
+        dialog.window?.setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
         dialog.setOnDismissListener { finishOnce() }
+        card.alpha = 0f
+        card.scaleX = 0.92f
+        card.scaleY = 0.92f
+        card.translationY = dp(16).toFloat()
         dialog.show()
+        AppFontManager.applyToDialog(dialog)
+        card.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .translationY(0f)
+            .setDuration(260L)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.08f))
+            .start()
     }
 }

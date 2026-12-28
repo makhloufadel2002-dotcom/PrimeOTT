@@ -956,26 +956,34 @@ object PrimeVodExtractor {
             return@coroutineScope SmartServerSelection(emptyList(), 0, 0, emptyList())
         }
 
-        // إطلاق أي رابط VIP مباشر من الـ Panel (كاحتياطي أو أساسي إن لم يكن Multi)
+        // إطلاق أي رابط VIP مباشر من الـ Panel (كاحتياطي فقط إلا إذا كان REYZO Multi نفسه)
         enrichedPanelServers.forEachIndexed { idx, srv ->
             if (srv.isDirectStream) {
-                fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to srv
-                if (isReyzoMultiServer(srv) && fastestDispatched.compareAndSet(false, true)) {
-                    onFastestDirectReady(idx, srv)
+                if (isReyzoMultiServer(srv)) {
+                    fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to srv
+                    if (fastestDispatched.compareAndSet(false, true)) {
+                        onFastestDirectReady(idx, srv)
+                    }
                 } else {
                     onAdditionalDirectReady(idx, srv)
                 }
             }
         }
 
-        // REYZO Multi هو دائماً الخيار الأول #1 في القائمة
-        val multiIdx = enrichedPanelServers.indexOfFirst { isReyzoMultiServer(it) }
-        val initialAffinityOrder = enrichedPanelServers.indices.sortedByDescending { idx ->
-            val s = enrichedPanelServers[idx]
-            if (idx == multiIdx) 5000 else computeEngineAffinityForProfile(detectServerEngine(s.url, s.isDirectStream), meta.profile)
+        // REYZO Multi هو دائماً الخيار الأول #1 في القائمة بلا استثناء
+        val multiIdx = enrichedPanelServers.indexOfFirst { isReyzoMultiServer(it) }.let { if (it >= 0) it else 0 }
+        val initialAffinityOrder = buildList {
+            add(multiIdx)
+            enrichedPanelServers.indices
+                .filter { it != multiIdx }
+                .sortedByDescending { idx ->
+                    val s = enrichedPanelServers[idx]
+                    computeEngineAffinityForProfile(detectServerEngine(s.url, s.isDirectStream), meta.profile)
+                }
+                .forEach { add(it) }
         }
-        val initialBest = initialAffinityOrder.firstOrNull() ?: 0
-        val initialSecond = initialAffinityOrder.firstOrNull { it != initialBest } ?: initialBest
+        val initialBest = multiIdx
+        val initialSecond = initialAffinityOrder.firstOrNull { it != multiIdx } ?: multiIdx
 
         if (normalizedPanelList.isNotEmpty() || meta.profile != ContentProfile.WESTERN_GLOBAL) {
             onServersListReady(enrichedPanelServers, initialBest, initialSecond)
@@ -990,7 +998,7 @@ object PrimeVodExtractor {
                 val isMulti = isReyzoMultiServer(srv)
 
                 if (srv.isDirectStream) {
-                    return@async ProbedServerResult(idx, srv, ServerEngine.DIRECT_STREAM, true, 10L, if (isMulti) 3000 else 1900)
+                    return@async ProbedServerResult(idx, srv, ServerEngine.DIRECT_STREAM, true, 10L, if (isMulti) 9000 else 1900)
                 }
 
                 if (initialEngine == ServerEngine.VIXSRC) {
@@ -1009,7 +1017,7 @@ object PrimeVodExtractor {
                     return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 180L, 1380)
                 }
 
-                val baseAffinity = if (isMulti) 2600 else computeEngineAffinityForProfile(initialEngine, meta.profile)
+                val baseAffinity = if (isMulti) 9000 else computeEngineAffinityForProfile(initialEngine, meta.profile)
                 if (fastestDispatched.get()) {
                     return@async ProbedServerResult(idx, srv, initialEngine, true, 260L, baseAffinity)
                 }
@@ -1019,7 +1027,7 @@ object PrimeVodExtractor {
                 } ?: (true to 750L)
 
                 val speedBonus = ((900L - latency.coerceAtMost(900L)) / 6L).toInt()
-                val finalScore = if (alive || isMulti) baseAffinity + speedBonus else -800
+                val finalScore = if (isMulti) 9000 + speedBonus else if (alive) baseAffinity + speedBonus else -800
                 ProbedServerResult(idx, srv, initialEngine, alive || isMulti, latency, finalScore)
             }
         }.awaitAll()
@@ -1028,18 +1036,16 @@ object PrimeVodExtractor {
             .sortedBy { it.originalIndex }
             .map { it.source }
 
-        val rankedAlive = probedResults
-            .filter { it.isAlive && it.smartScore > 0 }
-            .sortedByDescending { it.smartScore }
+        val finalMultiIdx = finalServersInPanelOrder.indexOfFirst { isReyzoMultiServer(it) }
+            .let { if (it >= 0) it else 0 }
+
+        val rankedOthers = probedResults
+            .filter { it.originalIndex != finalMultiIdx }
+            .sortedWith(compareByDescending<ProbedServerResult> { it.isAlive && it.smartScore > 0 }.thenByDescending { it.smartScore })
             .map { it.originalIndex }
 
-        val finalRankedIndices = if (rankedAlive.isNotEmpty()) {
-            rankedAlive + probedResults.map { it.originalIndex }.filter { it !in rankedAlive }
-        } else {
-            probedResults.sortedByDescending { it.smartScore }.map { it.originalIndex }
-        }
-
-        val bestIdx = finalRankedIndices.firstOrNull() ?: 0
+        val finalRankedIndices = listOf(finalMultiIdx) + rankedOthers
+        val bestIdx = finalMultiIdx
         val secondIdx = finalRankedIndices.getOrNull(1) ?: bestIdx
 
         SmartServerSelection(

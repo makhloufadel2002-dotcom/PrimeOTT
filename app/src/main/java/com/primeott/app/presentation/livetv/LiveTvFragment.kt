@@ -1140,9 +1140,16 @@ class LiveTvFragment : Fragment() {
 
     private fun updateCurrentChannelFavoriteIcons(isFav: Boolean) {
         val b = _binding ?: return
-        val iconRes = if (isFav) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add
+        val iconRes = if (isFav) R.drawable.ic_live_heart_filled else R.drawable.ic_live_heart_outline
+        val tintColor = if (isFav) Color.parseColor("#FF2E3B") else Color.WHITE
         b.btnStripFavorite.setImageResource(iconRes)
+        b.btnStripFavorite.setColorFilter(tintColor)
+        b.btnStripFavorite.setBackgroundResource(if (isFav) R.drawable.bg_live_fav_active else R.drawable.wt_bg_circle_glass)
         b.ivLiveFullFavIcon.setImageResource(iconRes)
+        b.ivLiveFullFavIcon.setColorFilter(tintColor)
+        b.btnStripFavorite.animate().scaleX(1.2f).scaleY(1.2f).setDuration(100L).withEndAction {
+            b.btnStripFavorite.animate().scaleX(1f).scaleY(1f).setDuration(130L).start()
+        }.start()
     }
 
     private fun launchWatchPartyForCurrentChannel() {
@@ -1308,6 +1315,34 @@ class LiveTvFragment : Fragment() {
         val dialog = Dialog(ctx)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setDimAmount(0.75f)
+
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
+        val lang = SessionManager.getLanguage(ctx)
+
+        fun showObsidianQualitySwitchToast(qualityText: String) {
+            val b = _binding ?: return
+            val msg = when (lang) {
+                "ar" -> "جاري التبديل إلى جودة $qualityText..."
+                "fr" -> "Passage en qualité $qualityText..."
+                else -> "Switching to $qualityText..."
+            }
+            b.tvLiveStreamTelemetry.text = "● $msg"
+            b.tvLiveStreamTelemetry.setTextColor(Color.WHITE)
+            b.tvLiveStreamTelemetry.background = makeGlassBg(
+                Color.parseColor("#F00D1017"), 999f, Color.parseColor("#8CE50914"), 1.1f
+            )
+            b.tvLiveStreamTelemetry.setPadding(dp(12), dp(5), dp(12), dp(5))
+            b.tvLiveStreamTelemetry.visibility = View.VISIBLE
+            b.tvLiveStreamTelemetry.postDelayed({
+                if (_binding != null) {
+                    b.tvLiveStreamTelemetry.background = null
+                    b.tvLiveStreamTelemetry.setPadding(0, 0, 0, 0)
+                    updateNowPlayingTelemetry()
+                }
+            }, 2600L)
+        }
 
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
@@ -1316,21 +1351,35 @@ class LiveTvFragment : Fragment() {
 
         val rootPanel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeGlassBg(
-                Color.parseColor("#F50E1119"),
-                if (isInlineFullscreen) 0f else 20f,
-                Color.parseColor("#2EFFFFFF"),
-                1f
-            )
-            setPadding(dp(20), dp(18), dp(20), dp(18))
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
+            if (isInlineFullscreen) {
+                background = makeGlassBg(Color.parseColor("#FA0C0E14"), 0f, Color.parseColor("#24FFFFFF"), 1f)
+                setPadding(dp(20), dp(18), dp(20), dp(18))
+            } else {
+                setBackgroundResource(R.drawable.bg_obsidian_popup_card)
+                setPadding(dp(20), 0, dp(20), dp(18))
+            }
             layoutParams = ViewGroup.LayoutParams(panelWidth, panelHeight)
+        }
+
+        if (!isInlineFullscreen) {
+            rootPanel.addView(View(ctx).apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.TRANSPARENT, Color.parseColor("#E50914"), Color.TRANSPARENT)
+                ).apply { cornerRadius = dp(4).toFloat() }
+                layoutParams = LinearLayout.LayoutParams(dp(106), dp(3)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = dp(16)
+                }
+            })
         }
 
         val tvTitle = TextView(ctx).apply {
             text = getString(R.string.live_servers_quality_title)
             setTextColor(Color.WHITE)
             textSize = 18f
-            setTypeface(typeface, Typeface.BOLD)
+            typeface = fontBold
             setPadding(0, 0, 0, dp(14))
         }
         rootPanel.addView(tvTitle)
@@ -1342,15 +1391,15 @@ class LiveTvFragment : Fragment() {
         val tvSourceHeader = TextView(ctx).apply {
             text = getString(R.string.player_servers_title)
             setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 13f
-            setTypeface(typeface, Typeface.BOLD)
+            textSize = 12.5f
+            typeface = fontBold
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val tvQualityHeader = TextView(ctx).apply {
             text = getString(R.string.player_quality_title)
             setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 13f
-            setTypeface(typeface, Typeface.BOLD)
+            textSize = 12.5f
+            typeface = fontBold
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(12)
             }
@@ -1388,6 +1437,18 @@ class LiveTvFragment : Fragment() {
         columnsContainer.addView(rightScroll)
         rootPanel.addView(columnsContainer)
 
+        fun obsidianOptionBg(active: Boolean): GradientDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(12).toFloat()
+            if (active) {
+                setColor(Color.parseColor("#2BE50914"))
+                setStroke(dp(1), Color.parseColor("#A6E50914"))
+            } else {
+                setColor(Color.parseColor("#11FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#1AFFFFFF"))
+            }
+        }
+
         fun renderColumns() {
             leftSourcesCol.removeAllViews()
             rightQualitiesCol.removeAllViews()
@@ -1400,8 +1461,8 @@ class LiveTvFragment : Fragment() {
                     text = if (isSelectedServer) "✓  ${src.label}" else src.label
                     setTextColor(if (isSelectedServer) Color.WHITE else Color.parseColor("#CBD5E1"))
                     textSize = 13.5f
-                    setTypeface(typeface, if (isSelectedServer) Typeface.BOLD else Typeface.NORMAL)
-                    background = makeReeznPillBg(isSelectedServer)
+                    typeface = if (isSelectedServer) fontBold else fontReg
+                    background = obsidianOptionBg(isSelectedServer)
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(14), dp(12), dp(14), dp(12))
                     layoutParams = LinearLayout.LayoutParams(
@@ -1411,6 +1472,7 @@ class LiveTvFragment : Fragment() {
                     setOnClickListener {
                         currentSourceIndex = idx
                         livePlayerEngine?.switchSource(idx)
+                        showObsidianQualitySwitchToast(src.label)
                         renderColumns()
                     }
                 }
@@ -1431,8 +1493,8 @@ class LiveTvFragment : Fragment() {
                 text = autoText
                 setTextColor(if (isAutoSelected) Color.WHITE else Color.parseColor("#CBD5E1"))
                 textSize = 13.5f
-                setTypeface(typeface, if (isAutoSelected) Typeface.BOLD else Typeface.NORMAL)
-                background = makeReeznPillBg(isAutoSelected)
+                typeface = if (isAutoSelected) fontBold else fontReg
+                background = obsidianOptionBg(isAutoSelected)
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(14), dp(12), dp(14), dp(12))
                 layoutParams = LinearLayout.LayoutParams(
@@ -1441,7 +1503,7 @@ class LiveTvFragment : Fragment() {
                 ).apply { bottomMargin = dp(8) }
                 setOnClickListener {
                     livePlayerEngine?.selectQualityForCurrentServer("AUTO")
-                    updateNowPlayingTelemetry()
+                    showObsidianQualitySwitchToast("Auto")
                     dialog.dismiss()
                 }
             }
@@ -1455,8 +1517,8 @@ class LiveTvFragment : Fragment() {
                     text = if (isSel) "✓  ${qOpt.label}" else qOpt.label
                     setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
                     textSize = 13.5f
-                    setTypeface(typeface, if (isSel) Typeface.BOLD else Typeface.NORMAL)
-                    background = makeReeznPillBg(isSel)
+                    typeface = if (isSel) fontBold else fontReg
+                    background = obsidianOptionBg(isSel)
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(14), dp(12), dp(14), dp(12))
                     layoutParams = LinearLayout.LayoutParams(
@@ -1469,7 +1531,7 @@ class LiveTvFragment : Fragment() {
                             customQualityUrl = qOpt.url,
                             qualityLabel = qOpt.label
                         )
-                        updateNowPlayingTelemetry()
+                        showObsidianQualitySwitchToast(qOpt.label)
                         dialog.dismiss()
                     }
                 }
@@ -1485,6 +1547,7 @@ class LiveTvFragment : Fragment() {
             setLayout(panelWidth, panelHeight)
         }
         dialog.show()
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog)
     }
 
     private fun showAudioTracksDialog() {

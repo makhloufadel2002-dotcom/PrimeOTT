@@ -377,10 +377,11 @@
 
                         <ImageView
                             android:id="@+id/ivLiveFullFavIcon"
-                            android:layout_width="15dp"
-                            android:layout_height="15dp"
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
                             android:layout_marginEnd="6dp"
-                            android:src="@drawable/ic_mylist_add" />
+                            android:src="@drawable/ic_live_heart_outline"
+                            app:tint="#FFFFFF" />
 
                         <TextView
                             android:id="@+id/tvLiveFullFavLabel"
@@ -734,7 +735,8 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:padding="6.5dp"
-                android:src="@drawable/ic_mylist_add" />
+                android:src="@drawable/ic_live_heart_outline"
+                app:tint="#FFFFFF" />
         </LinearLayout>
 
         <View

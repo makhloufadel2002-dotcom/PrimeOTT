@@ -74,16 +74,27 @@ class SplashActivity : AppCompatActivity() {
         setupCinemaDrawables()
         binding.tvSplashVersion.text = "v${BuildConfig.VERSION_NAME}"
 
-        // Non-blocking warm-up of favorites & remote config cache during the 1.75s intro
+        // Preload Home sections, Hero banners/logos, Upcoming, and Glide images during Splash
         OttRepository.initFavorites(this)
-        val lang = SessionManager.getLanguage(this)
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { OttRepository.syncWithCloudflare(lang) }
-        }
-
         playCinemaIntroChoreography()
 
-        mainHandler.postDelayed({ launchNextScreen() }, 1750L)
+        lifecycleScope.launch {
+            val minIntroMs = 1750L
+            val maxWaitMs = 3100L
+            val startAt = android.os.SystemClock.elapsedRealtime()
+            val preloadJob = launch(Dispatchers.IO) {
+                runCatching { OttRepository.preloadHomeDuringSplash(applicationContext) }
+            }
+            kotlinx.coroutines.withTimeoutOrNull(maxWaitMs) {
+                preloadJob.join()
+            }
+            val elapsed = android.os.SystemClock.elapsedRealtime() - startAt
+            val remaining = (minIntroMs - elapsed).coerceAtLeast(0L)
+            if (remaining > 0L) {
+                kotlinx.coroutines.delay(remaining)
+            }
+            launchNextScreen()
+        }
     }
 
     private fun setupCinemaDrawables() {

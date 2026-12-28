@@ -1032,6 +1032,38 @@
 - **Duplicate Verified Badge Fix:**
   - إزالة الشارة المكررة على زاوية الصور الدائرية في شريط الأصدقاء (`WatchLobbyManager.kt`) وبطاقات المشاركين والأصدقاء (`WatchRoomDialogs.kt`) والملف العام (`PublicProfileSheet.kt`) لتظهر شارة واحدة نظيفة بجانب الاسم فقط.
 
+### REYZO TV v4.0.2 — Full Obsidian Redesign, Server/Playback Fixes & Pro Filters (`v4.0.2` / `versionCode = 66`) COMPLETED ✅
+- **Date:** 2026-12-28
+- **All 14 Requirements Shipped (Preserving 100% of v4.0.0 & v4.0.1 features):**
+  1. **Splash Screen & Home Preloading (`SplashActivity.kt`, `OttRepository.kt`, `AppSectionsFragments.kt`):**
+     - تحميل مسبق متوازٍ أثناء الـ Splash Screen لكل أقسام الرئيسية، البانرات، شعارات TMDB، قسم القادم قريباً، وتجهيز كاش Glide لـ 28 صورة (`preloadHomeDuringSplash`) لتفتح الصفحة الرئيسية فوراً دون شاشات فارغة أو Loaders.
+  2. **Redesigned Server Popups & Fullscreen Maintenance (`MainActivity.kt`, `InAppNotificationManager.kt`, `InAppUpdater.kt`, `bg_obsidian_popup_card.xml`):**
+     - إعادة تصميم جميع النوافذ القادمة من السيرفر (التحديث، الإعلانات، الإشعارات، والحظر) بهوية Obsidian Cinema الفاخرة، وتحويل شاشة الصيانة (Maintenance) إلى **صفحة كاملة Full Screen** احترافية مع زر إعادة المحاولة.
+  3. **Custom Navigation Icons (`ic_nav_*`, `activity_main.xml`):**
+     - اعتماد أيقونات حزمة ZIP المرفقة لأقسام Home وLibrary وLive وAccount بعد تنظيفها وتوحيد مقاساتها (`24dp` / `22dp`) وألوانها.
+  4. **Unified Roboto Medium Typography (`AppFontManager.kt`, `res/font/`, `ProfileSettingsActivity.kt`, `themes.xml`):**
+     - حذف الخطوط الخمسة القديمة وإزالة منتقي الخطوط من الإعدادات، واعتماد خط Roboto Medium المرفق بشكل موحّد على جميع الصفحات والنوافذ والقوائم.
+  5. **Luxury Cinema Reels Icon (`ic_reels_clapper.xml`, `bg_reels_header_pill.xml`, `fragment_home.xml`):**
+     - استبدال أيقونة Reels بأيقونة سينمائية احترافية فخمة متناسقة مع هوية التطبيق.
+  6. **Separated My List (VOD) & Live TV Favorites (`SessionManager.kt`, `OttRepository.kt`, `LiveTvFragment.kt`, `LiveTvAdapters.kt`, `ic_live_heart_*`):**
+     - الفصل التام بين `My List` للأفلام والمسلسلات، واستعادة `Favorites` للقنوات المباشرة بأيقونة قلب بيضاء احترافية تتلون بالأحمر مع هالة وحركة نبض عند التحديد.
+  7. **Continue Watching Full Redesign (`ReyzoCollectionsUi.kt`, `AppSectionsFragments.kt`, `ProfileSettingsActivity.kt`):**
+     - إعادة تصميم قسم وصفحة Continue Watching الكاملة بمستوى Netflix/HBO مع مؤشر التقدم، الوقت المتبقي، الفلاتر، الترتيب، الحذف السريع، وشريط Undo.
+  8. **My List Full Redesign (`ReyzoCollectionsUi.kt`, `ProfileSettingsActivity.kt`):**
+     - إعادة تصميم صفحة My List الكاملة بهوية Obsidian مع فلاتر All/Movies/Series، ترتيب، حذف سريع وUndo.
+  9. **Obsidian Search Popup Redesign (`AppSectionsFragments.kt`):**
+     - التخلص الكامل من تصميم Glass Blue في نافذة البحث واعتماد تصميم Obsidian عصري مع فلاتر لحظية، سجل بحث محفوظ، واقتراحات سريعة.
+  10. **Critical Fix — `REYZO Multi` Always First Choice & Anti-Hang Watchdog (`PrimeVodExtractor.kt`, `ContentDetailActivity.kt`, `MovieInlinePlayerController.kt`):**
+      - تثبيت `REYZO Multi` دائماً كخيار أول (أولوية مطلقة 9000)، ومنع سباق `Ultra` التلقائي قبله، وإصلاح تبديل السيرفرات وإيقاف Sniffers النظيف مع حارس زمني `10.5s` يمنع تعليق الـ Loader إلى الأبد + رسائل تبديل سيرفر Obsidian احترافية.
+  11. **Quality Switching UI & Safety Fallback (`MovieInlinePlayerController.kt`, `LiveTvFragment.kt`, `WatchRoomPlayerUI.kt`, `LiveTvPlayerEngine.kt`):**
+      - إعادة تصميم واجهة ورسائل تبديل الجودة بالكامل بدون Glass Blue في الأفلام وLive TV وغرف المشاهدة، مع رجوع تلقائي آمن إلى Smart AUTO في `LiveTvPlayerEngine` إذا فشل رابط الجودة المختارة يدوياً لمنع انقطاع البث أو تعليقه.
+  12. **Upcoming Movies & Series Guard & Release Card (`Models.kt`, `OttRepository.kt`, `ContentDetailActivity.kt`, `activity_content_detail.xml`):**
+      - إخفاء أزرار Play/Party/Trailer/Download وإيقاف استخراج السيرفرات للمحتوى غير الصادر بعد، وعرض بطاقة موعد الإصدار الرسمي والعدّ التنازلي وشارة «لم يصدر بعد» مع زري Notify Me وMy List.
+  13. **Streaming & Library Page Redesign with Netflix/HBO Pro Filters (`StreamingProFilterUi.kt`, `LibraryFragment.kt`, `AppSectionsFragments.kt`, `StreamingPlatformHub.kt`, `OttRepository.kt`):**
+      - إعادة تصميم صفحات Streaming/Library ومنصات البث (Netflix/HBO/Disney+/...) بنظام فلاتر احترافي متكامل: Popular، Trending، Top Rated، Latest، التصنيف (Genre)، سنة الإصدار (Release Year)، واللغة الأصلية (Original Language) مع شريط فلاتر نشطة وزر Reset.
+  14. **Gradle Build Resilience (`settings.gradle.kts`):**
+      - إضافة مرآة Google Maven Central الرسمية قبل `mavenCentral()` لمنع أخطاء `HTTP 429` أثناء البناء.
+
 ---
 
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅

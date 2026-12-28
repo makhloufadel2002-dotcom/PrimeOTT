@@ -62,8 +62,8 @@
 
                 <ImageView
                     android:id="@+id/ivNavHome"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
                     android:src="@drawable/ic_nav_home" />
 
                 <TextView
@@ -89,8 +89,8 @@
 
                 <ImageView
                     android:id="@+id/ivNavLibrary"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
                     android:src="@drawable/ic_nav_movies" />
 
                 <TextView
@@ -116,8 +116,8 @@
 
                 <ImageView
                     android:id="@+id/ivNavLive"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
                     android:src="@drawable/ic_nav_live_tv" />
 
                 <TextView
@@ -143,8 +143,8 @@
 
                 <ImageView
                     android:id="@+id/ivNavMatches"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
                     android:src="@drawable/ic_nav_events" />
 
                 <TextView
@@ -170,8 +170,8 @@
 
                 <ImageView
                     android:id="@+id/ivNavProfile"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
                     android:src="@drawable/ic_nav_profile" />
 
                 <TextView

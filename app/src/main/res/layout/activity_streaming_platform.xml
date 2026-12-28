@@ -149,6 +149,45 @@
             android:textSize="15sp" />
     </LinearLayout>
 
+    <!-- 3b. Pro Quick Sort + Filter Strip (Popular · Trending · Top Rated · Latest · Filters) -->
+    <HorizontalScrollView
+        android:id="@+id/platformQuickSortScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingHorizontal="16dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/platformQuickSortRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <!-- 3c. Active Filter Badges (Genre / Year / Language + Reset) -->
+    <HorizontalScrollView
+        android:id="@+id/platformActiveFiltersScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingHorizontal="16dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/platformActiveFiltersRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
     <!-- 4. Full-Screen 3-Column Poster Grid -->
     <FrameLayout
         android:layout_width="match_parent"

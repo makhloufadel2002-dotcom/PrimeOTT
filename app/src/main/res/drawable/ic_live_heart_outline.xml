@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Crisp White Professional Outline Heart for Live TV Favorites -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M12,20.4C11.65,20.4 11.3,20.28 11.01,20.04C8.92,18.28 3.25,13.68 3.25,8.95C3.25,5.96 5.56,3.75 8.42,3.75C10.02,3.75 11.27,4.51 12,5.68C12.73,4.51 13.98,3.75 15.58,3.75C18.44,3.75 20.75,5.96 20.75,8.95C20.75,13.68 15.08,18.28 12.99,20.04C12.7,20.28 12.35,20.4 12,20.4Z"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

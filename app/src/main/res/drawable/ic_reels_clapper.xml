@@ -4,19 +4,18 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Sleek cinema film-reel / reels frame with inner play triangle -->
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M5,3.5H19C20.38,3.5 21.5,4.62 21.5,6V18C21.5,19.38 20.38,20.5 19,20.5H5C3.62,20.5 2.5,19.38 2.5,18V6C2.5,4.62 3.62,3.5 5,3.5Z"
-        android:strokeWidth="1.8"
-        android:strokeColor="#FFFFFF" />
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M2.8,8.3H21.2M8.2,3.7L6.5,8.3M15.2,3.7L13.5,8.3"
-        android:strokeWidth="1.6"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
+    <!-- Luxury Cinema Reels Squircle Frame with Curved Play Emblem & Precision Film Notches -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M10.1,11.1L15.6,14.2L10.1,17.3Z" />
+        android:fillType="evenOdd"
+        android:pathData="M7.6,2.25H16.4C19.35,2.25 21.75,4.65 21.75,7.6V16.4C21.75,19.35 19.35,21.75 16.4,21.75H7.6C4.65,21.75 2.25,19.35 2.25,16.4V7.6C2.25,4.65 4.65,2.25 7.6,2.25ZM7.6,3.95C5.58,3.95 3.95,5.58 3.95,7.6V7.85H8.05L9.45,3.95H7.6ZM11.2,3.95L9.8,7.85H13.9L15.3,3.95H11.2ZM17.05,3.95L15.65,7.85H20.05V7.6C20.05,5.76 18.7,4.24 17.05,3.95ZM20.05,9.45H3.95V16.4C3.95,18.42 5.58,20.05 7.6,20.05H16.4C18.42,20.05 20.05,18.42 20.05,16.4V9.45Z" />
+    <!-- Sculpted Rounded Play Triangle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.45,11.65C9.85,11.3 9.1,11.73 9.1,12.42V16.98C9.1,17.67 9.85,18.1 10.45,17.75L14.65,15.47C15.27,15.13 15.27,14.27 14.65,13.93L10.45,11.65Z" />
+    <!-- Subtle Cinema Spark Accent -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.92"
+        android:pathData="M17.3,11.35L17.68,12.22L18.55,12.6L17.68,12.98L17.3,13.85L16.92,12.98L16.05,12.6L16.92,12.22Z" />
 </vector>
