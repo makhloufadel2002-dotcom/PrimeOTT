@@ -41,14 +41,32 @@
       toast_downloading: "Downloading latest Reyzo TV Universal APK...",
       toast_copied: "Link copied!",
       share_title: "Download Reyzo TV",
-      share_text: "Download the latest official Reyzo TV app:"
+      share_text: "Download the latest official Reyzo TV app:",
+      invited_by: "Invited by @{u}"
     }
   };
+  I18N.ar.invited_by = "بدعوة من @{u}";
+  I18N.fr.invited_by = "Invité par @{u}";
+
+  function detectRefCode() {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const raw = (p.get("ref") || "").trim().replace(/^@+/, "").toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 40);
+      if (raw && raw.length >= 2) {
+        sessionStorage.setItem("reyzo_ref_code", raw);
+        return raw;
+      }
+      return sessionStorage.getItem("reyzo_ref_code") || "";
+    } catch (_) {
+      return "";
+    }
+  }
 
   const state = {
     lang: detectInitialLang(),
-    versionTag: "v3.8.1",
-    universalSize: "44.4 MB",
+    refCode: detectRefCode(),
+    versionTag: "v4.0.0",
+    universalSize: "44.5 MB",
     telegramUrl: "https://t.me/reyzo_official",
     totalDownloads: 0,
     animatedOnce: false
@@ -131,6 +149,16 @@
       btn.classList.toggle("is-active", btn.getAttribute("data-lang") === state.lang);
     });
 
+    const refEl = document.getElementById("refInvitePill");
+    if (refEl) {
+      if (state.refCode) {
+        refEl.textContent = `✦ ${(dict.invited_by || "Invited by @{u}").replace("{u}", state.refCode)}`;
+        refEl.classList.remove("is-hidden");
+      } else {
+        refEl.classList.add("is-hidden");
+      }
+    }
+
     const verEl = document.getElementById("liveVersion");
     if (verEl) verEl.textContent = state.versionTag;
 
@@ -140,7 +168,8 @@
     // Always route through our tracked Cloudflare D1 gateway -> instant 302 to latest Universal APK!
     const dlBtn = document.getElementById("downloadUniversalBtn");
     if (dlBtn) {
-      dlBtn.href = `${REYZO_API_BASE}/download/latest?lang=${encodeURIComponent(state.lang)}`;
+      const refQ = state.refCode ? `&ref=${encodeURIComponent(state.refCode)}` : "";
+      dlBtn.href = `${REYZO_API_BASE}/download/latest?lang=${encodeURIComponent(state.lang)}${refQ}`;
     }
 
     const dlLabel = document.getElementById("downloadBtnLabel");

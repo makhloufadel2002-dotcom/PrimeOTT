@@ -172,6 +172,23 @@ object SubtitleEngine {
                 }
             }
 
+            // 0. ذاكرة الترجمة المجتمعية الذكية في D1 (أسرع مصدر وأكثرها دقة)
+            val communityDeferred = async {
+                withTimeoutOrNull(1800L) {
+                    listOf("ar", "fr", "en").mapNotNull { lc ->
+                        val best = com.primeott.app.data.remote.ReyzoV4CloudManager
+                            .fetchBestCommunitySubtitle(cacheKey, lc) ?: return@mapNotNull null
+                        SubtitleTrack(
+                            id = "community_${cacheKey}_$lc",
+                            languageCode = lc,
+                            languageLabel = "★ ${best.label.ifBlank { formatLangDisplayName(lc) }}",
+                            releaseName = "REYZO Community Verified",
+                            url = best.subUrl
+                        )
+                    }
+                }.orEmpty()
+            }
+
             // 1. Panel API
             val panelDeferred = async {
                 withTimeoutOrNull(3500L) {
@@ -204,7 +221,7 @@ object SubtitleEngine {
                 osDeferred.await() + wyzieImdbDeferred.await()
             }
 
-            val allLists = awaitAll(panelDeferred, wyzieTmdbDeferred, imdbSourcesDeferred)
+            val allLists = awaitAll(communityDeferred, panelDeferred, wyzieTmdbDeferred, imdbSourcesDeferred)
             dedupeAndRankTracks(allLists.flatten())
         }
 
@@ -292,6 +309,18 @@ object SubtitleEngine {
                     parsedCuesCache.keys.firstOrNull()?.let { parsedCuesCache.remove(it) }
                 }
                 parsedCuesCache[track.url] = cues
+                val mediaKey = trackListCache.entries.firstOrNull { entry ->
+                    entry.value.second.any { it.url == track.url }
+                }?.key
+                if (!mediaKey.isNullOrBlank() && track.url.startsWith("http") && !track.id.startsWith("community_")) {
+                    com.primeott.app.data.remote.ReyzoV4CloudManager.reportWorkingSubtitleAsync(
+                        mediaKey = mediaKey,
+                        lang = track.languageCode.ifBlank { "ar" },
+                        subUrl = track.url,
+                        label = track.languageLabel,
+                        offsetMs = 0
+                    )
+                }
             }
             cues
         } catch (_: Exception) {

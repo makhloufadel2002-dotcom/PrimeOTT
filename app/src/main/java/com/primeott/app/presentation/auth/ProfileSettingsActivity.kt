@@ -590,6 +590,45 @@ object ProfileSettingsBinder {
             hostContext.startActivity(com.primeott.app.presentation.ai.ReyzoAiActivity.createIntent(hostContext))
         }
 
+        // v4.0.0 Profile Quick Actions: Share 9:16 Story • Invite & Earn VIP • Top 3 Picks
+        val v4Lang = SessionManager.getLanguage(hostContext)
+        rootView.findViewById<TextView>(R.id.btnProfileShareStory)?.apply {
+            text = when (v4Lang) {
+                "fr" -> "✨ Story 9:16"
+                "en" -> "✨ Story 9:16"
+                else -> "✨ بطاقة Story"
+            }
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.04f, 12f, true)
+            setOnClickListener {
+                com.primeott.app.presentation.common.ReyzoWrappedAndReferralSheet.generateAndShareWrappedStoryCard(hostContext)
+            }
+        }
+        rootView.findViewById<TextView>(R.id.btnProfileInviteVip)?.apply {
+            text = when (v4Lang) {
+                "fr" -> "🎁 Inviter VIP"
+                "en" -> "🎁 Invite VIP"
+                else -> "🎁 دعوة VIP"
+            }
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.04f, 12f, true)
+            setOnClickListener {
+                com.primeott.app.presentation.common.ReyzoWrappedAndReferralSheet.showInviteAndEarnSheet(hostContext)
+            }
+        }
+        rootView.findViewById<TextView>(R.id.btnProfileTopPicks)?.apply {
+            text = when (v4Lang) {
+                "fr" -> "⭐ Top 3"
+                "en" -> "⭐ Top 3"
+                else -> "⭐ أفضل 3"
+            }
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.04f, 12f, true)
+            setOnClickListener {
+                com.primeott.app.presentation.common.PublicProfileSheet.showTopPicksEditor(hostContext)
+            }
+        }
+
         // Copy @handle pill
         rootView.findViewById<View>(R.id.btnCopyFriendHandle)?.setOnClickListener {
             val handle = FriendsManager.getCurrentUserKey(hostContext)

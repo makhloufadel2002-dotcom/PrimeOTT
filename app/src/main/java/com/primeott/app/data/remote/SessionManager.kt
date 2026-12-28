@@ -662,6 +662,54 @@ object SessionManager {
 
         persistWatchHistoryList(context, currentList.take(40))
         scheduleCloudLibraryPush(context)
+        ReyzoV4CloudManager.syncProgressItemAsync(
+            context = context,
+            itemId = vod.id,
+            mediaType = if (vod.isSeries) "tv" else "movie",
+            title = vod.title,
+            posterUrl = vod.posterUrl,
+            positionMs = safePos,
+            durationMs = safeDur
+        )
+        ReyzoV4CloudManager.updateNowWatchingAsync(
+            context = context,
+            title = vod.title,
+            type = if (vod.isSeries) "tv" else "movie",
+            id = vod.id,
+            poster = vod.posterUrl
+        )
+    }
+
+    /**
+     * دمج تقدم المشاهدة السحابي القادم من D1 (Last-Write-Wins) لمزامنة جميع الأجهزة
+     */
+    fun mergeCloudWatchProgress(context: Context, cloudItems: List<CloudWatchProgressItem>) {
+        if (cloudItems.isEmpty()) return
+        val local = getWatchHistoryList(context).associateBy { it.id }.toMutableMap()
+        var changed = false
+        for (c in cloudItems) {
+            if (c.itemId.isBlank() || c.positionMs < 5_000L) continue
+            val existing = local[c.itemId]
+            if (existing == null || c.updatedAt > existing.updatedAt) {
+                local[c.itemId] = WatchHistoryEntry(
+                    id = c.itemId,
+                    title = c.title.ifBlank { existing?.title.orEmpty() },
+                    posterUrl = c.posterUrl.ifBlank { existing?.posterUrl.orEmpty() },
+                    backdropUrl = existing?.backdropUrl?.ifBlank { c.posterUrl } ?: c.posterUrl,
+                    rating = existing?.rating ?: "7.5",
+                    year = existing?.year ?: "",
+                    isSeries = c.mediaType == "tv" || c.mediaType == "series" || (existing?.isSeries == true),
+                    positionMs = c.positionMs,
+                    durationMs = c.durationMs.coerceAtLeast(existing?.durationMs ?: 0L),
+                    updatedAt = c.updatedAt
+                )
+                changed = true
+            }
+        }
+        if (changed) {
+            val sorted = local.values.sortedByDescending { it.updatedAt }.take(40)
+            persistWatchHistoryList(context, sorted)
+        }
     }
 
     fun getWatchHistoryList(context: Context): List<WatchHistoryEntry> {

@@ -855,6 +855,25 @@ class WatchRoomDialogs(
         headerRow.addView(infoCol)
         root.addView(headerRow)
 
+        val profileHandle = target.userHandle.ifBlank { target.userName.trim() }
+        if (profileHandle.isNotBlank()) {
+            val lang = com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)
+            val profileBtnLabel = when (lang) {
+                "fr" -> "✦ Voir le profil cinéphile"
+                "en" -> "✦ View Cinematic Profile"
+                else -> "✦ عرض الملف السينمائي"
+            }
+            root.addView(makeSecondaryButton(profileBtnLabel, "#7DD3FC") {
+                sheet.dismiss()
+                com.primeott.app.presentation.common.PublicProfileSheet.show(hostContext, profileHandle, target.userName)
+            }.apply {
+                (layoutParams as? LinearLayout.LayoutParams)?.apply {
+                    topMargin = 0
+                    bottomMargin = dp(8)
+                }
+            })
+        }
+
         // In-Room Add Friend Action Button
         if (onAddFriend != null) {
             when (friendStatus) {
@@ -1067,6 +1086,22 @@ class WatchRoomDialogs(
         headerRow.addView(avatarFrame)
         headerRow.addView(infoCol)
         root.addView(headerRow)
+
+        val friendLang = com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)
+        val viewProfileTxt = when (friendLang) {
+            "fr" -> "✦ Voir le profil cinéphile"
+            "en" -> "✦ View Cinematic Profile"
+            else -> "✦ عرض الملف السينمائي"
+        }
+        root.addView(makeSecondaryButton(viewProfileTxt, "#7DD3FC") {
+            sheet.dismiss()
+            com.primeott.app.presentation.common.PublicProfileSheet.show(hostContext, friend.username, displayName)
+        }.apply {
+            (layoutParams as? LinearLayout.LayoutParams)?.apply {
+                topMargin = 0
+                bottomMargin = dp(8)
+            }
+        })
 
         val firstName = displayName.substringBefore(" ")
         root.addView(

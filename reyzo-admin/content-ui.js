@@ -827,6 +827,39 @@ export function createContentManager({ getMe, showToast, openModal, closeModal, 
       openModal("confirmBulkClearModal");
     };
 
+    const runChannelsHealthCheck = async (autoHideBroken) => {
+      const btn = $(autoHideBroken ? "btnHealthHideBroken" : "btnHealthCheckChannels");
+      const banner = $("channelHealthBanner");
+      const origText = btn ? btn.textContent : "";
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ ..."; }
+      if (banner) {
+        banner.classList.remove("hidden");
+        banner.textContent = t("health_checking_msg");
+      }
+      try {
+        const visibleIds = (cState.channels || []).map((c) => c.id).filter(Boolean).slice(0, 30);
+        const res = await AdminApi.checkChannelsHealth({
+          channelIds: visibleIds,
+          autoHideBroken
+        });
+        const online = Number(res.onlineCount || 0);
+        const broken = Number(res.brokenCount || 0);
+        const avgMs = (res.results || []).filter(r => r.ok && r.latencyMs > 0);
+        const meanMs = avgMs.length ? Math.round(avgMs.reduce((a, b) => a + b.latencyMs, 0) / avgMs.length) : 0;
+        const summary = t("health_check_summary", { online, broken, ms: meanMs });
+        if (banner) banner.textContent = summary;
+        showToast(summary, broken > 0 ? "info" : "success");
+        await loadChannels();
+      } catch (err) {
+        if (banner) banner.textContent = err.message;
+        showToast(err.message, "error");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origText; }
+      }
+    };
+    $("btnHealthCheckChannels")?.addEventListener("click", () => runChannelsHealthCheck(false));
+    $("btnHealthHideBroken")?.addEventListener("click", () => runChannelsHealthCheck(true));
+
     $("btnClearAllChannels")?.addEventListener("click", () => openBulkClearConfirm("channels"));
     $("btnClearAllVod")?.addEventListener("click", () => openBulkClearConfirm("vod"));
 

@@ -406,6 +406,24 @@ button {
   transform: translateY(0) scale(0.99);
 }
 
+.ref-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  color: #fcd34d;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ref-pill.is-hidden {
+  display: none;
+}
+
 .universal-caption {
   margin-top: 20px;
   font-size: 0.78rem;

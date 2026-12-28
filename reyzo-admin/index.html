@@ -452,6 +452,16 @@
                     <div class="empty-state" data-i18n="site_dl_empty">لا توجد تحميلات مسجّلة من الموقع بعد</div>
                   </div>
                 </div>
+
+                <div class="site-dl-recent-wrap">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+                    <div class="site-dl-subhead" style="margin:0" data-i18n="top_referrers_title">🎁 أفضل الداعين (Invite &amp; Earn VIP)</div>
+                    <span id="topReferrersTotalChip" class="count-chip mono">0</span>
+                  </div>
+                  <div id="topReferrersList" class="list-stack">
+                    <div class="empty-state" data-i18n="top_referrers_empty">لا توجد دعوات مسجّلة بعد — سيظهر هنا كل مستخدم يدعو أصدقاءه عبر رابطه الشخصي.</div>
+                  </div>
+                </div>
               </div>
 
               <!-- 14-Day Growth Chart -->
@@ -1141,9 +1151,12 @@
                 <option value="BROKEN" data-i18n="filter_broken">معطّلة</option>
               </select>
               <button type="button" id="btnReloadChannels" class="btn btn-secondary btn-sm" data-i18n="btn_refresh">تحديث</button>
+              <button type="button" id="btnHealthCheckChannels" class="btn btn-secondary btn-sm" data-i18n="btn_health_check">🩺 فحص صحة القنوات</button>
+              <button type="button" id="btnHealthHideBroken" class="btn btn-ghost btn-sm" data-i18n="btn_health_hide_broken">فحص + إخفاء المعطّل</button>
               <button type="button" id="btnAddChannel" class="btn btn-primary btn-sm" data-i18n="btn_add_channel">+ إضافة قناة</button>
               <button type="button" id="btnClearAllChannels" class="btn btn-danger btn-sm" data-i18n="btn_clear_all_channels">🗑 حذف كل القنوات</button>
             </div>
+            <div id="channelHealthBanner" class="helper-note hidden" style="margin:0 0 12px"></div>
             <div class="table-wrap">
               <table class="data-table">
                 <thead>

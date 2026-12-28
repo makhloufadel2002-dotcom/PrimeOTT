@@ -123,6 +123,8 @@ export const AdminApi = {
   createChannel: (payload) => apiRequest("/api/admin/channels", { method: "POST", body: payload }),
   updateChannel: (id, payload) => apiRequest(`/api/admin/channels/${encodeURIComponent(id)}`, { method: "PATCH", body: payload }),
   deleteChannel: (id) => apiRequest(`/api/admin/channels/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  checkChannelsHealth: (payload = {}) => apiRequest("/api/admin/channels/health-check", { method: "POST", body: payload }),
+  getReferrals: () => apiRequest("/api/admin/referrals"),
   clearAllChannels: (includeCategories = false) =>
     apiRequest(`/api/admin/channels/clear-all?includeCategories=${includeCategories ? "true" : "false"}`, { method: "DELETE" }),
 

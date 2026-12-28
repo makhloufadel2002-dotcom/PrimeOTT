@@ -494,6 +494,59 @@
                 android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal" />
+
+            <!-- v4.0.0 Quick Actions: Share 9:16 Story • Invite & Earn VIP • Top 3 Picks -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btnProfileShareStory"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/wt_bg_btn_crimson"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:paddingHorizontal="6dp"
+                    android:text="✨ Story 9:16"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/btnProfileInviteVip"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/wt_bg_btn_glass"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:paddingHorizontal="6dp"
+                    android:text="🎁 Invite VIP"
+                    android:textColor="#FDE68A"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/btnProfileTopPicks"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/wt_bg_btn_glass"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:paddingHorizontal="6dp"
+                    android:text="⭐ Top 3"
+                    android:textColor="#7DD3FC"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- ============================================================ -->

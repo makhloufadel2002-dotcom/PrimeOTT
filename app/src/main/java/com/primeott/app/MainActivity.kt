@@ -698,6 +698,7 @@ class MainActivity : AppCompatActivity() {
 
     private val shownInviteIds = HashSet<String>()
     private val shownFriendReqKeys = HashSet<String>()
+    private var hasSyncedV4CloudOnLaunch = false
     private val presenceHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var isPulseRunning = false
     private val presenceRunnable = object : Runnable {
@@ -707,6 +708,16 @@ class MainActivity : AppCompatActivity() {
                 runCatching {
                     val pulse = com.primeott.app.presentation.friends.FriendsManager.sendLivePulse(this@MainActivity)
                     if (isFinishing || isDestroyed) return@runCatching
+                    if (!hasSyncedV4CloudOnLaunch) {
+                        hasSyncedV4CloudOnLaunch = true
+                        launch {
+                            runCatching {
+                                val cloudProgress = com.primeott.app.data.remote.ReyzoV4CloudManager.pullCloudWatchProgress(this@MainActivity)
+                                com.primeott.app.data.remote.SessionManager.mergeCloudWatchProgress(this@MainActivity, cloudProgress)
+                                com.primeott.app.data.remote.ReyzoV4CloudManager.syncProfileShowcaseAsync(this@MainActivity)
+                            }
+                        }
+                    }
 
                     // Live enforcement of Ban, Maintenance Mode (including auto-dismiss!), and Force Update
                     enforceRemoteGates()

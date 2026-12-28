@@ -993,6 +993,34 @@
 
 ---
 
+## REYZO TV v4.0.0 — Mega Feature Release (`v4.0.0` / `versionCode = 64`) COMPLETED ✅
+- **Date:** 2026-12-28
+- **Architecture:** 100% **Zero-KV** (Cloudflare D1 `reyzo-db` + Durable Objects `RoomHubDO` WebSockets).
+- **D1 Migration:** `reyzo-api/migrations/009_v4_mega_features.sql` (مطبّق على `reyzo-db`: 4 جداول جديدة `watch_progress`, `match_predictions`, `subtitle_prefs_cache`, `referral_events` + أعمدة `now_watching_json`, `top_picks_json`, `cine_stats_json`, `invited_by`, `referral_count`, `prediction_points` على `users` و`ref_code` على `site_downloads`).
+- **All 8 Mega Features Shipped & Verified:**
+  1. **Match Live Mode + Goal Alert + Score Predictions & Weekly Top Predictors Leaderboard:**
+     - تنبيه هدف لحظي (`⚽ GOAL!`) في مركز المباريات (`MatchCenterManager.kt`) + نافذة توقع النتيجة بنقرة واحدة (`MatchPredictionsUi.kt`) + نسب توقعات المجتمع الحية + حساب النقاط التلقائي للمباريات المنتهية (`/api/matches/resolve`) + لوحة المتصدرين الأسبوعية (`🏆`) مع شارات التوثيق والضغط لعرض الملف السينمائي.
+  2. **Cloud Continue Watching Sync Across Devices:**
+     - مزامنة لحظية لنقطة التوقف بين الهاتف وAndroid TV عبر جدول D1 `watch_progress` (`/api/progress`, `ReyzoV4CloudManager.kt`, `SessionManager.kt`, `MainActivity.kt`).
+  3. **Smart Community Subtitles Cache:**
+     - حفظ تلقائي لأفضل ترجمة تعمل بدقة لكل فيلم/حلقة في D1 (`subtitle_prefs_cache` عبر `/api/subtitles/report`) وإعطاؤها الأولوية الفورية (`★ ... REYZO Community Verified`) لكل مستخدم عبر `/api/subtitles/best` داخل `SubtitleEngine.kt`.
+  4. **Cinematic Public Profile Card + Rich Presence ("Now Watching") + Top 3 Favorite Movies:**
+     - بطاقة ملف سينمائي فخمة (`PublicProfileSheet.kt`) تعرض الصورة بهالة ملونة حسب التوثيق، شارة التوثيق، إحصائيات المشاهدة والنقاط، حالة «يشاهد الآن» الحية مع زر انضمام مباشر للغرفة، وقائمة «أفضل 3 أفلام» مع محرر لاختيارها من المفضلة/السجل — متاحة من قائمة الأصدقاء، المشاركين في الغرفة، ولوحة المتصدرين.
+  5. **Live Watch Room Movie Polls (20s Countdown) & Live `⚽ GOAL!` Celebration Burst:**
+     - تصويت حي داخل غرفة المشاهدة (`📊 Poll` للمضيف مع عدّاد 20 ثانية وتحديث فوري للأصوات عبر `RoomHubDO` WebSockets وتشغيل الفيلم الفائز تلقائياً) + زر `⚽ GOAL!` لإطلاق احتفال لحظي غير مزعج لدى جميع أعضاء الغرفة (`RoomPollAndCelebrationHelper.kt`, `WatchRoomSyncClient.kt`, `WatchRoomActivity.kt`).
+  6. **Invite & Earn VIP Referral Program:**
+     - روابط إحالة شخصية `https://reyzo-tv.pages.dev/?ref=@username` تُظهر شارة دعوة ذهبية أنيقة في موقع التحميل (`reyzo-web`) وتُسجَّل تلقائياً في D1 عند التحميل (`/download/latest`) + شاشة تتبع التقدم (`🎁 دعوة VIP`) داخل التطبيق (`ReyzoWrappedAndReferralSheet.kt`) + بطاقة **أفضل الداعين (Top Referrers)** مع زر منح شارة VIP الذهبية بضغطة واحدة في `reyzo-admin`.
+  7. **Auto Stream Health Checker in Admin Panel:**
+     - فحص تلقائي لروابط البث المباشر من سحابة Cloudflare Edge (`POST /api/admin/channels/health-check`) مع تقرير فوري للقنوات العاملة/المعطلة ومتوسط زمن الاستجابة (ms) وخيار إخفاء القنوات المعطلة تلقائياً بضغطة واحدة داخل `reyzo-admin`.
+  8. **Shareable 9:16 "Reyzo Wrapped" Story Card:**
+     - توليد فوري لبطاقة سينمائية عالية الدقة **`1080×1920` (9:16 PNG)** بتصميم OLED فخم (صورة البروفايل، الاسم وشارة التوثيق، ساعات المشاهدة، الأفلام، الأوسمة، وأفضل 3 أفلام + رابط `reyzo-tv.pages.dev`) ومشاركتها مباشرة عبر Android Share Sheet باستخدام `FileProvider` (`ReyzoWrappedAndReferralSheet.kt`).
+- **Deployed Cloud Targets:**
+  - `reyzo-api`: `https://reyzo-api.reyzo-app.workers.dev`
+  - `reyzo-web`: `https://reyzo-tv.pages.dev`
+  - `reyzo-admin`: `https://reyzo-admin.pages.dev`
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

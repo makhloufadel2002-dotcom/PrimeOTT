@@ -38,6 +38,9 @@ class WatchRoomSyncClient(
     private val onRoomClosedByHost: (String) -> Unit = {},
     private val onAdminBroadcastReceived: (String) -> Unit = {},
     private val onUserKickedReceived: (String) -> Unit = {},
+    private val onPollStarted: (String, List<RoomPollAndCelebrationHelper.PollOption>) -> Unit = { _, _ -> },
+    private val onPollVoteReceived: (String, String, Int) -> Unit = { _, _, _ -> },
+    private val onGoalCelebrationReceived: (String, String) -> Unit = { _, _ -> },
     private val onConnectionStateChanged: (Boolean) -> Unit = {}
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -275,6 +278,24 @@ class WatchRoomSyncClient(
                         val reason = data.optString("reason", "").trim()
                         onUserKickedReceived(reason)
                     }
+                }
+                "POLL_START" -> {
+                    val pollId = data.optString("pollId", "poll_${System.currentTimeMillis()}")
+                    val opts = RoomPollAndCelebrationHelper.parsePollOptions(data)
+                    if (opts.size >= 2) {
+                        onPollStarted(pollId, opts)
+                    }
+                }
+                "POLL_VOTE" -> {
+                    val pollId = data.optString("pollId", "")
+                    val idx = data.optInt("optionIndex", -1)
+                    if (pollId.isNotEmpty() && idx >= 0) {
+                        onPollVoteReceived(pollId, senderId, idx)
+                    }
+                }
+                "GOAL_CELEBRATION" -> {
+                    val banner = data.optString("banner", "⚽ GOAL!!")
+                    onGoalCelebrationReceived(senderName, banner)
                 }
             }
         } catch (_: Exception) {}

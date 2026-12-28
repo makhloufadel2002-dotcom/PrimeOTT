@@ -5,6 +5,8 @@
  * Remote App Config, Live DO Stats, and Security Audit Logging.
  */
 
+import { recordReferralDownload, handleV4AdminRoutes } from "./v4-features.js";
+
 export const DEFAULT_SUPER_ADMIN_EMAIL = "reyzonsupport@gmail.com";
 
 export const ROLE_RANK = {
@@ -702,11 +704,16 @@ export async function handlePublicSiteDownload(request, env, helpers) {
       if (recent && recent.id) isRecentDuplicate = true;
     }
 
+    const refRaw = (url.searchParams.get("ref") || "").toString().trim().replace(/^@+/, "").toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 40);
+
     if (!isRecentDuplicate) {
       await env.DB.prepare(
-        `INSERT INTO site_downloads (version, device_type, country, city, lang, ip_hash, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).bind(info.tag, deviceType, country, city, lang, ipHash, now).run();
+        `INSERT INTO site_downloads (version, device_type, country, city, lang, ip_hash, ref_code, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(info.tag, deviceType, country, city, lang, ipHash, refRaw, now).run();
+      if (refRaw) {
+        await recordReferralDownload(env, refRaw, ipHash, now);
+      }
     }
   } catch (_) {}
 
@@ -845,6 +852,8 @@ function toAdminUserSummary(row) {
     isVerified,
     verifiedBadge: isVerified ? normalizeVerifiedBadge(row.verified_badge) : "",
     verifiedAt: isVerified ? Number(row.verified_at || 0) : 0,
+    referralCount: Number(row.referral_count || 0),
+    predictionPoints: Number(row.prediction_points || 0),
     isBanned: !!row.is_banned,
     banReason: row.ban_reason || "",
     bannedAt: row.banned_at || 0,
@@ -873,6 +882,11 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
     escapeHtml,
     sendEmail
   } = helpers;
+
+  if (path === "/api/admin/referrals" || path === "/api/admin/channels/health-check") {
+    const v4AdminRes = await handleV4AdminRoutes(request, env, url, path, helpers, { requireAdmin, logAudit });
+    if (v4AdminRes) return v4AdminRes;
+  }
 
   // ==================== 0. OWNER OTP-VERIFIED FIRST-TIME ACTIVATION ====================
   // Securely allows ONLY the configured SUPER_ADMIN_EMAIL to claim/activate their password via Brevo email OTP

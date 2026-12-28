@@ -125,6 +125,7 @@ class WatchTogetherController(
 
     private val activeTypers = ConcurrentHashMap<String, String>()
     private val typerClearRunnables = ConcurrentHashMap<String, Runnable>()
+    private var activeLivePoll: RoomPollAndCelebrationHelper.LivePollSession? = null
     private var lastTypingBroadcastAt = 0L
     private var isLocalTypingSent = false
     private val localTypingStopRunnable = Runnable {
@@ -484,6 +485,22 @@ class WatchTogetherController(
                     val kickMsg = if (reason.isNotBlank()) reason else hostContext.getString(R.string.wt_room_closed_by_admin)
                     Toast.makeText(hostContext, kickMsg, Toast.LENGTH_LONG).show()
                     leaveCurrentRoom(closePermanently = false)
+                }
+            },
+            onPollStarted = { pollId, opts ->
+                if (currentRoom != null) {
+                    openLivePollSession(pollId, opts, isHost = false)
+                }
+            },
+            onPollVoteReceived = { pollId, voterId, optionIndex ->
+                if (activeLivePoll?.pollId == pollId) {
+                    activeLivePoll?.registerVote(voterId, optionIndex)
+                }
+            },
+            onGoalCelebrationReceived = { senderName, banner ->
+                if (currentRoom != null) {
+                    val label = if (senderName.isNotBlank()) "$banner • $senderName" else banner
+                    RoomPollAndCelebrationHelper.spawnGoalCelebrationBurst(emojiFloatingOverlay, hostContext, label)
                 }
             }
         )
@@ -1147,6 +1164,13 @@ class WatchTogetherController(
         (hostActivity as? com.primeott.app.MainActivity)?.setBottomNavVisible(false)
         syncClient.connectWebSocket(room.roomCode)
         initVoiceEngineForRoom(room.roomCode)
+        com.primeott.app.data.remote.ReyzoV4CloudManager.updateNowWatchingAsync(
+            context = hostContext,
+            title = room.streamTitle.ifBlank { room.roomName },
+            type = if (room.isMovie) "movie" else "live",
+            roomCode = if (room.isPrivate) "" else room.roomCode,
+            poster = room.posterUrl
+        )
         controllerScope.launch {
             val snap = runCatching { com.primeott.app.presentation.friends.FriendsManager.fetchFriendsData(hostContext) }.getOrNull()
             if (snap != null) {
@@ -1838,6 +1862,8 @@ class WatchTogetherController(
         for ((viewId, emojiStr) in emojiMap) {
             rootView.findViewById<View>(viewId).setOnClickListener { sendEmojiReaction(emojiStr) }
         }
+        rootView.findViewById<View>(R.id.btnEmojiGoal)?.setOnClickListener { triggerGoalCelebration() }
+        rootView.findViewById<View>(R.id.btnRoomPoll)?.setOnClickListener { startNewRoomMoviePoll() }
 
         rootView.findViewById<View>(R.id.btnSendChatMessage).setOnClickListener { sendChatMessage() }
         etChatMessageInput.setOnEditorActionListener { _, actionId, _ ->
@@ -1952,6 +1978,80 @@ class WatchTogetherController(
             OttRepository.sendRoomMessage(room.roomId, localUserId, emoji, "REACTION")
         }
         syncClient.broadcastRoomEvent(room.roomCode, "EMOJI", JSONObject().put("emoji", emoji))
+    }
+
+    private fun triggerGoalCelebration() {
+        val room = currentRoom ?: return
+        val banner = "⚽ GOAL!!"
+        RoomPollAndCelebrationHelper.spawnGoalCelebrationBurst(emojiFloatingOverlay, hostContext, "$banner • $localUserName")
+        syncClient.broadcastRoomEvent(room.roomCode, "GOAL_CELEBRATION", JSONObject().put("banner", banner))
+        emojiReactionStrip.visibility = View.GONE
+    }
+
+    private fun startNewRoomMoviePoll() {
+        val room = currentRoom ?: return
+        val isHost = room.hostId == localUserId
+        if (!isHost) {
+            Toast.makeText(hostContext, hostContext.getString(R.string.wt_host_only_media), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val pool = allMoviesList.filter { it.id.isNotBlank() && it.title.isNotBlank() }
+        if (pool.size < 2) {
+            Toast.makeText(hostContext, hostContext.getString(R.string.wt_fetching_stream), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val picks = pool.shuffled().take(3).map {
+            RoomPollAndCelebrationHelper.PollOption(
+                id = it.id,
+                title = it.title,
+                poster = it.posterUrl,
+                isMovie = it.isMovie
+            )
+        }
+        val pollId = "poll_${System.currentTimeMillis()}"
+        emojiReactionStrip.visibility = View.GONE
+        syncClient.broadcastRoomEvent(
+            room.roomCode,
+            "POLL_START",
+            RoomPollAndCelebrationHelper.encodePollStartPayload(pollId, picks)
+        )
+        openLivePollSession(pollId, picks, isHost = true)
+    }
+
+    private fun openLivePollSession(
+        pollId: String,
+        options: List<RoomPollAndCelebrationHelper.PollOption>,
+        isHost: Boolean
+    ) {
+        val room = currentRoom ?: return
+        activeLivePoll?.dismiss()
+        val session = RoomPollAndCelebrationHelper.LivePollSession(
+            context = hostContext,
+            pollId = pollId,
+            options = options,
+            isHost = isHost,
+            onLocalVote = { idx ->
+                syncClient.broadcastRoomEvent(
+                    room.roomCode,
+                    "POLL_VOTE",
+                    JSONObject().put("pollId", pollId).put("optionIndex", idx)
+                )
+            },
+            onWinnerSelected = { winner ->
+                val matched = allMoviesList.firstOrNull { it.id == winner.id }
+                    ?: MediaStreamOption(
+                        id = winner.id,
+                        title = winner.title,
+                        subtitle = hostContext.getString(R.string.wt_badge_movie),
+                        streamUrl = "",
+                        posterUrl = winner.poster,
+                        isMovie = winner.isMovie
+                    )
+                selectMediaForRoom(matched)
+            }
+        )
+        activeLivePoll = session
+        session.show()
     }
 
     private fun resolveReactionDrawable(token: String): Int = when (token.trim()) {
@@ -2309,6 +2409,9 @@ class WatchTogetherController(
         watchVlcLayout.visibility = View.GONE
         watchPlayerView.visibility = View.VISIBLE
         voiceChatManager?.stopVoiceChat()
+        activeLivePoll?.dismiss()
+        activeLivePoll = null
+        com.primeott.app.data.remote.ReyzoV4CloudManager.updateNowWatchingAsync(hostContext, "", "", "", "")
         syncClient.disconnectWebSocket()
         currentRoom = null
         layoutActiveRoomContainer.visibility = View.GONE

@@ -530,6 +530,51 @@ function renderSiteDownloads(sd) {
   }
 }
 
+async function loadTopReferrers() {
+  const wrap = $("topReferrersList");
+  const chip = $("topReferrersTotalChip");
+  if (!wrap) return;
+  try {
+    const res = await AdminApi.getReferrals();
+    const list = Array.isArray(res.topReferrers) ? res.topReferrers : [];
+    if (chip) chip.textContent = String(res.totalReferralDownloads || 0);
+    const canGrant = (ROLE_RANK[state.me?.role] || 0) >= ROLE_RANK.ADMIN;
+    if (list.length === 0) {
+      wrap.innerHTML = `<div class="empty-state">${escapeHtml(t("top_referrers_empty"))}</div>`;
+      return;
+    }
+    wrap.innerHTML = list.slice(0, 8).map((u, idx) => `
+      <div class="list-row">
+        <div class="list-row-start">
+          <span class="mini-avatar" style="font-size:0.8rem">#${idx + 1}</span>
+          <div style="min-width:0">
+            <div class="list-row-title">${escapeHtml(u.fullName || u.username)}${verifiedBadgeSvg(u.isVerified, u.verifiedBadge)}</div>
+            <div class="list-row-sub mono">@${escapeHtml(u.username)} • ${Number(u.referralCount || 0)} 🎁</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="count-chip mono">${Number(u.referralCount || 0)}</span>
+          ${(canGrant && !(u.isVerified && u.verifiedBadge === "gold")) ? `<button type="button" class="btn btn-sm btn-verify-off" data-grant-vip-id="${u.id}">⭐ ${escapeHtml(t("btn_grant_vip_gold"))}</button>` : ""}
+        </div>
+      </div>
+    `).join("");
+    wrap.querySelectorAll("button[data-grant-vip-id]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const uid = parseInt(btn.getAttribute("data-grant-vip-id"), 10);
+        btn.disabled = true;
+        try {
+          await AdminApi.verifyUser(uid, true, "gold");
+          showToast(t("toast_user_verified"), "success");
+          loadTopReferrers();
+        } catch (err) {
+          btn.disabled = false;
+          showToast(err.message, "error");
+        }
+      });
+    });
+  } catch (_) {}
+}
+
 function renderDashboard(data) {
   if (!data) return;
   const u = data.users || {};
@@ -580,6 +625,7 @@ function renderDashboard(data) {
   renderUsageMonitor(data.usage);
   renderAnalyticsCharts(data.charts, r);
   renderSiteDownloads(data.siteDownloads);
+  loadTopReferrers();
 
   // Online users list
   const onlineList = p.onlineUsers || [];

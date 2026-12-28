@@ -556,15 +556,68 @@ object MatchCenterManager {
         AnimUtils.attachPressBounce(btnRefresh)
         DeviceDisplayUtils.attachTvFocusEffect(btnRefresh, 1.08f, 19f, true)
 
+        val btnLeaderboard = TextView(context).apply {
+            text = "🏆"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#24F59E0B"))
+                setStroke(dp(1), Color.parseColor("#55F59E0B"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(8) }
+        }
+        AnimUtils.attachPressBounce(btnLeaderboard)
+        DeviceDisplayUtils.attachTvFocusEffect(btnLeaderboard, 1.08f, 19f, true)
+
         header.addView(btnBack)
         header.addView(iconWrap)
         header.addView(titleCol)
+        header.addView(btnLeaderboard)
         header.addView(btnRefresh)
         root.addView(header)
 
         // 2. Calm Filter Chips Row (All | Live | Upcoming | Finished)
         var currentFilter = MatchFilter.ALL
         var loadedMatches: List<FootballMatchItem> = emptyList()
+        var predictionsSnap = com.primeott.app.data.remote.MatchPredictionsSnapshot()
+        val lastKnownLiveScores = HashMap<String, Pair<Int, Int>>()
+
+        val goalAlertBanner = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#2210B981"), Color.parseColor("#180F766E"))
+            ).apply {
+                cornerRadius = dpF(14f)
+                setStroke(dp(1), Color.parseColor("#6634D399"))
+            }
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(16)
+                marginEnd = dp(16)
+                bottomMargin = dp(8)
+            }
+        }
+        val tvGoalAlertText = TextView(context).apply {
+            setTextColor(Color.parseColor("#ECFDF5"))
+            textSize = 12.5f
+            typeface = fontBold
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        goalAlertBanner.addView(tvGoalAlertText)
+
+        btnLeaderboard.setOnClickListener {
+            MatchPredictionsUi.showLeaderboardDialog(
+                context = context,
+                leaders = predictionsSnap.leaderboard,
+                onOpenUserProfile = { uname ->
+                    com.primeott.app.presentation.common.PublicProfileSheet.show(context, uname)
+                }
+            )
+        }
 
         val filterScroll = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
@@ -580,6 +633,7 @@ object MatchCenterManager {
         }
         filterScroll.addView(filterRow)
         root.addView(filterScroll)
+        root.addView(goalAlertBanner)
 
         // 3. Scrollable Matches Container
         val scroll = ScrollView(context).apply {
@@ -996,6 +1050,82 @@ object MatchCenterManager {
                 actionsRow.addView(btnParty)
                 card.addView(actionsRow)
 
+                // E. Match Prediction & Community Votes Strip (v4.0.0)
+                val myPred = predictionsSnap.myPredictions[m.id]
+                val comm = predictionsSnap.community[m.id]
+                val predRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(10), dp(7), dp(10), dp(7))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dpF(11f)
+                        setColor(Color.parseColor("#10F59E0B"))
+                        setStroke(dp(1), Color.parseColor("#2CF59E0B"))
+                    }
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = dp(8)
+                    }
+                }
+                val predSummary = when {
+                    myPred != null && myPred.status == "SCORED" -> tr(
+                        "توقعك ${myPred.predHome}-${myPred.predAway} • +${myPred.pointsAwarded} نقطة",
+                        "Ton pronostic ${myPred.predHome}-${myPred.predAway} • +${myPred.pointsAwarded} pts",
+                        "Your pick ${myPred.predHome}-${myPred.predAway} • +${myPred.pointsAwarded} pts"
+                    )
+                    myPred != null -> tr(
+                        "توقعك: ${myPred.predHome} - ${myPred.predAway} 🎯",
+                        "Ton pronostic : ${myPred.predHome} - ${myPred.predAway} 🎯",
+                        "Your pick: ${myPred.predHome} - ${myPred.predAway} 🎯"
+                    )
+                    comm != null && comm.total > 0 -> tr(
+                        "توقعات المجتمع (${comm.total}): ${comm.homePct}% • ${comm.drawPct}% • ${comm.awayPct}%",
+                        "Votes (${comm.total}) : ${comm.homePct}% • ${comm.drawPct}% • ${comm.awayPct}%",
+                        "Community (${comm.total}): ${comm.homePct}% • ${comm.drawPct}% • ${comm.awayPct}%"
+                    )
+                    else -> tr("توقّع النتيجة واكسب نقاطاً للمتصدرين", "Pronostique le score & gagne des points", "Predict the score & climb the board")
+                }
+                predRow.addView(TextView(context).apply {
+                    text = predSummary
+                    setTextColor(Color.parseColor("#FDE68A"))
+                    textSize = 11f
+                    typeface = fontBold
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
+                })
+                if (m.state != "post") {
+                    val btnPred = TextView(context).apply {
+                        text = if (myPred != null) tr("تعديل", "Modifier", "Edit") else tr("🎯 توقّع", "🎯 Voter", "🎯 Predict")
+                        setTextColor(Color.parseColor("#0B1120"))
+                        textSize = 11f
+                        typeface = fontBold
+                        setPadding(dp(10), dp(4), dp(10), dp(4))
+                        background = GradientDrawable().apply {
+                            cornerRadius = dpF(999f)
+                            setColor(Color.parseColor("#F59E0B"))
+                        }
+                        setOnClickListener {
+                            MatchPredictionsUi.showPredictScoreDialog(
+                                context = context,
+                                matchId = m.id,
+                                homeTeam = m.homeTeam,
+                                awayTeam = m.awayTeam,
+                                existing = myPred
+                            ) { ph, pa, split ->
+                                val nextMy = predictionsSnap.myPredictions.toMutableMap()
+                                nextMy[m.id] = com.primeott.app.data.remote.MatchPredictionEntry(ph, pa, "PENDING", 0)
+                                val nextComm = predictionsSnap.community.toMutableMap()
+                                if (split != null) nextComm[m.id] = split
+                                predictionsSnap = predictionsSnap.copy(myPredictions = nextMy, community = nextComm)
+                                drawFilteredCards()
+                            }
+                        }
+                    }
+                    AnimUtils.attachPressBounce(btnPred)
+                    predRow.addView(btnPred)
+                }
+                card.addView(predRow)
+
                 listCol.addView(card)
             }
         }
@@ -1021,8 +1151,49 @@ object MatchCenterManager {
             CoroutineScope(Dispatchers.Main).launch {
                 val matches = fetchTodayMatches(forceRefresh = force)
                 if (!dialog.isShowing) return@launch
+
+                // Live Goal Alert detection across refreshes
+                for (lm in matches) {
+                    if (lm.state == "in") {
+                        val h = lm.homeScore.toIntOrNull()
+                        val a = lm.awayScore.toIntOrNull()
+                        if (h != null && a != null) {
+                            val prev = lastKnownLiveScores[lm.id]
+                            if (prev != null && (h > prev.first || a > prev.second)) {
+                                tvGoalAlertText.text = tr(
+                                    "⚽ هدف مباشر! ${lm.homeTeam} $h - $a ${lm.awayTeam}",
+                                    "⚽ BUT EN DIRECT ! ${lm.homeTeam} $h - $a ${lm.awayTeam}",
+                                    "⚽ LIVE GOAL! ${lm.homeTeam} $h - $a ${lm.awayTeam}"
+                                )
+                                goalAlertBanner.visibility = View.VISIBLE
+                            }
+                            lastKnownLiveScores[lm.id] = h to a
+                        }
+                    }
+                }
+
+                // Auto-resolve any finished match predictions in D1
+                val finishedTriples = matches.filter { it.state == "post" }.mapNotNull { fm ->
+                    val h = fm.homeScore.toIntOrNull()
+                    val a = fm.awayScore.toIntOrNull()
+                    if (h != null && a != null) Triple(fm.id, h, a) else null
+                }
+                if (finishedTriples.isNotEmpty()) {
+                    com.primeott.app.data.remote.ReyzoV4CloudManager.resolveFinishedMatchesAsync(finishedTriples)
+                }
+
                 loadedMatches = matches
                 drawFilteredCards()
+
+                // Load predictions & weekly leaderboard asynchronously and refresh cards seamlessly
+                val snap = com.primeott.app.data.remote.ReyzoV4CloudManager.fetchMatchPredictionsAndLeaderboard(
+                    context = context,
+                    matchIds = matches.map { it.id }
+                )
+                if (dialog.isShowing) {
+                    predictionsSnap = snap
+                    drawFilteredCards()
+                }
             }
         }
 

@@ -31,6 +31,7 @@ import {
   handleAdminOperationsRoutes
 } from "./operations.js";
 import { handleAiRoutes } from "./ai.js";
+import { handleV4PublicRoutes } from "./v4-features.js";
 import { REYZO_LOGO_PNG_B64 } from "./logo.js";
 
 const CORS_HEADERS = {
@@ -1750,6 +1751,18 @@ export default {
     if (path.startsWith("/api/notifications/")) {
       const notifRes = await handlePublicNotificationRoutes(request, env, url, path, adminHelpers);
       if (notifRes) return notifRes;
+    }
+
+    // 0d2. REYZO v4.0 Mega Features Public APIs (Progress Sync, Smart Subtitles, Match Predictions, Public Profiles, Referrals)
+    if (
+      path === "/api/progress" || path.startsWith("/api/progress/") ||
+      path.startsWith("/api/subtitles/") ||
+      path.startsWith("/api/matches/") ||
+      path.startsWith("/api/profile/") ||
+      path.startsWith("/api/referrals/")
+    ) {
+      const v4Res = await handleV4PublicRoutes(request, env, url, path, adminHelpers);
+      if (v4Res) return v4Res;
     }
 
     // 0e. Admin Panel API (/api/admin/*) — strict RBAC enforced inside modules
