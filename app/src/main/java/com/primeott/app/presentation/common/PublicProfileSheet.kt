@@ -164,9 +164,6 @@ object PublicProfileSheet {
             )
             avFrame.addView(tvInit)
             avFrame.addView(ivPhoto)
-            if (profile.isVerified) {
-                avFrame.addView(VerifiedBadgeHelper.createCornerBadgeView(context, profile.verifiedBadge, sizeDp = 22, gravity = Gravity.BOTTOM or Gravity.END))
-            }
             contentBox.addView(avFrame)
 
             // 2. Name + Verified Badge + Handle + Online Status + Pill

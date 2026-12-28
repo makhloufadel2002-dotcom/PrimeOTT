@@ -1043,6 +1043,76 @@
             android:orientation="vertical"
             android:paddingTop="8dp">
 
+            <!-- Always-Visible Live Room Interactive Bar: Movie Poll & GOAL! Celebration -->
+            <LinearLayout
+                android:id="@+id/roomInteractiveBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginBottom="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/btnRoomPoll"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/wt_bg_btn_glass"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="10dp">
+
+                    <ImageView
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_marginEnd="6dp"
+                        android:src="@drawable/ic_match_flame"
+                        app:tint="#FBBF24" />
+
+                    <TextView
+                        android:id="@+id/tvRoomPollLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:maxLines="1"
+                        android:text="Movie Poll"
+                        android:textColor="#FDE68A"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/btnEmojiGoal"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/wt_bg_btn_glass"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="10dp">
+
+                    <ImageView
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_marginEnd="6dp"
+                        android:src="@drawable/ic_match_ball"
+                        app:tint="#34D399" />
+
+                    <TextView
+                        android:id="@+id/tvRoomGoalLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:maxLines="1"
+                        android:text="GOAL!"
+                        android:textColor="#6EE7B7"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- Live Speaking Banner inside Chat -->
             <LinearLayout
                 android:id="@+id/chatVoiceLiveBanner"
@@ -1124,30 +1194,6 @@
                     <ImageView android:id="@+id/btnEmojiCinema" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_onb_3d_movies" android:contentDescription="Cinema" />
                     <ImageView android:id="@+id/btnEmojiShock" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_react_shock" android:contentDescription="Shock" />
                     <ImageView android:id="@+id/btnEmojiParty" android:layout_width="40dp" android:layout_height="38dp" android:padding="7dp" android:scaleType="fitCenter" android:src="@drawable/ic_onb_3d_friends" android:contentDescription="Party" />
-                    <TextView
-                        android:id="@+id/btnEmojiGoal"
-                        android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginStart="6dp"
-                        android:background="@drawable/wt_bg_btn_glass"
-                        android:fontFamily="@font/product_sans_bold"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="⚽ GOAL!"
-                        android:textColor="#34D399"
-                        android:textSize="11.5sp" />
-                    <TextView
-                        android:id="@+id/btnRoomPoll"
-                        android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginStart="6dp"
-                        android:background="@drawable/wt_bg_btn_glass"
-                        android:fontFamily="@font/product_sans_bold"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="📊 Poll"
-                        android:textColor="#FCD34D"
-                        android:textSize="11.5sp" />
                 </LinearLayout>
             </HorizontalScrollView>
 

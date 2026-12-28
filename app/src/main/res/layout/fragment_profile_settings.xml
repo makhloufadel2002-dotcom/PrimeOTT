@@ -440,112 +440,223 @@
                 app:tint="#94A3B8" />
         </LinearLayout>
 
-        <!-- Compact Cinephile Stats & Earned Cinema Badges Card (Reyzo Wrapped) -->
+        <!-- Redesigned OLED Cinephile Hub Card (Reyzo Wrapped + Verified Invite + Top 3) -->
         <LinearLayout
             android:id="@+id/cardCinephileStats"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="12dp"
             android:background="@drawable/wt_bg_glass_card"
             android:orientation="vertical"
-            android:paddingHorizontal="13dp"
-            android:paddingVertical="11dp">
+            android:paddingHorizontal="14dp"
+            android:paddingTop="13dp"
+            android:paddingBottom="13dp">
 
+            <!-- Tappable Header -> Opens Live Preview of Your Own Cinematic Public Profile -->
             <LinearLayout
+                android:id="@+id/rowCinephileHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:layout_marginEnd="7dp"
-                    android:src="@drawable/ic_match_flame"
-                    app:tint="#FBBF24" />
+                <FrameLayout
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="@drawable/wt_bg_circle_glass">
 
-                <TextView
-                    android:id="@+id/tvCinephileTitle"
+                    <ImageView
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_match_flame"
+                        app:tint="#F59E0B" />
+                </FrameLayout>
+
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/product_sans_bold"
-                    android:text="Reyzo Stats"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12.5sp" />
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvCinephileTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:text="Reyzo Cinephile"
+                        android:textColor="#F8FAFC"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tvCinephileSubtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:fontFamily="@font/product_sans_egular"
+                        android:text="Cloud Sync"
+                        android:textColor="#7D899C"
+                        android:textSize="10.5sp" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tvCinephileWatchTime"
                     android:layout_width="wrap_content"
-                    android:layout_height="20dp"
+                    android:layout_height="24dp"
                     android:background="@drawable/wt_bg_btn_glass"
                     android:fontFamily="@font/product_sans_bold"
                     android:gravity="center"
-                    android:paddingHorizontal="8dp"
+                    android:paddingHorizontal="10dp"
                     android:text="0h"
-                    android:textColor="#FDE047"
-                    android:textSize="10sp" />
+                    android:textColor="#E2E8F0"
+                    android:textSize="11sp" />
             </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/llCinephileBadgesRow"
+            <!-- Subtle Muted Badges Strip -->
+            <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal" />
+                android:layout_marginTop="10dp"
+                android:scrollbars="none">
 
-            <!-- v4.0.0 Quick Actions: Share 9:16 Story • Invite & Earn VIP • Top 3 Picks -->
+                <LinearLayout
+                    android:id="@+id/llCinephileBadgesRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <!-- Subtle Hairline Divider -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="11dp"
+                android:layout_marginBottom="11dp"
+                android:background="#14FFFFFF" />
+
+            <!-- 3 Balanced OLED Bento Action Tiles (Crisp Vector Icons • Zero Raw Emojis) -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="34dp"
-                android:layout_marginTop="10dp"
+                android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <TextView
+                <!-- Tile 1: Share 9:16 Story -->
+                <LinearLayout
                     android:id="@+id/btnProfileShareStory"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/wt_bg_btn_crimson"
-                    android:fontFamily="@font/product_sans_bold"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/wt_bg_btn_glass"
                     android:gravity="center"
-                    android:maxLines="1"
+                    android:orientation="vertical"
                     android:paddingHorizontal="6dp"
-                    android:text="✨ Story 9:16"
-                    android:textColor="#FFFFFF"
-                    android:textSize="10.5sp" />
+                    android:paddingVertical="10dp">
 
-                <TextView
+                    <FrameLayout
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:background="@drawable/wt_bg_circle_glass">
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_wt_share"
+                            app:tint="#FF4D57" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/tvTileStoryLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:maxLines="1"
+                        android:text="Story 9:16"
+                        android:textColor="#F1F5F9"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- Tile 2: Invite Friends -> Blue Verified Badge -->
+                <LinearLayout
                     android:id="@+id/btnProfileInviteVip"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginEnd="8dp"
                     android:background="@drawable/wt_bg_btn_glass"
-                    android:fontFamily="@font/product_sans_bold"
                     android:gravity="center"
-                    android:maxLines="1"
+                    android:orientation="vertical"
                     android:paddingHorizontal="6dp"
-                    android:text="🎁 Invite VIP"
-                    android:textColor="#FDE68A"
-                    android:textSize="10.5sp" />
+                    android:paddingVertical="10dp">
 
-                <TextView
+                    <FrameLayout
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:background="@drawable/wt_bg_circle_glass">
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_verified_badge_blue" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/tvTileInviteLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:maxLines="1"
+                        android:text="Inviter"
+                        android:textColor="#7DD3FC"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- Tile 3: Top 3 Favorite Movies -->
+                <LinearLayout
                     android:id="@+id/btnProfileTopPicks"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:background="@drawable/wt_bg_btn_glass"
-                    android:fontFamily="@font/product_sans_bold"
                     android:gravity="center"
-                    android:maxLines="1"
+                    android:orientation="vertical"
                     android:paddingHorizontal="6dp"
-                    android:text="⭐ Top 3"
-                    android:textColor="#7DD3FC"
-                    android:textSize="10.5sp" />
+                    android:paddingVertical="10dp">
+
+                    <FrameLayout
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:background="@drawable/wt_bg_circle_glass">
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_wt_movie"
+                            app:tint="#FBBF24" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/tvTileTop3Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:maxLines="1"
+                        android:text="Top 3"
+                        android:textColor="#F1F5F9"
+                        android:textSize="11sp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 

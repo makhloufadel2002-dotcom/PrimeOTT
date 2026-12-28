@@ -474,13 +474,18 @@ object ProfileSettingsBinder {
             tvStatFav?.text = "${SessionManager.getFavoriteIds(hostContext).size}"
             tvStatHistory?.text = "${SessionManager.getWatchHistoryList(hostContext).size}"
 
-            // Populate Cinephile Stats & Earned Badges Card (Reyzo Wrapped)
+            // Populate Cinephile Stats & Earned Badges Card (OLED Luxury Hub)
             val cineStats = SessionManager.computeCinephileStats(hostContext)
             val langCode = SessionManager.getLanguage(hostContext)
             rootView.findViewById<TextView>(R.id.tvCinephileTitle)?.text = when (langCode) {
-                "fr" -> "Statistiques Cinéphile • Cloud Sync"
-                "en" -> "Cinephile Stats • Cloud Sync"
-                else -> "ملفك السينمائي • مزامنة سحابية"
+                "fr" -> "Espace Cinéphile"
+                "en" -> "Cinephile Hub"
+                else -> "ملفك السينمائي"
+            }
+            rootView.findViewById<TextView>(R.id.tvCinephileSubtitle)?.text = when (langCode) {
+                "fr" -> "Synchronisation Cloud • Voir mon profil"
+                "en" -> "Cloud Sync • Tap to preview profile"
+                else -> "مزامنة سحابية • اضغط لمعاينة ملفك"
             }
             val watchTimeText = if (cineStats.totalWatchMinutes >= 60) {
                 val hrs = cineStats.totalWatchMinutes / 60
@@ -492,24 +497,18 @@ object ProfileSettingsBinder {
             rootView.findViewById<TextView>(R.id.tvCinephileWatchTime)?.text = watchTimeText
             rootView.findViewById<LinearLayout>(R.id.llCinephileBadgesRow)?.let { badgesRow ->
                 badgesRow.removeAllViews()
-                val badgeColors = listOf(
-                    Triple("#2AE50914", "#66FF4D57", "#FF8A90"),
-                    Triple("#2A9333EA", "#66C084FC", "#E9D5FF"),
-                    Triple("#2A10B981", "#6634D399", "#6EE7B7")
-                )
-                cineStats.badges.forEachIndexed { idx, label ->
-                    val (bgHex, strokeHex, textHex) = badgeColors[idx % badgeColors.size]
+                cineStats.badges.forEach { label ->
                     badgesRow.addView(TextView(hostContext).apply {
                         text = label
-                        setTextColor(Color.parseColor(textHex))
-                        textSize = 10f
-                        typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                        setTextColor(Color.parseColor("#CBD5E1"))
+                        textSize = 10.5f
+                        typeface = fontRegular ?: Typeface.DEFAULT
                         background = android.graphics.drawable.GradientDrawable().apply {
                             cornerRadius = 999f
-                            setColor(Color.parseColor(bgHex))
-                            setStroke(dp(1), Color.parseColor(strokeHex))
+                            setColor(Color.parseColor("#12FFFFFF"))
+                            setStroke(dp(1), Color.parseColor("#1FFFFFFF"))
                         }
-                        setPadding(dp(9), dp(4), dp(9), dp(4))
+                        setPadding(dp(10), dp(4), dp(10), dp(4))
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -590,38 +589,49 @@ object ProfileSettingsBinder {
             hostContext.startActivity(com.primeott.app.presentation.ai.ReyzoAiActivity.createIntent(hostContext))
         }
 
-        // v4.0.0 Profile Quick Actions: Share 9:16 Story • Invite & Earn VIP • Top 3 Picks
-        val v4Lang = SessionManager.getLanguage(hostContext)
-        rootView.findViewById<TextView>(R.id.btnProfileShareStory)?.apply {
-            text = when (v4Lang) {
-                "fr" -> "✨ Story 9:16"
-                "en" -> "✨ Story 9:16"
-                else -> "✨ بطاقة Story"
+        // Tapping Cinephile Header previews your own Public Cinematic Profile
+        rootView.findViewById<View>(R.id.rowCinephileHeader)?.setOnClickListener {
+            val isGuest = prefs.getBoolean("is_guest", false)
+            if (!isGuest) {
+                val handle = FriendsManager.getCurrentUserKey(hostContext)
+                if (handle.isNotBlank()) {
+                    com.primeott.app.presentation.common.PublicProfileSheet.show(hostContext, handle)
+                }
             }
+        }
+
+        // v4.0.1 Redesigned Bento Tiles: Story 9:16 • Invite (Blue Verified Badge) • Top 3 Picks
+        val v4Lang = SessionManager.getLanguage(hostContext)
+        rootView.findViewById<TextView>(R.id.tvTileStoryLabel)?.text = when (v4Lang) {
+            "fr" -> "Story 9:16"
+            "en" -> "Story 9:16"
+            else -> "بطاقة Story"
+        }
+        rootView.findViewById<TextView>(R.id.tvTileInviteLabel)?.text = when (v4Lang) {
+            "fr" -> "Parrainer"
+            "en" -> "Invite"
+            else -> "دعوة وتوثيق"
+        }
+        rootView.findViewById<TextView>(R.id.tvTileTop3Label)?.text = when (v4Lang) {
+            "fr" -> "Top 3"
+            "en" -> "Top 3"
+            else -> "أفضل 3"
+        }
+        rootView.findViewById<View>(R.id.btnProfileShareStory)?.apply {
             com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.04f, 12f, true)
             setOnClickListener {
                 com.primeott.app.presentation.common.ReyzoWrappedAndReferralSheet.generateAndShareWrappedStoryCard(hostContext)
             }
         }
-        rootView.findViewById<TextView>(R.id.btnProfileInviteVip)?.apply {
-            text = when (v4Lang) {
-                "fr" -> "🎁 Inviter VIP"
-                "en" -> "🎁 Invite VIP"
-                else -> "🎁 دعوة VIP"
-            }
+        rootView.findViewById<View>(R.id.btnProfileInviteVip)?.apply {
             com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.04f, 12f, true)
             setOnClickListener {
                 com.primeott.app.presentation.common.ReyzoWrappedAndReferralSheet.showInviteAndEarnSheet(hostContext)
             }
         }
-        rootView.findViewById<TextView>(R.id.btnProfileTopPicks)?.apply {
-            text = when (v4Lang) {
-                "fr" -> "⭐ Top 3"
-                "en" -> "⭐ Top 3"
-                else -> "⭐ أفضل 3"
-            }
+        rootView.findViewById<View>(R.id.btnProfileTopPicks)?.apply {
             com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.04f, 12f, true)
             setOnClickListener {

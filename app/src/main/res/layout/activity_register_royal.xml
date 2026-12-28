@@ -314,6 +314,21 @@
                 android:textColorHint="#64748B"
                 android:textSize="13sp" />
 
+            <EditText
+                android:id="@+id/etRegReferralCode"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="9dp"
+                android:background="@drawable/wt_bg_pill_input"
+                android:fontFamily="@font/product_sans_egular"
+                android:hint="@string/auth_referral_code_hint"
+                android:inputType="textNoSuggestions"
+                android:paddingHorizontal="14dp"
+                android:singleLine="true"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#64748B"
+                android:textSize="13sp" />
+
             <CheckBox
                 android:id="@+id/cbAgreeTerms"
                 android:layout_width="match_parent"

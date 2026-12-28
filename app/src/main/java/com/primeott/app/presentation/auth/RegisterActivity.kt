@@ -243,6 +243,11 @@ class RegisterActivity : AppCompatActivity() {
 
             val avatarVal = selectedDefaultAvatar ?: "👑"
             val photoUriVal = selectedImageUri?.toString() ?: ""
+            val refCodeInput = findViewById<EditText>(R.id.etRegReferralCode)?.text?.toString()?.trim().orEmpty()
+                .removePrefix("@")
+            val androidDeviceId = runCatching {
+                android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID)
+            }.getOrNull().orEmpty()
             val newUser = JSONObject().apply {
                 put("fullName", fullName)
                 put("username", username)
@@ -255,7 +260,9 @@ class RegisterActivity : AppCompatActivity() {
                 put("notifEnabled", true)
                 put("voiceClear", true)
                 put("autoAudio", true)
-                put("appLang", "ar")
+                put("appLang", com.primeott.app.data.remote.SessionManager.getLanguage(this@RegisterActivity))
+                if (refCodeInput.isNotBlank()) put("referralCode", refCodeInput)
+                if (androidDeviceId.isNotBlank()) put("deviceId", androidDeviceId)
             }
 
             Thread {

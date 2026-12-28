@@ -59,7 +59,7 @@ object ReyzoWrappedAndReferralSheet {
         if (prefs.getBoolean("is_guest", false)) {
             Toast.makeText(
                 context,
-                tr("سجّل دخولك أولاً للحصول على رابط الدعوة الخاص بك", "Connectez-vous pour obtenir votre lien d'invitation", "Sign in first to get your invite link"),
+                tr("سجّل دخولك أولاً للحصول على كود الدعوة الخاص بك", "Connectez-vous pour obtenir votre code d'invitation", "Sign in first to get your invite code"),
                 Toast.LENGTH_SHORT
             ).show()
             return
@@ -79,12 +79,13 @@ object ReyzoWrappedAndReferralSheet {
             layoutDirection = LocaleHelper.layoutDirection(context)
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#131722"), Color.parseColor("#080B12"))
+                intArrayOf(Color.parseColor("#111726"), Color.parseColor("#080B12"))
             ).apply {
                 cornerRadii = floatArrayOf(dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), 0f, 0f, 0f, 0f)
             }
             setPadding(dp(20), dp(12), dp(20), dp(26))
         }
+        KeyboardInsetsHelper.configureBottomSheetForKeyboard(sheet, root)
 
         // Handle pill
         root.addView(View(context).apply {
@@ -98,148 +99,324 @@ object ReyzoWrappedAndReferralSheet {
             }
         })
 
-        // Gold hero emblem
-        root.addView(TextView(context).apply {
-            text = "🎁"
-            textSize = 34f
-            gravity = Gravity.CENTER
+        // Official Blue Verified Badge Hero Halo (Vector — matches actual 30-day Blue Badge reward!)
+        val heroHalo = FrameLayout(context).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#24F59E0B"))
-                setStroke(dp(1), Color.parseColor("#66F59E0B"))
+                setColor(Color.parseColor("#1F1D9BF0"))
+                setStroke(dp(1), Color.parseColor("#661D9BF0"))
             }
-            layoutParams = LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(66), dp(66)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 bottomMargin = dp(12)
             }
-        })
+            addView(android.widget.ImageView(context).apply {
+                setImageResource(R.drawable.ic_verified_badge_blue)
+                layoutParams = FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER)
+            })
+        }
+        root.addView(heroHalo)
 
         root.addView(TextView(context).apply {
-            text = tr("ادعُ أصدقاءك واكسب شارة VIP الذهبية", "Invitez vos amis & gagnez le badge VIP Or", "Invite Friends & Earn Gold VIP")
+            text = tr("ادعُ أصدقاءك واحصل على التوثيق الأزرق", "Invitez vos amis & obtenez le Badge Bleu", "Invite Friends & Earn Blue Verified")
             setTextColor(Color.WHITE)
-            textSize = 18.5f
+            textSize = 18f
             typeface = fontBold
             gravity = Gravity.CENTER
         })
 
         root.addView(TextView(context).apply {
             text = tr(
-                "شارك رابط تحميل REYZO TV الخاص بك — كل تحميل من رابطك يُحتسب تلقائياً وتقترب أكثر من شارة VIP الذهبية!",
-                "Partagez votre lien REYZO TV — chaque téléchargement est compté automatiquement pour débloquer votre badge VIP Or !",
-                "Share your personal REYZO TV link — every download counts automatically toward your Gold VIP badge!"
+                "تُحتسب النقطة فقط عند تسجيل صديقك حساباً جديداً داخل التطبيق باستخدام كودك. عند 5 حسابات مسجّلة تحصل على شارة التوثيق الزرقاء المؤقتة لمدة 30 يوماً.",
+                "Un point est validé uniquement lorsqu'un ami crée un compte dans l'app avec votre code. À 5 inscriptions, recevez le badge vérifié bleu temporaire (30 jours).",
+                "Points count only when a friend creates a real account in the app with your code. Reach 5 signups to unlock a temporary 30-day Blue Verified Badge."
             )
             setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 12.5f
+            textSize = 12f
             typeface = fontReg
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(6), dp(8), dp(16))
+            setPadding(dp(4), dp(6), dp(4), dp(14))
         })
 
-        // Progress card
-        val progressCard = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(Color.parseColor("#14FFFFFF"))
-                setStroke(dp(1), Color.parseColor("#33F59E0B"))
-            }
+        // Compact 3-Step Visual Pill Strip
+        val stepsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = dp(14)
             }
         }
-        val tvCountLabel = TextView(context).apply {
-            text = tr("جاري تحميل رصيد دعواتك...", "Chargement de vos invitations...", "Loading your referral progress...")
-            setTextColor(Color.parseColor("#FDE68A"))
-            textSize = 13.5f
-            typeface = fontBold
+        listOf(
+            tr("1. شارك الكود", "1. Partagez", "1. Share Code"),
+            tr("2. يسجّل حساباً", "2. Inscription", "2. Real Signup"),
+            tr("3. أزرق 30 يوم", "3. Bleu 30j", "3. Blue 30d")
+        ).forEachIndexed { i, stepLabel ->
+            stepsRow.addView(TextView(context).apply {
+                text = stepLabel
+                setTextColor(Color.parseColor(if (i == 2) "#7DD3FC" else "#CBD5E1"))
+                textSize = 10.5f
+                typeface = fontBold
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(dp(6), dp(7), dp(6), dp(7))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(Color.parseColor(if (i == 2) "#1A1D9BF0" else "#10FFFFFF"))
+                    setStroke(dp(1), Color.parseColor(if (i == 2) "#441D9BF0" else "#1FFFFFFF"))
+                }
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (i < 2) marginEnd = dp(6)
+                }
+            })
         }
+        root.addView(stepsRow)
+
+        // Progress Card (Blue Verified Theme)
+        val progressCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(15), dp(13), dp(15), dp(13))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.parseColor("#12FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#331D9BF0"))
+            }
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(12)
+            }
+        }
+        val progTopRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val tvCountLabel = TextView(context).apply {
+            text = tr("جاري تحميل رصيد دعواتك...", "Chargement de vos parrainages...", "Loading your referral signups...")
+            setTextColor(Color.parseColor("#E2E8F0"))
+            textSize = 13f
+            typeface = fontBold
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val tvCountBadge = TextView(context).apply {
+            text = "0 / 5"
+            setTextColor(Color.parseColor("#7DD3FC"))
+            textSize = 12f
+            typeface = fontBold
+            setPadding(dp(9), dp(3), dp(9), dp(3))
+            background = GradientDrawable().apply {
+                cornerRadius = 999f
+                setColor(Color.parseColor("#241D9BF0"))
+            }
+        }
+        progTopRow.addView(tvCountLabel)
+        progTopRow.addView(tvCountBadge)
+
+        val tvExpiryNote = TextView(context).apply {
+            visibility = View.GONE
+            setTextColor(Color.parseColor("#38BDF8"))
+            textSize = 11.5f
+            typeface = fontReg
+            setPadding(0, dp(4), 0, 0)
+        }
+
         val barTrack = FrameLayout(context).apply {
             background = GradientDrawable().apply {
                 cornerRadius = 999f
-                setColor(Color.parseColor("#24FFFFFF"))
+                setColor(Color.parseColor("#20FFFFFF"))
             }
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)).apply {
                 topMargin = dp(10)
             }
         }
         val barFill = View(context).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#F59E0B"), Color.parseColor("#E50914"))
+                intArrayOf(Color.parseColor("#1D9BF0"), Color.parseColor("#38BDF8"))
             ).apply { cornerRadius = 999f }
-            layoutParams = FrameLayout.LayoutParams(dp(16), ViewGroup.LayoutParams.MATCH_PARENT)
+            layoutParams = FrameLayout.LayoutParams(dp(12), ViewGroup.LayoutParams.MATCH_PARENT)
         }
         barTrack.addView(barFill)
-        progressCard.addView(tvCountLabel)
+        progressCard.addView(progTopRow)
+        progressCard.addView(tvExpiryNote)
         progressCard.addView(barTrack)
         root.addView(progressCard)
 
-        // Personal URL box
-        val tvLinkBox = TextView(context).apply {
-            text = fallbackLink
-            setTextColor(Color.parseColor("#7DD3FC"))
-            textSize = 12.5f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(Color.parseColor("#1038BDF8"))
-                setStroke(dp(1), Color.parseColor("#4438BDF8"))
-            }
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(14)
-            }
-        }
-        root.addView(tvLinkBox)
-
+        // Personal Code Card (@username) with 1-tap Copy
+        var activeInviteCode = handle
         var activeInviteUrl = fallbackLink
 
+        val codeCard = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(11), dp(12), dp(11))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#0F1D9BF0"))
+                setStroke(dp(1), Color.parseColor("#381D9BF0"))
+            }
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(12)
+            }
+        }
+        val codeTextCol = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        codeTextCol.addView(TextView(context).apply {
+            text = tr("كود الدعوة الخاص بك", "Votre code d'invitation", "Your Invite Code")
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 10.5f
+            typeface = fontReg
+        })
+        val tvCodeValue = TextView(context).apply {
+            text = "@$handle"
+            setTextColor(Color.parseColor("#7DD3FC"))
+            textSize = 15f
+            typeface = fontBold
+        }
+        codeTextCol.addView(tvCodeValue)
+
+        val btnCopyCode = TextView(context).apply {
+            text = tr("نسخ الكود", "Copier", "Copy Code")
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            typeface = fontBold
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.parseColor("#2A1D9BF0"))
+                setStroke(dp(1), Color.parseColor("#551D9BF0"))
+            }
+            setOnClickListener {
+                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cb.setPrimaryClip(ClipData.newPlainText("ReyzoInviteCode", activeInviteCode))
+                Toast.makeText(context, tr("تم نسخ الكود @$activeInviteCode ✓", "Code @$activeInviteCode copié ✓", "Code @$activeInviteCode copied ✓"), Toast.LENGTH_SHORT).show()
+            }
+        }
+        AnimUtils.attachPressBounce(btnCopyCode)
+        codeCard.addView(codeTextCol)
+        codeCard.addView(btnCopyCode)
+        root.addView(codeCard)
+
+        // Share Link CTA Row
         val btnRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
         }
-        val btnCopy = TextView(context).apply {
+        val btnCopyLink = TextView(context).apply {
             text = tr("نسخ الرابط", "Copier le lien", "Copy Link")
-            setTextColor(Color.WHITE)
-            textSize = 13.5f
+            setTextColor(Color.parseColor("#E2E8F0"))
+            textSize = 13f
             typeface = fontBold
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.wt_bg_btn_glass)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(8) }
             setOnClickListener {
                 val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cb.setPrimaryClip(ClipData.newPlainText("ReyzoInvite", activeInviteUrl))
+                cb.setPrimaryClip(ClipData.newPlainText("ReyzoInviteLink", activeInviteUrl))
                 Toast.makeText(context, tr("تم نسخ رابط الدعوة ✓", "Lien d'invitation copié ✓", "Invite link copied ✓"), Toast.LENGTH_SHORT).show()
             }
         }
         val btnShare = TextView(context).apply {
-            text = tr("مشاركة مع الأصدقاء ✦", "Partager aux amis ✦", "Share with Friends ✦")
+            text = tr("مشاركة الدعوة", "Partager l'invitation", "Share Invite")
             setTextColor(Color.WHITE)
             textSize = 13.5f
             typeface = fontBold
             gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#1D9BF0"), Color.parseColor("#0284C7"))
+            ).apply { cornerRadius = dp(14).toFloat() }
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.35f)
             setOnClickListener {
                 val shareMsg = tr(
-                    "🎬 حمّل تطبيق REYZO TV مجاناً لمشاهدة الأفلام والمسلسلات والقنوات المباشرة مع الأصدقاء!\n$activeInviteUrl",
-                    "🎬 Télécharge REYZO TV gratuitement pour regarder films, séries et chaînes TV entre amis !\n$activeInviteUrl",
-                    "🎬 Download REYZO TV free for movies, series, Live TV & Watch Together with friends!\n$activeInviteUrl"
+                    "حمّل تطبيق REYZO TV مجاناً وأنشئ حسابك بكود الدعوة الخاص بي (@$activeInviteCode):\n$activeInviteUrl",
+                    "Télécharge REYZO TV gratuitement et crée ton compte avec mon code d'invitation (@$activeInviteCode) :\n$activeInviteUrl",
+                    "Download REYZO TV free and sign up using my invite code (@$activeInviteCode):\n$activeInviteUrl"
                 )
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, shareMsg)
                 }
-                context.startActivity(Intent.createChooser(sendIntent, tr("مشاركة رابط REYZO TV", "Partager REYZO TV", "Share REYZO TV")))
+                context.startActivity(Intent.createChooser(sendIntent, tr("مشاركة دعوة REYZO TV", "Partager REYZO TV", "Share REYZO TV")))
             }
         }
-        AnimUtils.attachPressBounce(btnCopy)
+        AnimUtils.attachPressBounce(btnCopyLink)
         AnimUtils.attachPressBounce(btnShare)
-        btnRow.addView(btnCopy)
+        btnRow.addView(btnCopyLink)
         btnRow.addView(btnShare)
         root.addView(btnRow)
+
+        // Optional Claim Friend's Code section (visible ONLY for newly registered accounts that haven't claimed yet!)
+        val claimContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(14), 0, 0)
+        }
+        claimContainer.addView(TextView(context).apply {
+            text = tr("هل دعاك صديق؟ أدخل كوده هنا", "Invité par un ami ? Entrez son code", "Invited by a friend? Enter their code")
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 11.5f
+            typeface = fontBold
+            setPadding(0, 0, 0, dp(7))
+        })
+        val claimRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val etClaimCode = android.widget.EditText(context).apply {
+            hint = "@username"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#64748B"))
+            textSize = 13f
+            typeface = fontReg
+            setSingleLine(true)
+            setBackgroundResource(R.drawable.wt_bg_pill_input)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(8) }
+        }
+        val btnClaimSubmit = TextView(context).apply {
+            text = tr("تأكيد", "Valider", "Apply")
+            setTextColor(Color.WHITE)
+            textSize = 12.5f
+            typeface = fontBold
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.wt_bg_btn_glass)
+            setPadding(dp(14), 0, dp(14), 0)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42))
+            setOnClickListener {
+                val entered = etClaimCode.text.toString().trim().removePrefix("@")
+                if (entered.length < 2) {
+                    Toast.makeText(context, tr("أدخل كود صديقك أولاً", "Entrez un code valide", "Enter a valid invite code"), Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                isEnabled = false
+                CoroutineScope(Dispatchers.Main).launch {
+                    val (ok, detail) = ReyzoV4CloudManager.claimReferralCode(context, entered)
+                    isEnabled = true
+                    if (ok) {
+                        claimContainer.visibility = View.GONE
+                        Toast.makeText(
+                            context,
+                            tr("تم احتساب الدعوة لصديقك @$detail ✓", "Parrainage validé pour @$detail ✓", "Invite credited to @$detail ✓"),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        val errMsg = when (detail) {
+                            "SELF_REFERRAL" -> tr("لا يمكنك استخدام كودك الشخصي", "Impossible d'utiliser votre propre code", "You cannot use your own code")
+                            "ALREADY_CLAIMED" -> tr("لقد استخدمت كود دعوة مسبقاً", "Vous avez déjà validé un code", "You already claimed an invite code")
+                            "DEVICE_ALREADY_USED", "DUPLICATE_IP" -> tr("تم استخدام هذا الجهاز مسبقاً في دعوة أخرى", "Cet appareil a déjà validé un parrainage", "This device already claimed a referral")
+                            "ACCOUNT_TOO_OLD" -> tr("كود الدعوة متاح للحسابات الجديدة فقط (خلال 7 أيام)", "Réservé aux nouveaux comptes (7 jours max)", "Invite codes are only for new accounts (within 7 days)")
+                            "CODE_NOT_FOUND" -> tr("كود الدعوة غير موجود", "Code introuvable", "Invite code not found")
+                            else -> tr("تعذّر تفعيل الكود حالياً", "Impossible de valider le code", "Could not apply invite code")
+                        }
+                        Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        claimRow.addView(etClaimCode)
+        claimRow.addView(btnClaimSubmit)
+        claimContainer.addView(claimRow)
+        root.addView(claimContainer)
 
         sheet.setContentView(root)
         sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
@@ -249,28 +426,49 @@ object ReyzoWrappedAndReferralSheet {
         CoroutineScope(Dispatchers.Main).launch {
             val status = ReyzoV4CloudManager.fetchMyReferralStats(context)
             if (!sheet.isShowing || status == null) return@launch
+            if (status.inviteCode.isNotBlank()) {
+                activeInviteCode = status.inviteCode
+                tvCodeValue.text = "@$activeInviteCode"
+            }
             if (status.shareUrl.isNotBlank()) {
                 activeInviteUrl = status.shareUrl
-                tvLinkBox.text = activeInviteUrl
             }
             val goal = status.vipGoal.coerceAtLeast(1)
-            val pct = (status.referralCount.toFloat() / goal.toFloat()).coerceIn(0.06f, 1f)
-            tvCountLabel.text = if (status.vipUnlocked || status.referralCount >= goal) {
+            val count = status.referralCount.coerceAtLeast(0)
+            val pct = if (count == 0) 0.04f else (count.toFloat() / goal.toFloat()).coerceIn(0.06f, 1f)
+            tvCountBadge.text = "$count / $goal"
+
+            tvCountLabel.text = if (count >= goal) {
                 tr(
-                    "🏆 مبروك! (${status.referralCount}/$goal) — أنت مؤهل لشارة VIP الذهبية!",
-                    "🏆 Bravo ! (${status.referralCount}/$goal) — Éligible au badge VIP Or !",
-                    "🏆 Congrats! (${status.referralCount}/$goal) — Gold VIP Unlocked!"
+                    "مبروك! أكملت $count حسابات مسجّلة ✓",
+                    "Bravo ! $count comptes inscrits validés ✓",
+                    "Unlocked! $count verified signups ✓"
                 )
             } else {
+                val rem = (goal - count).coerceAtLeast(1)
                 tr(
-                    "🎯 دعوت ${status.referralCount} من أصل $goal أصدقاء لفتح شارة VIP الذهبية",
-                    "🎯 ${status.referralCount} sur $goal amis invités pour le badge VIP Or",
-                    "🎯 ${status.referralCount} / $goal friends invited to unlock Gold VIP"
+                    "متبقي $rem تسجيلات للتوثيق الأزرق (${status.rewardDays} يوم)",
+                    "Plus que $rem inscriptions pour le Badge Bleu (${status.rewardDays}j)",
+                    "$rem more signups for Blue Verified (${status.rewardDays}d)"
                 )
             }
+
+            if (status.isTemporaryBadge && status.daysRemaining > 0) {
+                tvExpiryNote.visibility = View.VISIBLE
+                tvExpiryNote.text = tr(
+                    "✓ شارة التوثيق الزرقاء المؤقتة مفعّلة • متبقي ${status.daysRemaining} يوماً",
+                    "✓ Badge Vérifié Bleu temporaire actif • ${status.daysRemaining} jours restants",
+                    "✓ Temporary Blue Verified Badge active • ${status.daysRemaining} days left"
+                )
+            }
+
+            if (status.canClaimCode) {
+                claimContainer.visibility = View.VISIBLE
+            }
+
             barTrack.post {
                 val trackW = barTrack.width.takeIf { it > 0 } ?: dp(260)
-                val fillW = (trackW.toFloat() * pct).toInt().coerceAtLeast(dp(14))
+                val fillW = (trackW.toFloat() * pct).toInt().coerceAtLeast(dp(10))
                 barFill.layoutParams = FrameLayout.LayoutParams(fillW, ViewGroup.LayoutParams.MATCH_PARENT)
             }
         }

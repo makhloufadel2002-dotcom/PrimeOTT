@@ -625,4 +625,5 @@
     <string name="settings_font_title">App Font</string>
     <string name="settings_font_sheet_sub">Choose your favorite typography from 5 curated fonts</string>
     <string name="settings_font_saved">Font switched to %1$s</string>
+    <string name="auth_referral_code_hint">Friend invite code (optional • e.g. @username)</string>
 </resources>

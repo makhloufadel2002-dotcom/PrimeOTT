@@ -113,7 +113,13 @@ data class ReferralStatsInfo(
     val vipUnlocked: Boolean,
     val isVerified: Boolean,
     val verifiedBadge: String,
-    val shareUrl: String
+    val shareUrl: String,
+    val inviteCode: String = username,
+    val rewardDays: Int = 30,
+    val isTemporaryBadge: Boolean = false,
+    val daysRemaining: Int = 0,
+    val invitedBy: String = "",
+    val canClaimCode: Boolean = false
 )
 
 /**
@@ -541,7 +547,7 @@ object ReyzoV4CloudManager {
         }
     }
 
-    // ==================== 5. INVITE & EARN VIP REFERRALS ====================
+    // ==================== 5. INVITE & EARN TEMP BLUE VERIFIED BADGE ====================
     suspend fun fetchMyReferralStats(context: Context): ReferralStatsInfo? = withContext(Dispatchers.IO) {
         if (isGuest(context)) return@withContext null
         try {
@@ -557,15 +563,53 @@ object ReyzoV4CloudManager {
                 ReferralStatsInfo(
                     username = uname,
                     referralCount = j.optInt("referralCount", 0),
-                    vipGoal = j.optInt("vipGoal", 5),
-                    vipUnlocked = j.optBoolean("vipUnlocked", false),
+                    vipGoal = j.optInt("referralGoal", j.optInt("vipGoal", 5)),
+                    vipUnlocked = j.optBoolean("rewardUnlocked", j.optBoolean("vipUnlocked", false)),
                     isVerified = j.optBoolean("isVerified", false),
                     verifiedBadge = j.optString("verifiedBadge", ""),
-                    shareUrl = j.optString("shareUrl", "https://reyzo-tv.pages.dev/?ref=$uname")
+                    shareUrl = j.optString("shareUrl", "https://reyzo-tv.pages.dev/?ref=$uname"),
+                    inviteCode = j.optString("inviteCode", uname),
+                    rewardDays = j.optInt("rewardDays", 30),
+                    isTemporaryBadge = j.optBoolean("isTemporaryBadge", false),
+                    daysRemaining = j.optInt("daysRemaining", 0),
+                    invitedBy = j.optString("invitedBy", ""),
+                    canClaimCode = j.optBoolean("canClaimCode", false)
                 )
             }
         } catch (_: Exception) {
             null
+        }
+    }
+
+    suspend fun claimReferralCode(context: Context, rawCode: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        if (isGuest(context)) return@withContext false to "AUTH_REQUIRED"
+        val clean = rawCode.trim().removePrefix("@")
+        if (clean.length < 2) return@withContext false to "INVALID_CODE"
+        try {
+            val deviceId = runCatching {
+                android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID)
+            }.getOrNull().orEmpty()
+            val payload = JSONObject().apply {
+                put("username", FriendsManager.getCurrentUserKey(context))
+                put("email", FriendsManager.getCurrentEmail(context))
+                put("code", clean)
+                put("deviceId", deviceId)
+            }
+            val req = newReq(context, "/api/referrals/claim")
+                .post(payload.toString().toRequestBody(jsonMedia))
+                .build()
+            OttRepository.okHttpClient.newCall(req).execute().use { res ->
+                val raw = res.body?.string().orEmpty()
+                if (!raw.startsWith("{")) return@withContext false to "NETWORK_ERROR"
+                val j = JSONObject(raw)
+                if (res.isSuccessful && j.optBoolean("success", false)) {
+                    true to j.optString("inviterUsername", clean)
+                } else {
+                    false to j.optString("code", "ERROR")
+                }
+            }
+        } catch (_: Exception) {
+            false to "NETWORK_ERROR"
         }
     }
 }

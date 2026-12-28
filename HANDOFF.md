@@ -1019,6 +1019,19 @@
   - `reyzo-web`: `https://reyzo-tv.pages.dev`
   - `reyzo-admin`: `https://reyzo-admin.pages.dev`
 
+### REYZO TV v4.0.1 — UI Luxury Polish & Referral Anti-Cheat (`v4.0.1` / `versionCode = 65`) COMPLETED ✅
+- **D1 Migration:** `reyzo-api/migrations/010_referral_anti_abuse.sql` (`verified_expires_at` للتوثيق الأزرق المؤقت 30 يوماً + `device_id` على `referral_events` لمنع تكرار الحسابات الوهمية من نفس الجهاز، وإعادة احتساب `referral_count` من التسجيلات الحقيقية فقط).
+- **Anti-Cheat Referral System (Real Account Signups Only + Temporary Blue Badge):**
+  - إلغاء احتساب النقاط عند الضغط على رابط التحميل (تحليلات فقط في `site_downloads`).
+  - تُحتسب النقطة حصراً عند **إنشاء حساب حقيقي داخل التطبيق** عبر كود الدعوة في `RegisterActivity` أو عبر `/api/referrals/claim` داخل التطبيق (مع قفل بصمة الجهاز `ANDROID_ID` + IP + مرة واحدة لكل حساب خلال 7 أيام).
+  - المكافأة عند 5 حسابات مسجّلة هي **شارة التوثيق الزرقاء المؤقتة لمدة 30 يوماً** (وليست Gold VIP)، تنتهي تلقائياً بعد 30 يوماً، مع إصلاح خطأ عرض `Bravo! (1/5)` وإعادة تصميم شاشة الدعوة بالكامل بالهوية الزرقاء الرسمية.
+- **Redesigned OLED Cinephile Bento Card (`fragment_profile_settings.xml` + `ProfileSettingsActivity.kt`):**
+  - استبدال الزر الأحمر الصارخ والرموز الكرتونية بـ 3 بطاقات OLED Bento متناسقة بأيقونات Vector نظيفة (`Story 9:16` • `دعوة وتوثيق` • `أفضل 3`) مع معاينة الملف العام بضغطة على الهيدر.
+- **Always-Visible Watch Room Interactive Bar (`activity_watch_room.xml` + `WatchRoomActivity.kt`):**
+  - نقل زرّي **`تصويت فيلم (Movie Poll)`** و**`هدف! (GOAL!)`** من شريط الإيموجي المخفي إلى شريط أنيق ظاهر دائماً أعلى الدردشة داخل الغرفة.
+- **Duplicate Verified Badge Fix:**
+  - إزالة الشارة المكررة على زاوية الصور الدائرية في شريط الأصدقاء (`WatchLobbyManager.kt`) وبطاقات المشاركين والأصدقاء (`WatchRoomDialogs.kt`) والملف العام (`PublicProfileSheet.kt`) لتظهر شارة واحدة نظيفة بجانب الاسم فقط.
+
 ---
 
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅

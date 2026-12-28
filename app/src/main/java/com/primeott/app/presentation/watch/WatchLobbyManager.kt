@@ -815,17 +815,6 @@ class WatchLobbyManager(
             })
         }
 
-        if (friend.isVerified) {
-            ringFrame.addView(
-                com.primeott.app.presentation.common.VerifiedBadgeHelper.createCornerBadgeView(
-                    context = hostContext,
-                    badgeType = friend.verifiedBadge,
-                    sizeDp = 16,
-                    gravity = Gravity.TOP or Gravity.END
-                )
-            )
-        }
-
         val label = TextView(hostContext).apply {
             com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
                 this,

@@ -42,11 +42,11 @@
       toast_copied: "Link copied!",
       share_title: "Download Reyzo TV",
       share_text: "Download the latest official Reyzo TV app:",
-      invited_by: "Invited by @{u}"
+      invited_by: "Invited by @{u} • Enter code on signup"
     }
   };
-  I18N.ar.invited_by = "بدعوة من @{u}";
-  I18N.fr.invited_by = "Invité par @{u}";
+  I18N.ar.invited_by = "بدعوة من @{u} • أدخل الكود عند التسجيل";
+  I18N.fr.invited_by = "Invité par @{u} • Code à l'inscription";
 
   function detectRefCode() {
     try {

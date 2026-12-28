@@ -1862,8 +1862,27 @@ class WatchTogetherController(
         for ((viewId, emojiStr) in emojiMap) {
             rootView.findViewById<View>(viewId).setOnClickListener { sendEmojiReaction(emojiStr) }
         }
-        rootView.findViewById<View>(R.id.btnEmojiGoal)?.setOnClickListener { triggerGoalCelebration() }
-        rootView.findViewById<View>(R.id.btnRoomPoll)?.setOnClickListener { startNewRoomMoviePoll() }
+        val wtLang = com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)
+        rootView.findViewById<TextView>(R.id.tvRoomPollLabel)?.text = when (wtLang) {
+            "fr" -> "Sondage Film"
+            "en" -> "Movie Poll"
+            else -> "تصويت فيلم"
+        }
+        rootView.findViewById<TextView>(R.id.tvRoomGoalLabel)?.text = when (wtLang) {
+            "fr" -> "BUT ! GOAL"
+            "en" -> "GOAL!"
+            else -> "هدف! GOAL"
+        }
+        rootView.findViewById<View>(R.id.btnEmojiGoal)?.apply {
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.04f, 12f, true)
+            setOnClickListener { triggerGoalCelebration() }
+        }
+        rootView.findViewById<View>(R.id.btnRoomPoll)?.apply {
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.04f, 12f, true)
+            setOnClickListener { startNewRoomMoviePoll() }
+        }
 
         rootView.findViewById<View>(R.id.btnSendChatMessage).setOnClickListener { sendChatMessage() }
         etChatMessageInput.setOnEditorActionListener { _, actionId, _ ->

@@ -31,7 +31,7 @@ import {
   handleAdminOperationsRoutes
 } from "./operations.js";
 import { handleAiRoutes } from "./ai.js";
-import { handleV4PublicRoutes } from "./v4-features.js";
+import { handleV4PublicRoutes, isVerificationActive, creditVerifiedReferralSignup } from "./v4-features.js";
 import { REYZO_LOGO_PNG_B64 } from "./logo.js";
 
 const CORS_HEADERS = {
@@ -212,9 +212,10 @@ async function extractAuthClaims(request, env) {
 
 function toSafeUser(row) {
   if (!row) return null;
-  const isVerified = !!row.is_verified;
+  const isVerified = isVerificationActive(row);
   const rawBadge = (row.verified_badge || "blue").toString().toLowerCase().trim();
   const verifiedBadge = isVerified ? (["blue", "gold", "staff"].includes(rawBadge) ? rawBadge : "blue") : "";
+  const verifiedExpiresAt = isVerified && Number(row.verified_expires_at || 0) > Date.now() ? Number(row.verified_expires_at) : 0;
   return {
     id: row.id,
     email: row.email,
@@ -223,6 +224,7 @@ function toSafeUser(row) {
     role: row.role || "USER",
     isVerified,
     verifiedBadge,
+    verifiedExpiresAt,
     isBanned: !!row.is_banned,
     banReason: row.ban_reason || "",
     hasPassword: !!row.has_password,
@@ -396,9 +398,9 @@ async function getUserMetaFromD1(db, handleOrName) {
   if (!k || !db) return { avatarB64: "", isVerified: false, verifiedBadge: "" };
   try {
     const row = await db.prepare(
-      "SELECT avatar_b64, is_verified, verified_badge FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1"
+      "SELECT avatar_b64, is_verified, verified_badge, verified_expires_at FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1"
     ).bind(k, k).first();
-    const isVerified = !!(row && row.is_verified);
+    const isVerified = isVerificationActive(row);
     const rawBadge = (row && row.verified_badge ? row.verified_badge : "blue").toString().toLowerCase().trim();
     return {
       avatarB64: (row && row.avatar_b64) || "",
@@ -1855,6 +1857,19 @@ export default {
 
         let row = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
         row = await ensureSuperAdminIfOwner(env.DB, env, row);
+        const refCode = (body.referralCode || body.refCode || "").toString().trim();
+        if (refCode && row && !existingEmail) {
+          try {
+            const ipRaw = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "";
+            let ipHash = "";
+            if (ipRaw) {
+              const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`reyzo-ref:${ipRaw}`));
+              ipHash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
+            }
+            const deviceId = (body.deviceId || "").toString().trim();
+            await creditVerifiedReferralSignup(env, refCode, row, deviceId, ipHash, now);
+          } catch (_) {}
+        }
         const token = await signJwt({ sub: row.id, email: row.email, username: row.username, role: row.role || "USER" }, env.JWT_SECRET);
         return jsonResp({ success: true, token, user: toSafeUser(row) });
       } catch (e) {
@@ -2346,7 +2361,7 @@ export default {
         let uStatus = null;
         if (!isGuest && (uKey || email)) {
           uStatus = await env.DB.prepare(
-            "SELECT username, email, full_name, is_banned, ban_reason, role, is_verified, verified_badge FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1"
+            "SELECT username, email, full_name, is_banned, ban_reason, role, is_verified, verified_badge, verified_expires_at FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1"
           ).bind(uKey || "", email || uKey || "").first();
           if (uStatus && uStatus.is_banned) {
             return bannedResponse(uStatus, jsonResp);
@@ -2418,7 +2433,7 @@ export default {
         const cfg = buildStructuredConfig(cfgData.map, cfgData.latestUpdatedAt, cfgData.latestUpdatedBy);
         const liveConfig = resolveLocalizedConfig(cfg, lang, clientVc, clientAbi);
 
-        const meVerified = !!(uStatus && uStatus.is_verified);
+        const meVerified = isVerificationActive(uStatus);
         const rawMeBadge = (uStatus && uStatus.verified_badge ? uStatus.verified_badge : "blue").toString().toLowerCase().trim();
         const meBadge = meVerified ? (["blue", "gold", "staff"].includes(rawMeBadge) ? rawMeBadge : "blue") : "";
 
@@ -2549,7 +2564,8 @@ export default {
       const fRows = await env.DB.prepare(
         `SELECT f.friend_key, f.friend_display_name, f.friend_email,
                 u.username AS real_username, u.full_name AS real_name, u.email AS real_email,
-                u.avatar_b64 AS avatar_b64, u.is_verified AS is_verified, u.verified_badge AS verified_badge
+                u.avatar_b64 AS avatar_b64, u.is_verified AS is_verified, u.verified_badge AS verified_badge,
+                u.verified_expires_at AS verified_expires_at
          FROM friendships f
          LEFT JOIN users u ON LOWER(u.username) = LOWER(f.friend_key) OR (f.friend_email != '' AND LOWER(u.email) = LOWER(f.friend_email))
          WHERE LOWER(f.user_key) = ?
@@ -2584,7 +2600,7 @@ export default {
         const realClean = cleanKey(r.real_username || "");
         const p = presenceMap[fkClean] || (realClean ? presenceMap[realClean] : null);
         const isOnline = !!(p && p.isOnline);
-        const isV = !!r.is_verified;
+        const isV = isVerificationActive(r);
         const rawB = (r.verified_badge || "blue").toString().toLowerCase().trim();
         return {
           username: r.real_username || r.friend_key,

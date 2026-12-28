@@ -625,4 +625,5 @@
     <string name="settings_font_title">Police de l\'application</string>
     <string name="settings_font_sheet_sub">Choisissez parmi 5 polices soigneusement sélectionnées</string>
     <string name="settings_font_saved">Police %1$s activée</string>
+    <string name="auth_referral_code_hint">Code d\'invitation d\'un ami (optionnel • @pseudo)</string>
 </resources>

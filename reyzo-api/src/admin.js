@@ -1362,33 +1362,38 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
       const wasVerified = !!target.is_verified;
       const isVerified = body.isVerified !== undefined ? !!body.isVerified : !wasVerified;
       const verifiedBadge = normalizeVerifiedBadge(body.verifiedBadge || target.verified_badge || "blue");
+      const durationDays = Math.max(0, parseInt(body.durationDays ?? "0", 10) || 0);
       const now = Date.now();
       const verifiedAt = isVerified ? (wasVerified && target.verified_at ? target.verified_at : now) : 0;
+      const verifiedExpiresAt = isVerified && durationDays > 0 ? (now + durationDays * 86400 * 1000) : 0;
 
       await env.DB.prepare(
-        "UPDATE users SET is_verified = ?, verified_badge = ?, verified_at = ?, updated_at = ? WHERE id = ?"
-      ).bind(isVerified ? 1 : 0, verifiedBadge, verifiedAt, now, target.id).run();
+        "UPDATE users SET is_verified = ?, verified_badge = ?, verified_at = ?, verified_expires_at = ?, updated_at = ? WHERE id = ?"
+      ).bind(isVerified ? 1 : 0, verifiedBadge, verifiedAt, verifiedExpiresAt, now, target.id).run();
 
       // Send a celebratory localized in-app notification when newly verified
-      if (isVerified && !wasVerified && target.username) {
+      if (isVerified && target.username && (!wasVerified || durationDays > 0)) {
         try {
           const badgeLabels = {
             blue: { ar: "الزرقاء الرسمية", en: "official blue", fr: "bleue officielle" },
             gold: { ar: "الذهبية VIP", en: "VIP gold", fr: "or VIP" },
             staff: { ar: "فريق REYZO", en: "REYZO Staff", fr: "équipe REYZO" }
           }[verifiedBadge] || { ar: "الرسمية", en: "official", fr: "officielle" };
+          const durAr = durationDays > 0 ? ` (لمدة ${durationDays} يوماً)` : "";
+          const durEn = durationDays > 0 ? ` (for ${durationDays} days)` : "";
+          const durFr = durationDays > 0 ? ` (pendant ${durationDays} jours)` : "";
           const i18nPayload = JSON.stringify({
             ar: {
               title: "تم توثيق حسابك ✓",
-              body: `مبروك! حصل حسابك الآن على شارة التوثيق ${badgeLabels.ar} على REYZO TV وستظهر بجانب اسمك للجميع.`
+              body: `مبروك! حصل حسابك الآن على شارة التوثيق ${badgeLabels.ar}${durAr} على REYZO TV وستظهر بجانب اسمك للجميع.`
             },
             en: {
               title: "Account Verified ✓",
-              body: `Congrats! Your REYZO TV account now has the ${badgeLabels.en} verified badge visible next to your name.`
+              body: `Congrats! Your REYZO TV account now has the ${badgeLabels.en} verified badge${durEn} visible next to your name.`
             },
             fr: {
               title: "Compte vérifié ✓",
-              body: `Félicitations ! Votre compte REYZO TV dispose désormais du badge vérifié ${badgeLabels.fr} visible à côté de votre nom.`
+              body: `Félicitations ! Votre compte REYZO TV dispose désormais du badge vérifié ${badgeLabels.fr}${durFr} visible à côté de votre nom.`
             }
           });
           await env.DB.prepare(

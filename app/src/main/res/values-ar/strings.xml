@@ -625,4 +625,5 @@
     <string name="settings_font_title">خط التطبيق</string>
     <string name="settings_font_sheet_sub">اختر نوع الخط المفضل لديك من بين 5 خطوط مميزة</string>
     <string name="settings_font_saved">تم تفعيل خط %1$s بنجاح</string>
+    <string name="auth_referral_code_hint">كود دعوة صديق (اختياري • مثلاً @username)</string>
 </resources>

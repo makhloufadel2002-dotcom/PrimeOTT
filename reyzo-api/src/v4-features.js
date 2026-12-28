@@ -18,6 +18,13 @@ function safeJsonParse(str, fallback) {
   }
 }
 
+export function isVerificationActive(row, now = Date.now()) {
+  if (!row || !row.is_verified) return false;
+  const exp = Number(row.verified_expires_at || 0);
+  if (exp > 0 && exp < now) return false;
+  return true;
+}
+
 function normalizeBadge(isVerified, raw) {
   if (!isVerified) return "";
   const s = (raw || "blue").toString().toLowerCase().trim();
@@ -31,7 +38,7 @@ async function resolveUserKeyFromRequest(request, env, url, body, helpers) {
   const email = cleanEmail(claims?.email || body?.email || url.searchParams.get("email") || "");
   if (uKey || email) {
     const row = await env.DB.prepare(
-      "SELECT id, username, email, full_name, role, is_banned FROM users WHERE LOWER(username) = ? OR (email != '' AND LOWER(email) = ?) LIMIT 1"
+      "SELECT id, username, email, full_name, role, is_banned, is_verified, verified_badge, verified_expires_at, invited_by, created_at FROM users WHERE LOWER(username) = ? OR (email != '' AND LOWER(email) = ?) LIMIT 1"
     ).bind(uKey || "__none__", email || uKey || "__none__").first().catch(() => null);
     if (row && row.username) {
       return { userKey: cleanKey(row.username), userRow: row, claims };
@@ -40,35 +47,149 @@ async function resolveUserKeyFromRequest(request, env, url, body, helpers) {
   return { userKey: uKey, userRow: null, claims };
 }
 
+/**
+ * Analytics-only download attribution: NEVER awards referral points on link clicks/downloads!
+ * Real referral points are awarded ONLY when a new unique user registers an account in the app.
+ */
 export async function recordReferralDownload(env, refCodeRaw, ipHash, now) {
   if (!env.DB || !refCodeRaw) return;
   const refKey = refCodeRaw.toString().trim().replace(/^@+/, "").toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 40);
   if (!refKey || refKey.length < 2) return;
-
   try {
     const owner = await env.DB.prepare(
-      "SELECT id, username, referral_count FROM users WHERE LOWER(username) = ? LIMIT 1"
+      "SELECT id, username FROM users WHERE LOWER(username) = ? LIMIT 1"
     ).bind(refKey).first();
     if (!owner) return;
-
     const canonRef = owner.username.toLowerCase();
-    // Deduplicate per IP hash so 1 person cannot inflate referral count
     if (ipHash) {
       const dup = await env.DB.prepare(
         "SELECT id FROM referral_events WHERE referrer_key = ? AND ip_hash = ? AND event_type = 'download' LIMIT 1"
       ).bind(canonRef, ipHash).first();
       if (dup && dup.id) return;
     }
-
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO referral_events (referrer_key, ip_hash, event_type, target_user_key, created_at) VALUES (?, ?, 'download', '', ?)"
-      ).bind(canonRef, ipHash || "", now),
-      env.DB.prepare(
-        "UPDATE users SET referral_count = COALESCE(referral_count, 0) + 1, updated_at = ? WHERE id = ?"
-      ).bind(now, owner.id)
-    ]);
+    await env.DB.prepare(
+      "INSERT INTO referral_events (referrer_key, ip_hash, event_type, target_user_key, device_id, created_at) VALUES (?, ?, 'download', '', '', ?)"
+    ).bind(canonRef, ipHash || "", now).run();
   } catch (_) {}
+}
+
+/**
+ * Anti-cheat verified account signup credit:
+ * - Only real registered accounts (never Guests)
+ * - Cannot self-refer
+ * - Each account can only claim 1 inviter once, within 7 days of creation
+ * - Device fingerprint (device_id) & IP deduplication prevent multi-account farming
+ * - At 5 real signups, grants a 30-day Temporary Blue Verified Badge (never Gold VIP, never downgrades permanent badges)
+ */
+export async function creditVerifiedReferralSignup(env, inviterCodeRaw, inviteeRow, deviceIdRaw, ipHash, now = Date.now()) {
+  if (!env.DB || !inviterCodeRaw || !inviteeRow || !inviteeRow.id) {
+    return { ok: false, code: "INVALID_INPUT" };
+  }
+  const refKey = inviterCodeRaw.toString().trim().replace(/^@+/, "").toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 40);
+  const inviteeKey = (inviteeRow.username || "").toString().trim().toLowerCase();
+  if (!refKey || refKey.length < 2) return { ok: false, code: "INVALID_CODE" };
+  if (refKey === inviteeKey) return { ok: false, code: "SELF_REFERRAL" };
+
+  if (inviteeRow.invited_by && String(inviteeRow.invited_by).trim() !== "") {
+    return { ok: false, code: "ALREADY_CLAIMED" };
+  }
+  const createdAt = Number(inviteeRow.created_at || now);
+  if (createdAt > 0 && (now - createdAt) > 7 * 86400 * 1000) {
+    return { ok: false, code: "ACCOUNT_TOO_OLD" };
+  }
+
+  const inviter = await env.DB.prepare(
+    "SELECT id, username, email, is_verified, verified_badge, verified_expires_at, COALESCE(referral_count, 0) AS referral_count FROM users WHERE LOWER(username) = ? AND COALESCE(is_banned, 0) = 0 LIMIT 1"
+  ).bind(refKey).first();
+  if (!inviter || !inviter.id) return { ok: false, code: "CODE_NOT_FOUND" };
+  if (inviter.id === inviteeRow.id || (inviter.email && inviteeRow.email && inviter.email.toLowerCase() === inviteeRow.email.toLowerCase())) {
+    return { ok: false, code: "SELF_REFERRAL" };
+  }
+
+  const canonInviter = inviter.username.toLowerCase();
+  const deviceId = (deviceIdRaw || "").toString().trim().slice(0, 80);
+
+  // Anti-cheat 1: This user never triggered a signup event before
+  const dupTarget = await env.DB.prepare(
+    "SELECT id FROM referral_events WHERE event_type = 'signup' AND LOWER(target_user_key) = ? LIMIT 1"
+  ).bind(inviteeKey).first();
+  if (dupTarget && dupTarget.id) return { ok: false, code: "ALREADY_CLAIMED" };
+
+  // Anti-cheat 2: Same Android device cannot register multiple fake accounts to farm referrals
+  if (deviceId && deviceId.length >= 6) {
+    const dupDevice = await env.DB.prepare(
+      "SELECT id FROM referral_events WHERE event_type = 'signup' AND device_id = ? LIMIT 1"
+    ).bind(deviceId).first();
+    if (dupDevice && dupDevice.id) return { ok: false, code: "DEVICE_ALREADY_USED" };
+  }
+
+  // Anti-cheat 3: Same IP cannot credit the same inviter twice
+  if (ipHash) {
+    const dupIp = await env.DB.prepare(
+      "SELECT id FROM referral_events WHERE event_type = 'signup' AND referrer_key = ? AND ip_hash = ? LIMIT 1"
+    ).bind(canonInviter, ipHash).first();
+    if (dupIp && dupIp.id) return { ok: false, code: "DUPLICATE_IP" };
+  }
+
+  const newCount = Number(inviter.referral_count || 0) + 1;
+  const REFERRAL_GOAL = 5;
+  const REWARD_DAYS = 30;
+
+  const stmts = [
+    env.DB.prepare(
+      "UPDATE users SET invited_by = ?, updated_at = ? WHERE id = ?"
+    ).bind(inviter.username, now, inviteeRow.id),
+    env.DB.prepare(
+      "INSERT INTO referral_events (referrer_key, ip_hash, event_type, target_user_key, device_id, created_at) VALUES (?, ?, 'signup', ?, ?, ?)"
+    ).bind(canonInviter, ipHash || "", inviteeRow.username || inviteeKey, deviceId, now),
+    env.DB.prepare(
+      "UPDATE users SET referral_count = ?, updated_at = ? WHERE id = ?"
+    ).bind(newCount, now, inviter.id)
+  ];
+
+  // Auto-grant 30-day Temporary Blue Verified Badge every 5 real signups (never overwrites permanent staff/gold/blue!)
+  const hasPermanentBadge = !!inviter.is_verified && Number(inviter.verified_expires_at || 0) === 0;
+  let grantedTempBadge = false;
+  if (newCount >= REFERRAL_GOAL && newCount % REFERRAL_GOAL === 0 && !hasPermanentBadge) {
+    const baseTime = Math.max(now, Number(inviter.verified_expires_at || 0));
+    const expiresAt = baseTime + REWARD_DAYS * 86400 * 1000;
+    grantedTempBadge = true;
+    stmts.push(
+      env.DB.prepare(
+        "UPDATE users SET is_verified = 1, verified_badge = 'blue', verified_at = ?, verified_expires_at = ?, updated_at = ? WHERE id = ?"
+      ).bind(now, expiresAt, now, inviter.id)
+    );
+    const i18nPayload = JSON.stringify({
+      ar: {
+        title: "مبروك! حصلت على شارة التوثيق الزرقاء ✓",
+        body: `أكملت دعوة ${newCount} أصدقاء سجّلوا حساباتهم في REYZO TV! تم تفعيل شارة التوثيق الزرقاء المؤقتة لمدة ${REWARD_DAYS} يوماً.`
+      },
+      en: {
+        title: "Blue Verified Badge Unlocked ✓",
+        body: `You invited ${newCount} friends who registered on REYZO TV! Your temporary Blue Verified Badge is now active for ${REWARD_DAYS} days.`
+      },
+      fr: {
+        title: "Badge Vérifié Bleu débloqué ✓",
+        body: `Vous avez invité ${newCount} amis inscrits sur REYZO TV ! Votre badge vérifié bleu temporaire est actif pendant ${REWARD_DAYS} jours.`
+      }
+    });
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO notifications (title, body, type, target_user_key, action_url, i18n_json, is_active, expires_at, created_at, created_by)
+         VALUES (?, ?, 'SUCCESS', ?, '', ?, 1, ?, ?, 'system')`
+      ).bind(
+        "مبروك! حصلت على شارة التوثيق الزرقاء ✓",
+        `تم تفعيل شارة التوثيق الزرقاء المؤقتة لمدة ${REWARD_DAYS} يوماً.`,
+        canonInviter,
+        i18nPayload,
+        now + 14 * 86400 * 1000,
+        now
+      )
+    );
+  }
+
+  await env.DB.batch(stmts);
+  return { ok: true, inviterUsername: inviter.username, newCount, grantedTempBadge };
 }
 
 export async function handleV4PublicRoutes(request, env, url, path, helpers) {
@@ -483,7 +604,7 @@ export async function handleV4PublicRoutes(request, env, url, path, helpers) {
     if (!targetKey) return jsonResp({ success: false, message: "username required" }, 400);
 
     const user = await env.DB.prepare(
-      `SELECT id, username, full_name, role, avatar_b64, photo_uri, is_verified, verified_badge,
+      `SELECT id, username, full_name, role, avatar_b64, photo_uri, is_verified, verified_badge, verified_expires_at,
               now_watching_json, top_picks_json, cine_stats_json, prediction_points, referral_count, created_at
        FROM users
        WHERE COALESCE(is_banned, 0) = 0 AND (LOWER(username) = ? OR LOWER(email) = ?)
@@ -521,6 +642,7 @@ export async function handleV4PublicRoutes(request, env, url, path, helpers) {
       ? rawNw
       : null;
 
+    const pubIsVerified = isVerificationActive(user);
     return jsonResp({
       success: true,
       profile: {
@@ -529,8 +651,8 @@ export async function handleV4PublicRoutes(request, env, url, path, helpers) {
         role: user.role || "USER",
         avatarBase64: user.avatar_b64 || "",
         photoUri: user.photo_uri || "",
-        isVerified: !!user.is_verified,
-        verifiedBadge: normalizeBadge(!!user.is_verified, user.verified_badge),
+        isVerified: pubIsVerified,
+        verifiedBadge: normalizeBadge(pubIsVerified, user.verified_badge),
         isOnline,
         activeRoomCode: isOnline ? (presenceObj?.activeRoomCode || "") : "",
         activeRoomTitle: isOnline ? (presenceObj?.activeRoomTitle || "") : "",
@@ -545,39 +667,86 @@ export async function handleV4PublicRoutes(request, env, url, path, helpers) {
     });
   }
 
-  // ==================== 5. INVITE & EARN VIP (REFERRALS) ====================
+  // ==================== 5. INVITE & EARN TEMP BLUE BADGE (ANTI-CHEAT SIGNUPS) ====================
   if (path === "/api/referrals/me" && request.method === "GET") {
     const { userKey, userRow } = await resolveUserKeyFromRequest(request, env, url, null, helpers);
     if (!userKey || !userRow) return jsonResp({ success: false, message: "Sign in required" }, 401);
 
     const [uFull, evRows] = await Promise.all([
       env.DB.prepare(
-        "SELECT username, full_name, is_verified, verified_badge, referral_count FROM users WHERE id = ?"
+        "SELECT username, full_name, is_verified, verified_badge, verified_expires_at, invited_by, created_at, referral_count FROM users WHERE id = ?"
       ).bind(userRow.id).first(),
       env.DB.prepare(
-        "SELECT event_type, target_user_key, created_at FROM referral_events WHERE referrer_key = ? ORDER BY created_at DESC LIMIT 20"
+        "SELECT event_type, target_user_key, created_at FROM referral_events WHERE referrer_key = ? AND event_type = 'signup' ORDER BY created_at DESC LIMIT 20"
       ).bind(userKey).all()
     ]);
 
+    const now = Date.now();
     const refCount = Number(uFull?.referral_count || 0);
-    const vipGoal = 5;
+    const goal = 5;
+    const rewardDays = 30;
+    const activeVerified = isVerificationActive(uFull, now);
+    const expiresAt = Number(uFull?.verified_expires_at || 0);
+    const isTemporaryBadge = activeVerified && expiresAt > now;
+    const daysRemaining = isTemporaryBadge ? Math.max(1, Math.ceil((expiresAt - now) / (86400 * 1000))) : 0;
+    const invitedBy = (uFull?.invited_by || "").toString().trim();
+    const createdAt = Number(uFull?.created_at || 0);
+    const canClaimCode = !invitedBy && (createdAt === 0 || (now - createdAt) <= 7 * 86400 * 1000);
     const shareUrl = `https://reyzo-tv.pages.dev/?ref=${encodeURIComponent(uFull?.username || userKey)}`;
 
     return jsonResp({
       success: true,
       username: uFull?.username || userKey,
+      inviteCode: uFull?.username || userKey,
       referralCount: refCount,
-      vipGoal,
-      vipUnlocked: refCount >= vipGoal || !!uFull?.is_verified,
-      isVerified: !!uFull?.is_verified,
-      verifiedBadge: normalizeBadge(!!uFull?.is_verified, uFull?.verified_badge),
+      vipGoal: goal,
+      referralGoal: goal,
+      rewardDays,
+      vipUnlocked: refCount >= goal,
+      rewardUnlocked: refCount >= goal,
+      isVerified: activeVerified,
+      verifiedBadge: normalizeBadge(activeVerified, uFull?.verified_badge),
+      verifiedExpiresAt: isTemporaryBadge ? expiresAt : 0,
+      isTemporaryBadge,
+      daysRemaining,
+      invitedBy,
+      canClaimCode,
       shareUrl,
       recentEvents: (evRows.results || []).map(r => ({
-        type: r.event_type || "download",
+        type: r.event_type || "signup",
         targetUser: r.target_user_key || "",
         createdAt: Number(r.created_at || 0)
       }))
     });
+  }
+
+  if (path === "/api/referrals/claim" && request.method === "POST") {
+    try {
+      const body = await request.json();
+      const { userKey, userRow } = await resolveUserKeyFromRequest(request, env, url, body, helpers);
+      if (!userKey || !userRow) {
+        return jsonResp({ success: false, code: "AUTH_REQUIRED", message: "Sign in required" }, 401);
+      }
+      const code = (body.code || body.referralCode || "").toString().trim();
+      const deviceId = (body.deviceId || "").toString().trim();
+      const ipRaw = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "";
+      let ipHash = "";
+      if (ipRaw) {
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`reyzo-ref:${ipRaw}`));
+        ipHash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
+      }
+      const res = await creditVerifiedReferralSignup(env, code, userRow, deviceId, ipHash, Date.now());
+      if (!res.ok) {
+        return jsonResp({ success: false, code: res.code }, 400);
+      }
+      return jsonResp({
+        success: true,
+        inviterUsername: res.inviterUsername,
+        grantedTempBadge: res.grantedTempBadge
+      });
+    } catch (e) {
+      return jsonResp({ success: false, code: "ERROR", message: e.message }, 400);
+    }
   }
 
   return null;
@@ -596,29 +765,37 @@ export async function handleV4AdminRoutes(request, env, url, path, helpers, admi
     const auth = await requireAdmin(request, env, "MODERATOR", helpers);
     if (auth.error) return auth.error;
 
-    const [topRows, totalRefDownloads] = await Promise.all([
+    const now = Date.now();
+    const [topRows, totalRefSignups, totalRefDownloads] = await Promise.all([
       env.DB.prepare(
-        `SELECT id, username, full_name, email, is_verified, verified_badge, COALESCE(referral_count, 0) AS referral_count
+        `SELECT id, username, full_name, email, is_verified, verified_badge, verified_expires_at, COALESCE(referral_count, 0) AS referral_count
          FROM users
          WHERE COALESCE(referral_count, 0) > 0
          ORDER BY referral_count DESC, created_at ASC
          LIMIT 30`
       ).all(),
+      env.DB.prepare("SELECT COUNT(*) AS cnt FROM referral_events WHERE event_type = 'signup'").first(),
       env.DB.prepare("SELECT COUNT(*) AS cnt FROM site_downloads WHERE ref_code != ''").first()
     ]);
 
     return jsonResp({
       success: true,
+      totalReferralSignups: Number(totalRefSignups?.cnt || 0),
       totalReferralDownloads: Number(totalRefDownloads?.cnt || 0),
-      topReferrers: (topRows.results || []).map(r => ({
-        id: r.id,
-        username: r.username,
-        fullName: r.full_name || r.username,
-        email: r.email || "",
-        isVerified: !!r.is_verified,
-        verifiedBadge: normalizeBadge(!!r.is_verified, r.verified_badge),
-        referralCount: Number(r.referral_count || 0)
-      }))
+      topReferrers: (topRows.results || []).map(r => {
+        const activeV = isVerificationActive(r, now);
+        const exp = Number(r.verified_expires_at || 0);
+        return {
+          id: r.id,
+          username: r.username,
+          fullName: r.full_name || r.username,
+          email: r.email || "",
+          isVerified: activeV,
+          verifiedBadge: normalizeBadge(activeV, r.verified_badge),
+          verifiedExpiresAt: activeV && exp > now ? exp : 0,
+          referralCount: Number(r.referral_count || 0)
+        };
+      })
     });
   }
 

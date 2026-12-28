@@ -815,13 +815,6 @@ class WatchRoomDialogs(
         )
         avatarFrame.addView(tvInit)
         avatarFrame.addView(ivPhoto)
-        if (target.isVerified) {
-            avatarFrame.addView(
-                com.primeott.app.presentation.common.VerifiedBadgeHelper.createCornerBadgeView(
-                    hostContext, target.verifiedBadge, sizeDp = 16, gravity = Gravity.BOTTOM or Gravity.END
-                )
-            )
-        }
 
         val infoCol = LinearLayout(hostContext).apply {
             orientation = LinearLayout.VERTICAL
@@ -1044,13 +1037,6 @@ class WatchRoomDialogs(
         )
         avatarFrame.addView(tvInit)
         avatarFrame.addView(ivPhoto)
-        if (friend.isVerified) {
-            avatarFrame.addView(
-                com.primeott.app.presentation.common.VerifiedBadgeHelper.createCornerBadgeView(
-                    hostContext, friend.verifiedBadge, sizeDp = 17, gravity = Gravity.BOTTOM or Gravity.END
-                )
-            )
-        }
 
         val infoCol = LinearLayout(hostContext).apply {
             orientation = LinearLayout.VERTICAL
