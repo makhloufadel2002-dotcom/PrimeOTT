@@ -211,12 +211,17 @@ async function extractAuthClaims(request, env) {
 
 function toSafeUser(row) {
   if (!row) return null;
+  const isVerified = !!row.is_verified;
+  const rawBadge = (row.verified_badge || "blue").toString().toLowerCase().trim();
+  const verifiedBadge = isVerified ? (["blue", "gold", "staff"].includes(rawBadge) ? rawBadge : "blue") : "";
   return {
     id: row.id,
     email: row.email,
     username: row.username,
     fullName: row.full_name || row.username,
     role: row.role || "USER",
+    isVerified,
+    verifiedBadge,
     isBanned: !!row.is_banned,
     banReason: row.ban_reason || "",
     hasPassword: !!row.has_password,
@@ -385,17 +390,28 @@ async function findUserByIdentifier(db, identifier) {
   ).bind(key, key).first();
 }
 
-async function getAvatarFromD1(db, handleOrName) {
+async function getUserMetaFromD1(db, handleOrName) {
   const k = cleanKey(handleOrName);
-  if (!k || !db) return "";
+  if (!k || !db) return { avatarB64: "", isVerified: false, verifiedBadge: "" };
   try {
     const row = await db.prepare(
-      "SELECT avatar_b64 FROM users WHERE username = ? OR email = ? LIMIT 1"
+      "SELECT avatar_b64, is_verified, verified_badge FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1"
     ).bind(k, k).first();
-    return (row && row.avatar_b64) || "";
+    const isVerified = !!(row && row.is_verified);
+    const rawBadge = (row && row.verified_badge ? row.verified_badge : "blue").toString().toLowerCase().trim();
+    return {
+      avatarB64: (row && row.avatar_b64) || "",
+      isVerified,
+      verifiedBadge: isVerified ? (["blue", "gold", "staff"].includes(rawBadge) ? rawBadge : "blue") : ""
+    };
   } catch (_) {
-    return "";
+    return { avatarB64: "", isVerified: false, verifiedBadge: "" };
   }
+}
+
+async function getAvatarFromD1(db, handleOrName) {
+  const meta = await getUserMetaFromD1(db, handleOrName);
+  return meta.avatarB64;
 }
 
 async function verifyGoogleIdToken(idToken, expectedClientId) {
@@ -491,19 +507,24 @@ export class RoomHubDO {
     await this.state.storage.delete("room:" + c);
   }
 
-  async resolveAvatar(handle, name) {
-    if (!this.env.DB) return "";
+  async resolveUserMeta(handle, name) {
+    if (!this.env.DB) return { avatarB64: "", isVerified: false, verifiedBadge: "" };
     const k1 = cleanKey(handle);
     if (k1) {
-      const a1 = await getAvatarFromD1(this.env.DB, k1);
-      if (a1) return a1;
+      const m1 = await getUserMetaFromD1(this.env.DB, k1);
+      if (m1.avatarB64 || m1.isVerified) return m1;
     }
     const k2 = cleanKey(name);
     if (k2 && k2 !== k1) {
-      const a2 = await getAvatarFromD1(this.env.DB, k2);
-      if (a2) return a2;
+      const m2 = await getUserMetaFromD1(this.env.DB, k2);
+      if (m2.avatarB64 || m2.isVerified) return m2;
     }
-    return "";
+    return { avatarB64: "", isVerified: false, verifiedBadge: "" };
+  }
+
+  async resolveAvatar(handle, name) {
+    const meta = await this.resolveUserMeta(handle, name);
+    return meta.avatarB64;
   }
 
   async fetch(request) {
@@ -915,8 +936,13 @@ export class RoomHubDO {
   async enrichParticipants(parts) {
     const out = [];
     for (const p of (parts || [])) {
-      const av = await this.resolveAvatar(p.user_handle, p.user_name);
-      out.push({ ...p, avatar_b64: av });
+      const meta = await this.resolveUserMeta(p.user_handle, p.user_name);
+      out.push({
+        ...p,
+        avatar_b64: meta.avatarB64,
+        is_verified: meta.isVerified,
+        verified_badge: meta.verifiedBadge
+      });
     }
     return out;
   }
@@ -942,7 +968,7 @@ export class RoomHubDO {
         if (r.is_private) {
           continue;
         }
-        const hostAvatar = await this.resolveAvatar(r.host_handle, r.host_name);
+        const hostMeta = await this.resolveUserMeta(r.host_handle, r.host_name);
         activeRooms.push({
           room_id: r.room_code,
           room_code: r.room_code,
@@ -950,7 +976,9 @@ export class RoomHubDO {
           room_icon: r.room_icon || "🎬",
           host_name: r.host_name,
           host_handle: r.host_handle || "",
-          host_avatar: hostAvatar,
+          host_avatar: hostMeta.avatarB64,
+          host_verified: hostMeta.isVerified,
+          host_badge: hostMeta.verifiedBadge,
           is_private: false,
           is_locked: !!r.is_locked,
           content_type: r.content_type || "VOD",
@@ -1054,10 +1082,17 @@ export class RoomHubDO {
         await this.putRoom(room);
 
         const enriched = await this.enrichParticipants(room.participants);
-        const hostAvatar = await this.resolveAvatar(room.host_handle, room.host_name);
+        const hostMeta = await this.resolveUserMeta(room.host_handle, room.host_name);
         return jsonResp({
           status: "success",
-          room: { ...room, host_avatar: hostAvatar, is_host: isHost, invite_url: originBase + "/join/" + code },
+          room: {
+            ...room,
+            host_avatar: hostMeta.avatarB64,
+            host_verified: hostMeta.isVerified,
+            host_badge: hostMeta.verifiedBadge,
+            is_host: isHost,
+            invite_url: originBase + "/join/" + code
+          },
           participants: enriched,
           messages: (room.messages || []).slice(-30)
         });
@@ -1115,10 +1150,17 @@ export class RoomHubDO {
         await this.putRoom(room);
 
         const enriched = await this.enrichParticipants(room.participants);
+        const hostPart = enriched.find(p => p.device_id === room.host_id);
         const newMessages = (room.messages || []).filter(m => Number(m.id) > lastMsgId);
         return jsonResp({
           status: "success",
-          room: { ...room, is_host: isHost, invite_url: originBase + "/join/" + code },
+          room: {
+            ...room,
+            host_verified: !!(hostPart && hostPart.is_verified),
+            host_badge: (hostPart && hostPart.verified_badge) || "",
+            is_host: isHost,
+            invite_url: originBase + "/join/" + code
+          },
           participants: enriched,
           messages: newMessages
         });
@@ -1136,6 +1178,7 @@ export class RoomHubDO {
         if (!room) return jsonResp({ status: "closed" }, 404);
 
         const sender = (room.participants || []).find(p => p.device_id === deviceId);
+        const senderMeta = sender ? await this.resolveUserMeta(sender.user_handle, sender.user_name) : { isVerified: false, verifiedBadge: "" };
         const msgId = room.next_msg_id || 1;
         room.next_msg_id = msgId + 1;
         room.messages = room.messages || [];
@@ -1143,6 +1186,8 @@ export class RoomHubDO {
           id: msgId,
           sender_id: deviceId,
           sender_name: (sender && sender.user_name) || "مشاهد",
+          sender_verified: senderMeta.isVerified,
+          sender_badge: senderMeta.verifiedBadge,
           message_type: body.message_type || "TEXT",
           content: (body.content || "").toString(),
           created_at: now
@@ -2162,7 +2207,7 @@ export default {
         let uStatus = null;
         if (!isGuest && (uKey || email)) {
           uStatus = await env.DB.prepare(
-            "SELECT username, email, full_name, is_banned, ban_reason, role FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1"
+            "SELECT username, email, full_name, is_banned, ban_reason, role, is_verified, verified_badge FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1"
           ).bind(uKey || "", email || uKey || "").first();
           if (uStatus && uStatus.is_banned) {
             return bannedResponse(uStatus, jsonResp);
@@ -2234,9 +2279,15 @@ export default {
         const cfg = buildStructuredConfig(cfgData.map, cfgData.latestUpdatedAt, cfgData.latestUpdatedBy);
         const liveConfig = resolveLocalizedConfig(cfg, lang, clientVc, clientAbi);
 
+        const meVerified = !!(uStatus && uStatus.is_verified);
+        const rawMeBadge = (uStatus && uStatus.verified_badge ? uStatus.verified_badge : "blue").toString().toLowerCase().trim();
+        const meBadge = meVerified ? (["blue", "gold", "staff"].includes(rawMeBadge) ? rawMeBadge : "blue") : "";
+
         return jsonResp({
           success: true,
           role: (uStatus && uStatus.role) || "USER",
+          isVerified: meVerified,
+          verifiedBadge: meBadge,
           invites,
           friendRequests,
           notifications,
@@ -2275,7 +2326,7 @@ export default {
         const likePrefix = `${qLower}%`;
 
         const uRows = await env.DB.prepare(
-          `SELECT id, username, full_name, avatar_b64, photo_uri
+          `SELECT id, username, full_name, avatar_b64, photo_uri, is_verified, verified_badge
            FROM users
            WHERE COALESCE(is_banned, 0) = 0
              AND LOWER(username) != ?
@@ -2287,6 +2338,7 @@ export default {
                WHEN LOWER(COALESCE(full_name, '')) LIKE ? THEN 2
                ELSE 3
              END,
+             COALESCE(is_verified, 0) DESC,
              LOWER(username) ASC
            LIMIT 10`
         ).bind(meKey || "", likeContains, likeContains, qLower, likePrefix, likePrefix).all();
@@ -2321,12 +2373,16 @@ export default {
           }
           const rawPhoto = (row.photo_uri || "").toString().trim();
           const avatarUrl = (rawPhoto.startsWith("http://") || rawPhoto.startsWith("https://")) ? rawPhoto : "";
+          const isV = !!row.is_verified;
+          const rawB = (row.verified_badge || "blue").toString().toLowerCase().trim();
           return {
             id: row.id,
             name: (row.full_name || row.username || "").toString().trim(),
             username: row.username,
             avatar_url: avatarUrl,
             avatar_base64: row.avatar_b64 || "",
+            is_verified: isV,
+            verified_badge: isV ? (["blue", "gold", "staff"].includes(rawB) ? rawB : "blue") : "",
             status,
             pending_direction: pendingDirection
           };
@@ -2350,10 +2406,11 @@ export default {
       }
       if (!uKey) return jsonResp({ success: false, friends: [], requests: [], invites: [] }, 400);
 
-      // Single JOIN query gets friends + real username + displayName + real compressed avatar!
+      // Single JOIN query gets friends + real username + displayName + real compressed avatar + verified badge!
       const fRows = await env.DB.prepare(
         `SELECT f.friend_key, f.friend_display_name, f.friend_email,
-                u.username AS real_username, u.full_name AS real_name, u.email AS real_email, u.avatar_b64 AS avatar_b64
+                u.username AS real_username, u.full_name AS real_name, u.email AS real_email,
+                u.avatar_b64 AS avatar_b64, u.is_verified AS is_verified, u.verified_badge AS verified_badge
          FROM friendships f
          LEFT JOIN users u ON LOWER(u.username) = LOWER(f.friend_key) OR (f.friend_email != '' AND LOWER(u.email) = LOWER(f.friend_email))
          WHERE LOWER(f.user_key) = ?
@@ -2388,6 +2445,8 @@ export default {
         const realClean = cleanKey(r.real_username || "");
         const p = presenceMap[fkClean] || (realClean ? presenceMap[realClean] : null);
         const isOnline = !!(p && p.isOnline);
+        const isV = !!r.is_verified;
+        const rawB = (r.verified_badge || "blue").toString().toLowerCase().trim();
         return {
           username: r.real_username || r.friend_key,
           displayName: (p && p.displayName) || r.real_name || r.friend_display_name || r.friend_key,
@@ -2396,39 +2455,59 @@ export default {
           lastSeenAt: (p && p.lastSeenAt) || 0,
           activeRoomCode: isOnline ? ((p && p.activeRoomCode) || "") : "",
           activeRoomTitle: isOnline ? ((p && p.activeRoomTitle) || "") : "",
-          avatarBase64: r.avatar_b64 || ""
+          avatarBase64: r.avatar_b64 || "",
+          isVerified: isV,
+          verifiedBadge: isV ? (["blue", "gold", "staff"].includes(rawB) ? rawB : "blue") : ""
         };
       });
 
       const reqRows = await env.DB.prepare(
-        `SELECT from_user_key, from_display_name, from_email, created_at
-         FROM friend_requests WHERE LOWER(to_user_key) = ? ORDER BY created_at DESC LIMIT 50`
+        `SELECT fr.from_user_key, fr.from_display_name, fr.from_email, fr.created_at,
+                u.is_verified AS is_verified, u.verified_badge AS verified_badge
+         FROM friend_requests fr
+         LEFT JOIN users u ON LOWER(u.username) = LOWER(fr.from_user_key)
+         WHERE LOWER(fr.to_user_key) = ? ORDER BY fr.created_at DESC LIMIT 50`
       ).bind(uKey).all();
 
       const cutoff = Date.now() - 15 * 60 * 1000;
       const invRows = await env.DB.prepare(
-        `SELECT invite_id, from_user_key, from_display_name, room_code, room_name, stream_title, created_at
-         FROM room_invites WHERE LOWER(to_user_key) = ? AND created_at > ? ORDER BY created_at DESC LIMIT 10`
+        `SELECT ri.invite_id, ri.from_user_key, ri.from_display_name, ri.room_code, ri.room_name, ri.stream_title, ri.created_at,
+                u.is_verified AS is_verified, u.verified_badge AS verified_badge
+         FROM room_invites ri
+         LEFT JOIN users u ON LOWER(u.username) = LOWER(ri.from_user_key)
+         WHERE LOWER(ri.to_user_key) = ? AND ri.created_at > ? ORDER BY ri.created_at DESC LIMIT 10`
       ).bind(uKey, cutoff).all();
 
       return jsonResp({
         success: true,
         friends: enrichedFriends,
-        requests: (reqRows.results || []).map(r => ({
-          fromUsername: r.from_user_key,
-          fromDisplayName: r.from_display_name || r.from_user_key,
-          fromEmail: r.from_email || "",
-          createdAt: r.created_at
-        })),
-        invites: (invRows.results || []).map(r => ({
-          inviteId: r.invite_id,
-          fromUsername: r.from_user_key,
-          fromDisplayName: r.from_display_name || r.from_user_key,
-          roomCode: r.room_code,
-          roomName: r.room_name,
-          streamTitle: r.stream_title,
-          createdAt: r.created_at
-        }))
+        requests: (reqRows.results || []).map(r => {
+          const isV = !!r.is_verified;
+          const rawB = (r.verified_badge || "blue").toString().toLowerCase().trim();
+          return {
+            fromUsername: r.from_user_key,
+            fromDisplayName: r.from_display_name || r.from_user_key,
+            fromEmail: r.from_email || "",
+            isVerified: isV,
+            verifiedBadge: isV ? (["blue", "gold", "staff"].includes(rawB) ? rawB : "blue") : "",
+            createdAt: r.created_at
+          };
+        }),
+        invites: (invRows.results || []).map(r => {
+          const isV = !!r.is_verified;
+          const rawB = (r.verified_badge || "blue").toString().toLowerCase().trim();
+          return {
+            inviteId: r.invite_id,
+            fromUsername: r.from_user_key,
+            fromDisplayName: r.from_display_name || r.from_user_key,
+            isVerified: isV,
+            verifiedBadge: isV ? (["blue", "gold", "staff"].includes(rawB) ? rawB : "blue") : "",
+            roomCode: r.room_code,
+            roomName: r.room_name,
+            streamTitle: r.stream_title,
+            createdAt: r.created_at
+          };
+        })
       });
     }
 

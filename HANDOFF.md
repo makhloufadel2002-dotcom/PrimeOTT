@@ -973,6 +973,23 @@
 
 ---
 
+## Account Verification Badges — Telegram / Instagram Style (`v3.8.2` / `versionCode = 62`) COMPLETED ✅
+- **Date:** 2026-12-28
+- **D1 Migration:** `reyzo-api/migrations/008_user_verification.sql` (مطبّق على `reyzo-db`: أعمدة `is_verified`, `verified_badge`, `verified_at` + فهرس `idx_users_verified`).
+- **3 Official Badge Styles:**
+  - `blue` (`#1D9BF0`): شارة التوثيق الزرقاء الرسمية (مثل Telegram / Instagram).
+  - `gold` (`#F59E0B`): شارة التوثيق الذهبية VIP.
+  - `staff` (`#E50914`): شارة فريق REYZO القرمزية.
+- **Backend (`reyzo-api`):**
+  - مسار التحكم الحصري للآدمن `POST /api/admin/users/:id/verify` (مع تسجيل في `audit_logs` وإرسال إشعار تهنئة تلقائي مترجم بـ AR/EN/FR للمستخدم فور توثيقه) + دعم تعديل التوثيق داخل `PATCH /api/admin/users/:id` وفلتر `status=VERIFIED` في `GET /api/admin/users`.
+  - إرجاع `isVerified` / `verifiedBadge` تلقائياً في `toSafeUser`, `/friends/heartbeat` (مزامنة حيّة فورية بدون إعادة تسجيل دخول!), `/friends/search`, `/friends/list`, و`RoomHubDO` (قائمة الغرف المفتوحة، المشاركين، وفقاعات الدردشة).
+- **Admin Panel (`reyzo-admin` → `https://reyzo-admin.pages.dev`):**
+  - شارة SVG الرسمية بجانب اسم كل مستخدم موثّق + فلتر **«موثّق ✓»** + زر **«توثيق / موثّق»** في جدول المستخدمين يفتح نافذة اختيار شكل الشارة (أزرق / ذهبي / فريق REYZO) أو سحب التوثيق بضغطة واحدة (AR / EN / FR).
+- **Android App (`REYZO v3.8.2` / `versionCode = 62`):**
+  - أيقونات Vector رسمية (`ic_verified_badge_blue.xml`, `ic_verified_badge_gold.xml`, `ic_verified_badge_staff.xml`) + [`VerifiedBadgeHelper.kt`] يعرضها بتناسق مثالي (RTL/LTR) في: البروفايل والإعدادات، قائمة الأصدقاء وطلبات الصداقة والبحث، قائمة الغرف المفتوحة، شريط وقائمة المشاركين، وفقاعات الدردشة الحيّة.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

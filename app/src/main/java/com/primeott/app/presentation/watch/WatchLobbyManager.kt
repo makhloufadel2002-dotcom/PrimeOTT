@@ -940,6 +940,8 @@ class WatchLobbyManager(
                         isMovie = isMovieRoom,
                         hostHandle = r.hostHandle,
                         hostAvatarBase64 = r.hostAvatarBase64,
+                        hostVerified = r.hostVerified,
+                        hostBadge = r.hostBadge,
                         posterUrl = r.contentPoster
                     )
                 )

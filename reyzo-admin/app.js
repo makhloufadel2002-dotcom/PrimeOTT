@@ -642,6 +642,14 @@ async function loadUsers() {
   }
 }
 
+function verifiedBadgeSvg(isVerified, badgeType = "blue") {
+  if (!isVerified) return "";
+  const style = ["blue", "gold", "staff"].includes((badgeType || "").toLowerCase()) ? badgeType.toLowerCase() : "blue";
+  const color = style === "gold" ? "#F59E0B" : (style === "staff" ? "#E50914" : "#1D9BF0");
+  const title = style === "gold" ? "VIP Verified" : (style === "staff" ? "REYZO Staff Verified" : "Verified");
+  return `<span class="verified-badge-ic badge-${style}" title="${title}" aria-label="${title}"><svg viewBox="0 0 24 24"><path fill="${color}" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#FFFFFF" d="M10.54 16.2L6.8 12.46l1.42-1.42 2.32 2.32 5.24-5.24 1.42 1.42-6.66 6.66z"/></svg></span>`;
+}
+
 function renderUsersTable(res) {
   const tbody = $("usersTableBody");
   const users = res.users || [];
@@ -653,6 +661,7 @@ function renderUsersTable(res) {
     tbody.innerHTML = users.map((u) => {
       const targetRank = ROLE_RANK[u.role] || 0;
       const isSelf = u.id === state.me?.id;
+      const canVerify = myRank >= ROLE_RANK.ADMIN;
       const canEdit = myRank >= ROLE_RANK.ADMIN && (isSelf || state.me?.role === "SUPER_ADMIN" || targetRank < myRank);
       const canBan = !isSelf && u.role !== "SUPER_ADMIN" && targetRank < myRank;
       const canDelete = !isSelf && u.role !== "SUPER_ADMIN" && myRank >= ROLE_RANK.ADMIN && (u.role !== "ADMIN" || state.me?.role === "SUPER_ADMIN");
@@ -668,13 +677,17 @@ function renderUsersTable(res) {
         : `<span class="status-badge status-active">${escapeHtml(t("status_active"))}</span>`;
 
       const userInitial = (u.fullName || u.username || "U").trim().slice(0, 1).toUpperCase();
+      const vBadge = verifiedBadgeSvg(u.isVerified, u.verifiedBadge);
+      const verifyBtnClass = u.isVerified
+        ? `btn btn-sm btn-verify-on badge-${escapeHtml(u.verifiedBadge || "blue")}`
+        : "btn btn-sm btn-verify-off";
       return `
         <tr>
           <td data-label="${escapeHtml(t("col_user"))}">
             <div class="user-row-flex">
               <span class="mini-avatar">${escapeHtml(userInitial)}</span>
               <div class="user-cell">
-                <span class="user-cell-name">${escapeHtml(u.fullName || u.username)}</span>
+                <span class="user-cell-name">${escapeHtml(u.fullName || u.username)}${vBadge}</span>
                 <span class="user-cell-meta">@${escapeHtml(u.username)} • ${escapeHtml(u.email)}</span>
                 ${u.isBanned && u.banReason ? `<span class="muted-text">⚠ ${escapeHtml(u.banReason)}</span>` : ""}
               </div>
@@ -691,6 +704,7 @@ function renderUsersTable(res) {
           </td>
           <td data-label="${escapeHtml(t("col_actions"))}">
             <div class="actions-cell">
+              ${canVerify ? `<button type="button" class="${verifyBtnClass}" data-action="verify" data-id="${u.id}">✓ ${escapeHtml(u.isVerified ? t("btn_verified_tag") : t("btn_verify"))}</button>` : ""}
               <button type="button" class="btn btn-ghost btn-sm" data-action="details" data-id="${u.id}">${escapeHtml(t("btn_user_details"))}</button>
               ${canNotify ? `<button type="button" class="btn btn-ghost btn-sm" data-action="notify" data-id="${u.id}">🔔 ${escapeHtml(t("btn_send_direct_notif"))}</button>` : ""}
               ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${u.id}">${escapeHtml(t("btn_edit"))}</button>` : ""}
@@ -735,7 +749,7 @@ async function openUserDetailsModal(userId) {
         <div class="user-detail-avatar">${avatarHtml}</div>
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <strong style="font-size:1.05rem">${escapeHtml(u.fullName || u.username)}</strong>
+            <strong style="font-size:1.05rem">${escapeHtml(u.fullName || u.username)}${verifiedBadgeSvg(u.isVerified, u.verifiedBadge)}</strong>
             <span class="role-badge ${roleBadgeClass(u.role)}">${escapeHtml(u.role)}</span>
             <span class="status-badge ${u.isBanned ? "status-banned" : "status-active"}">${escapeHtml(u.isBanned ? t("status_banned") : t("status_active"))}</span>
           </div>
@@ -747,6 +761,7 @@ async function openUserDetailsModal(userId) {
       <div class="detail-kv-grid">
         <div class="detail-kv"><div class="detail-kv-label">User ID / Lang</div><div class="detail-kv-val mono">#${u.id} • ${(u.appLang || "ar").toUpperCase()}</div></div>
         <div class="detail-kv"><div class="detail-kv-label">Friends</div><div class="detail-kv-val mono">${Number(u.friendsCount || 0)} 👥</div></div>
+        <div class="detail-kv"><div class="detail-kv-label">Verification</div><div class="detail-kv-val">${u.isVerified ? `${verifiedBadgeSvg(true, u.verifiedBadge)} ${(u.verifiedBadge || "blue").toUpperCase()}` : "—"}</div></div>
         <div class="detail-kv"><div class="detail-kv-label">Auth Methods</div><div class="detail-kv-val mono">${[u.isGoogleLinked ? "Google" : "", u.hasPassword ? "Password" : ""].filter(Boolean).join(" + ") || "—"}</div></div>
         <div class="detail-kv"><div class="detail-kv-label">Last Login</div><div class="detail-kv-val">${escapeHtml(fmtDate(u.lastLoginAt))}</div></div>
         <div class="detail-kv"><div class="detail-kv-label">Registered</div><div class="detail-kv-val">${escapeHtml(fmtDate(u.createdAt))}</div></div>
@@ -787,7 +802,7 @@ async function exportUsersData(format) {
     if (format === "json") {
       downloadBlob(`reyzo-users-${dateTag}.json`, JSON.stringify(list, null, 2), "application/json;charset=utf-8");
     } else {
-      const headers = ["id", "username", "fullName", "email", "role", "isBanned", "banReason", "isGoogleLinked", "hasPassword", "appLang", "createdAt", "lastLoginAt"];
+      const headers = ["id", "username", "fullName", "email", "role", "isVerified", "verifiedBadge", "isBanned", "banReason", "isGoogleLinked", "hasPassword", "appLang", "createdAt", "lastLoginAt"];
       const csvEsc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
       const rows = [headers.join(","), ...list.map((u) => headers.map((h) => csvEsc(u[h])).join(","))];
       downloadBlob(`reyzo-users-${dateTag}.csv`, "\uFEFF" + rows.join("\n"), "text/csv;charset=utf-8");
@@ -798,6 +813,25 @@ async function exportUsersData(format) {
   }
 }
 
+function openVerifyUserModal(userId) {
+  const u = state.usersCache.find((x) => x.id === userId);
+  if (!u) return;
+  $("verifyUserId").value = String(u.id);
+  $("verifyModalTargetInfo").textContent = `${u.fullName || u.username} (@${u.username} • ${u.email})`;
+  const currentBadge = u.verifiedBadge || "blue";
+  document.querySelectorAll("#verifyBadgePicker .badge-choice-card").forEach((card) => {
+    const b = card.getAttribute("data-badge");
+    const radio = card.querySelector('input[type="radio"]');
+    const isSel = b === currentBadge;
+    card.classList.toggle("selected", isSel);
+    if (radio) radio.checked = isSel;
+  });
+  const removeBtn = $("btnRemoveVerification");
+  if (removeBtn) removeBtn.classList.toggle("hidden", !u.isVerified);
+  $("btnVerifyConfirm").textContent = u.isVerified ? t("btn_update_verify") : t("btn_grant_verify");
+  openModal("verifyUserModal");
+}
+
 function openEditUserModal(userId) {
   const u = state.usersCache.find((x) => x.id === userId);
   if (!u) return;
@@ -806,6 +840,8 @@ function openEditUserModal(userId) {
   $("editUsername").value = u.username || "";
   $("editEmail").value = u.email || "";
   $("editNewPassword").value = "";
+  if ($("editIsVerified")) $("editIsVerified").checked = !!u.isVerified;
+  if ($("editVerifiedBadge")) $("editVerifiedBadge").value = u.verifiedBadge || "blue";
 
   const roleSel = $("editRole");
   const isSuper = state.me?.role === "SUPER_ADMIN";
@@ -1472,7 +1508,8 @@ function bindEvents() {
     if (!btn) return;
     const action = btn.getAttribute("data-action");
     const id = parseInt(btn.getAttribute("data-id"), 10);
-    if (action === "details") openUserDetailsModal(id);
+    if (action === "verify") openVerifyUserModal(id);
+    else if (action === "details") openUserDetailsModal(id);
     else if (action === "notify") {
       const u = state.usersCache.find((x) => x.id === id);
       if (u) {
@@ -1485,6 +1522,47 @@ function bindEvents() {
     else if (action === "delete") openDeleteUserModal(id);
   });
 
+  // Verify User badge picker cards
+  $("verifyBadgePicker")?.addEventListener("click", (e) => {
+    const card = e.target.closest(".badge-choice-card");
+    if (!card) return;
+    document.querySelectorAll("#verifyBadgePicker .badge-choice-card").forEach((c) => {
+      const sel = c === card;
+      c.classList.toggle("selected", sel);
+      const r = c.querySelector('input[type="radio"]');
+      if (r) r.checked = sel;
+    });
+  });
+
+  // Verify User submit (grant or update badge)
+  $("verifyUserForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = parseInt($("verifyUserId").value, 10);
+    const selectedRadio = document.querySelector('#verifyBadgePicker input[name="verifyBadgeStyle"]:checked');
+    const badge = selectedRadio ? selectedRadio.value : "blue";
+    try {
+      await AdminApi.verifyUser(id, true, badge);
+      closeModal("verifyUserModal");
+      showToast(t("toast_user_verified"), "success");
+      loadUsers();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  // Remove Verification button
+  $("btnRemoveVerification")?.addEventListener("click", async () => {
+    const id = parseInt($("verifyUserId").value, 10);
+    try {
+      await AdminApi.verifyUser(id, false, "blue");
+      closeModal("verifyUserModal");
+      showToast(t("toast_user_unverified"), "success");
+      loadUsers();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
   // Edit User submit
   $("editUserForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1495,6 +1573,8 @@ function bindEvents() {
       email: $("editEmail").value.trim(),
       role: $("editRole").value
     };
+    if ($("editIsVerified")) payload.isVerified = $("editIsVerified").checked;
+    if ($("editVerifiedBadge")) payload.verifiedBadge = $("editVerifiedBadge").value;
     const newPass = $("editNewPassword").value;
     if (newPass) payload.newPassword = newPass;
 

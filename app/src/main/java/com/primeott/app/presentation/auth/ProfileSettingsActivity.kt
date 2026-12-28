@@ -387,7 +387,15 @@ object ProfileSettingsBinder {
                 ?: displayName.trim().take(1).uppercase(Locale.getDefault()).ifEmpty { "P" }
             val hasPassword = acc?.optBoolean("hasPassword", true) ?: true
 
-            tvName?.text = displayName
+            val isVerified = !isGuest && com.primeott.app.presentation.common.VerifiedBadgeHelper.isCurrentUserVerified(hostContext)
+            val verifiedBadge = if (isVerified) com.primeott.app.presentation.common.VerifiedBadgeHelper.getCurrentUserBadge(hostContext) else ""
+            com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                tvName,
+                displayName,
+                isVerified,
+                verifiedBadge,
+                sizeDp = 19
+            )
             val friendHandle = FriendsManager.getCurrentUserKey(hostContext)
             tvEmail?.text = if (isGuest) hostContext.getString(R.string.common_guest_mode) else "@$friendHandle"
 

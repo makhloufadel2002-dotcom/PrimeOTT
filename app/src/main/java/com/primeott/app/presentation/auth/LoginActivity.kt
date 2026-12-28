@@ -244,6 +244,11 @@ class LoginActivity : AppCompatActivity() {
                                     putString("current_role", role)
                                     apply()
                                 }
+                                com.primeott.app.presentation.common.VerifiedBadgeHelper.saveCurrentUserVerification(
+                                    this@LoginActivity,
+                                    cloudUserObj?.optBoolean("isVerified", false) == true,
+                                    cloudUserObj?.optString("verifiedBadge", "")
+                                )
                                 com.primeott.app.data.remote.SessionManager.mergeCloudLibraryJson(this@LoginActivity, cloudUserObj)
                             }
                         }
@@ -852,6 +857,11 @@ class LoginActivity : AppCompatActivity() {
                             putString("current_role", role)
                             apply()
                         }
+                        com.primeott.app.presentation.common.VerifiedBadgeHelper.saveCurrentUserVerification(
+                            this@LoginActivity,
+                            cloudUserObj?.optBoolean("isVerified", false) == true,
+                            cloudUserObj?.optString("verifiedBadge", "")
+                        )
                         com.primeott.app.data.remote.SessionManager.mergeCloudLibraryJson(this@LoginActivity, cloudUserObj)
                     }
                 }

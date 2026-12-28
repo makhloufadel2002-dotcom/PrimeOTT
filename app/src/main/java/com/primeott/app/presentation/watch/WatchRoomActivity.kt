@@ -1083,14 +1083,18 @@ class WatchTogetherController(
         lastJoinedNoticeAt.clear()
 
         val myHandle = com.primeott.app.presentation.friends.FriendsManager.getCurrentUserKey(hostContext)
+        val meVerified = com.primeott.app.presentation.common.VerifiedBadgeHelper.isCurrentUserVerified(hostContext)
+        val meBadge = com.primeott.app.presentation.common.VerifiedBadgeHelper.getCurrentUserBadge(hostContext)
         if (isHost) {
             room.hostId = localUserId
             room.hostName = localUserName
             room.hostHandle = myHandle
-            participantsMap[localUserId] = ParticipantModel(localUserId, localUserName, "HOST", isMuted = true, userHandle = myHandle)
+            room.hostVerified = meVerified
+            room.hostBadge = meBadge
+            participantsMap[localUserId] = ParticipantModel(localUserId, localUserName, "HOST", isMuted = true, userHandle = myHandle, isVerified = meVerified, verifiedBadge = meBadge)
         } else {
-            participantsMap[room.hostId] = ParticipantModel(room.hostId, room.hostName, "HOST", isMuted = true, userHandle = room.hostHandle, avatarBase64 = room.hostAvatarBase64)
-            participantsMap[localUserId] = ParticipantModel(localUserId, localUserName, "PARTICIPANT", isMuted = true, userHandle = myHandle)
+            participantsMap[room.hostId] = ParticipantModel(room.hostId, room.hostName, "HOST", isMuted = true, userHandle = room.hostHandle, avatarBase64 = room.hostAvatarBase64, isVerified = room.hostVerified, verifiedBadge = room.hostBadge)
+            participantsMap[localUserId] = ParticipantModel(localUserId, localUserName, "PARTICIPANT", isMuted = true, userHandle = myHandle, isVerified = meVerified, verifiedBadge = meBadge)
         }
 
         appendSystemChat(hostContext.getString(R.string.wt_welcome_msg, room.roomName, room.roomCode))
@@ -1324,7 +1328,9 @@ class WatchTogetherController(
             )
             item.addView(circleWrap)
             item.addView(TextView(hostContext).apply {
-                text = p.userName
+                com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                    this, p.userName, p.isVerified, p.verifiedBadge, sizeDp = 12
+                )
                 setTextColor(Color.parseColor(if (p.isSpeaking) "#34D399" else "#CBD5E1"))
                 textSize = 10f
                 if (p.isSpeaking) setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -1878,7 +1884,17 @@ class WatchTogetherController(
         etChatMessageInput.setText("")
 
         val role = if (room.hostId == localUserId) "HOST" else "PARTICIPANT"
-        val msg = ChatMessageModel("MSG-" + System.currentTimeMillis(), localUserId, localUserName, role, text)
+        val meVerified = com.primeott.app.presentation.common.VerifiedBadgeHelper.isCurrentUserVerified(hostContext)
+        val meBadge = com.primeott.app.presentation.common.VerifiedBadgeHelper.getCurrentUserBadge(hostContext)
+        val msg = ChatMessageModel(
+            msgId = "MSG-" + System.currentTimeMillis(),
+            senderId = localUserId,
+            senderName = localUserName,
+            senderRole = role,
+            text = text,
+            senderVerified = meVerified,
+            senderBadge = meBadge
+        )
         appendChatMessage(msg)
 
         controllerScope.launch {
@@ -1891,6 +1907,8 @@ class WatchTogetherController(
             put("senderName", msg.senderName)
             put("senderRole", msg.senderRole)
             put("text", msg.text)
+            put("senderVerified", meVerified)
+            put("senderBadge", meBadge)
         }
         syncClient.broadcastRoomEvent(room.roomCode, "CHAT_MSG", payload)
     }
@@ -2034,7 +2052,9 @@ class WatchTogetherController(
                     isMuted = p.isMuted,
                     isSpeaking = previousSpeaking[p.deviceId] ?: false,
                     userHandle = p.userHandle,
-                    avatarBase64 = p.avatarBase64
+                    avatarBase64 = p.avatarBase64,
+                    isVerified = p.isVerified,
+                    verifiedBadge = p.verifiedBadge
                 )
             }
             room.onlineCount = participantsMap.size.coerceAtLeast(1)
@@ -2066,7 +2086,9 @@ class WatchTogetherController(
                         senderRole = resolvedRole,
                         text = m.content,
                         timestamp = if (m.createdAt > 0) m.createdAt else System.currentTimeMillis(),
-                        isSystemEvent = m.senderId == "SYSTEM"
+                        isSystemEvent = m.senderId == "SYSTEM",
+                        senderVerified = m.senderVerified || (participantsMap[m.senderId]?.isVerified == true),
+                        senderBadge = m.senderBadge.ifBlank { participantsMap[m.senderId]?.verifiedBadge.orEmpty() }
                     )
                 )
             }

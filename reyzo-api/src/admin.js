@@ -827,13 +827,24 @@ async function loadSiteDownloadsAnalytics(db, now) {
   }
 }
 
+const VALID_VERIFIED_BADGES = ["blue", "gold", "staff"];
+
+function normalizeVerifiedBadge(val) {
+  const s = (val || "blue").toString().toLowerCase().trim();
+  return VALID_VERIFIED_BADGES.includes(s) ? s : "blue";
+}
+
 function toAdminUserSummary(row) {
+  const isVerified = !!row.is_verified;
   return {
     id: row.id,
     email: row.email,
     username: row.username,
     fullName: row.full_name || row.username,
     role: row.role || "USER",
+    isVerified,
+    verifiedBadge: isVerified ? normalizeVerifiedBadge(row.verified_badge) : "",
+    verifiedAt: isVerified ? Number(row.verified_at || 0) : 0,
     isBanned: !!row.is_banned,
     banReason: row.ban_reason || "",
     bannedAt: row.banned_at || 0,
@@ -1246,7 +1257,8 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
     if (auth.error) return auth.error;
 
     const rows = await env.DB.prepare(
-      `SELECT id, email, username, full_name, role, is_banned, ban_reason, banned_at,
+      `SELECT id, email, username, full_name, role, is_verified, verified_badge, verified_at,
+              is_banned, ban_reason, banned_at,
               has_password, google_sub, avatar, photo_uri,
               CASE WHEN LENGTH(avatar_b64) > 0 THEN 1 ELSE 0 END AS has_avatar_b64,
               app_lang, created_at, updated_at, last_login_at
@@ -1291,6 +1303,8 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
       whereClauses.push("is_banned = 1");
     } else if (statusFilter === "ACTIVE") {
       whereClauses.push("is_banned = 0");
+    } else if (statusFilter === "VERIFIED") {
+      whereClauses.push("COALESCE(is_verified, 0) = 1");
     }
 
     const whereSql = whereClauses.length ? ("WHERE " + whereClauses.join(" AND ")) : "";
@@ -1299,12 +1313,13 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
     const total = Number(countRow?.cnt || 0);
 
     const rows = await env.DB.prepare(
-      `SELECT id, email, username, full_name, role, is_banned, ban_reason, banned_at,
+      `SELECT id, email, username, full_name, role, is_verified, verified_badge, verified_at,
+              is_banned, ban_reason, banned_at,
               has_password, google_sub, avatar, photo_uri,
               CASE WHEN LENGTH(avatar_b64) > 0 THEN 1 ELSE 0 END AS has_avatar_b64,
               app_lang, created_at, updated_at, last_login_at
        FROM users ${whereSql}
-       ORDER BY created_at DESC
+       ORDER BY COALESCE(is_verified, 0) DESC, created_at DESC
        LIMIT ? OFFSET ?`
     ).bind(...params, limit, offset).all();
 
@@ -1316,6 +1331,83 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
       totalPages: Math.max(1, Math.ceil(total / limit)),
       users: (rows.results || []).map(toAdminUserSummary)
     });
+  }
+
+  // Match /api/admin/users/:id/verify (1-Click Verified Badge control like Telegram / Instagram)
+  const verifyMatch = path.match(/^\/api\/admin\/users\/(\d+)\/verify$/);
+  if (verifyMatch && request.method === "POST") {
+    const auth = await requireAdmin(request, env, "ADMIN", helpers);
+    if (auth.error) return auth.error;
+
+    const targetId = parseInt(verifyMatch[1], 10);
+    const target = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(targetId).first();
+    if (!target) return jsonResp({ success: false, message: "المستخدم غير موجود" }, 404);
+
+    try {
+      const body = await request.json();
+      const wasVerified = !!target.is_verified;
+      const isVerified = body.isVerified !== undefined ? !!body.isVerified : !wasVerified;
+      const verifiedBadge = normalizeVerifiedBadge(body.verifiedBadge || target.verified_badge || "blue");
+      const now = Date.now();
+      const verifiedAt = isVerified ? (wasVerified && target.verified_at ? target.verified_at : now) : 0;
+
+      await env.DB.prepare(
+        "UPDATE users SET is_verified = ?, verified_badge = ?, verified_at = ?, updated_at = ? WHERE id = ?"
+      ).bind(isVerified ? 1 : 0, verifiedBadge, verifiedAt, now, target.id).run();
+
+      // Send a celebratory localized in-app notification when newly verified
+      if (isVerified && !wasVerified && target.username) {
+        try {
+          const badgeLabels = {
+            blue: { ar: "الزرقاء الرسمية", en: "official blue", fr: "bleue officielle" },
+            gold: { ar: "الذهبية VIP", en: "VIP gold", fr: "or VIP" },
+            staff: { ar: "فريق REYZO", en: "REYZO Staff", fr: "équipe REYZO" }
+          }[verifiedBadge] || { ar: "الرسمية", en: "official", fr: "officielle" };
+          const i18nPayload = JSON.stringify({
+            ar: {
+              title: "تم توثيق حسابك ✓",
+              body: `مبروك! حصل حسابك الآن على شارة التوثيق ${badgeLabels.ar} على REYZO TV وستظهر بجانب اسمك للجميع.`
+            },
+            en: {
+              title: "Account Verified ✓",
+              body: `Congrats! Your REYZO TV account now has the ${badgeLabels.en} verified badge visible next to your name.`
+            },
+            fr: {
+              title: "Compte vérifié ✓",
+              body: `Félicitations ! Votre compte REYZO TV dispose désormais du badge vérifié ${badgeLabels.fr} visible à côté de votre nom.`
+            }
+          });
+          await env.DB.prepare(
+            `INSERT INTO notifications (title, body, type, target_user_key, action_url, i18n_json, is_active, expires_at, created_at, created_by)
+             VALUES (?, ?, ?, ?, '', ?, 1, ?, ?, ?)`
+          ).bind(
+            "تم توثيق حسابك ✓",
+            `مبروك! حصل حسابك الآن على شارة التوثيق ${badgeLabels.ar} على REYZO TV وستظهر بجانب اسمك للجميع.`,
+            "info",
+            cleanKey(target.username),
+            i18nPayload,
+            now + 14 * 24 * 60 * 60 * 1000,
+            now,
+            auth.user.email
+          ).run();
+        } catch (_) {}
+      }
+
+      const updated = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(target.id).first();
+      await logAudit(
+        env,
+        auth.user,
+        isVerified ? "USER_VERIFIED" : "USER_UNVERIFIED",
+        "USER",
+        target.id,
+        { email: target.email, username: target.username, verifiedBadge: isVerified ? verifiedBadge : "" },
+        request
+      );
+
+      return jsonResp({ success: true, user: toAdminUserSummary(updated) });
+    } catch (e) {
+      return jsonResp({ success: false, message: e.message }, 400);
+    }
   }
 
   // Match /api/admin/users/:id/ban
@@ -1424,6 +1516,9 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
         let newRole = target.role || "USER";
         let newPassHash = target.password_hash;
         let newHasPass = target.has_password;
+        let newIsVerified = target.is_verified ? 1 : 0;
+        let newVerifiedBadge = normalizeVerifiedBadge(target.verified_badge || "blue");
+        let newVerifiedAt = Number(target.verified_at || 0);
         const changes = {};
 
         if (body.username !== undefined) {
@@ -1470,6 +1565,22 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
           }
         }
 
+        if (body.isVerified !== undefined) {
+          const nextV = body.isVerified ? 1 : 0;
+          if (nextV !== newIsVerified) {
+            changes.isVerified = { from: !!newIsVerified, to: !!nextV };
+            newIsVerified = nextV;
+            newVerifiedAt = nextV ? Date.now() : 0;
+          }
+        }
+        if (body.verifiedBadge !== undefined) {
+          const nextB = normalizeVerifiedBadge(body.verifiedBadge);
+          if (nextB !== newVerifiedBadge) {
+            changes.verifiedBadge = { from: newVerifiedBadge, to: nextB };
+            newVerifiedBadge = nextB;
+          }
+        }
+
         if (body.newPassword && body.newPassword.toString().length >= 6) {
           newPassHash = await hashPassword(body.newPassword.toString());
           newHasPass = 1;
@@ -1482,9 +1593,9 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
 
         const now = Date.now();
         await env.DB.prepare(
-          `UPDATE users SET email = ?, username = ?, full_name = ?, role = ?, password_hash = ?, has_password = ?, updated_at = ?
+          `UPDATE users SET email = ?, username = ?, full_name = ?, role = ?, is_verified = ?, verified_badge = ?, verified_at = ?, password_hash = ?, has_password = ?, updated_at = ?
            WHERE id = ?`
-        ).bind(newEmail, newUsername, newFullName || newUsername, newRole, newPassHash, newHasPass, now, target.id).run();
+        ).bind(newEmail, newUsername, newFullName || newUsername, newRole, newIsVerified, newVerifiedBadge, newVerifiedAt, newPassHash, newHasPass, now, target.id).run();
 
         // Cascade handle rename if username changed
         if (newUsername !== target.username) {

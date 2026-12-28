@@ -2455,3 +2455,101 @@ html[data-theme="light"] .status-banned { color: #dc2626; }
   .site-dl-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-dl-pills-grid { grid-template-columns: 1fr; }
 }
+
+/* ==================== VERIFIED BADGE (TELEGRAM / INSTAGRAM STYLE) ==================== */
+.verified-badge-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -0.18em;
+  margin-inline-start: 5px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 4px rgba(29, 155, 240, 0.35));
+}
+.verified-badge-ic svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+.verified-badge-ic.badge-gold {
+  filter: drop-shadow(0 1px 4px rgba(245, 158, 11, 0.4));
+}
+.verified-badge-ic.badge-staff {
+  filter: drop-shadow(0 1px 4px rgba(229, 9, 20, 0.4));
+}
+.btn-verify-off {
+  border-color: rgba(29, 155, 240, 0.35);
+  color: #38bdf8;
+  background: rgba(29, 155, 240, 0.08);
+}
+.btn-verify-off:hover {
+  background: rgba(29, 155, 240, 0.18);
+  border-color: rgba(29, 155, 240, 0.65);
+}
+.btn-verify-on {
+  border-color: rgba(29, 155, 240, 0.65);
+  color: #fff;
+  background: linear-gradient(135deg, #1d9bf0, #0284c7);
+}
+.btn-verify-on.badge-gold {
+  border-color: rgba(245, 158, 11, 0.7);
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+}
+.btn-verify-on.badge-staff {
+  border-color: rgba(229, 9, 20, 0.7);
+  background: linear-gradient(135deg, #e50914, #b91c1c);
+}
+.badge-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.badge-choice-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.badge-choice-card:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+  transform: translateY(-1px);
+}
+.badge-choice-card input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.badge-choice-card.selected {
+  border-color: #1d9bf0;
+  background: rgba(29, 155, 240, 0.12);
+}
+.badge-choice-card.selected[data-badge="gold"] {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+}
+.badge-choice-card.selected[data-badge="staff"] {
+  border-color: #e50914;
+  background: rgba(229, 9, 20, 0.12);
+}
+.badge-choice-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.badge-choice-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+@media (max-width: 520px) {
+  .badge-picker-grid { grid-template-columns: 1fr; }
+}
+

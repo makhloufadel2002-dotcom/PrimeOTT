@@ -331,7 +331,9 @@ class ActiveRoomsAdapter(
             tvFallback = holder.tvAvatar,
             fallbackText = initChar
         )
-        holder.tvHost.text = r.hostName
+        com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+            holder.tvHost, r.hostName, r.hostVerified, r.hostBadge, sizeDp = 14
+        )
         holder.tvOnline.text = context.getString(R.string.wt_online_count, r.onlineCount)
         holder.btnJoin.text = "${context.getString(R.string.common_join)} ▶"
         holder.btnJoin.setOnClickListener { onJoinClick(r) }
@@ -1100,13 +1102,20 @@ class ChatAdapter(
             val resolvedName = participant?.userName?.takeIf { it.isNotBlank() } ?: m.senderName
             val isHost = m.senderRole == "HOST" || participant?.role == "HOST"
             val isMe = m.senderId == localUserId
+            val isVerified = (participant?.isVerified == true) || m.senderVerified ||
+                (isMe && com.primeott.app.presentation.common.VerifiedBadgeHelper.isCurrentUserVerified(context))
+            val verifiedBadge = (participant?.verifiedBadge?.takeIf { it.isNotBlank() }
+                ?: m.senderBadge.takeIf { it.isNotBlank() }
+                ?: if (isMe) com.primeott.app.presentation.common.VerifiedBadgeHelper.getCurrentUserBadge(context) else "")
 
             if (isMe) {
                 val theme = resolveIncomingTheme(m.senderId.ifBlank { resolvedName }, isHost)
                 holder.bubble.background = buildThemedBubbleDrawable(theme, isMe = true)
                 holder.headerRow.visibility = View.VISIBLE
                 holder.tvSender.visibility = View.VISIBLE
-                holder.tvSender.text = resolvedName
+                com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                    holder.tvSender, resolvedName, isVerified, verifiedBadge, sizeDp = 13
+                )
                 holder.tvSender.setTextColor(theme.nameColor)
                 holder.tvHostBadge.visibility = if (isHost) View.VISIBLE else View.GONE
                 holder.tvTime.setTextColor(Color.parseColor(if (isHost) "#CCFDE68A" else "#CCFFFFFF"))
@@ -1117,7 +1126,9 @@ class ChatAdapter(
 
                 holder.headerRow.visibility = View.VISIBLE
                 holder.tvSender.visibility = View.VISIBLE
-                holder.tvSender.text = resolvedName
+                com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                    holder.tvSender, resolvedName, isVerified, verifiedBadge, sizeDp = 13
+                )
                 holder.tvSender.setTextColor(theme.nameColor)
                 holder.tvHostBadge.visibility = if (isHost) View.VISIBLE else View.GONE
                 holder.tvTime.setTextColor(Color.parseColor(if (isHost) "#CCFDE68A" else "#B8CBD5E1"))
@@ -1315,7 +1326,9 @@ class ParticipantsAdapter(
         }
         holder.ivSpeakingBadge.visibility = if (p.isSpeaking) View.VISIBLE else View.GONE
 
-        holder.tvName.text = p.userName
+        com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+            holder.tvName, p.userName, p.isVerified, p.verifiedBadge, sizeDp = 15
+        )
         holder.tvName.setTextColor(Color.parseColor(if (p.isSpeaking) "#34D399" else "#FFFFFF"))
         val isHost = p.role == "HOST"
         holder.tvRole.text = when {

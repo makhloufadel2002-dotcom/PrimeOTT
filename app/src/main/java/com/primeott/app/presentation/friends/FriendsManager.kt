@@ -23,14 +23,18 @@ data class FriendEntry(
     val lastSeenAt: Long = 0L,
     val activeRoomCode: String = "",
     val activeRoomTitle: String = "",
-    val avatarBase64: String = ""
+    val avatarBase64: String = "",
+    val isVerified: Boolean = false,
+    val verifiedBadge: String = ""
 )
 
 data class FriendRequestEntry(
     val fromUsername: String,
     val fromEmail: String = "",
     val fromDisplayName: String = fromUsername,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val isVerified: Boolean = false,
+    val verifiedBadge: String = ""
 )
 
 data class RoomInviteEntry(
@@ -40,7 +44,9 @@ data class RoomInviteEntry(
     val roomCode: String,
     val roomName: String,
     val streamTitle: String,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val isVerified: Boolean = false,
+    val verifiedBadge: String = ""
 )
 
 data class FriendsSnapshot(
@@ -136,6 +142,13 @@ object FriendsManager {
                     SessionManager.CURRENT_USER_ROLE = role
                     authPrefs.edit().putString("current_role", role).apply()
                 }
+                if (json.has("isVerified")) {
+                    com.primeott.app.presentation.common.VerifiedBadgeHelper.saveCurrentUserVerification(
+                        context,
+                        json.optBoolean("isVerified", false),
+                        json.optString("verifiedBadge", "")
+                    )
+                }
                 SessionManager.applyLiveConfigJson(json.optJSONObject("liveConfig"))
                 val invites = parseInvites(json.optJSONArray("invites"))
                 val notifications = com.primeott.app.presentation.common.InAppNotificationManager
@@ -230,7 +243,9 @@ object FriendsManager {
         val avatarUrl: String = "",
         val avatarBase64: String = "",
         val status: String = "none", // "none" | "pending" | "friend"
-        val pendingDirection: String = ""
+        val pendingDirection: String = "",
+        val isVerified: Boolean = false,
+        val verifiedBadge: String = ""
     )
 
     suspend fun searchUsers(context: Context, query: String): List<UserSearchResult> = withContext(Dispatchers.IO) {
@@ -269,7 +284,9 @@ object FriendsManager {
                             avatarUrl = o.optString("avatar_url", ""),
                             avatarBase64 = o.optString("avatar_base64", ""),
                             status = o.optString("status", "none"),
-                            pendingDirection = o.optString("pending_direction", "")
+                            pendingDirection = o.optString("pending_direction", ""),
+                            isVerified = o.optBoolean("is_verified", false),
+                            verifiedBadge = o.optString("verified_badge", "")
                         )
                     )
                 }
@@ -416,7 +433,9 @@ object FriendsManager {
                     lastSeenAt = o.optLong("lastSeenAt", 0L),
                     activeRoomCode = o.optString("activeRoomCode"),
                     activeRoomTitle = o.optString("activeRoomTitle"),
-                    avatarBase64 = o.optString("avatarBase64")
+                    avatarBase64 = o.optString("avatarBase64"),
+                    isVerified = o.optBoolean("isVerified", false),
+                    verifiedBadge = o.optString("verifiedBadge", "")
                 )
             )
         }
@@ -433,7 +452,9 @@ object FriendsManager {
                     fromUsername = o.optString("fromUsername"),
                     fromEmail = o.optString("fromEmail"),
                     fromDisplayName = o.optString("fromDisplayName").ifEmpty { o.optString("fromUsername") },
-                    createdAt = o.optLong("createdAt", 0L)
+                    createdAt = o.optLong("createdAt", 0L),
+                    isVerified = o.optBoolean("isVerified", false),
+                    verifiedBadge = o.optString("verifiedBadge", "")
                 )
             )
         }
@@ -453,7 +474,9 @@ object FriendsManager {
                     roomCode = o.optString("roomCode"),
                     roomName = o.optString("roomName"),
                     streamTitle = o.optString("streamTitle"),
-                    createdAt = o.optLong("createdAt", 0L)
+                    createdAt = o.optLong("createdAt", 0L),
+                    isVerified = o.optBoolean("isVerified", false),
+                    verifiedBadge = o.optString("verifiedBadge", "")
                 )
             )
         }

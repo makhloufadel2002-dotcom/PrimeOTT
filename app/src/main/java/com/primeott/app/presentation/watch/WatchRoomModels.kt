@@ -29,6 +29,8 @@ data class WatchRoomModel(
     var isChatLocked: Boolean = false,
     var hostHandle: String = "",
     var hostAvatarBase64: String = "",
+    var hostVerified: Boolean = false,
+    var hostBadge: String = "",
     var posterUrl: String = "",
     var preferredPickerTab: String = ""
 )
@@ -40,7 +42,9 @@ data class ParticipantModel(
     var isMuted: Boolean = true,
     var isSpeaking: Boolean = false,
     var userHandle: String = "",
-    var avatarBase64: String = ""
+    var avatarBase64: String = "",
+    var isVerified: Boolean = false,
+    var verifiedBadge: String = ""
 )
 
 data class ChatMessageModel(
@@ -50,7 +54,9 @@ data class ChatMessageModel(
     val senderRole: String,
     val text: String,
     val timestamp: Long = System.currentTimeMillis(),
-    val isSystemEvent: Boolean = false
+    val isSystemEvent: Boolean = false,
+    val senderVerified: Boolean = false,
+    val senderBadge: String = ""
 )
 
 data class MediaStreamOption(

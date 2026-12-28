@@ -219,11 +219,13 @@ class WatchRoomSyncClient(
             when (type) {
                 "CHAT_MSG" -> onChatMessageReceived(
                     ChatMessageModel(
-                        data.optString("msgId", "WS_${System.nanoTime()}"),
-                        senderId,
-                        senderName,
-                        data.optString("senderRole", "PARTICIPANT"),
-                        data.optString("text")
+                        msgId = data.optString("msgId", "WS_${System.nanoTime()}"),
+                        senderId = senderId,
+                        senderName = senderName,
+                        senderRole = data.optString("senderRole", "PARTICIPANT"),
+                        text = data.optString("text"),
+                        senderVerified = data.optBoolean("senderVerified", false),
+                        senderBadge = data.optString("senderBadge", "")
                     )
                 )
                 "EMOJI" -> onEmojiReceived(data.optString("emoji", "🔥"))

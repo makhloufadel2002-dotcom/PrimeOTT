@@ -82,6 +82,12 @@ export const AdminApi = {
       body: { isBanned, banReason }
     }),
 
+  verifyUser: (id, isVerified, verifiedBadge = "blue") =>
+    apiRequest(`/api/admin/users/${id}/verify`, {
+      method: "POST",
+      body: { isVerified, verifiedBadge }
+    }),
+
   deleteUser: (id) =>
     apiRequest(`/api/admin/users/${id}`, { method: "DELETE" }),
 

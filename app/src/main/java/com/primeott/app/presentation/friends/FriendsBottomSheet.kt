@@ -463,7 +463,13 @@ object FriendsBottomSheet {
                                     marginEnd = dp(10)
                                 }
                             }
-                            textCol.addView(makeStartText(f.displayName, "#FFFFFF", 14f, bold = true))
+                            textCol.addView(
+                                makeStartText(f.displayName, "#FFFFFF", 14f, bold = true).apply {
+                                    com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                                        this, f.displayName, f.isVerified, f.verifiedBadge, sizeDp = 15
+                                    )
+                                }
+                            )
 
                             val statusText = when {
                                 f.isOnline && f.activeRoomCode.isNotEmpty() -> context.getString(R.string.friends_in_room, f.activeRoomCode)
@@ -562,7 +568,13 @@ object FriendsBottomSheet {
                                     marginEnd = dp(10)
                                 }
                             }
-                            textCol.addView(makeStartText(req.fromDisplayName, "#FFFFFF", 14f, bold = true))
+                            textCol.addView(
+                                makeStartText(req.fromDisplayName, "#FFFFFF", 14f, bold = true).apply {
+                                    com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                                        this, req.fromDisplayName, req.isVerified, req.verifiedBadge, sizeDp = 15
+                                    )
+                                }
+                            )
                             textCol.addView(makeStartText(
                                 context.getString(R.string.friends_req_sub, req.fromUsername),
                                 "#93C5FD",
@@ -774,7 +786,13 @@ object FriendsBottomSheet {
                         marginEnd = dp(8)
                     }
                 }
-                infoCol.addView(makeStartText(user.name, "#FFFFFF", 13.5f, bold = true))
+                infoCol.addView(
+                    makeStartText(user.name, "#FFFFFF", 13.5f, bold = true).apply {
+                        com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
+                            this, user.name, user.isVerified, user.verifiedBadge, sizeDp = 15
+                        )
+                    }
+                )
                 infoCol.addView(makeStartText("@${user.username}", "#93C5FD", 11.5f, bold = false).apply {
                     textDirection = View.TEXT_DIRECTION_LTR
                     setPadding(0, dp(1), 0, 0)

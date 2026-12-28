@@ -168,7 +168,9 @@ data class WatchRoom(
     val participantCount: Int = 1,
     val inviteUrl: String = "",
     val hostHandle: String = "",
-    val hostAvatarBase64: String = ""
+    val hostAvatarBase64: String = "",
+    val hostVerified: Boolean = false,
+    val hostBadge: String = ""
 ) : Parcelable
 
 data class RoomParticipant(
@@ -178,7 +180,9 @@ data class RoomParticipant(
     val isMuted: Boolean,
     val inVoice: Boolean,
     val userHandle: String = "",
-    val avatarBase64: String = ""
+    val avatarBase64: String = "",
+    val isVerified: Boolean = false,
+    val verifiedBadge: String = ""
 )
 
 data class RoomChatMessage(
@@ -187,5 +191,7 @@ data class RoomChatMessage(
     val senderName: String,
     val messageType: String,
     val content: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val senderVerified: Boolean = false,
+    val senderBadge: String = ""
 )

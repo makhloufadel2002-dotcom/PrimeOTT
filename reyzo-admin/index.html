@@ -572,6 +572,7 @@
               <select id="usersStatusFilter" class="select-input">
                 <option value="ALL" data-i18n="filter_all_status">كل الحالات</option>
                 <option value="ACTIVE" data-i18n="status_active">نشط</option>
+                <option value="VERIFIED" data-i18n="filter_verified">موثّق ✓</option>
                 <option value="BANNED" data-i18n="status_banned">محظور</option>
               </select>
             </div>
@@ -1334,6 +1335,19 @@
           <label for="editEmail" data-i18n="field_email">البريد الإلكتروني</label>
           <input id="editEmail" type="email" required dir="ltr" />
         </div>
+        <div class="field-row">
+          <label class="toggle-inline">
+            <input type="checkbox" id="editIsVerified" />
+            <span data-i18n="field_verified_account">حساب موثّق ✓</span>
+          </label>
+          <div class="field" style="margin:0">
+            <select id="editVerifiedBadge" class="select-input">
+              <option value="blue" data-i18n="badge_blue">أزرق رسمي (مثل تيليغرام / إنستغرام)</option>
+              <option value="gold" data-i18n="badge_gold">ذهبي VIP</option>
+              <option value="staff" data-i18n="badge_staff">قرمزي — فريق REYZO</option>
+            </select>
+          </div>
+        </div>
         <div class="field">
           <label for="editNewPassword" data-i18n="field_reset_pass">تعيين كلمة مرور جديدة (اختياري)</label>
           <input id="editNewPassword" type="password" minlength="6" placeholder="••••••" />
@@ -1341,6 +1355,50 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" data-close-modal="editUserModal" data-i18n="btn_cancel">إلغاء</button>
           <button type="submit" class="btn btn-primary" data-i18n="btn_save">حفظ التعديلات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Verify User Modal (Telegram / Instagram Style Badge Control) -->
+  <div id="verifyUserModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="verifyModalTitle" data-i18n="modal_verify_user">توثيق الحساب ✓</h3>
+        <button type="button" class="icon-btn" data-close-modal="verifyUserModal">✕</button>
+      </div>
+      <form id="verifyUserForm" class="modal-body">
+        <input type="hidden" id="verifyUserId" />
+        <p id="verifyModalTargetInfo" class="helper-note"></p>
+        <div class="field">
+          <label data-i18n="field_choose_badge">اختر شكل شارة التوثيق</label>
+          <div class="badge-picker-grid" id="verifyBadgePicker">
+            <label class="badge-choice-card selected" data-badge="blue">
+              <input type="radio" name="verifyBadgeStyle" value="blue" checked />
+              <span class="verified-badge-ic badge-blue" style="margin:0"><svg style="width:28px;height:28px" viewBox="0 0 24 24"><path fill="#1D9BF0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#FFFFFF" d="M10.54 16.2L6.8 12.46l1.42-1.42 2.32 2.32 5.24-5.24 1.42 1.42-6.66 6.66z"/></svg></span>
+              <span class="badge-choice-title" data-i18n="badge_blue_short">أزرق رسمي</span>
+              <span class="badge-choice-sub" data-i18n="badge_blue_sub">مثل تيليغرام وإنستغرام</span>
+            </label>
+            <label class="badge-choice-card" data-badge="gold">
+              <input type="radio" name="verifyBadgeStyle" value="gold" />
+              <span class="verified-badge-ic badge-gold" style="margin:0"><svg style="width:28px;height:28px" viewBox="0 0 24 24"><path fill="#F59E0B" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#FFFFFF" d="M10.54 16.2L6.8 12.46l1.42-1.42 2.32 2.32 5.24-5.24 1.42 1.42-6.66 6.66z"/></svg></span>
+              <span class="badge-choice-title" data-i18n="badge_gold_short">ذهبي VIP</span>
+              <span class="badge-choice-sub" data-i18n="badge_gold_sub">للمشتركين والشخصيات</span>
+            </label>
+            <label class="badge-choice-card" data-badge="staff">
+              <input type="radio" name="verifyBadgeStyle" value="staff" />
+              <span class="verified-badge-ic badge-staff" style="margin:0"><svg style="width:28px;height:28px" viewBox="0 0 24 24"><path fill="#E50914" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#FFFFFF" d="M10.54 16.2L6.8 12.46l1.42-1.42 2.32 2.32 5.24-5.24 1.42 1.42-6.66 6.66z"/></svg></span>
+              <span class="badge-choice-title" data-i18n="badge_staff_short">فريق REYZO</span>
+              <span class="badge-choice-sub" data-i18n="badge_staff_sub">للإدارة والمطورين</span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer" style="justify-content:space-between">
+          <button type="button" id="btnRemoveVerification" class="btn btn-danger hidden" data-i18n="btn_unverify">سحب التوثيق</button>
+          <div style="display:flex;gap:8px;margin-inline-start:auto">
+            <button type="button" class="btn btn-ghost" data-close-modal="verifyUserModal" data-i18n="btn_cancel">إلغاء</button>
+            <button type="submit" id="btnVerifyConfirm" class="btn btn-primary" data-i18n="btn_grant_verify">تفعيل التوثيق ✓</button>
+          </div>
         </div>
       </form>
     </div>

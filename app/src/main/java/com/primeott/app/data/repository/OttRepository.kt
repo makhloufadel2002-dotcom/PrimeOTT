@@ -1426,7 +1426,9 @@ object OttRepository {
                         participantCount = r.optInt("participant_count", 1),
                         inviteUrl = r.optString("invite_url"),
                         hostHandle = r.optString("host_handle"),
-                        hostAvatarBase64 = r.optString("host_avatar")
+                        hostAvatarBase64 = r.optString("host_avatar"),
+                        hostVerified = r.optBoolean("host_verified", false),
+                        hostBadge = r.optString("host_badge", "")
                     )
                 )
             }
@@ -1609,7 +1611,9 @@ object OttRepository {
             syncSeq = r.optInt("sync_seq", 1),
             inviteUrl = r.optString("invite_url"),
             hostHandle = r.optString("host_handle"),
-            hostAvatarBase64 = r.optString("host_avatar")
+            hostAvatarBase64 = r.optString("host_avatar"),
+            hostVerified = r.optBoolean("host_verified", false),
+            hostBadge = r.optString("host_badge", "")
         )
         val partsArr = json.optJSONArray("participants")
         val parts = mutableListOf<RoomParticipant>()
@@ -1624,7 +1628,9 @@ object OttRepository {
                         isMuted = p.optInt("is_muted", 1) == 1,
                         inVoice = p.optInt("in_voice", 0) == 1,
                         userHandle = p.optString("user_handle"),
-                        avatarBase64 = p.optString("avatar_base64")
+                        avatarBase64 = p.optString("avatar_base64").ifEmpty { p.optString("avatar_b64") },
+                        isVerified = p.optBoolean("is_verified", false),
+                        verifiedBadge = p.optString("verified_badge", "")
                     )
                 )
             }
@@ -1641,7 +1647,9 @@ object OttRepository {
                         senderName = m.optString("sender_name"),
                         messageType = m.optString("message_type", "TEXT"),
                         content = m.optString("content"),
-                        createdAt = m.optLong("created_at")
+                        createdAt = m.optLong("created_at"),
+                        senderVerified = m.optBoolean("sender_verified", false),
+                        senderBadge = m.optString("sender_badge", "")
                     )
                 )
             }
