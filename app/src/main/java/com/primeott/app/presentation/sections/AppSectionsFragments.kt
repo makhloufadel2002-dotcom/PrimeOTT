@@ -238,34 +238,17 @@ private fun showLuxurySearchDialog(
     onSelectVod: (VodItem) -> Unit
 ) {
     val d = ctx.resources.displayMetrics.density
+    fun dp(v: Int): Int = (v * d).toInt()
     val dialog = Dialog(ctx)
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
     dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
     dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
-    val headerFont = ResourcesCompat.getFont(ctx, R.font.product_sans_bold)
-        ?: Typeface.create("sans-serif-condensed", Typeface.BOLD)
-    val bodyFont = ResourcesCompat.getFont(ctx, R.font.product_sans_egular)
-        ?: Typeface.create("sans-serif", Typeface.NORMAL)
+    val headerFont = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
+    val bodyFont = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
 
     val screenW = ctx.resources.displayMetrics.widthPixels
     val screenH = ctx.resources.displayMetrics.heightPixels
-
-    val rootCard = LinearLayout(ctx).apply {
-        orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 24f * d
-            colors = intArrayOf(Color.parseColor("#F7141620"), Color.parseColor("#FA0B0C12"))
-            orientation = GradientDrawable.Orientation.TOP_BOTTOM
-            setStroke((1.2f * d).toInt(), Color.parseColor("#33FFFFFF"))
-        }
-        setPadding((18 * d).toInt(), (18 * d).toInt(), (18 * d).toInt(), (16 * d).toInt())
-    }
-    com.primeott.app.presentation.common.KeyboardInsetsHelper.attachImeListener(
-        targetView = rootCard,
-        applySafeBottomPadding = true
-    )
 
     val langCode = SessionManager.getLanguage(ctx)
     fun trSearch(ar: String, fr: String, en: String): String = when (langCode) {
@@ -274,41 +257,84 @@ private fun showLuxurySearchDialog(
         else -> en
     }
 
+    var activeScope = when (filterType.uppercase()) {
+        "MOVIES" -> "MOVIES"
+        "SERIES" -> "SERIES"
+        else -> "ALL"
+    }
+
+    val searchPrefs = ctx.getSharedPreferences("reyzo_search_history", Context.MODE_PRIVATE)
+    fun loadRecentQueries(): MutableList<String> {
+        val raw = searchPrefs.getString("recent_terms", "").orEmpty()
+        if (raw.isBlank()) return mutableListOf()
+        return raw.split("||").map { it.trim() }.filter { it.length >= 2 }.distinct().take(8).toMutableList()
+    }
+    fun saveRecentQuery(q: String) {
+        val clean = q.trim()
+        if (clean.length < 2) return
+        val cur = loadRecentQueries()
+        cur.removeAll { it.equals(clean, ignoreCase = true) }
+        cur.add(0, clean)
+        searchPrefs.edit().putString("recent_terms", cur.take(8).joinToString("||")).apply()
+    }
+    fun clearRecentQueries() {
+        searchPrefs.edit().remove("recent_terms").apply()
+    }
+
+    fun obsidianPill(fill: Int, stroke: Int, radiusDp: Float = 999f): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = radiusDp * d
+        setColor(fill)
+        setStroke(dp(1).coerceAtLeast(1), stroke)
+    }
+
+    val rootCard = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
+        background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 26f, "#2EFFFFFF")
+        setPadding(dp(18), dp(14), dp(18), dp(16))
+    }
+    com.primeott.app.presentation.common.KeyboardInsetsHelper.attachImeListener(
+        targetView = rootCard,
+        applySafeBottomPadding = true
+    )
+
+    // Crimson top accent bar
+    rootCard.addView(View(ctx).apply {
+        background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
+        layoutParams = LinearLayout.LayoutParams(dp(50), dp(3)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(12)
+        }
+    })
+
+    // 1. Header Row (Title + REYZO AI Pill + Vector Close Button)
     val topRow = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
-        setPadding(0, 0, 0, (12 * d).toInt())
-    }
-
-    val dialogTitle = when (filterType) {
-        "MOVIES" -> trSearch("بحث في الأفلام", "Rechercher des films", "Search Movies")
-        "SERIES" -> trSearch("بحث في المسلسلات", "Rechercher des séries", "Search TV Shows")
-        else -> trSearch("بحث في الأفلام والمسلسلات", "Rechercher films & séries", "Search Movies & Series")
+        setPadding(0, 0, 0, dp(12))
     }
 
     val tvTitle = TextView(ctx).apply {
-        text = dialogTitle
+        text = trSearch("البحث الذكي", "Recherche", "Search")
         setTextColor(Color.WHITE)
         textSize = 20f
         typeface = headerFont
-        letterSpacing = 0.02f
         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
     }
 
-    val btnClose = TextView(ctx).apply {
-        text = "✕"
-        setTextColor(Color.parseColor("#94A3B8"))
-        textSize = 16f
-        typeface = headerFont
-        gravity = Gravity.CENTER
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.parseColor("#1FFFFFFF"))
-        }
-        layoutParams = LinearLayout.LayoutParams((32 * d).toInt(), (32 * d).toInt())
+    val btnClose = FrameLayout(ctx).apply {
+        background = obsidianPill(Color.parseColor("#1AFFFFFF"), Color.parseColor("#2AFFFFFF"))
+        layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+        addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_ui_close_x)
+            setColorFilter(Color.parseColor("#E5E7EB"))
+            layoutParams = FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER)
+        })
         setOnClickListener { dialog.dismiss() }
     }
+    AnimUtils.attachPressBounce(btnClose)
+    com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(btnClose, 1.08f, 18f, true)
 
     topRow.addView(tvTitle)
     if (SessionManager.AI_ENABLED) {
@@ -319,11 +345,11 @@ private fun showLuxurySearchDialog(
             typeface = headerFont
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.bg_ai_pill_glow)
-            setPadding((11 * d).toInt(), (6 * d).toInt(), (11 * d).toInt(), (6 * d).toInt())
+            setPadding(dp(11), dp(6), dp(11), dp(6))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = (8 * d).toInt() }
+            ).apply { marginEnd = dp(8) }
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.05f, 16f, true)
             setOnClickListener {
                 dialog.dismiss()
@@ -335,71 +361,168 @@ private fun showLuxurySearchDialog(
     topRow.addView(btnClose)
     rootCard.addView(topRow)
 
+    // 2. Obsidian Search Input Box with Focus Highlight + Clear Button + Spinner
+    val searchBoxBgNormal = obsidianPill(Color.parseColor("#181920"), Color.parseColor("#2EFFFFFF"), 15f)
+    val searchBoxBgFocused = obsidianPill(Color.parseColor("#1C1D25"), Color.parseColor("#A6E50914"), 15f)
     val searchBoxRow = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 14f * d
-            setColor(Color.parseColor("#141722"))
-            setStroke((1.2f * d).toInt(), Color.parseColor("#38FFFFFF"))
-        }
-        setPadding((12 * d).toInt(), (4 * d).toInt(), (10 * d).toInt(), (4 * d).toInt())
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            (48 * d).toInt()
-        )
+        background = searchBoxBgNormal
+        setPadding(dp(13), dp(4), dp(10), dp(4))
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50))
     }
 
     val ivSearchIcon = ImageView(ctx).apply {
         setImageResource(R.drawable.ic_search)
-        layoutParams = LinearLayout.LayoutParams((18 * d).toInt(), (18 * d).toInt()).apply {
-            marginEnd = (10 * d).toInt()
-        }
-    }
-
-    val hintText = when (filterType) {
-        "MOVIES" -> trSearch("اكتب اسم الفيلم...", "Titre du film...", "Type movie title...")
-        "SERIES" -> trSearch("اكتب اسم المسلسل...", "Titre de la série...", "Type series title...")
-        else -> trSearch("ابحث في آلاف الأفلام والمسلسلات...", "Rechercher films & séries...", "Search among 1,000,000+ Movies & Series...")
+        setColorFilter(Color.parseColor("#E50914"))
+        layoutParams = LinearLayout.LayoutParams(dp(19), dp(19)).apply { marginEnd = dp(10) }
     }
 
     val etQuery = EditText(ctx).apply {
-        hint = hintText
-        setHintTextColor(Color.parseColor("#64748B"))
+        hint = trSearch("ابحث عن فيلم، مسلسل، أو ممثل...", "Rechercher un film, une série...", "Search movies, series, titles...")
+        setHintTextColor(Color.parseColor("#71717A"))
         setTextColor(Color.WHITE)
-        textSize = 13.5f
+        textSize = 14f
         typeface = bodyFont
         background = null
         isSingleLine = true
         imeOptions = EditorInfo.IME_ACTION_SEARCH
         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        setOnFocusChangeListener { _, hasFocus ->
+            searchBoxRow.background = if (hasFocus) searchBoxBgFocused else searchBoxBgNormal
+        }
+    }
+
+    val btnClearQuery = FrameLayout(ctx).apply {
+        visibility = View.GONE
+        background = obsidianPill(Color.parseColor("#24FFFFFF"), Color.parseColor("#2EFFFFFF"))
+        layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginStart = dp(6) }
+        addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_ui_close_x)
+            setColorFilter(Color.WHITE)
+            layoutParams = FrameLayout.LayoutParams(dp(11), dp(11), Gravity.CENTER)
+        })
+        setOnClickListener {
+            etQuery.setText("")
+            etQuery.requestFocus()
+        }
     }
 
     val spinner = ProgressBar(ctx).apply {
         visibility = View.GONE
         indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#E50914"))
-        layoutParams = LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt())
+        layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginStart = dp(8) }
     }
 
     searchBoxRow.addView(ivSearchIcon)
     searchBoxRow.addView(etQuery)
+    searchBoxRow.addView(btnClearQuery)
     searchBoxRow.addView(spinner)
     rootCard.addView(searchBoxRow)
 
-    val typeHintMsg = trSearch(
-        "اكتب حرفين على الأقل للبحث",
-        "Tapez au moins 2 caractères pour rechercher",
-        "Type at least 2 characters to search"
+    // 3. Interactive Scope Filter Pills (All / Movies / Series)
+    val scopeRow = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(11), 0, dp(8))
+    }
+    val scopeSpecs = listOf(
+        "ALL" to trSearch("الكل", "Tout", "All"),
+        "MOVIES" to trSearch("أفلام", "Films", "Movies"),
+        "SERIES" to trSearch("مسلسلات", "Séries", "Series")
     )
+    val scopeChips = LinkedHashMap<String, TextView>()
+    scopeSpecs.forEachIndexed { idx, (key, label) ->
+        val chip = TextView(ctx).apply {
+            text = label
+            textSize = 12f
+            typeface = headerFont
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { if (idx < scopeSpecs.lastIndex) marginEnd = dp(8) }
+        }
+        AnimUtils.attachPressBounce(chip)
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(chip, 1.05f, 20f, true)
+        scopeChips[key] = chip
+        scopeRow.addView(chip)
+    }
+    rootCard.addView(scopeRow)
+
+    fun renderScopeChips() {
+        scopeChips.forEach { (key, tv) ->
+            val sel = key == activeScope
+            tv.setTextColor(if (sel) Color.WHITE else Color.parseColor("#A1A1AA"))
+            tv.background = if (sel) {
+                obsidianPill(Color.parseColor("#E50914"), Color.parseColor("#66FFFFFF"))
+            } else {
+                obsidianPill(Color.parseColor("#16FFFFFF"), Color.parseColor("#24FFFFFF"))
+            }
+        }
+    }
+    renderScopeChips()
+
+    // 4. Smart Discovery Zone (Recent Searches + Quick Trending Suggestions)
+    val discoveryZone = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dp(4), 0, dp(6))
+    }
+
+    val recentSection = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        visibility = View.GONE
+        setPadding(0, 0, 0, dp(10))
+    }
+    val recentHeaderRow = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, 0, 0, dp(6))
+    }
+    recentHeaderRow.addView(TextView(ctx).apply {
+        text = trSearch("عمليات البحث الأخيرة", "Recherches récentes", "Recent Searches")
+        setTextColor(Color.parseColor("#A1A1AA"))
+        textSize = 11.5f
+        typeface = headerFont
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+    })
+    val btnClearRecent = TextView(ctx).apply {
+        text = trSearch("مسح", "Effacer", "Clear")
+        setTextColor(Color.parseColor("#FF5C66"))
+        textSize = 11.5f
+        typeface = headerFont
+    }
+    recentHeaderRow.addView(btnClearRecent)
+    recentSection.addView(recentHeaderRow)
+
+    val recentScroll = android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false }
+    val recentChipsRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+    recentScroll.addView(recentChipsRow)
+    recentSection.addView(recentScroll)
+    discoveryZone.addView(recentSection)
+
+    // Quick Discovery Chips
+    discoveryZone.addView(TextView(ctx).apply {
+        text = trSearch("اقتراحات سريعة", "Suggestions populaires", "Quick Discovery")
+        setTextColor(Color.parseColor("#A1A1AA"))
+        textSize = 11.5f
+        typeface = headerFont
+        setPadding(0, 0, 0, dp(6))
+    })
+    val quickScroll = android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false }
+    val quickChipsRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+    quickScroll.addView(quickChipsRow)
+    discoveryZone.addView(quickScroll)
+    rootCard.addView(discoveryZone)
+
+    // 5. Status / Results Count Banner + Results Grid
     val tvStatus = TextView(ctx).apply {
-        text = typeHintMsg
-        setTextColor(Color.parseColor("#94A3B8"))
+        setTextColor(Color.parseColor("#A1A1AA"))
         textSize = 12f
         typeface = bodyFont
-        gravity = Gravity.CENTER
-        setPadding(0, (14 * d).toInt(), 0, (10 * d).toInt())
+        gravity = Gravity.START
+        visibility = View.GONE
+        setPadding(dp(2), dp(4), dp(2), dp(6))
     }
     rootCard.addView(tvStatus)
 
@@ -407,74 +530,55 @@ private fun showLuxurySearchDialog(
     val rvResults = RecyclerView(ctx).apply {
         layoutManager = GridLayoutManager(ctx, com.primeott.app.presentation.common.DeviceDisplayUtils.vodGridSpanCount(ctx))
         visibility = View.GONE
+        clipToPadding = false
+        overScrollMode = View.OVER_SCROLL_NEVER
+        setPadding(0, dp(2), 0, dp(6))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            (screenH * 0.48f).toInt()
-        ).apply {
-            topMargin = (8 * d).toInt()
-        }
+            (screenH * 0.46f).toInt()
+        )
     }
     val resultsAdapter = VodGridAdapter(resultsList, isGrid = true) { vod ->
+        saveRecentQuery(etQuery.text?.toString().orEmpty())
         dialog.dismiss()
         onSelectVod(vod)
     }
     rvResults.adapter = resultsAdapter
     rootCard.addView(rvResults)
 
-    val btnsRow = LinearLayout(ctx).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        weightSum = 2f
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            topMargin = (14 * d).toInt()
-        }
-    }
-
-    val btnCancel = TextView(ctx).apply {
-        text = ctx.getString(R.string.common_cancel)
-        setTextColor(Color.parseColor("#E2E8F0"))
-        textSize = 14f
-        typeface = headerFont
-        gravity = Gravity.CENTER
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 14f * d
-            setColor(Color.parseColor("#202431"))
-            setStroke((1 * d).toInt(), Color.parseColor("#29FFFFFF"))
-        }
-        layoutParams = LinearLayout.LayoutParams(0, (44 * d).toInt(), 1f).apply {
-            marginEnd = (6 * d).toInt()
-        }
-        setOnClickListener { dialog.dismiss() }
-    }
-
     var searchJob: Job? = null
+
     fun triggerSearch(q: String) {
         val clean = q.trim()
         if (clean.length < 2) {
             spinner.visibility = View.GONE
             rvResults.visibility = View.GONE
-            tvStatus.visibility = View.VISIBLE
-            tvStatus.text = typeHintMsg
+            tvStatus.visibility = View.GONE
+            discoveryZone.visibility = View.VISIBLE
             return
         }
+        discoveryZone.visibility = View.GONE
         searchJob?.cancel()
         searchJob = scope.launch {
             spinner.visibility = View.VISIBLE
-            val found = OttRepository.searchTmdbCatalog(clean, filterType)
+            val found = OttRepository.searchTmdbCatalog(clean, activeScope)
             spinner.visibility = View.GONE
             resultsList.clear()
             resultsList.addAll(found)
             resultsAdapter.notifyDataSetChanged()
             if (found.isNotEmpty()) {
-                tvStatus.visibility = View.GONE
+                tvStatus.visibility = View.VISIBLE
+                tvStatus.gravity = Gravity.START
+                tvStatus.text = trSearch(
+                    "تم العثور على ${found.size} نتيجة لـ «$clean»",
+                    "${found.size} résultats pour « $clean »",
+                    "${found.size} results for \"$clean\""
+                )
                 rvResults.visibility = View.VISIBLE
             } else {
                 rvResults.visibility = View.GONE
                 tvStatus.visibility = View.VISIBLE
+                tvStatus.gravity = Gravity.CENTER
                 tvStatus.text = trSearch(
                     "لا توجد نتائج لـ «$clean»",
                     "Aucun résultat pour « $clean »",
@@ -484,36 +588,136 @@ private fun showLuxurySearchDialog(
         }
     }
 
+    fun renderRecentChips() {
+        val recents = loadRecentQueries()
+        recentChipsRow.removeAllViews()
+        if (recents.isEmpty()) {
+            recentSection.visibility = View.GONE
+            return
+        }
+        recentSection.visibility = View.VISIBLE
+        recents.forEach { term ->
+            val chip = TextView(ctx).apply {
+                text = term
+                setTextColor(Color.parseColor("#E5E7EB"))
+                textSize = 12f
+                typeface = bodyFont
+                background = obsidianPill(Color.parseColor("#181920"), Color.parseColor("#2BFFFFFF"))
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(7) }
+                setOnClickListener {
+                    etQuery.setText(term)
+                    etQuery.setSelection(term.length)
+                    triggerSearch(term)
+                }
+            }
+            AnimUtils.attachPressBounce(chip)
+            recentChipsRow.addView(chip)
+        }
+    }
+
+    btnClearRecent.setOnClickListener {
+        clearRecentQueries()
+        renderRecentChips()
+    }
+    renderRecentChips()
+
+    val trendingSuggestions = listOf("Dune", "Avatar", "Inception", "Breaking Bad", "Interstellar", "Stranger Things", "Batman", "Spider-Man")
+    trendingSuggestions.forEach { suggestion ->
+        val chip = TextView(ctx).apply {
+            text = suggestion
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            typeface = headerFont
+            background = obsidianPill(Color.parseColor("#22E50914"), Color.parseColor("#59E50914"))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(7) }
+            setOnClickListener {
+                etQuery.setText(suggestion)
+                etQuery.setSelection(suggestion.length)
+                triggerSearch(suggestion)
+            }
+        }
+        AnimUtils.attachPressBounce(chip)
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(chip, 1.05f, 20f, true)
+        quickChipsRow.addView(chip)
+    }
+
+    scopeChips.forEach { (key, tv) ->
+        tv.setOnClickListener {
+            if (activeScope != key) {
+                activeScope = key
+                renderScopeChips()
+                val cur = etQuery.text?.toString()?.trim().orEmpty()
+                if (cur.length >= 2) triggerSearch(cur)
+            }
+        }
+    }
+
+    // Bottom Action Row (Cancel + Search)
+    val btnsRow = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        weightSum = 2f
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(12) }
+    }
+
+    val btnCancel = TextView(ctx).apply {
+        text = ctx.getString(R.string.common_cancel)
+        setTextColor(Color.parseColor("#E5E7EB"))
+        textSize = 14f
+        typeface = headerFont
+        gravity = Gravity.CENTER
+        background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeSecondaryBtnBg(d, 13f)
+        layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) }
+        setOnClickListener { dialog.dismiss() }
+    }
+
     val btnSearchNow = TextView(ctx).apply {
         text = trSearch("بحث", "Rechercher", "Search")
         setTextColor(Color.WHITE)
         textSize = 14f
         typeface = headerFont
         gravity = Gravity.CENTER
-        setBackgroundResource(R.drawable.bg_btn_watch_now_luxury)
-        layoutParams = LinearLayout.LayoutParams(0, (44 * d).toInt(), 1f).apply {
-            marginStart = (6 * d).toInt()
-        }
+        background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makePrimaryBtnBg(d, Color.parseColor("#E50914"), 13f)
+        layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6) }
         setOnClickListener {
             val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
             imm?.hideSoftInputFromWindow(etQuery.windowToken, 0)
-            triggerSearch(etQuery.text?.toString().orEmpty())
+            val q = etQuery.text?.toString().orEmpty()
+            saveRecentQuery(q)
+            renderRecentChips()
+            triggerSearch(q)
         }
     }
+    AnimUtils.attachPressBounce(btnCancel)
+    AnimUtils.attachPressBounce(btnSearchNow)
+    com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(btnCancel, 1.04f, 13f, true)
+    com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(btnSearchNow, 1.04f, 13f, true)
 
     etQuery.doAfterTextChanged { text ->
         val q = text?.toString()?.trim().orEmpty()
+        btnClearQuery.visibility = if (q.isNotEmpty()) View.VISIBLE else View.GONE
         if (q.length >= 2) {
             searchJob?.cancel()
             searchJob = scope.launch {
-                delay(300L)
+                delay(280L)
                 triggerSearch(q)
             }
         } else {
             spinner.visibility = View.GONE
             rvResults.visibility = View.GONE
-            tvStatus.visibility = View.VISIBLE
-            tvStatus.text = typeHintMsg
+            tvStatus.visibility = View.GONE
+            discoveryZone.visibility = View.VISIBLE
         }
     }
 
@@ -531,8 +735,11 @@ private fun showLuxurySearchDialog(
     rootCard.addView(btnsRow)
 
     dialog.setContentView(rootCard)
+    com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
     dialog.show()
-    dialog.window?.setLayout((screenW * 0.92f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+    dialog.window?.setLayout(minOf((screenW * 0.93f).toInt(), dp(540)), ViewGroup.LayoutParams.WRAP_CONTENT)
+    com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(rootCard)
+    etQuery.requestFocus()
 }
 
 class HomeFragment : Fragment() {
@@ -571,8 +778,10 @@ class HomeFragment : Fragment() {
         binding.rvRecentWatched.layoutManager = LinearLayoutManager(ctx, LinearLayoutManager.HORIZONTAL, false)
         binding.rvHomeFavorites.layoutManager = LinearLayoutManager(ctx, LinearLayoutManager.HORIZONTAL, false)
 
-        binding.rvHomeChannels.adapter = PrimeSkeletonHelper.VodSkeletonAdapter(6, isGrid = false, isSeries = false)
-        binding.rvHomeSeries.adapter = PrimeSkeletonHelper.VodSkeletonAdapter(6, isGrid = false, isSeries = false)
+        if (OttRepository.getCachedHomeSectionsOrNull() == null) {
+            binding.rvHomeChannels.adapter = PrimeSkeletonHelper.VodSkeletonAdapter(6, isGrid = false, isSeries = false)
+            binding.rvHomeSeries.adapter = PrimeSkeletonHelper.VodSkeletonAdapter(6, isGrid = false, isSeries = false)
+        }
 
         val parentLinear = binding.rvHomeSeries.parent as? LinearLayout
         binding.tvTrendingHeader.text = getString(R.string.home_trending)
@@ -1007,35 +1216,35 @@ class HomeFragment : Fragment() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
-        val mediumFont = ResourcesCompat.getFont(ctx, R.font.product_sans_bold)
-            ?: Typeface.create("sans-serif-condensed", Typeface.BOLD)
-        val regularFont = ResourcesCompat.getFont(ctx, R.font.product_sans_egular)
-            ?: Typeface.create("sans-serif", Typeface.NORMAL)
+        val mediumFont = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
+        val regularFont = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
 
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 22f * d
-                colors = intArrayOf(Color.parseColor("#F5171923"), Color.parseColor("#FA0E1016"))
-                orientation = GradientDrawable.Orientation.TOP_BOTTOM
-                setStroke((1.1f * d).toInt(), Color.parseColor("#33FFFFFF"))
-            }
-            setPadding((22 * d).toInt(), (22 * d).toInt(), (22 * d).toInt(), (18 * d).toInt())
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#33FFFFFF")
+            setPadding((22 * d).toInt(), (16 * d).toInt(), (22 * d).toInt(), (18 * d).toInt())
         }
+
+        card.addView(View(ctx).apply {
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
+            layoutParams = LinearLayout.LayoutParams((46 * d).toInt(), (3 * d).toInt()).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = (12 * d).toInt()
+            }
+        })
 
         val tvTitle = TextView(ctx).apply {
             text = titleText
             setTextColor(Color.WHITE)
-            textSize = 18.5f
+            textSize = 18f
             typeface = mediumFont
         }
 
         val tvMsg = TextView(ctx).apply {
             text = messageText
-            setTextColor(Color.parseColor("#A6B0C2"))
-            textSize = 13f
+            setTextColor(Color.parseColor("#B4B8C5"))
+            textSize = 13.5f
             typeface = regularFont
             setPadding(0, (8 * d).toInt(), 0, (20 * d).toInt())
         }
@@ -1048,16 +1257,11 @@ class HomeFragment : Fragment() {
 
         val btnCancel = TextView(ctx).apply {
             text = getString(R.string.common_cancel)
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor("#E5E7EB"))
             textSize = 14f
             typeface = mediumFont
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 14f * d
-                setColor(Color.parseColor("#242836"))
-                setStroke((1 * d).toInt(), Color.parseColor("#2EFFFFFF"))
-            }
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeSecondaryBtnBg(d, 13f)
             layoutParams = LinearLayout.LayoutParams(0, (44 * d).toInt(), 1f).apply {
                 marginEnd = (6 * d).toInt()
             }
@@ -1070,7 +1274,7 @@ class HomeFragment : Fragment() {
             textSize = 14f
             typeface = mediumFont
             gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.bg_btn_watch_now_luxury)
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makePrimaryBtnBg(d, Color.parseColor("#E50914"), 13f)
             layoutParams = LinearLayout.LayoutParams(0, (44 * d).toInt(), 1f).apply {
                 marginStart = (6 * d).toInt()
             }
@@ -1087,165 +1291,20 @@ class HomeFragment : Fragment() {
         card.addView(btnsRow)
 
         dialog.setContentView(card)
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
         dialog.show()
         val widthPx = (ctx.resources.displayMetrics.widthPixels * 0.86).toInt()
         dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(card)
     }
 
     private fun showWatchHistoryFullDialog() {
         val ctx = requireContext()
-        val dialog = Dialog(ctx, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val d = ctx.resources.displayMetrics.density
-        val headerFont = ResourcesCompat.getFont(ctx, R.font.product_sans_bold)
-            ?: Typeface.create("sans-serif-condensed", Typeface.BOLD)
-
-        var isSelectionMode = false
-        val selectedIds = mutableSetOf<String>()
-        val itemsList = SessionManager.getWatchHistoryList(ctx).toMutableList()
-        val historyTitleStr = homeTr("سجل المشاهدة", "Historique", "Watch History")
-        val selectItemsStr = homeTr("تحديد العناصر", "Sélectionner", "Select Items")
-
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
-            background = com.primeott.app.FlixVisionStandardBgDrawable()
-            setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), 0)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-
-        val topBar = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding((4 * d).toInt(), (6 * d).toInt(), (4 * d).toInt(), (16 * d).toInt())
-        }
-
-        val btnBack = ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_back_chevron)
-            setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams((38 * d).toInt(), (38 * d).toInt())
-            setOnClickListener { dialog.dismiss() }
-        }
-
-        val tvHeaderTitle = TextView(ctx).apply {
-            text = historyTitleStr
-            setTextColor(Color.WHITE)
-            textSize = 22f
-            typeface = headerFont
-            letterSpacing = 0.02f
-            setPadding((8 * d).toInt(), 0, 0, 0)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-
-        val btnSelectMode = ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_edit_select)
-            setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams((38 * d).toInt(), (38 * d).toInt()).apply {
-                marginEnd = (6 * d).toInt()
-            }
-        }
-
-        val btnTrashAction = ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_trash_bin)
-            setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams((38 * d).toInt(), (38 * d).toInt())
-        }
-
-        topBar.addView(btnBack)
-        topBar.addView(tvHeaderTitle)
-        topBar.addView(btnSelectMode)
-        topBar.addView(btnTrashAction)
-        root.addView(topBar)
-
-        val rvGrid = RecyclerView(ctx).apply {
-            layoutManager = GridLayoutManager(ctx, com.primeott.app.presentation.common.DeviceDisplayUtils.matchGridSpanCount(ctx))
-            clipToPadding = false
-            setPadding(0, 0, 0, (24 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        root.addView(rvGrid)
-
-        fun refreshGrid() {
-            rvGrid.adapter = RecentLandscapeAdapter(
-                items = itemsList,
-                isGridMode = true,
-                isSelectionMode = isSelectionMode,
-                selectedIds = selectedIds,
-                onClick = { entry ->
-                    if (isSelectionMode) {
-                        if (selectedIds.contains(entry.id)) selectedIds.remove(entry.id)
-                        else selectedIds.add(entry.id)
-                        tvHeaderTitle.text = if (selectedIds.isEmpty()) selectItemsStr else homeTr("تم تحديد (${selectedIds.size})", "Sélectionnés (${selectedIds.size})", "Selected (${selectedIds.size})")
-                        refreshGrid()
-                    } else {
-                        dialog.dismiss()
-                        openHistoryEntryDetail(entry)
-                    }
-                },
-                onRemoveRequest = { entry ->
-                    showRemoveWatchHistoryPopup(
-                        titleText = homeTr("إزالة من سجل المشاهدة؟", "Retirer de l'historique ?", "Remove from Watch History?"),
-                        messageText = homeTr("إزالة «${entry.title}» من سجل المشاهدة؟", "Retirer « ${entry.title} » de votre historique ?", "Remove \"${entry.title}\" from your history?"),
-                        confirmLabel = homeTr("إزالة", "Retirer", "Remove")
-                    ) {
-                        SessionManager.deleteWatchHistoryItems(ctx, setOf(entry.id))
-                        itemsList.removeAll { it.id == entry.id }
-                        selectedIds.remove(entry.id)
-                        _binding?.let { loadRecentHistorySection(it) }
-                        if (itemsList.isEmpty()) dialog.dismiss() else refreshGrid()
-                    }
-                }
-            )
-        }
-
-        btnSelectMode.setOnClickListener {
-            isSelectionMode = !isSelectionMode
-            selectedIds.clear()
-            btnSelectMode.setColorFilter(
-                if (isSelectionMode) Color.parseColor("#FF1E27") else Color.WHITE
-            )
-            tvHeaderTitle.text = if (isSelectionMode) selectItemsStr else historyTitleStr
-            refreshGrid()
-        }
-
-        btnTrashAction.setOnClickListener {
-            if (isSelectionMode && selectedIds.isNotEmpty()) {
-                val count = selectedIds.size
-                showRemoveWatchHistoryPopup(
-                    titleText = homeTr("إزالة $count عناصر؟", "Retirer $count éléments ?", "Remove $count Selected?"),
-                    messageText = homeTr("هل تريد حذف العناصر المحددة من سجل المشاهدة؟", "Retirer les éléments sélectionnés de l'historique ?", "Do you want to remove the selected items from Watch History?"),
-                    confirmLabel = homeTr("حذف ($count)", "Retirer ($count)", "Remove ($count)")
-                ) {
-                    SessionManager.deleteWatchHistoryItems(ctx, selectedIds.toSet())
-                    itemsList.removeAll { selectedIds.contains(it.id) }
-                    selectedIds.clear()
-                    isSelectionMode = false
-                    btnSelectMode.setColorFilter(Color.WHITE)
-                    tvHeaderTitle.text = historyTitleStr
-                    _binding?.let { loadRecentHistorySection(it) }
-                    if (itemsList.isEmpty()) dialog.dismiss() else refreshGrid()
-                }
-            } else {
-                showRemoveWatchHistoryPopup(
-                    titleText = homeTr("مسح سجل المشاهدة؟", "Effacer l'historique ?", "Clear Watch History?"),
-                    messageText = homeTr("هل أنت متأكد من مسح جميع الأفلام والمسلسلات من السجل؟", "Voulez-vous effacer tout l'historique de visionnage ?", "Are you sure you want to clear all movies and series from your Watch History?"),
-                    confirmLabel = homeTr("مسح الكل", "Tout effacer", "Clear All")
-                ) {
-                    SessionManager.clearAllWatchHistory(ctx)
-                    itemsList.clear()
-                    _binding?.let { loadRecentHistorySection(it) }
-                    dialog.dismiss()
-                }
-            }
-        }
-
-        refreshGrid()
-        dialog.setContentView(root)
-        applyTrueFullscreenDialog(dialog, root)
-        dialog.show()
+        ContinueWatchingAndMyListPages.showContinueWatchingFullPage(
+            ctx = ctx,
+            onOpenEntry = { entry -> openHistoryEntryDetail(entry) },
+            onDataChanged = { _binding?.let { loadRecentHistorySection(it) } }
+        )
     }
 
     private var dismissedAnnouncementText: String = ""
@@ -1314,32 +1373,11 @@ class HomeFragment : Fragment() {
 
     private fun showFavoritesFullDialog() {
         val ctx = requireContext()
-        val favList = SessionManager.getFavoriteVodList(ctx).toMutableList()
-        if (favList.isEmpty()) {
-            Toast.makeText(ctx, getString(R.string.fav_empty_list), Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val dialog = Dialog(ctx, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val root = layoutInflater.inflate(R.layout.dialog_see_all_grid, null, false)
-        root.background = com.primeott.app.FlixVisionStandardBgDrawable()
-
-        val btnBack = root.findViewById<ImageView>(R.id.btnSeeAllBack)
-        val tvHeader = root.findViewById<TextView>(R.id.tvSeeAllHeaderTitle)
-        val rvGrid = root.findViewById<RecyclerView>(R.id.rvSeeAllGrid)
-
-        tvHeader.text = getString(R.string.home_my_favorites)
-        btnBack.setOnClickListener { dialog.dismiss() }
-        rvGrid.layoutManager = GridLayoutManager(ctx, com.primeott.app.presentation.common.DeviceDisplayUtils.vodGridSpanCount(ctx))
-        rvGrid.adapter = VodGridAdapter(favList, isGrid = true) { vod ->
-            dialog.dismiss()
-            openVodDetail(vod)
-        }
-
-        dialog.setContentView(root)
-        applyTrueFullscreenDialog(dialog, root)
-        dialog.show()
+        ContinueWatchingAndMyListPages.showMyListFullPage(
+            ctx = ctx,
+            onOpenVod = { vod -> openVodDetail(vod) },
+            onDataChanged = { _binding?.let { loadFavoritesSection(it) } }
+        )
     }
 
     private fun homeTr(ar: String, fr: String, en: String): String {
@@ -1583,6 +1621,132 @@ class HomeFragment : Fragment() {
         }
     }
 
+    private fun applyHomeCatalogSectionsToUi(
+        binding: FragmentHomeBinding,
+        sections: com.primeott.app.data.repository.HomeCatalogSections
+    ): Boolean {
+        val mergedHero = (sections.heroItems + sections.trendingToday.take(8))
+            .distinctBy { it.id }
+            .filter { it.posterUrl.isNotEmpty() }
+
+        val totalItems = mergedHero.size + sections.trendingToday.size + sections.popularMovies.size
+        if (totalItems == 0) {
+            showOfflineOverlay(binding)
+            return false
+        }
+
+        homeCatalogLoaded = true
+        heroItems = mergedHero
+
+        if (heroItems.isNotEmpty()) {
+            heroItems.take(6).forEach { vod ->
+                if (OttRepository.getCachedHeroArtwork(vod.id) == null) {
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        OttRepository.fetchHeroArtwork(vod)
+                    }
+                }
+            }
+            binding.heroViewPager.adapter = HeroBannerAdapter(heroItems, viewLifecycleOwner.lifecycleScope) { vod ->
+                openVodDetail(vod)
+            }
+            val midStart = (Int.MAX_VALUE / 2) - ((Int.MAX_VALUE / 2) % heroItems.size)
+            binding.heroViewPager.setCurrentItem(midStart, false)
+            updateHeroFavoriteButtonIcon(binding)
+            syncHeroPosterAmbientColor(midStart)
+            preloadNeighborHeroColors(midStart)
+            startHeroAutoSlider(binding)
+        }
+
+        binding.rvHomeChannels.adapter = VodGridAdapter(sections.trendingToday, isGrid = false) { vod ->
+            openVodDetail(vod)
+        }
+
+        binding.rvHomeSeries.adapter = VodGridAdapter(sections.popularMovies, isGrid = false) { vod ->
+            openVodDetail(vod)
+        }
+
+        // 1) Top 10 على Reyzo مباشرة تحت صف منصات البث
+        binding.homeTop10Slot.removeAllViews()
+        val ctxHome = context
+        if (ctxHome != null) {
+            val top10Source = (sections.trendingToday.take(7) + sections.popularMovies.take(6))
+                .distinctBy { it.id }
+                .take(10)
+            if (top10Source.isNotEmpty()) {
+                binding.homeTop10Slot.addView(
+                    HomeShowcaseSections.buildTop10SectionView(ctxHome, top10Source) { vod ->
+                        openVodDetail(vod)
+                    }
+                )
+            }
+        }
+
+        // 5) Popular Series مباشرة بعد Popular Movies
+        binding.homePopularSeriesSlot.removeAllViews()
+        addHomeRowSection(
+            title = getString(R.string.home_popular_tv),
+            items = sections.popularTvShows,
+            isSeries = true,
+            filterCode = "",
+            targetContainer = binding.homePopularSeriesSlot
+        )
+
+        extraSectionsContainer?.removeAllViews()
+        if (ctxHome != null) {
+            val reelsSource = (sections.trendingToday + sections.popularMovies)
+                .distinctBy { it.id }
+                .take(10)
+            if (reelsSource.isNotEmpty()) {
+                extraSectionsContainer?.addView(
+                    HomeShowcaseSections.buildReelsStripView(ctxHome, reelsSource) { vod ->
+                        startActivity(com.primeott.app.presentation.reels.TrailersReelsActivity.createIntent(ctxHome, vod))
+                    }
+                )
+            }
+        }
+
+        val comingSoonSlot = FrameLayout(requireContext()).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        extraSectionsContainer?.addView(comingSoonSlot)
+        val preloadedUpcoming = OttRepository.getCachedComingSoonOrNull()
+        if (preloadedUpcoming != null && ctxHome != null) {
+            comingSoonSlot.addView(
+                HomeShowcaseSections.buildComingSoonSectionView(ctxHome, preloadedUpcoming) { vod ->
+                    openVodDetail(vod)
+                }
+            )
+        } else {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val upcoming = runCatching {
+                    OttRepository.fetchVodCatalogPage(isSeries = false, page = 1, filterCode = "", sortMode = "UPCOMING")
+                }.getOrDefault(emptyList())
+                val c = context
+                if (isAdded && c != null && upcoming.isNotEmpty()) {
+                    comingSoonSlot.removeAllViews()
+                    comingSoonSlot.addView(
+                        HomeShowcaseSections.buildComingSoonSectionView(c, upcoming) { vod ->
+                            openVodDetail(vod)
+                        }
+                    )
+                }
+            }
+        }
+
+        addHomeRowSection(getString(R.string.home_top_movies), sections.topRatedMovies, false, "TOP_MOVIE")
+        addHomeRowSection(getString(R.string.home_top_tv), sections.topRatedTv, true, "TOP_TV")
+        addHomeRowSection(getString(R.string.home_turkish), sections.turkishDrama, true, "TR")
+        addHomeRowSection(getString(R.string.home_korean), sections.koreanDrama, true, "KR")
+        addHomeRowSection(getString(R.string.home_action), sections.actionMovies, false, "ACTION")
+        addHomeRowSection(getString(R.string.home_anime), sections.animeShows, true, "ANIME")
+        addHomeRowSection(getString(R.string.home_scifi), sections.sciFiMovies, false, "SCIFI")
+        addHomeRowSection(getString(R.string.home_docs), sections.documentaries, false, "DOC")
+        return true
+    }
+
     private fun loadHomeCatalog(binding: FragmentHomeBinding, forceReload: Boolean = false) {
         if (homeCatalogLoading) return
         if (homeCatalogLoaded && !forceReload) {
@@ -1590,6 +1754,17 @@ class HomeFragment : Fragment() {
             return
         }
         val ctx = context ?: return
+
+        // Synchronous Frame-1 bind when Splash already preloaded Home banners & sections!
+        if (!forceReload) {
+            val preloaded = OttRepository.getCachedHomeSectionsOrNull()
+            if (preloaded != null) {
+                hideOfflineOverlay(binding)
+                applyHomeCatalogSectionsToUi(binding, preloaded)
+                return
+            }
+        }
+
         if (!isNetworkOnline(ctx)) {
             showOfflineOverlay(binding)
             return
@@ -1601,114 +1776,7 @@ class HomeFragment : Fragment() {
             try {
                 val sections = OttRepository.fetchHomeSections()
                 if (!isAdded || _binding == null) return@launch
-
-                val mergedHero = (sections.heroItems + sections.trendingToday.take(8))
-                    .distinctBy { it.id }
-                    .filter { it.posterUrl.isNotEmpty() }
-
-                val totalItems = mergedHero.size + sections.trendingToday.size + sections.popularMovies.size
-                if (totalItems == 0) {
-                    showOfflineOverlay(binding)
-                    return@launch
-                }
-
-                homeCatalogLoaded = true
-                heroItems = mergedHero
-
-                if (heroItems.isNotEmpty()) {
-                    // التسخين المتوازي للشعارات الأصلية الرسمية من TMDB لأول 6 أعمال في البانر
-                    heroItems.take(6).forEach { vod ->
-                        viewLifecycleOwner.lifecycleScope.launch {
-                            OttRepository.fetchHeroArtwork(vod)
-                        }
-                    }
-                    binding.heroViewPager.adapter = HeroBannerAdapter(heroItems, viewLifecycleOwner.lifecycleScope) { vod ->
-                        openVodDetail(vod)
-                    }
-                    val midStart = (Int.MAX_VALUE / 2) - ((Int.MAX_VALUE / 2) % heroItems.size)
-                    binding.heroViewPager.setCurrentItem(midStart, false)
-                    updateHeroFavoriteButtonIcon(binding)
-                    syncHeroPosterAmbientColor(midStart)
-                    preloadNeighborHeroColors(midStart)
-                    startHeroAutoSlider(binding)
-                }
-
-                binding.rvHomeChannels.adapter = VodGridAdapter(sections.trendingToday, isGrid = false) { vod ->
-                    openVodDetail(vod)
-                }
-
-                binding.rvHomeSeries.adapter = VodGridAdapter(sections.popularMovies, isGrid = false) { vod ->
-                    openVodDetail(vod)
-                }
-
-                // 1) Top 10 على Reyzo مباشرة تحت صف منصات البث (قبل AI و Trending و Popular Movies)
-                binding.homeTop10Slot.removeAllViews()
-                val ctxHome = context
-                if (ctxHome != null) {
-                    val top10Source = (sections.trendingToday.take(7) + sections.popularMovies.take(6))
-                        .distinctBy { it.id }
-                        .take(10)
-                    if (top10Source.isNotEmpty()) {
-                        binding.homeTop10Slot.addView(
-                            HomeShowcaseSections.buildTop10SectionView(ctxHome, top10Source) { vod ->
-                                openVodDetail(vod)
-                            }
-                        )
-                    }
-                }
-
-                // 5) Popular Series مباشرة بعد Popular Movies
-                binding.homePopularSeriesSlot.removeAllViews()
-                addHomeRowSection(
-                    title = getString(R.string.home_popular_tv),
-                    items = sections.popularTvShows,
-                    isSeries = true,
-                    filterCode = "",
-                    targetContainer = binding.homePopularSeriesSlot
-                )
-
-                extraSectionsContainer?.removeAllViews()
-                if (ctxHome != null) {
-                    val reelsSource = (sections.trendingToday + sections.popularMovies)
-                        .distinctBy { it.id }
-                        .take(10)
-                    if (reelsSource.isNotEmpty()) {
-                        extraSectionsContainer?.addView(
-                            HomeShowcaseSections.buildReelsStripView(ctxHome, reelsSource) { vod ->
-                                startActivity(com.primeott.app.presentation.reels.TrailersReelsActivity.createIntent(ctxHome, vod))
-                            }
-                        )
-                    }
-                }
-                val comingSoonSlot = FrameLayout(requireContext()).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                }
-                extraSectionsContainer?.addView(comingSoonSlot)
-                viewLifecycleOwner.lifecycleScope.launch {
-                    val upcoming = runCatching {
-                        OttRepository.fetchVodCatalogPage(isSeries = false, page = 1, filterCode = "", sortMode = "UPCOMING")
-                    }.getOrDefault(emptyList())
-                    val c = context
-                    if (isAdded && c != null && upcoming.isNotEmpty()) {
-                        comingSoonSlot.removeAllViews()
-                        comingSoonSlot.addView(
-                            HomeShowcaseSections.buildComingSoonSectionView(c, upcoming) { vod ->
-                                openVodDetail(vod)
-                            }
-                        )
-                    }
-                }
-                addHomeRowSection(getString(R.string.home_top_movies), sections.topRatedMovies, false, "TOP_MOVIE")
-                addHomeRowSection(getString(R.string.home_top_tv), sections.topRatedTv, true, "TOP_TV")
-                addHomeRowSection(getString(R.string.home_turkish), sections.turkishDrama, true, "TR")
-                addHomeRowSection(getString(R.string.home_korean), sections.koreanDrama, true, "KR")
-                addHomeRowSection(getString(R.string.home_action), sections.actionMovies, false, "ACTION")
-                addHomeRowSection(getString(R.string.home_anime), sections.animeShows, true, "ANIME")
-                addHomeRowSection(getString(R.string.home_scifi), sections.sciFiMovies, false, "SCIFI")
-                addHomeRowSection(getString(R.string.home_docs), sections.documentaries, false, "DOC")
+                applyHomeCatalogSectionsToUi(binding, sections)
             } catch (_: Exception) {
                 if (isAdded && _binding != null && !homeCatalogLoaded) {
                     showOfflineOverlay(binding)
@@ -1823,7 +1891,7 @@ class RecentLandscapeAdapter(
         val cardView: CardView,
         val ivThumb: ImageView,
         val tvTypePill: TextView,
-        val btnRemoveQuick: TextView,
+        val btnRemoveQuick: FrameLayout,
         val selectBadge: TextView,
         val playCircleWrap: FrameLayout,
         val tvTitle: TextView,
@@ -1840,12 +1908,12 @@ class RecentLandscapeAdapter(
         val cardWidthPx = if (isGridMode) {
             (screenW - (38 * d).toInt()) / 2
         } else {
-            (238 * d).toInt()
+            (252 * d).toInt()
         }
         val cardHeightPx = if (isGridMode) {
             (cardWidthPx * 0.62f).toInt()
         } else {
-            (138 * d).toInt()
+            (146 * d).toInt()
         }
         val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
         val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
@@ -1863,9 +1931,9 @@ class RecentLandscapeAdapter(
         }
 
         val card = CardView(ctx).apply {
-            radius = 16f * d
-            cardElevation = 6f * d
-            setCardBackgroundColor(Color.parseColor("#0F121A"))
+            radius = 18f * d
+            cardElevation = 8f * d
+            setCardBackgroundColor(Color.parseColor("#111217"))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -1888,15 +1956,15 @@ class RecentLandscapeAdapter(
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
 
-        // 2. Dual Cinematic Gradient Scrim (subtle top vignette + deep bottom OLED shadow)
+        // 2. Dual Cinematic Gradient Scrim (subtle top vignette + deep bottom obsidian shadow)
         val scrim = View(ctx).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    Color.parseColor("#6605070C"),
-                    Color.parseColor("#1405070C"),
-                    Color.parseColor("#B806080E"),
-                    Color.parseColor("#F505070C")
+                    Color.parseColor("#6B06070B"),
+                    Color.parseColor("#1006070B"),
+                    Color.parseColor("#BF07080D"),
+                    Color.parseColor("#F706070B")
                 )
             )
             layoutParams = FrameLayout.LayoutParams(
@@ -1905,10 +1973,10 @@ class RecentLandscapeAdapter(
             )
         }
 
-        // 3. Subtle Frosted Glass Hairline Border around card
+        // 3. Subtle Obsidian Hairline Border around card
         val glassBorder = View(ctx).apply {
             background = GradientDrawable().apply {
-                cornerRadius = 16f * d
+                cornerRadius = 18f * d
                 setColor(Color.TRANSPARENT)
                 setStroke((1f * d).toInt().coerceAtLeast(1), Color.parseColor("#2BFFFFFF"))
             }
@@ -1918,16 +1986,16 @@ class RecentLandscapeAdapter(
             )
         }
 
-        // 4. Top-Start Frosted Type / Resume Pill
+        // 4. Top-Start Obsidian Type Pill
         val tvTypePill = TextView(ctx).apply {
             setTextColor(Color.parseColor("#F8FAFC"))
             textSize = 9.5f
             typeface = fontBold
             letterSpacing = 0.05f
-            setPadding((8 * d).toInt(), (3 * d).toInt(), (8 * d).toInt(), (3 * d).toInt())
+            setPadding((9 * d).toInt(), (3 * d).toInt(), (9 * d).toInt(), (3 * d).toInt())
             background = GradientDrawable().apply {
                 cornerRadius = 20f * d
-                setColor(Color.parseColor("#990A0D16"))
+                setColor(Color.parseColor("#BF0B0C10"))
                 setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.parseColor("#38FFFFFF"))
             }
             layoutParams = FrameLayout.LayoutParams(
@@ -1935,29 +2003,33 @@ class RecentLandscapeAdapter(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP or Gravity.START
             ).apply {
-                setMargins((9 * d).toInt(), (9 * d).toInt(), (9 * d).toInt(), 0)
+                setMargins((10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt(), 0)
             }
         }
 
-        // 5. Top-End Quick Dismiss Circular Glass Button
-        val btnRemoveQuick = TextView(ctx).apply {
-            text = "✕"
-            setTextColor(Color.parseColor("#E2E8F0"))
-            textSize = 10.5f
-            typeface = fontBold
-            gravity = Gravity.CENTER
+        // 5. Top-End Quick Dismiss Circular Vector Button
+        val btnRemoveQuick = FrameLayout(ctx).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#990A0D16"))
-                setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.parseColor("#33FFFFFF"))
+                setColor(Color.parseColor("#BF0B0C10"))
+                setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.parseColor("#38FFFFFF"))
             }
             layoutParams = FrameLayout.LayoutParams(
-                (24 * d).toInt(),
-                (24 * d).toInt(),
+                (26 * d).toInt(),
+                (26 * d).toInt(),
                 Gravity.TOP or Gravity.END
             ).apply {
-                setMargins((9 * d).toInt(), (9 * d).toInt(), (9 * d).toInt(), 0)
+                setMargins((10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt(), 0)
             }
+            addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_ui_close_x)
+                setColorFilter(Color.parseColor("#E5E7EB"))
+                layoutParams = FrameLayout.LayoutParams(
+                    (11 * d).toInt(),
+                    (11 * d).toInt(),
+                    Gravity.CENTER
+                )
+            })
         }
 
         // 6. Selection Mode Badge
@@ -1973,20 +2045,20 @@ class RecentLandscapeAdapter(
                 (26 * d).toInt(),
                 Gravity.TOP or Gravity.END
             ).apply {
-                setMargins((9 * d).toInt(), (9 * d).toInt(), (9 * d).toInt(), 0)
+                setMargins((10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt(), 0)
             }
         }
 
-        // 7. Centered Luxury Translucent Glass Play Circle (Netflix / Apple TV+ style)
+        // 7. Centered Luxury Translucent Obsidian Play Circle (Netflix / HBO Max style)
         val playCircleWrap = FrameLayout(ctx).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#A60A0D16"))
-                setStroke((1.3f * d).toInt().coerceAtLeast(1), Color.parseColor("#8CFFFFFF"))
+                setColor(Color.parseColor("#B80B0C10"))
+                setStroke((1.4f * d).toInt().coerceAtLeast(1), Color.parseColor("#99FFFFFF"))
             }
             layoutParams = FrameLayout.LayoutParams(
-                (40 * d).toInt(),
-                (40 * d).toInt(),
+                (44 * d).toInt(),
+                (44 * d).toInt(),
                 Gravity.CENTER
             ).apply {
                 bottomMargin = (14 * d).toInt()
@@ -1995,8 +2067,8 @@ class RecentLandscapeAdapter(
                 setImageResource(R.drawable.ic_ui_play_filled)
                 setColorFilter(Color.WHITE)
                 layoutParams = FrameLayout.LayoutParams(
-                    (18 * d).toInt(),
-                    (18 * d).toInt(),
+                    (19 * d).toInt(),
+                    (19 * d).toInt(),
                     Gravity.CENTER
                 ).apply {
                     marginStart = (2 * d).toInt()
@@ -2004,10 +2076,10 @@ class RecentLandscapeAdapter(
             })
         }
 
-        // 8. Bottom Luxury Metadata HUD + Glowing Crimson Progress Pill
+        // 8. Bottom Luxury Metadata HUD + Glowing Crimson Progress Bar
         val bottomOverlay = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((11 * d).toInt(), 0, (11 * d).toInt(), (10 * d).toInt())
+            setPadding((12 * d).toInt(), 0, (12 * d).toInt(), (11 * d).toInt())
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -2017,7 +2089,7 @@ class RecentLandscapeAdapter(
 
         val tvTitle = TextView(ctx).apply {
             setTextColor(Color.WHITE)
-            textSize = if (isGridMode) 12.5f else 13.5f
+            textSize = if (isGridMode) 12.5f else 14f
             typeface = fontBold
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -2032,13 +2104,13 @@ class RecentLandscapeAdapter(
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
                 topMargin = (2 * d).toInt()
-                bottomMargin = (6 * d).toInt()
+                bottomMargin = (7 * d).toInt()
             }
         }
 
         val tvRemainingMeta = TextView(ctx).apply {
-            setTextColor(Color.parseColor("#CBD5E1"))
-            textSize = 10.5f
+            setTextColor(Color.parseColor("#D4D6DE"))
+            textSize = 11f
             typeface = fontReg
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -2046,9 +2118,15 @@ class RecentLandscapeAdapter(
         }
 
         val tvPercentBadge = TextView(ctx).apply {
-            setTextColor(Color.parseColor("#FF4D57"))
-            textSize = 10f
+            setTextColor(Color.WHITE)
+            textSize = 9.5f
             typeface = fontBold
+            setPadding((6 * d).toInt(), (2 * d).toInt(), (6 * d).toInt(), (2 * d).toInt())
+            background = GradientDrawable().apply {
+                cornerRadius = 999f
+                setColor(Color.parseColor("#33E50914"))
+                setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.parseColor("#88E50914"))
+            }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -2061,18 +2139,18 @@ class RecentLandscapeAdapter(
         val progressTrack = FrameLayout(ctx).apply {
             background = GradientDrawable().apply {
                 cornerRadius = 4f * d
-                setColor(Color.parseColor("#40FFFFFF"))
+                setColor(Color.parseColor("#3DFFFFFF"))
             }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                (3.8f * d).toInt().coerceAtLeast(3)
+                (4.2f * d).toInt().coerceAtLeast(4)
             )
         }
 
         val progressFill = View(ctx).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#E50914"), Color.parseColor("#FF4D57"))
+                intArrayOf(Color.parseColor("#E50914"), Color.parseColor("#FF525D"))
             ).apply {
                 cornerRadius = 4f * d
             }
@@ -2099,7 +2177,7 @@ class RecentLandscapeAdapter(
         com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
             view = card,
             scaleOnFocus = 1.04f,
-            cornerRadiusDp = 16f,
+            cornerRadiusDp = 18f,
             makeFocusable = true
         )
         return VH(
@@ -2129,9 +2207,9 @@ class RecentLandscapeAdapter(
         val cardWidthPx = if (isGridMode) {
             (screenW - (38 * d).toInt()) / 2
         } else {
-            (238 * d).toInt()
+            (252 * d).toInt()
         }
-        val trackInnerWidthPx = (cardWidthPx - (22 * d).toInt()).coerceAtLeast(1)
+        val trackInnerWidthPx = (cardWidthPx - (24 * d).toInt()).coerceAtLeast(1)
 
         holder.tvTitle.text = item.title
 
@@ -2362,6 +2440,8 @@ class VodFragment : Fragment() {
     private var isLoadingMore = false
     private var selectedSortMode = "POPULAR"
     private var selectedGenreCode = "ALL"
+    private var selectedYearCode = "ALL"
+    private var selectedLanguageCode = "ALL"
     private val usedInitialPages = mutableSetOf<Int>()
 
     private var vodMaintenanceOverlay: com.primeott.app.presentation.common.SectionMaintenanceOverlay? = null
@@ -2488,7 +2568,9 @@ class VodFragment : Fragment() {
                         isSeries = isSeries,
                         page = 1,
                         filterCode = selectedGenreCode,
-                        sortMode = selectedSortMode
+                        sortMode = selectedSortMode,
+                        yearCode = selectedYearCode,
+                        languageCode = selectedLanguageCode
                     )
                 }
 
@@ -2497,19 +2579,20 @@ class VodFragment : Fragment() {
                     catalogList.addAll(firstPageItems)
                     gridAdapter.notifyItemRangeInserted(0, firstPageItems.size)
                     currentPage = 2
-                    // أخذ لون أول فيلم في الصفحة وتطبيقه على الخلفية كيما Home
                     syncFirstItemAmbientColor(firstPageItems.firstOrNull())
                 }
                 isLoadingMore = false
 
-                val bonusPage = (2..4).random()
-                if (usedInitialPages.add(bonusPage)) {
+                val bonusPage = 2
+                if (firstPageItems.isNotEmpty() && usedInitialPages.add(bonusPage)) {
                     val bonusItems = withContext(Dispatchers.IO) {
                         OttRepository.fetchVodCatalogPage(
                             isSeries = isSeries,
                             page = bonusPage,
                             filterCode = selectedGenreCode,
-                            sortMode = selectedSortMode
+                            sortMode = selectedSortMode,
+                            yearCode = selectedYearCode,
+                            languageCode = selectedLanguageCode
                         )
                     }.filter { b -> catalogList.none { it.id == b.id } }
 
@@ -2536,7 +2619,9 @@ class VodFragment : Fragment() {
                     isSeries = isSeries,
                     page = pageToFetch,
                     filterCode = selectedGenreCode,
-                    sortMode = selectedSortMode
+                    sortMode = selectedSortMode,
+                    yearCode = selectedYearCode,
+                    languageCode = selectedLanguageCode
                 ).filter { newItem -> catalogList.none { it.id == newItem.id } }
 
                 if (pageItems.isNotEmpty()) {
@@ -2587,35 +2672,82 @@ class VodFragment : Fragment() {
             )
         }
 
-        binding.rvGenreChips.layoutManager =
-            LinearLayoutManager(ctx, LinearLayoutManager.HORIZONTAL, false)
-        binding.rvGenreChips.adapter = GenreChipsAdapter(genres, selectedGenreCode) { code ->
-            selectedGenreCode = code
-            reloadCatalogFromFirstPage()
-        }
-
         val sortOptions = if (isSeries) {
             listOf(
                 "POPULAR" to vodTr("الأكثر شعبية", "Populaires", "Popular"),
+                "TRENDING" to vodTr("الرائج الآن", "Tendances", "Trending"),
                 "TOP_RATED" to vodTr("الأعلى تقييماً", "Mieux notées", "Top Rated"),
-                "UPCOMING" to vodTr("يُعرض حالياً", "En cours", "On The Air"),
-                "NOW_PLAYING" to vodTr("حلقات اليوم", "Aujourd'hui", "Airing Today")
+                "LATEST" to vodTr("الأحدث", "Nouveautés", "Latest"),
+                "UPCOMING" to vodTr("يُعرض حالياً", "En cours", "On The Air")
             )
         } else {
             listOf(
                 "POPULAR" to vodTr("الأكثر شعبية", "Populaires", "Popular"),
+                "TRENDING" to vodTr("الرائج الآن", "Tendances", "Trending"),
                 "TOP_RATED" to vodTr("الأعلى تقييماً", "Mieux notés", "Top Rated"),
-                "UPCOMING" to vodTr("قادم قريباً", "À venir", "Upcoming"),
-                "NOW_PLAYING" to vodTr("في السينما", "Au cinéma", "Now Playing")
+                "LATEST" to vodTr("الأحدث", "Nouveautés", "Latest"),
+                "UPCOMING" to vodTr("قادم قريباً", "À venir", "Upcoming")
             )
         }
-        binding.tvOrderFilterLabel.text = sortOptions.firstOrNull { it.first == selectedSortMode }?.second
-            ?: sortOptions.first().second
+
+        fun syncSortLabel() {
+            binding.tvOrderFilterLabel.text = sortOptions.firstOrNull { it.first == selectedSortMode }?.second
+                ?: sortOptions.first().second
+        }
+
+        fun renderVodProFilters() {
+            if (selectedGenreCode == "FAVORITES") {
+                binding.vodProFiltersContainer.visibility = View.GONE
+                return
+            }
+            binding.vodProFiltersContainer.visibility = View.VISIBLE
+            StreamingProFilters.renderFilterBar(
+                ctx = ctx,
+                container = binding.vodProFiltersContainer,
+                isSeries = isSeries,
+                state = StreamingProFilters.FilterState(
+                    sortMode = selectedSortMode,
+                    genreId = selectedGenreCode,
+                    yearCode = selectedYearCode,
+                    languageCode = selectedLanguageCode
+                ),
+                accentColor = Color.parseColor("#E50914"),
+                activeTextColor = Color.WHITE,
+                showGenreChip = false
+            ) { newState ->
+                selectedSortMode = newState.sortMode
+                selectedYearCode = newState.yearCode
+                selectedLanguageCode = newState.languageCode
+                if (!newState.hasActiveFilters() && selectedGenreCode != "ALL") {
+                    selectedGenreCode = "ALL"
+                    binding.rvGenreChips.adapter = GenreChipsAdapter(genres, selectedGenreCode) { code ->
+                        selectedGenreCode = code
+                        renderVodProFilters()
+                        reloadCatalogFromFirstPage()
+                    }
+                }
+                syncSortLabel()
+                renderVodProFilters()
+                reloadCatalogFromFirstPage()
+            }
+        }
+
+        binding.rvGenreChips.layoutManager =
+            LinearLayoutManager(ctx, LinearLayoutManager.HORIZONTAL, false)
+        binding.rvGenreChips.adapter = GenreChipsAdapter(genres, selectedGenreCode) { code ->
+            selectedGenreCode = code
+            renderVodProFilters()
+            reloadCatalogFromFirstPage()
+        }
+
+        syncSortLabel()
+        renderVodProFilters()
 
         binding.btnOrderFilter.setOnClickListener { anchor ->
             showOrderFilterPopupWindow(anchor, sortOptions, selectedSortMode) { chosenCode, chosenLabel ->
                 selectedSortMode = chosenCode
                 binding.tvOrderFilterLabel.text = chosenLabel
+                renderVodProFilters()
                 reloadCatalogFromFirstPage()
             }
         }
@@ -2660,22 +2792,16 @@ class VodFragment : Fragment() {
     ) {
         val ctx = requireContext()
         val d = ctx.resources.displayMetrics.density
-        val itemFont = ResourcesCompat.getFont(ctx, R.font.product_sans_bold)
-            ?: Typeface.create("sans-serif", Typeface.BOLD)
+        val itemFont = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
 
         val container = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 14f * d
-                colors = intArrayOf(Color.parseColor("#F71B1E28"), Color.parseColor("#FA12141C"))
-                orientation = GradientDrawable.Orientation.TOP_BOTTOM
-                setStroke((1.2f * d).toInt(), Color.parseColor("#45FFFFFF"))
-            }
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 16f, "#38FFFFFF")
             setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
         }
 
-        val popupWidth = (195 * d).toInt()
+        val popupWidth = (205 * d).toInt()
         val popup = PopupWindow(
             container,
             popupWidth,
@@ -2693,12 +2819,12 @@ class VodFragment : Fragment() {
                 text = label
                 textSize = 13f
                 typeface = itemFont
-                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
+                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#D4D6DE"))
                 background = if (isSel) {
                     GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = 10f * d
-                        setColor(Color.parseColor("#40E50914"))
+                        setColor(Color.parseColor("#3BE50914"))
                         setStroke((1 * d).toInt(), Color.parseColor("#A6E50914"))
                     }
                 } else null
@@ -2707,7 +2833,7 @@ class VodFragment : Fragment() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    bottomMargin = (2 * d).toInt()
+                    bottomMargin = (3 * d).toInt()
                 }
                 setOnClickListener {
                     popup.dismiss()

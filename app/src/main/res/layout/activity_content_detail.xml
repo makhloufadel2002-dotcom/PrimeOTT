@@ -263,6 +263,15 @@
                         </FrameLayout>
                     </LinearLayout>
 
+                    <!-- بطاقة العرض الحصري للأعمال القادمة قريباً (تظهر مكان أزرار التشغيل) -->
+                    <LinearLayout
+                        android:id="@+id/upcomingReleaseBannerContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="16dp"
+                        android:orientation="vertical"
+                        android:visibility="gone" />
+
                     <!-- قسم المواسم والحلقات (للمسلسلات فقط) -->
                     <LinearLayout
                         android:id="@+id/seriesContainer"

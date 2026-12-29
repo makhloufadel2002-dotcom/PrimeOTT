@@ -274,7 +274,6 @@ object ProfileSettingsBinder {
             R.id.cardSectionDownloads,
             R.id.cardSectionNotifPrefs,
             R.id.cardSectionLanguageApp,
-            R.id.cardSectionAppFont,
             R.id.cardSectionFriends,
             R.id.cardSectionAccount,
             R.id.cardSectionTelegramChannel,
@@ -301,7 +300,6 @@ object ProfileSettingsBinder {
         val tvSubAudio = rootView.findViewById<TextView>(R.id.tvSubAudio)
         val tvSubDownloads = rootView.findViewById<TextView>(R.id.tvSubDownloads)
         val tvSubLang = rootView.findViewById<TextView>(R.id.tvSubLang)
-        val tvSubFont = rootView.findViewById<TextView>(R.id.tvSubFont)
         val tvSubSupport = rootView.findViewById<TextView>(R.id.tvSubSupport)
 
         fun addSheetHeader(root: LinearLayout, title: String, subtitle: String = "") {
@@ -578,7 +576,6 @@ object ProfileSettingsBinder {
 
             val lang = SessionManager.getLanguage(hostContext)
             tvSubLang?.text = when (lang) { "fr" -> "Français"; "en" -> "English"; else -> "العربية" }
-            tvSubFont?.text = com.primeott.app.presentation.common.AppFontManager.getDisplayName(hostContext)
             val vText = hostContext.getString(R.string.profile_version_label, com.primeott.app.BuildConfig.VERSION_NAME)
             tvSubSupport?.text = hostContext.getString(R.string.profile_sec_support_sub)
             tvProfileFooterVersion?.text = vText
@@ -1117,102 +1114,6 @@ object ProfileSettingsBinder {
             sheet.show()
         }
 
-        // 4a. App Font Picker Sheet (5 curated fonts with real live typeface previews)
-        rootView.findViewById<View>(R.id.cardSectionAppFont)?.setOnClickListener {
-            val activeFontId = com.primeott.app.presentation.common.AppFontManager.getSelectedFontId(hostContext)
-            val currentLang = SessionManager.getLanguage(hostContext)
-            val sampleLine = com.primeott.app.presentation.common.AppFontManager.previewSentence(hostContext)
-            val (sheet, root) = createStyledSheet(hostContext)
-            addSheetHeader(
-                root,
-                hostContext.getString(R.string.settings_font_title),
-                hostContext.getString(R.string.settings_font_sheet_sub)
-            )
-
-            com.primeott.app.presentation.common.AppFontManager.allFonts.forEach { option ->
-                val isSelected = option.id == activeFontId
-                val optionBold = com.primeott.app.presentation.common.AppFontManager.getTypefaceByRes(hostContext, option.boldRes)
-                val optionReg = com.primeott.app.presentation.common.AppFontManager.getTypefaceByRes(hostContext, option.regularRes)
-
-                val card = LinearLayout(hostContext).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(15), dp(12), dp(15), dp(12))
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        cornerRadius = dp(14).toFloat()
-                        setColor(if (isSelected) Color.parseColor("#24E50914") else Color.parseColor("#111622"))
-                        setStroke(
-                            dp(1),
-                            if (isSelected) Color.parseColor("#B3E50914") else Color.parseColor("#1EFFFFFF")
-                        )
-                    }
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(9) }
-
-                    val topRow = LinearLayout(hostContext).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                    }
-                    topRow.addView(TextView(hostContext).apply {
-                        tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
-                        text = option.displayName
-                        setTextColor(Color.WHITE)
-                        textSize = 15f
-                        typeface = optionBold
-                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                    })
-                    if (isSelected) {
-                        topRow.addView(TextView(hostContext).apply {
-                            tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
-                            text = "✓"
-                            setTextColor(Color.WHITE)
-                            textSize = 12f
-                            typeface = optionBold
-                            gravity = Gravity.CENTER
-                            background = android.graphics.drawable.GradientDrawable().apply {
-                                shape = android.graphics.drawable.GradientDrawable.OVAL
-                                setColor(Color.parseColor("#E50914"))
-                            }
-                            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
-                        })
-                    }
-                    addView(topRow)
-
-                    addView(TextView(hostContext).apply {
-                        tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
-                        text = option.subtitleFor(currentLang)
-                        setTextColor(Color.parseColor("#94A3B8"))
-                        textSize = 11.5f
-                        typeface = optionReg
-                        setPadding(0, dp(2), 0, dp(5))
-                    })
-
-                    addView(TextView(hostContext).apply {
-                        tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
-                        text = sampleLine
-                        setTextColor(Color.parseColor("#E2E8F0"))
-                        textSize = 13.5f
-                        typeface = optionBold
-                    })
-
-                    setOnClickListener {
-                        com.primeott.app.presentation.common.AppFontManager.setSelectedFontId(hostContext, option.id)
-                        sheet.dismiss()
-                        refreshProfileHeader()
-                        Toast.makeText(
-                            hostContext,
-                            hostContext.getString(R.string.settings_font_saved, option.displayName),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        hostActivity?.recreate()
-                    }
-                }
-                root.addView(card)
-            }
-            sheet.show()
-        }
-
         // 4b. Official Telegram Channel (direct button)
         rootView.findViewById<View>(R.id.cardSectionTelegramChannel)?.setOnClickListener {
             val tgUrl = SessionManager.TELEGRAM_CHANNEL_URL.ifBlank { "https://t.me/reyzo_official" }
@@ -1325,7 +1226,7 @@ object ProfileSettingsBinder {
             sheet.show()
         }
 
-        // Favorites Sheet (Movies & Series with Posters + Open / Remove)
+        // Full-Screen Redesigned My List Page (Movies & Series ONLY)
         rootView.findViewById<View>(R.id.tileQuickFavorites)?.apply {
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
                 view = this,
@@ -1334,101 +1235,20 @@ object ProfileSettingsBinder {
                 makeFocusable = true
             )
             setOnClickListener {
-                val (sheet, root) = createStyledSheet(hostContext)
-                addSheetHeader(root, hostContext.getString(R.string.home_my_favorites))
-                val scroll = ScrollView(hostContext).apply {
-                    isVerticalScrollBarEnabled = false
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                }
-                val listCol = LinearLayout(hostContext).apply { orientation = LinearLayout.VERTICAL }
-                scroll.addView(listCol)
-                root.addView(scroll)
-
-                fun renderFavorites() {
-                    listCol.removeAllViews()
-                    val favs = SessionManager.getFavoriteVodList(hostContext)
-                    if (favs.isEmpty()) {
-                        listCol.addView(TextView(hostContext).apply {
-                            text = hostContext.getString(R.string.fav_empty_list)
-                            setTextColor(Color.parseColor("#94A3B8"))
-                            textSize = 13.5f
-                            typeface = fontRegular ?: Typeface.DEFAULT
-                            gravity = Gravity.CENTER
-                            setPadding(dp(12), dp(24), dp(12), dp(24))
+                com.primeott.app.presentation.sections.ContinueWatchingAndMyListPages.showMyListFullPage(
+                    ctx = hostContext,
+                    onOpenVod = { vod ->
+                        PrimeVodExtractor.prefetchForVod(vod)
+                        hostContext.startActivity(Intent(hostContext, ContentDetailActivity::class.java).apply {
+                            putExtra(ContentDetailActivity.EXTRA_VOD, vod)
                         })
-                        return
-                    }
-                    favs.forEach { vod ->
-                        val row = LinearLayout(hostContext).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            gravity = Gravity.CENTER_VERTICAL
-                            setBackgroundResource(R.drawable.wt_bg_glass_card)
-                            setPadding(dp(10), dp(10), dp(10), dp(10))
-                            layoutParams = LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT
-                            ).apply { bottomMargin = dp(8) }
-                        }
-                        val ivPoster = ImageView(hostContext).apply {
-                            scaleType = ImageView.ScaleType.CENTER_CROP
-                            layoutParams = LinearLayout.LayoutParams(dp(46), dp(64)).apply { marginEnd = dp(12) }
-                        }
-                        if (vod.posterUrl.isNotBlank()) {
-                            Glide.with(hostContext).load(vod.posterUrl).centerCrop().into(ivPoster)
-                        }
-                        val infoCol = LinearLayout(hostContext).apply {
-                            orientation = LinearLayout.VERTICAL
-                            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                        }
-                        infoCol.addView(TextView(hostContext).apply {
-                            text = vod.title
-                            setTextColor(Color.WHITE)
-                            textSize = 14f
-                            maxLines = 1
-                            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                        })
-                        infoCol.addView(TextView(hostContext).apply {
-                            text = "${if (vod.isSeries) "TV" else "Film"}  •  ${vod.year}  •  ★ ${vod.rating}"
-                            setTextColor(Color.parseColor("#94A3B8"))
-                            textSize = 11.5f
-                            typeface = fontRegular ?: Typeface.DEFAULT
-                            setPadding(0, dp(3), 0, 0)
-                        })
-                        val btnRemove = TextView(hostContext).apply {
-                            text = "✕"
-                            setTextColor(Color.parseColor("#FF6B73"))
-                            textSize = 14f
-                            gravity = Gravity.CENTER
-                            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
-                            setOnClickListener {
-                                OttRepository.toggleFavoriteVod(vod, hostContext)
-                                refreshProfileHeader()
-                                renderFavorites()
-                            }
-                        }
-                        row.addView(ivPoster)
-                        row.addView(infoCol)
-                        row.addView(btnRemove)
-                        row.setOnClickListener {
-                            sheet.dismiss()
-                            PrimeVodExtractor.prefetchForVod(vod)
-                            hostContext.startActivity(Intent(hostContext, ContentDetailActivity::class.java).apply {
-                                putExtra(ContentDetailActivity.EXTRA_VOD, vod)
-                            })
-                        }
-                        listCol.addView(row)
-                    }
-                }
-                renderFavorites()
-                sheet.show()
+                    },
+                    onDataChanged = { refreshProfileHeader() }
+                )
             }
         }
 
-        // Watch History Sheet
+        // Full-Screen Redesigned Continue Watching Page
         rootView.findViewById<View>(R.id.tileQuickHistory)?.apply {
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
                 view = this,
@@ -1437,24 +1257,9 @@ object ProfileSettingsBinder {
                 makeFocusable = true
             )
             setOnClickListener {
-                val (sheet, root) = createStyledSheet(hostContext)
-                addSheetHeader(root, hostContext.getString(R.string.home_continue_watching))
-                val scroll = ScrollView(hostContext).apply { isVerticalScrollBarEnabled = false }
-                val listCol = LinearLayout(hostContext).apply { orientation = LinearLayout.VERTICAL }
-                scroll.addView(listCol)
-                root.addView(scroll)
-
-                val history = SessionManager.getWatchHistoryList(hostContext)
-                if (history.isEmpty()) {
-                    listCol.addView(TextView(hostContext).apply {
-                        text = hostContext.getString(R.string.live_empty_recent)
-                        setTextColor(Color.parseColor("#94A3B8"))
-                        textSize = 13.5f
-                        gravity = Gravity.CENTER
-                        setPadding(dp(12), dp(24), dp(12), dp(24))
-                    })
-                } else {
-                    history.take(25).forEach { entry ->
+                com.primeott.app.presentation.sections.ContinueWatchingAndMyListPages.showContinueWatchingFullPage(
+                    ctx = hostContext,
+                    onOpenEntry = { entry ->
                         val vod = VodItem(
                             id = entry.id,
                             title = entry.title,
@@ -1468,16 +1273,13 @@ object ProfileSettingsBinder {
                             savedPositionMs = entry.positionMs,
                             totalDurationMs = entry.durationMs
                         )
-                        listCol.addView(makeSheetOption("▶  ${entry.title}  (${entry.year})") {
-                            sheet.dismiss()
-                            PrimeVodExtractor.prefetchForVod(vod)
-                            hostContext.startActivity(Intent(hostContext, ContentDetailActivity::class.java).apply {
-                                putExtra(ContentDetailActivity.EXTRA_VOD, vod)
-                            })
+                        PrimeVodExtractor.prefetchForVod(vod)
+                        hostContext.startActivity(Intent(hostContext, ContentDetailActivity::class.java).apply {
+                            putExtra(ContentDetailActivity.EXTRA_VOD, vod)
                         })
-                    }
-                }
-                sheet.show()
+                    },
+                    onDataChanged = { refreshProfileHeader() }
+                )
             }
         }
 

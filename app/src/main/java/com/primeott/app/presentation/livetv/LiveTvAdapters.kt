@@ -259,15 +259,14 @@ class ChannelsAdapter(
                 loadPanelLogoOrHide(b.flChannelLogoContainer, b.ivChannelLogo, ch.logoUrl)
 
                 b.btnChannelFavorite.setImageResource(
-                    if (ch.isFavorite) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add
+                    if (ch.isFavorite) R.drawable.ic_live_heart_filled else R.drawable.ic_live_heart_outline
                 )
-                val favColor = when {
-                    isPlaying && ch.isFavorite -> Color.WHITE
-                    isPlaying -> Color.parseColor("#FFD9DC")
-                    ch.isFavorite -> Color.parseColor("#E50914")
-                    else -> Color.parseColor("#9AA4B5")
-                }
-                b.btnChannelFavorite.setColorFilter(favColor)
+                b.btnChannelFavorite.setColorFilter(
+                    if (ch.isFavorite) Color.WHITE else Color.parseColor("#B8FFFFFF")
+                )
+                b.btnChannelFavorite.setBackgroundResource(
+                    if (ch.isFavorite) R.drawable.live_bg_heart_active_badge else 0
+                )
 
                 if (isPlaying) {
                     b.channelCardRoot.setBackgroundResource(R.drawable.live_bg_cat_rail_active)
@@ -283,7 +282,10 @@ class ChannelsAdapter(
                     setPlayingChannelId(ch.id)
                     onChannelClick(ch)
                 }
-                b.btnChannelFavorite.setOnClickListener {
+                b.btnChannelFavorite.setOnClickListener { v ->
+                    v.animate().scaleX(1.24f).scaleY(1.24f).setDuration(110L).withEndAction {
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(140L).start()
+                    }.start()
                     onFavoriteClick(ch)
                 }
             }
@@ -302,15 +304,14 @@ class ChannelsAdapter(
                 loadPanelLogoOrHide(b.flGridLogoContainer, b.ivGridLogo, ch.logoUrl)
 
                 b.btnGridFavorite.setImageResource(
-                    if (ch.isFavorite) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add
+                    if (ch.isFavorite) R.drawable.ic_live_heart_filled else R.drawable.ic_live_heart_outline
                 )
-                val gridFavColor = when {
-                    isPlaying && ch.isFavorite -> Color.WHITE
-                    isPlaying -> Color.parseColor("#FFD9DC")
-                    ch.isFavorite -> Color.parseColor("#E50914")
-                    else -> Color.parseColor("#9AA4B5")
-                }
-                b.btnGridFavorite.setColorFilter(gridFavColor)
+                b.btnGridFavorite.setColorFilter(
+                    if (ch.isFavorite) Color.WHITE else Color.parseColor("#B8FFFFFF")
+                )
+                b.btnGridFavorite.setBackgroundResource(
+                    if (ch.isFavorite) R.drawable.live_bg_heart_active_badge else 0
+                )
 
                 if (isPlaying) {
                     b.channelGridRoot.setBackgroundResource(R.drawable.live_bg_channel_card_active)
@@ -328,7 +329,10 @@ class ChannelsAdapter(
                     setPlayingChannelId(ch.id)
                     onChannelClick(ch)
                 }
-                b.btnGridFavorite.setOnClickListener {
+                b.btnGridFavorite.setOnClickListener { v ->
+                    v.animate().scaleX(1.24f).scaleY(1.24f).setDuration(110L).withEndAction {
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(140L).start()
+                    }.start()
                     onFavoriteClick(ch)
                 }
             }

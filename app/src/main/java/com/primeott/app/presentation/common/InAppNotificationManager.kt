@@ -157,10 +157,10 @@ object InAppNotificationManager {
         shownNotifIds.add(item.id)
         ReyzoNotificationCenter.markAdminNotifSeen(activity, item.id)
         val (badge, accentHex, iconRes) = when (item.type) {
-            "URGENT" -> Triple(activity.getString(R.string.notif_badge_urgent), "#FF4D57", R.drawable.ic_auth_shield)
+            "URGENT" -> Triple(activity.getString(R.string.notif_badge_urgent), "#E50914", R.drawable.ic_auth_shield)
             "WARNING" -> Triple(activity.getString(R.string.notif_badge_warning), "#F59E0B", R.drawable.ic_auth_shield)
             "PROMO" -> Triple(activity.getString(R.string.notif_badge_promo), "#10B981", R.drawable.ic_star_gold)
-            else -> Triple(activity.getString(R.string.notif_badge_info), "#38BDF8", R.drawable.ic_auth_bell)
+            else -> Triple(activity.getString(R.string.notif_badge_info), "#E2E8F0", R.drawable.ic_auth_bell)
         }
         showCenteredDialog(
             activity = activity,
@@ -214,17 +214,8 @@ object InAppNotificationManager {
     ) {
         if (activity.isFinishing || activity.isDestroyed || dialogOpen) return
         dialogOpen = true
-        val d = activity.resources.displayMetrics.density
-        fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { ResourcesCompat.getFont(activity, R.font.product_sans_bold) }.getOrNull()
-        val fontReg = runCatching { ResourcesCompat.getFont(activity, R.font.product_sans_egular) }.getOrNull()
         val accentColor = Color.parseColor(accentHex)
-
-        val dialog = Dialog(activity)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setCancelable(true)
-        dialog.setCanceledOnTouchOutside(true)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        val hasActionUrl = actionUrl.startsWith("http://") || actionUrl.startsWith("https://")
 
         var handled = false
         fun finishOnce() {
@@ -235,116 +226,25 @@ object InAppNotificationManager {
             }
         }
 
-        val card = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(activity)
-            setBackgroundResource(R.drawable.wt_bg_dialog_card)
-            setPadding(dp(24), dp(26), dp(24), dp(22))
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
-
-        // Circular Tinted Icon Badge (clean vector icon, no raw emoji)
-        val iconCircle = FrameLayout(activity).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.argb(42, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                setStroke(dp(1), Color.argb(115, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58)).apply { bottomMargin = dp(14) }
-        }
-        iconCircle.addView(ImageView(activity).apply {
-            setImageResource(iconRes)
-            setColorFilter(accentColor)
-            layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
-        })
-        card.addView(iconCircle)
-
-        // Category Pill
-        card.addView(TextView(activity).apply {
-            text = badgeText
-            setTextColor(accentColor)
-            textSize = 11.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(999).toFloat()
-                setColor(Color.argb(32, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                setStroke(dp(1), Color.argb(85, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-            }
-            setPadding(dp(14), dp(5), dp(14), dp(5))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
-        })
-
-        // Title
-        card.addView(TextView(activity).apply {
-            text = title
-            setTextColor(Color.WHITE)
-            textSize = 18.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
-        })
-
-        // Body
-        card.addView(TextView(activity).apply {
-            text = body
-            setTextColor(Color.parseColor("#CBD5E1"))
-            textSize = 14f
-            typeface = fontReg ?: Typeface.DEFAULT
-            setLineSpacing(dp(3).toFloat(), 1.0f)
-            gravity = Gravity.CENTER
-            setPadding(dp(4), 0, dp(4), dp(22))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        })
-
-        val hasActionUrl = actionUrl.startsWith("http://") || actionUrl.startsWith("https://")
-        if (hasActionUrl) {
-            card.addView(TextView(activity).apply {
-                text = activity.getString(R.string.notif_open_link)
-                setTextColor(Color.WHITE)
-                textSize = 14.5f
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(46)
-                ).apply { bottomMargin = dp(10) }
-                setOnClickListener {
+        val dialog = ReyzoPremiumPopups.createPremiumModalDialog(
+            activity = activity,
+            iconRes = iconRes,
+            accentColor = accentColor,
+            badgeLabel = badgeText,
+            title = title,
+            subtitleMessage = body,
+            primaryLabel = if (hasActionUrl) activity.getString(R.string.notif_open_link) else activity.getString(R.string.common_close),
+            secondaryLabel = if (hasActionUrl) activity.getString(R.string.common_close) else null,
+            cancelable = true,
+            onPrimary = { dlg ->
+                if (hasActionUrl) {
                     runCatching {
                         activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(actionUrl)))
                     }
-                    dialog.dismiss()
                 }
-            })
-        }
-
-        // Dismiss Button
-        card.addView(TextView(activity).apply {
-            text = activity.getString(R.string.common_close)
-            setTextColor(if (!hasActionUrl) Color.WHITE else Color.parseColor("#CBD5E1"))
-            textSize = 14f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setBackgroundResource(if (!hasActionUrl) R.drawable.wt_bg_btn_crimson else R.drawable.wt_bg_btn_glass)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)
-            )
-            setOnClickListener { dialog.dismiss() }
-        })
-
-        dialog.setContentView(card)
-        dialog.window?.setLayout(
-            (activity.resources.displayMetrics.widthPixels * 0.88).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT
+                dlg.dismiss()
+            },
+            onSecondary = if (hasActionUrl) { dlg -> dlg.dismiss() } else null
         )
         dialog.setOnDismissListener { finishOnce() }
         dialog.show()

@@ -1008,6 +1008,30 @@ class WatchRoomPlayerUI(
         }
     }
 
+    private fun showWatchQualitySwitchHud(label: String) {
+        val hud = tvSizeHud ?: return
+        val lang = com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)
+        val msg = when (lang) {
+            "ar" -> "تم التحويل إلى $label"
+            "fr" -> "Qualité : $label"
+            else -> "Quality • $label"
+        }
+        val d = hostContext.resources.displayMetrics.density
+        hud.removeCallbacks(hideSizeHudRunnable)
+        hud.animate().cancel()
+        hud.text = msg
+        hud.typeface = com.primeott.app.presentation.common.AppFontManager.getBold(hostContext)
+        hud.background = GradientDrawable().apply {
+            setColor(Color.parseColor("#F0111218"))
+            cornerRadius = 999f * d
+            setStroke((1.1f * d).toInt().coerceAtLeast(1), Color.parseColor("#8810B981"))
+        }
+        hud.alpha = 0f
+        hud.visibility = View.VISIBLE
+        hud.animate().alpha(1f).setDuration(160L).start()
+        hud.postDelayed(hideSizeHudRunnable, 1750L)
+    }
+
     private fun showServersPopup() {
         val providers = if (isUsingLiveVlc()) {
             liveTvPlayerEngine.getSources().ifEmpty { getProviderTargets() }
@@ -1023,20 +1047,32 @@ class WatchRoomPlayerUI(
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
-        val widthPx = WatchRoomUtils.dp(hostContext, 275)
+        val d = hostContext.resources.displayMetrics.density
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(hostContext)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(hostContext)
+        val widthPx = WatchRoomUtils.dp(hostContext, 290)
         val card = LinearLayout(hostContext).apply {
             orientation = LinearLayout.VERTICAL
-            background = WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#EE10131A"), 18f, Color.parseColor("#33FFFFFF"), 1f)
-            setPadding(WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 16), WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 14))
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(hostContext)
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#2EFFFFFF")
+            setPadding(WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 14), WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 16))
             layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
+        card.addView(View(hostContext).apply {
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
+            layoutParams = LinearLayout.LayoutParams(WatchRoomUtils.dp(hostContext, 44), WatchRoomUtils.dp(hostContext, 3)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = WatchRoomUtils.dp(hostContext, 12)
+            }
+        })
+
         val header = TextView(hostContext).apply {
-            text = "Servers"
+            text = hostContext.getString(R.string.player_servers_title)
             setTextColor(Color.WHITE)
-            textSize = 15f
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding(WatchRoomUtils.dp(hostContext, 4), 0, WatchRoomUtils.dp(hostContext, 4), WatchRoomUtils.dp(hostContext, 10))
+            textSize = 16f
+            typeface = fontBold
+            setPadding(WatchRoomUtils.dp(hostContext, 4), 0, WatchRoomUtils.dp(hostContext, 4), WatchRoomUtils.dp(hostContext, 12))
         }
         card.addView(header)
 
@@ -1051,8 +1087,15 @@ class WatchRoomPlayerUI(
             val row = LinearLayout(hostContext).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = if (isSel) WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#26FFFFFF"), 10f, Color.parseColor("#55FFFFFF"), 1f) else null
-                setPadding(WatchRoomUtils.dp(hostContext, 12), WatchRoomUtils.dp(hostContext, 10), WatchRoomUtils.dp(hostContext, 12), WatchRoomUtils.dp(hostContext, 10))
+                background = if (isSel) {
+                    WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#2BE50914"), 12f, Color.parseColor("#99E50914"), 1f)
+                } else {
+                    WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#12FFFFFF"), 12f, Color.parseColor("#1AFFFFFF"), 1f)
+                }
+                setPadding(WatchRoomUtils.dp(hostContext, 13), WatchRoomUtils.dp(hostContext, 11), WatchRoomUtils.dp(hostContext, 13), WatchRoomUtils.dp(hostContext, 11))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = WatchRoomUtils.dp(hostContext, 7)
+                }
                 setOnClickListener {
                     dialog.dismiss()
                     onServerSelected(idx, srv)
@@ -1060,15 +1103,15 @@ class WatchRoomPlayerUI(
             }
             val nameTv = TextView(hostContext).apply {
                 text = srv.label.ifBlank { "REYZO ${idx + 1}" }
-                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
+                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#D4D6DE"))
                 textSize = 13.5f
-                setTypeface(typeface, Typeface.BOLD)
+                typeface = if (isSel) fontBold else fontReg
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             row.addView(nameTv)
             if (isSel) {
                 val ivCheck = ImageView(hostContext).apply {
-                    setImageDrawable(VectorIcons.createCheckMarkIcon(hostContext, Color.WHITE))
+                    setImageDrawable(VectorIcons.createCheckMarkIcon(hostContext, Color.parseColor("#10B981")))
                     layoutParams = LinearLayout.LayoutParams(WatchRoomUtils.dp(hostContext, 16), WatchRoomUtils.dp(hostContext, 16))
                 }
                 row.addView(ivCheck)
@@ -1077,8 +1120,10 @@ class WatchRoomPlayerUI(
         }
 
         dialog.setContentView(card)
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
         dialog.show()
         dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(card)
     }
 
     private fun showQualityPopup() {
@@ -1086,22 +1131,77 @@ class WatchRoomPlayerUI(
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
-        val widthPx = WatchRoomUtils.dp(hostContext, 260)
+        val d = hostContext.resources.displayMetrics.density
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(hostContext)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(hostContext)
+        val widthPx = WatchRoomUtils.dp(hostContext, 290)
         val card = LinearLayout(hostContext).apply {
             orientation = LinearLayout.VERTICAL
-            background = WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#EE10131A"), 18f, Color.parseColor("#33FFFFFF"), 1f)
-            setPadding(WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 16), WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 14))
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(hostContext)
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#2EFFFFFF")
+            setPadding(WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 14), WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 16))
             layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
+        card.addView(View(hostContext).apply {
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
+            layoutParams = LinearLayout.LayoutParams(WatchRoomUtils.dp(hostContext, 44), WatchRoomUtils.dp(hostContext, 3)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = WatchRoomUtils.dp(hostContext, 12)
+            }
+        })
+
         val header = TextView(hostContext).apply {
-            text = "Quality"
+            text = hostContext.getString(R.string.player_quality_title)
             setTextColor(Color.WHITE)
-            textSize = 15f
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding(WatchRoomUtils.dp(hostContext, 4), 0, WatchRoomUtils.dp(hostContext, 4), WatchRoomUtils.dp(hostContext, 10))
+            textSize = 16f
+            typeface = fontBold
+            setPadding(WatchRoomUtils.dp(hostContext, 4), 0, WatchRoomUtils.dp(hostContext, 4), WatchRoomUtils.dp(hostContext, 12))
         }
         card.addView(header)
+
+        fun buildQualityRow(title: String, badgeText: String, isSel: Boolean, onTap: () -> Unit): LinearLayout {
+            return LinearLayout(hostContext).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = if (isSel) {
+                    WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#2BE50914"), 12f, Color.parseColor("#99E50914"), 1f)
+                } else {
+                    WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#12FFFFFF"), 12f, Color.parseColor("#1AFFFFFF"), 1f)
+                }
+                setPadding(WatchRoomUtils.dp(hostContext, 13), WatchRoomUtils.dp(hostContext, 11), WatchRoomUtils.dp(hostContext, 13), WatchRoomUtils.dp(hostContext, 11))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = WatchRoomUtils.dp(hostContext, 7)
+                }
+                addView(TextView(hostContext).apply {
+                    text = title
+                    setTextColor(if (isSel) Color.WHITE else Color.parseColor("#D4D6DE"))
+                    textSize = 13.5f
+                    typeface = if (isSel) fontBold else fontReg
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                if (badgeText.isNotBlank()) {
+                    addView(TextView(hostContext).apply {
+                        text = badgeText
+                        setTextColor(if (isSel) Color.WHITE else Color.parseColor("#9CA3AF"))
+                        textSize = 10.5f
+                        typeface = fontBold
+                        setPadding(WatchRoomUtils.dp(hostContext, 7), WatchRoomUtils.dp(hostContext, 2), WatchRoomUtils.dp(hostContext, 7), WatchRoomUtils.dp(hostContext, 2))
+                        background = WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#1CFFFFFF"), 6f, Color.parseColor("#2AFFFFFF"), 1f)
+                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                            marginEnd = if (isSel) WatchRoomUtils.dp(hostContext, 8) else 0
+                        }
+                    })
+                }
+                if (isSel) {
+                    addView(ImageView(hostContext).apply {
+                        setImageDrawable(VectorIcons.createCheckMarkIcon(hostContext, Color.parseColor("#10B981")))
+                        layoutParams = LinearLayout.LayoutParams(WatchRoomUtils.dp(hostContext, 16), WatchRoomUtils.dp(hostContext, 16))
+                    })
+                }
+                setOnClickListener { onTap() }
+            }
+        }
 
         if (isUsingLiveVlc()) {
             val activeSrc = liveTvPlayerEngine.getSources().getOrNull(liveTvPlayerEngine.getCurrentIndex())
@@ -1109,40 +1209,28 @@ class WatchRoomPlayerUI(
             val detectedBadge = liveTvPlayerEngine.getCurrentQualityBadge().ifBlank { "AUTO" }
 
             val isAutoSel = selectedKey == "AUTO"
-            card.addView(TextView(hostContext).apply {
-                text = "Auto ($detectedBadge)"
-                setTextColor(if (isAutoSel) Color.WHITE else Color.parseColor("#CBD5E1"))
-                textSize = 13.5f
-                setTypeface(typeface, Typeface.BOLD)
-                background = if (isAutoSel) WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#26FFFFFF"), 10f, Color.parseColor("#55FFFFFF"), 1f) else null
-                setPadding(WatchRoomUtils.dp(hostContext, 12), WatchRoomUtils.dp(hostContext, 10), WatchRoomUtils.dp(hostContext, 12), WatchRoomUtils.dp(hostContext, 10))
-                setOnClickListener {
-                    liveTvPlayerEngine.selectQualityForCurrentServer("AUTO", null)
-                    updateQualityPillText("  $detectedBadge")
-                    dialog.dismiss()
-                }
+            card.addView(buildQualityRow("Auto ($detectedBadge)", "SMART", isAutoSel) {
+                liveTvPlayerEngine.selectQualityForCurrentServer("AUTO", null)
+                updateQualityPillText("  $detectedBadge")
+                showWatchQualitySwitchHud("Auto ($detectedBadge)")
+                dialog.dismiss()
             })
 
             activeSrc?.qualities?.forEach { qOpt ->
-                val isSel = selectedKey.equals(qOpt.label, ignoreCase = true)
-                card.addView(TextView(hostContext).apply {
-                    text = qOpt.label
-                    setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
-                    textSize = 13.5f
-                    setTypeface(typeface, Typeface.BOLD)
-                    background = if (isSel) WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#26FFFFFF"), 10f, Color.parseColor("#55FFFFFF"), 1f) else null
-                    setPadding(WatchRoomUtils.dp(hostContext, 12), WatchRoomUtils.dp(hostContext, 10), WatchRoomUtils.dp(hostContext, 12), WatchRoomUtils.dp(hostContext, 10))
-                    setOnClickListener {
-                        liveTvPlayerEngine.selectQualityForCurrentServer(qOpt.label, qOpt.url)
-                        updateQualityPillText("  ${qOpt.label}")
-                        dialog.dismiss()
-                    }
+                val isSel = selectedKey.equals(qOpt.label, ignoreCase = true) || selectedKey.equals("CUSTOM_${qOpt.label}", ignoreCase = true)
+                card.addView(buildQualityRow(qOpt.label, "", isSel) {
+                    liveTvPlayerEngine.selectQualityForCurrentServer("CUSTOM_${qOpt.label}", qOpt.url, qOpt.label)
+                    updateQualityPillText("  ${qOpt.label}")
+                    showWatchQualitySwitchHud(qOpt.label)
+                    dialog.dismiss()
                 })
             }
 
             dialog.setContentView(card)
+            com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
             dialog.show()
             dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+            com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(card)
             return
         }
 
@@ -1150,51 +1238,38 @@ class WatchRoomPlayerUI(
         val detectedBadge = playerEngine.getCurrentDetectedQualityLabel()
 
         val isAutoSelected = selectedQualityHeight == null
-        val autoRow = TextView(hostContext).apply {
-            text = "Auto ($detectedBadge)"
-            setTextColor(if (isAutoSelected) Color.WHITE else Color.parseColor("#CBD5E1"))
-            textSize = 13.5f
-            setTypeface(typeface, Typeface.BOLD)
-            background = if (isAutoSelected) WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#26FFFFFF"), 10f, Color.parseColor("#55FFFFFF"), 1f) else null
-            setPadding(WatchRoomUtils.dp(hostContext, 12), WatchRoomUtils.dp(hostContext, 10), WatchRoomUtils.dp(hostContext, 12), WatchRoomUtils.dp(hostContext, 10))
-            setOnClickListener {
-                selectedQualityHeight = null
-                playerEngine.selectVideoQualityHeight(null)
-                updateQualityPillText("  $detectedBadge")
-                dialog.dismiss()
-            }
-        }
-        card.addView(autoRow)
+        card.addView(buildQualityRow("Auto ($detectedBadge)", "SMART", isAutoSelected) {
+            selectedQualityHeight = null
+            playerEngine.selectVideoQualityHeight(null)
+            updateQualityPillText("  $detectedBadge")
+            showWatchQualitySwitchHud("Auto ($detectedBadge)")
+            dialog.dismiss()
+        })
 
         realQualities.forEach { qTrack ->
             val qLabel = when {
-                qTrack.height >= 2160 -> "4K Ultra HD (2160p)"
-                qTrack.height >= 1080 -> "Full HD (1080p)"
-                qTrack.height >= 720 -> "HD (720p)"
-                qTrack.height >= 480 -> "SD (480p)"
+                qTrack.height >= 2160 -> "4K Ultra HD"
+                qTrack.height >= 1080 -> "Full HD"
+                qTrack.height >= 720 -> "HD"
+                qTrack.height >= 480 -> "SD"
                 else -> "${qTrack.height}p"
             }
+            val badge = "${qTrack.height}p"
             val isSel = selectedQualityHeight == qTrack.height
-            val row = TextView(hostContext).apply {
-                text = qLabel
-                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
-                textSize = 13.5f
-                setTypeface(typeface, Typeface.BOLD)
-                background = if (isSel) WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#26FFFFFF"), 10f, Color.parseColor("#55FFFFFF"), 1f) else null
-                setPadding(WatchRoomUtils.dp(hostContext, 12), WatchRoomUtils.dp(hostContext, 10), WatchRoomUtils.dp(hostContext, 12), WatchRoomUtils.dp(hostContext, 10))
-                setOnClickListener {
-                    selectedQualityHeight = qTrack.height
-                    playerEngine.selectVideoQualityHeight(qTrack.height)
-                    updateQualityPillText("  ${qTrack.height}p")
-                    dialog.dismiss()
-                }
-            }
-            card.addView(row)
+            card.addView(buildQualityRow(qLabel, badge, isSel) {
+                selectedQualityHeight = qTrack.height
+                playerEngine.selectVideoQualityHeight(qTrack.height)
+                updateQualityPillText("  $badge")
+                showWatchQualitySwitchHud("$qLabel ($badge)")
+                dialog.dismiss()
+            })
         }
 
         dialog.setContentView(card)
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
         dialog.show()
         dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(card)
     }
 
     fun openServerPicker() { showServersPopup() }

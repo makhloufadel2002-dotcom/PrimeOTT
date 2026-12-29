@@ -142,6 +142,22 @@ class LiveTvFragment : Fragment() {
         }
     }
 
+    // Obsidian Quality/Server Switching HUD overlaid cleanly inside inlinePlayerContainer
+    private var liveQualityHudPill: LinearLayout? = null
+    private var liveQualityHudSpinner: android.widget.ProgressBar? = null
+    private var liveQualityHudCheck: android.widget.ImageView? = null
+    private var liveQualityHudTitle: TextView? = null
+    private var pendingQualitySwitchLabel: String? = null
+    private val hideLiveQualityHudRunnable = Runnable {
+        liveQualityHudPill?.let { pill ->
+            pill.animate().alpha(0f).translationY(-dpF(8f)).setDuration(220L).withEndAction {
+                pill.visibility = View.GONE
+                pill.alpha = 1f
+                pill.translationY = 0f
+            }.start()
+        }
+    }
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun dpF(v: Float): Float = v * resources.displayMetrics.density
 
@@ -414,9 +430,9 @@ class LiveTvFragment : Fragment() {
             intArrayOf(Color.parseColor("#BF000000"), Color.parseColor("#22000000"), Color.parseColor("#CC000000"))
         )
 
-        b.liveBufferingCard.background = makeGlassBg(Color.parseColor("#D90C101A"), 24f, Color.parseColor("#33FFFFFF"), 1f)
-        b.tvLiveSizeHud.background = makeGlassBg(Color.parseColor("#E00B0D14"), 20f, Color.parseColor("#59E50914"), 1f)
-        b.liveGestureCard.background = makeGlassBg(Color.parseColor("#CC0D1018"), 18f, Color.parseColor("#4DFFFFFF"), 0.9f)
+        b.liveBufferingCard.background = makeGlassBg(Color.parseColor("#E6101116"), 24f, Color.parseColor("#2EFFFFFF"), 1f)
+        b.tvLiveSizeHud.background = makeGlassBg(Color.parseColor("#EB101116"), 20f, Color.parseColor("#66E50914"), 1f)
+        b.liveGestureCard.background = makeGlassBg(Color.parseColor("#DC101116"), 18f, Color.parseColor("#38FFFFFF"), 0.9f)
         b.btnLiveUnlock.background = makeGlassBg(Color.parseColor("#CC000000"), 20f, Color.parseColor("#99FFFFFF"), 1f)
         b.ivLiveUnlockIcon.setImageDrawable(VectorIcons.createLockIcon(ctx, Color.WHITE, locked = true))
 
@@ -490,6 +506,122 @@ class LiveTvFragment : Fragment() {
                 makeFocusable = true
             )
         }
+        ensureLiveQualityHudPill()
+    }
+
+    private fun ensureLiveQualityHudPill() {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        if (liveQualityHudPill != null) return
+
+        val pill = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            elevation = dpF(20f)
+            visibility = View.GONE
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                topMargin = dp(14)
+            }
+        }
+        val spinner = android.widget.ProgressBar(ctx).apply {
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#E50914"))
+            layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply {
+                marginEnd = dp(8)
+            }
+        }
+        val checkIcon = android.widget.ImageView(ctx).apply {
+            setImageDrawable(VectorIcons.createCheckMarkIcon(ctx, Color.parseColor("#10B981")))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply {
+                marginEnd = dp(8)
+            }
+        }
+        val tvLabel = TextView(ctx).apply {
+            setTextColor(Color.WHITE)
+            textSize = 12.5f
+            typeface = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
+            maxLines = 1
+        }
+        pill.addView(spinner)
+        pill.addView(checkIcon)
+        pill.addView(tvLabel)
+        b.inlinePlayerContainer.addView(pill)
+
+        liveQualityHudPill = pill
+        liveQualityHudSpinner = spinner
+        liveQualityHudCheck = checkIcon
+        liveQualityHudTitle = tvLabel
+    }
+
+    private fun showLiveQualitySwitchingHud(
+        targetLabel: String,
+        completed: Boolean = false,
+        isFallback: Boolean = false
+    ) {
+        val ctx = context ?: return
+        ensureLiveQualityHudPill()
+        val pill = liveQualityHudPill ?: return
+        val spinner = liveQualityHudSpinner ?: return
+        val check = liveQualityHudCheck ?: return
+        val tv = liveQualityHudTitle ?: return
+
+        val lang = SessionManager.getLanguage(ctx)
+        val displayLabel = targetLabel.trim().ifBlank { "AUTO" }
+        pill.removeCallbacks(hideLiveQualityHudRunnable)
+        pill.animate().cancel()
+
+        when {
+            isFallback -> {
+                pendingQualitySwitchLabel = null
+                spinner.visibility = View.GONE
+                check.visibility = View.GONE
+                pill.background = makeGlassBg(Color.parseColor("#F2121318"), 999f, Color.parseColor("#8CF59E0B"), 1.2f)
+                tv.text = when (lang) {
+                    "ar" -> "تم الحفاظ على استقرار البث • $displayLabel"
+                    "fr" -> "Flux maintenu • $displayLabel"
+                    else -> "Kept stable stream • $displayLabel"
+                }
+                pill.postDelayed(hideLiveQualityHudRunnable, 2300L)
+            }
+            completed -> {
+                pendingQualitySwitchLabel = null
+                spinner.visibility = View.GONE
+                check.visibility = View.VISIBLE
+                pill.background = makeGlassBg(Color.parseColor("#F2101314"), 999f, Color.parseColor("#8C10B981"), 1.2f)
+                tv.text = when (lang) {
+                    "ar" -> "تم التبديل إلى $displayLabel"
+                    "fr" -> "Qualité active : $displayLabel"
+                    else -> "Quality active • $displayLabel"
+                }
+                pill.postDelayed(hideLiveQualityHudRunnable, 1700L)
+            }
+            else -> {
+                pendingQualitySwitchLabel = displayLabel
+                spinner.visibility = View.VISIBLE
+                check.visibility = View.GONE
+                pill.background = makeGlassBg(Color.parseColor("#F2121318"), 999f, Color.parseColor("#8CE50914"), 1.2f)
+                tv.text = when (lang) {
+                    "ar" -> "جاري التحويل إلى $displayLabel..."
+                    "fr" -> "Passage vers $displayLabel..."
+                    else -> "Switching to $displayLabel..."
+                }
+                pill.postDelayed(hideLiveQualityHudRunnable, 6500L)
+            }
+        }
+
+        if (!pill.isVisible) {
+            pill.alpha = 0f
+            pill.translationY = -dpF(8f)
+            pill.visibility = View.VISIBLE
+        }
+        pill.bringToFront()
+        pill.animate().alpha(1f).translationY(0f).setDuration(180L).start()
     }
 
     private fun setupAdaptersAndRecyclerViews() {
@@ -575,6 +707,11 @@ class LiveTvFragment : Fragment() {
                 val b = _binding ?: return@LiveTvPlayerEngine
                 b.liveBufferingCard.visibility = View.GONE
                 b.liveErrorOverlay.visibility = View.GONE
+                val pending = pendingQualitySwitchLabel
+                if (!pending.isNullOrBlank()) {
+                    val liveBadge = livePlayerEngine?.getCurrentQualityBadge().orEmpty().ifBlank { pending }
+                    showLiveQualitySwitchingHud(liveBadge, completed = true)
+                }
             },
             onPlaybackExhausted = {
                 reconnectOverlay.hide()
@@ -593,6 +730,10 @@ class LiveTvFragment : Fragment() {
                     }
                     reconnectOverlay.updateState(attempt, maxAttempts, false)
                 }
+            },
+            onQualitySwitchFallback = { restoredBadge ->
+                updateNowPlayingTelemetry("")
+                showLiveQualitySwitchingHud(restoredBadge, completed = false, isFallback = true)
             }
         )
     }
@@ -994,19 +1135,31 @@ class LiveTvFragment : Fragment() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
+        val d = resources.displayMetrics.density
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
         val widthPx = dp(310)
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeGlassBg(Color.parseColor("#F50B0D14"), 20f, Color.parseColor("#2EFFFFFF"), 1f)
-            setPadding(dp(20), dp(18), dp(20), dp(16))
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#2EFFFFFF")
+            setPadding(dp(20), dp(14), dp(20), dp(16))
             layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
+
+        root.addView(View(ctx).apply {
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(3)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(12)
+            }
+        })
 
         val title = TextView(ctx).apply {
             text = getString(R.string.live_screen_size_title)
             setTextColor(Color.WHITE)
             textSize = 16.5f
-            setTypeface(typeface, Typeface.BOLD)
+            typeface = fontBold
             setPadding(0, 0, 0, dp(12))
         }
         root.addView(title)
@@ -1014,17 +1167,28 @@ class LiveTvFragment : Fragment() {
         screenSizeModes.forEachIndexed { idx, mode ->
             val isSelected = idx == resizeModeIndex
             val label = getString(mode.labelResId)
-            val row = TextView(ctx).apply {
-                text = if (isSelected) "✓  $label" else label
-                setTextColor(if (isSelected) Color.WHITE else Color.parseColor("#CBD5E1"))
-                textSize = 14f
-                setTypeface(typeface, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 background = makeReeznPillBg(isSelected)
                 setPadding(dp(14), dp(12), dp(14), dp(12))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(8) }
+                addView(TextView(ctx).apply {
+                    text = label
+                    setTextColor(if (isSelected) Color.WHITE else Color.parseColor("#D4D6DE"))
+                    textSize = 14f
+                    typeface = if (isSelected) fontBold else fontReg
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                if (isSelected) {
+                    addView(android.widget.ImageView(ctx).apply {
+                        setImageDrawable(VectorIcons.createCheckMarkIcon(ctx, Color.parseColor("#10B981")))
+                        layoutParams = LinearLayout.LayoutParams(dp(15), dp(15))
+                    })
+                }
                 setOnClickListener {
                     resizeModeIndex = idx
                     ctx.getSharedPreferences(PREF_LIVE_UI, Context.MODE_PRIVATE)
@@ -1038,8 +1202,10 @@ class LiveTvFragment : Fragment() {
         }
 
         dialog.setContentView(root)
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
         dialog.show()
         dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(root)
     }
 
     private fun showLiveGestureHud(isBrightness: Boolean, percent: Int) {
@@ -1140,9 +1306,18 @@ class LiveTvFragment : Fragment() {
 
     private fun updateCurrentChannelFavoriteIcons(isFav: Boolean) {
         val b = _binding ?: return
-        val iconRes = if (isFav) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add
+        val iconRes = if (isFav) R.drawable.ic_live_heart_filled else R.drawable.ic_live_heart_outline
+        val tintColor = if (isFav) Color.WHITE else Color.parseColor("#CCFFFFFF")
         b.btnStripFavorite.setImageResource(iconRes)
+        b.btnStripFavorite.setColorFilter(tintColor)
+        b.btnStripFavorite.setBackgroundResource(
+            if (isFav) R.drawable.live_bg_heart_active_badge else 0
+        )
         b.ivLiveFullFavIcon.setImageResource(iconRes)
+        b.ivLiveFullFavIcon.setColorFilter(tintColor)
+        b.btnStripFavorite.animate().scaleX(1.18f).scaleY(1.18f).setDuration(100L).withEndAction {
+            b.btnStripFavorite.animate().scaleX(1f).scaleY(1f).setDuration(130L).start()
+        }.start()
     }
 
     private fun launchWatchPartyForCurrentChannel() {
@@ -1309,6 +1484,9 @@ class LiveTvFragment : Fragment() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
+        val d = resources.displayMetrics.density
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
         val panelWidth = if (isInlineFullscreen) (screenW * 0.56).toInt() else (screenW * 0.92).toInt()
@@ -1316,22 +1494,32 @@ class LiveTvFragment : Fragment() {
 
         val rootPanel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeGlassBg(
-                Color.parseColor("#F50E1119"),
-                if (isInlineFullscreen) 0f else 20f,
-                Color.parseColor("#2EFFFFFF"),
-                1f
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(
+                d,
+                if (isInlineFullscreen) 0f else 24f,
+                "#2EFFFFFF"
             )
-            setPadding(dp(20), dp(18), dp(20), dp(18))
+            setPadding(dp(20), dp(14), dp(20), dp(18))
             layoutParams = ViewGroup.LayoutParams(panelWidth, panelHeight)
+        }
+
+        if (!isInlineFullscreen) {
+            rootPanel.addView(View(ctx).apply {
+                background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
+                layoutParams = LinearLayout.LayoutParams(dp(48), dp(3)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = dp(12)
+                }
+            })
         }
 
         val tvTitle = TextView(ctx).apply {
             text = getString(R.string.live_servers_quality_title)
             setTextColor(Color.WHITE)
-            textSize = 18f
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(14))
+            textSize = 17.5f
+            typeface = fontBold
+            setPadding(0, 0, 0, dp(12))
         }
         rootPanel.addView(tvTitle)
 
@@ -1341,16 +1529,16 @@ class LiveTvFragment : Fragment() {
         }
         val tvSourceHeader = TextView(ctx).apply {
             text = getString(R.string.player_servers_title)
-            setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 13f
-            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#9CA3AF"))
+            textSize = 12.5f
+            typeface = fontBold
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val tvQualityHeader = TextView(ctx).apply {
             text = getString(R.string.player_quality_title)
-            setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 13f
-            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#9CA3AF"))
+            textSize = 12.5f
+            typeface = fontBold
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(12)
             }
@@ -1388,6 +1576,36 @@ class LiveTvFragment : Fragment() {
         columnsContainer.addView(rightScroll)
         rootPanel.addView(columnsContainer)
 
+        fun buildOptionRow(label: String, isSel: Boolean, onTap: () -> Unit): LinearLayout {
+            return LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = makeReeznPillBg(isSel)
+                setPadding(dp(13), dp(11), dp(13), dp(11))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+                addView(TextView(ctx).apply {
+                    text = label
+                    setTextColor(if (isSel) Color.WHITE else Color.parseColor("#D4D6DE"))
+                    textSize = 13.5f
+                    typeface = if (isSel) fontBold else fontReg
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                if (isSel) {
+                    addView(android.widget.ImageView(ctx).apply {
+                        setImageDrawable(VectorIcons.createCheckMarkIcon(ctx, Color.parseColor("#10B981")))
+                        layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginStart = dp(6) }
+                    })
+                }
+                com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.03f, 12f, true)
+                setOnClickListener { onTap() }
+            }
+        }
+
         fun renderColumns() {
             leftSourcesCol.removeAllViews()
             rightQualitiesCol.removeAllViews()
@@ -1396,95 +1614,58 @@ class LiveTvFragment : Fragment() {
 
             currentSources.forEachIndexed { idx, src ->
                 val isSelectedServer = (idx == currentSourceIndex)
-                val btnSource = TextView(ctx).apply {
-                    text = if (isSelectedServer) "✓  ${src.label}" else src.label
-                    setTextColor(if (isSelectedServer) Color.WHITE else Color.parseColor("#CBD5E1"))
-                    textSize = 13.5f
-                    setTypeface(typeface, if (isSelectedServer) Typeface.BOLD else Typeface.NORMAL)
-                    background = makeReeznPillBg(isSelectedServer)
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(14), dp(12), dp(14), dp(12))
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(8) }
-                    setOnClickListener {
-                        currentSourceIndex = idx
-                        livePlayerEngine?.switchSource(idx)
-                        renderColumns()
-                    }
-                }
-                leftSourcesCol.addView(btnSource)
+                leftSourcesCol.addView(buildOptionRow(src.label, isSelectedServer) {
+                    currentSourceIndex = idx
+                    showLiveQualitySwitchingHud(src.label, completed = false)
+                    livePlayerEngine?.switchSource(idx)
+                    renderColumns()
+                })
             }
 
             val currentServer = currentSources.getOrNull(currentSourceIndex)
             val isAutoSelected = (activeKey == "AUTO")
             val activeQualityNow = livePlayerEngine?.getCurrentQualityBadge().orEmpty()
             val autoText = if (isAutoSelected && activeQualityNow.isNotEmpty()) {
-                "✓  Auto ($activeQualityNow)"
-            } else if (isAutoSelected) {
-                "✓  Auto"
+                "Auto ($activeQualityNow)"
             } else {
                 "Auto"
             }
-            val btnAuto = TextView(ctx).apply {
-                text = autoText
-                setTextColor(if (isAutoSelected) Color.WHITE else Color.parseColor("#CBD5E1"))
-                textSize = 13.5f
-                setTypeface(typeface, if (isAutoSelected) Typeface.BOLD else Typeface.NORMAL)
-                background = makeReeznPillBg(isAutoSelected)
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8) }
-                setOnClickListener {
-                    livePlayerEngine?.selectQualityForCurrentServer("AUTO")
-                    updateNowPlayingTelemetry()
-                    dialog.dismiss()
-                }
-            }
-            rightQualitiesCol.addView(btnAuto)
+            rightQualitiesCol.addView(buildOptionRow(autoText, isAutoSelected) {
+                showLiveQualitySwitchingHud("Auto", completed = false)
+                livePlayerEngine?.selectQualityForCurrentServer("AUTO")
+                updateNowPlayingTelemetry()
+                dialog.dismiss()
+            })
 
             val customQualities = currentServer?.qualities.orEmpty()
             customQualities.forEach { qOpt ->
                 val qKey = "CUSTOM_${qOpt.label}"
                 val isSel = (activeKey == qKey)
-                val btnQ = TextView(ctx).apply {
-                    text = if (isSel) "✓  ${qOpt.label}" else qOpt.label
-                    setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
-                    textSize = 13.5f
-                    setTypeface(typeface, if (isSel) Typeface.BOLD else Typeface.NORMAL)
-                    background = makeReeznPillBg(isSel)
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(14), dp(12), dp(14), dp(12))
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(8) }
-                    setOnClickListener {
-                        livePlayerEngine?.selectQualityForCurrentServer(
-                            qualityKey = qKey,
-                            customQualityUrl = qOpt.url,
-                            qualityLabel = qOpt.label
-                        )
-                        updateNowPlayingTelemetry()
-                        dialog.dismiss()
-                    }
-                }
-                rightQualitiesCol.addView(btnQ)
+                rightQualitiesCol.addView(buildOptionRow(qOpt.label, isSel) {
+                    showLiveQualitySwitchingHud(qOpt.label, completed = false)
+                    livePlayerEngine?.selectQualityForCurrentServer(
+                        qualityKey = qKey,
+                        customQualityUrl = qOpt.url,
+                        qualityLabel = qOpt.label
+                    )
+                    updateNowPlayingTelemetry()
+                    dialog.dismiss()
+                })
             }
         }
 
         renderColumns()
 
         dialog.setContentView(rootPanel)
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
         dialog.window?.apply {
             setGravity(if (isInlineFullscreen) Gravity.END else Gravity.CENTER)
             setLayout(panelWidth, panelHeight)
         }
         dialog.show()
+        if (!isInlineFullscreen) {
+            com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(rootPanel)
+        }
     }
 
     private fun showAudioTracksDialog() {
@@ -1493,19 +1674,31 @@ class LiveTvFragment : Fragment() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
+        val d = resources.displayMetrics.density
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
         val widthPx = dp(310)
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeGlassBg(Color.parseColor("#F50E1119"), 18f, Color.parseColor("#2EFFFFFF"), 1f)
-            setPadding(dp(20), dp(18), dp(20), dp(18))
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#2EFFFFFF")
+            setPadding(dp(20), dp(14), dp(20), dp(18))
             layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
+
+        root.addView(View(ctx).apply {
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(3)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(12)
+            }
+        })
 
         val title = TextView(ctx).apply {
             text = getString(R.string.player_audio_title)
             setTextColor(Color.WHITE)
             textSize = 16.5f
-            setTypeface(typeface, Typeface.BOLD)
+            typeface = fontBold
             setPadding(0, 0, 0, dp(12))
         }
         root.addView(title)
@@ -1513,9 +1706,10 @@ class LiveTvFragment : Fragment() {
         val audioTracks = livePlayerEngine?.getDetectedAudioTracks().orEmpty()
         if (audioTracks.isEmpty()) {
             val defaultRow = TextView(ctx).apply {
-                text = "✓  Default Stream Audio"
+                text = "Default Stream Audio"
                 setTextColor(Color.WHITE)
                 textSize = 14f
+                typeface = fontBold
                 background = makeReeznPillBg(true)
                 setPadding(dp(14), dp(12), dp(14), dp(12))
                 setOnClickListener { dialog.dismiss() }
@@ -1523,17 +1717,28 @@ class LiveTvFragment : Fragment() {
             root.addView(defaultRow)
         } else {
             audioTracks.forEach { track ->
-                val row = TextView(ctx).apply {
-                    text = if (track.isSelected) "✓  ${track.label}" else track.label
-                    setTextColor(if (track.isSelected) Color.WHITE else Color.parseColor("#CBD5E1"))
-                    textSize = 14f
-                    setTypeface(typeface, if (track.isSelected) Typeface.BOLD else Typeface.NORMAL)
+                val row = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
                     background = makeReeznPillBg(track.isSelected)
                     setPadding(dp(14), dp(12), dp(14), dp(12))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
                     ).apply { bottomMargin = dp(8) }
+                    addView(TextView(ctx).apply {
+                        text = track.label
+                        setTextColor(if (track.isSelected) Color.WHITE else Color.parseColor("#D4D6DE"))
+                        textSize = 14f
+                        typeface = if (track.isSelected) fontBold else fontReg
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                    if (track.isSelected) {
+                        addView(android.widget.ImageView(ctx).apply {
+                            setImageDrawable(VectorIcons.createCheckMarkIcon(ctx, Color.parseColor("#10B981")))
+                            layoutParams = LinearLayout.LayoutParams(dp(15), dp(15))
+                        })
+                    }
                     setOnClickListener {
                         livePlayerEngine?.selectAudioTrack(track)
                         dialog.dismiss()
@@ -1544,8 +1749,10 @@ class LiveTvFragment : Fragment() {
         }
 
         dialog.setContentView(root)
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
         dialog.show()
         dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(root)
     }
 
     private val catalogSyncListener: () -> Unit = {
@@ -1790,6 +1997,12 @@ class LiveTvFragment : Fragment() {
         _binding?.inlineControlsOverlay?.removeCallbacks(autoHideRunnable)
         _binding?.inlinePlayerContainer?.removeCallbacks(hideGestureCardRunnable)
         _binding?.tvLiveSizeHud?.removeCallbacks(hideSizeHudRunnable)
+        liveQualityHudPill?.removeCallbacks(hideLiveQualityHudRunnable)
+        liveQualityHudPill = null
+        liveQualityHudSpinner = null
+        liveQualityHudCheck = null
+        liveQualityHudTitle = null
+        pendingQualitySwitchLabel = null
         livePlayerEngine?.release()
         livePlayerEngine = null
         _binding = null

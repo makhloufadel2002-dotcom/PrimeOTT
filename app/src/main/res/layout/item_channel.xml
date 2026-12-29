@@ -104,6 +104,6 @@
         android:clickable="true"
         android:focusable="true"
         android:padding="7dp"
-        android:src="@drawable/ic_mylist_add"
+        android:src="@drawable/ic_live_heart_outline"
         app:tint="#9AA4B5" />
 </LinearLayout>

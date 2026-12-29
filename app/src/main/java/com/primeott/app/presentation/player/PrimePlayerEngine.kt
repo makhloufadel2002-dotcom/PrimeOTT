@@ -403,30 +403,38 @@ class PrimePlayerEngine(
     fun selectVideoQualityHeight(maxHeight: Int?) {
         userLockedQualityHeight = maxHeight
         val selector = trackSelector ?: return
+        val p = player
+        val wasPlaying = p?.playWhenReady == true
         val paramsBuilder = selector.buildUponParameters()
         if (maxHeight == null || maxHeight <= 0) {
             paramsBuilder.clearVideoSizeConstraints()
             paramsBuilder.clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-            val liveHeight = player?.videoSize?.height ?: 0
+            val liveHeight = p?.videoSize?.height ?: 0
             currentDetectedQualityLabel = if (liveHeight > 0) formatHeightToQualityLabel(liveHeight) else "Auto"
         } else {
             // لا نضع setMinVideoSize لأنه قد يعطّل الفيديو عند اختلاف الأبعاد (مثل 1072 مقابل 1080)
             paramsBuilder.clearVideoSizeConstraints()
             paramsBuilder.setMaxVideoSize(Int.MAX_VALUE, maxHeight)
-            val p = player
             if (p != null) {
                 val matchingTrack = availableQualityTracks.firstOrNull { it.height == maxHeight }
                     ?: availableQualityTracks.filter { it.height <= maxHeight }.maxByOrNull { it.height }
                 if (matchingTrack != null && matchingTrack.groupIndex < p.currentTracks.groups.size) {
-                    val mediaTrackGroup = p.currentTracks.groups[matchingTrack.groupIndex].mediaTrackGroup
-                    paramsBuilder.setOverrideForType(
-                        TrackSelectionOverride(mediaTrackGroup, listOf(matchingTrack.trackIndex))
-                    )
+                    val trackGroup = p.currentTracks.groups[matchingTrack.groupIndex]
+                    if (matchingTrack.trackIndex < trackGroup.length && trackGroup.isTrackSupported(matchingTrack.trackIndex)) {
+                        paramsBuilder.setOverrideForType(
+                            TrackSelectionOverride(trackGroup.mediaTrackGroup, listOf(matchingTrack.trackIndex))
+                        )
+                    } else {
+                        paramsBuilder.clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                    }
                 }
             }
             currentDetectedQualityLabel = formatHeightToQualityLabel(maxHeight)
         }
         selector.setParameters(paramsBuilder.build())
+        if (p != null && wasPlaying && !p.playWhenReady) {
+            p.playWhenReady = true
+        }
         onRealQualityDetected(currentDetectedQualityLabel, availableQualityTracks)
     }
 

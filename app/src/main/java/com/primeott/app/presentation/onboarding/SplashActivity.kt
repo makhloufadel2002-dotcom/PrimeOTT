@@ -74,16 +74,35 @@ class SplashActivity : AppCompatActivity() {
         setupCinemaDrawables()
         binding.tvSplashVersion.text = "v${BuildConfig.VERSION_NAME}"
 
-        // Non-blocking warm-up of favorites & remote config cache during the 1.75s intro
+        // Preload Home banners, TMDB title logos, sections, AI picks, and config during Splash
         OttRepository.initFavorites(this)
         val lang = SessionManager.getLanguage(this)
+        var introMinimumReached = false
+        var preloadCompleted = false
+
+        fun maybeProceed() {
+            if (introMinimumReached && preloadCompleted) {
+                launchNextScreen()
+            }
+        }
+
         lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { OttRepository.syncWithCloudflare(lang) }
+            runCatching { OttRepository.preloadHomeExperience(applicationContext, lang) }
+            mainHandler.post {
+                preloadCompleted = true
+                maybeProceed()
+            }
         }
 
         playCinemaIntroChoreography()
 
-        mainHandler.postDelayed({ launchNextScreen() }, 1750L)
+        mainHandler.postDelayed({
+            introMinimumReached = true
+            maybeProceed()
+        }, 1650L)
+
+        // Hard safety ceiling so slow/offline networks never stall Splash
+        mainHandler.postDelayed({ launchNextScreen() }, 3000L)
     }
 
     private fun setupCinemaDrawables() {

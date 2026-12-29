@@ -392,11 +392,10 @@ object PrimeVodExtractor {
         season: Int,
         episode: Int
     ): List<Pair<String, String>> {
-        val targetId = imdbId.ifBlank { cleanTmdbId }
         return listOf(
-            // #1 دائماً الخيار الأول: REYZO Multi (vidfast.pro)
-            "REYZO Multi" to if (isSeries) "https://vidfast.pro/tv/$targetId/$season/$episode?autoPlay=true&theme=E50914&sub=ar"
-            else "https://vidfast.pro/movie/$targetId?autoPlay=true&theme=E50914&sub=ar",
+            // #1 ALWAYS FIRST CHOICE: REYZO Multi (vidfast.pro using canonical TMDB ID)
+            "REYZO Multi" to if (isSeries) "https://vidfast.pro/tv/$cleanTmdbId/$season/$episode?autoPlay=true&theme=E50914&sub=ar"
+            else "https://vidfast.pro/movie/$cleanTmdbId?autoPlay=true&theme=E50914&sub=ar",
             "REYZO Ultra" to if (isSeries) "https://vidlink.pro/tv/$cleanTmdbId/$season/$episode?autoplay=true"
             else "https://vidlink.pro/movie/$cleanTmdbId?autoplay=true",
             "REYZO Original" to if (isSeries) "https://vixsrc.to/tv/$cleanTmdbId/$season/$episode"
@@ -673,8 +672,8 @@ object PrimeVodExtractor {
                 else "https://vidlink.pro/movie/$cleanTmdbId?autoplay=true"
             }
             lower.contains("vidfast.pro") -> {
-                if (isSeries) "https://vidfast.pro/tv/$targetId/$season/$episode?autoPlay=true&theme=E50914&sub=ar"
-                else "https://vidfast.pro/movie/$targetId?autoPlay=true&theme=E50914&sub=ar"
+                if (isSeries) "https://vidfast.pro/tv/$cleanTmdbId/$season/$episode?autoPlay=true&theme=E50914&sub=ar"
+                else "https://vidfast.pro/movie/$cleanTmdbId?autoPlay=true&theme=E50914&sub=ar"
             }
             lower.contains("vidsrc.cc") -> {
                 if (isSeries) "https://vidsrc.cc/v2/embed/tv/$cleanTmdbId/$season/$episode?autoPlay=true"

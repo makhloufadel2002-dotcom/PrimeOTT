@@ -1,3 +1,17 @@
+# REYZO v4.0.2 — Full Redesign (versionCode 66)
+
+- Roboto fonts + new nav/Reels/Live Favorites icons
+- Splash preloads Home (banners/sections) for instant bind
+- Premium obsidian popups (Update/Announcement/Notifications), full-screen Maintenance
+- REYZO Multi server first + 8.5s first-frame watchdog
+- Obsidian Quality/Server/Audio dialogs + quality switching HUD with safe rollback (Live/VOD/Watch Together)
+- Upcoming movies/series showcase (release date, countdown, Remind Me)
+- Continue Watching & My List full pages
+- Obsidian Search (scopes, recent, trending)
+- Pro filters (sort/genre/year/language) on Streaming platforms and VOD
+
+---
+
 # REYZO v2.7.0 — Handoff & Progress Tracker
 
 - **Branch:** `cleanup/restructure`

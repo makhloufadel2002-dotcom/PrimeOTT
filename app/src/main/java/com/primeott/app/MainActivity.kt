@@ -331,6 +331,8 @@ class MainActivity : AppCompatActivity() {
             message = body,
             primaryLabel = installBtn,
             secondaryLabel = laterBtn,
+            badgeLabel = if (verLabel.startsWith("v", ignoreCase = true)) verLabel.uppercase() else "v$verLabel",
+            changelogText = sm.REMOTE_UPDATE_CHANGELOG.trim(),
             onPrimary = {
                 isDownloadingUpdate = true
                 isUpdateDialogShowing = true
@@ -477,6 +479,7 @@ class MainActivity : AppCompatActivity() {
                     message = msg,
                     primaryLabel = getString(R.string.gate_logout),
                     secondaryLabel = null,
+                    badgeLabel = "ACCOUNT SUSPENDED",
                     onPrimary = {
                         sm.ACCOUNT_BANNED = false
                         sm.ACCOUNT_BAN_REASON = ""
@@ -499,22 +502,27 @@ class MainActivity : AppCompatActivity() {
                 val msg = sm.MAINTENANCE_MESSAGE.ifBlank {
                     getString(R.string.gate_maintenance_default_msg)
                 }
-                showRemoteGateDialog(
-                    iconRes = R.drawable.ic_wt_settings,
-                    accentHex = "#F59E0B",
-                    title = getString(R.string.gate_maintenance_title),
+                val maintDialog = com.primeott.app.presentation.common.ReyzoPremiumPopups.createFullScreenMaintenanceDialog(
+                    activity = this,
                     message = msg,
-                    primaryLabel = getString(R.string.gate_retry),
-                    secondaryLabel = getString(R.string.gate_close_app),
-                    onPrimary = {
+                    onRetry = {
                         dismissActiveGateDialog()
                         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
                             OttRepository.syncWithCloudflare(sm.getLanguage(this@MainActivity), forceRefresh = true)
                             enforceRemoteGates()
                         }
                     },
-                    onSecondary = { finishAffinity() }
+                    onCloseApp = { finishAffinity() }
                 )
+                maintDialog.setOnDismissListener {
+                    if (activeGateDialog === maintDialog) {
+                        activeGateDialog = null
+                        activeGateType = ""
+                        remoteGateDialogShown = false
+                    }
+                }
+                activeGateDialog = maintDialog
+                maintDialog.show()
             }
             "UPDATE" -> {
                 remoteGateDialogShown = true
@@ -525,19 +533,19 @@ class MainActivity : AppCompatActivity() {
                     getString(R.string.gate_update_default_msg, verLabel)
                 }
                 val changelog = sm.REMOTE_UPDATE_CHANGELOG.trim()
-                val msg = if (changelog.isNotEmpty()) "$baseMsg\n\n$changelog" else baseMsg
                 val updateUrl = sm.REMOTE_UPDATE_URL.ifBlank {
                     "https://github.com/makhloufadel2002-dotcom/PrimeOTT/releases/latest"
                 }
                 showRemoteGateDialog(
                     iconRes = R.drawable.ic_download_cloud,
-                    accentHex = "#38BDF8",
+                    accentHex = "#E50914",
                     title = getString(R.string.gate_update_title, verLabel),
-                    message = msg,
+                    message = baseMsg,
                     primaryLabel = getString(R.string.gate_update_now),
                     secondaryLabel = getString(R.string.gate_close_app),
+                    badgeLabel = if (verLabel.startsWith("v", ignoreCase = true)) verLabel.uppercase() else "v$verLabel",
+                    changelogText = changelog,
                     onPrimary = {
-                        // Mark downloading BEFORE dismissing gate dialog so no pulse/onResume race can re-open it!
                         isDownloadingUpdate = true
                         isUpdateDialogShowing = true
                         runCatching { activeGateDialog?.dismiss() }
@@ -568,120 +576,32 @@ class MainActivity : AppCompatActivity() {
         message: String,
         primaryLabel: String,
         secondaryLabel: String?,
+        badgeLabel: String = "",
+        changelogText: String = "",
         onPrimary: () -> Unit,
         onSecondary: (() -> Unit)?
     ) {
-        val d = resources.displayMetrics.density
-        fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
-        val fontReg = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
         val accentColor = Color.parseColor(accentHex)
-
-        val dialog = android.app.Dialog(this)
-        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        dialog.setCancelable(false)
-        dialog.setCanceledOnTouchOutside(false)
-        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-
-        val card = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this@MainActivity)
-            setBackgroundResource(R.drawable.wt_bg_dialog_card)
-            setPadding(dp(24), dp(28), dp(24), dp(22))
-            gravity = android.view.Gravity.CENTER_HORIZONTAL
-        }
-
-        // Symmetrical Glowing Circular Vector Icon Badge
-        val iconCircle = android.widget.FrameLayout(this).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(Color.argb(42, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                setStroke(dp(1), Color.argb(115, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-            }
-            layoutParams = android.widget.LinearLayout.LayoutParams(dp(62), dp(62)).apply {
-                bottomMargin = dp(16)
-            }
-        }
-        iconCircle.addView(android.widget.ImageView(this).apply {
-            setImageResource(iconRes)
-            setColorFilter(accentColor)
-            layoutParams = android.widget.FrameLayout.LayoutParams(dp(28), dp(28), android.view.Gravity.CENTER)
-        })
-        card.addView(iconCircle)
-
-        // Title
-        card.addView(android.widget.TextView(this).apply {
-            text = title
-            setTextColor(Color.WHITE)
-            textSize = 19.5f
-            typeface = fontBold ?: android.graphics.Typeface.DEFAULT_BOLD
-            gravity = android.view.Gravity.CENTER
-            layoutParams = android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        })
-
-        // Message
-        card.addView(android.widget.TextView(this).apply {
-            text = message
-            setTextColor(Color.parseColor("#CBD5E1"))
-            textSize = 14f
-            typeface = fontReg ?: android.graphics.Typeface.DEFAULT
-            setLineSpacing(dp(3).toFloat(), 1.0f)
-            gravity = android.view.Gravity.CENTER
-            setPadding(dp(4), dp(12), dp(4), dp(22))
-            layoutParams = android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        })
-
-        // Primary Action Button
-        card.addView(android.widget.TextView(this).apply {
-            text = primaryLabel
-            setTextColor(Color.WHITE)
-            textSize = 14.5f
-            typeface = fontBold ?: android.graphics.Typeface.DEFAULT_BOLD
-            gravity = android.view.Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-            layoutParams = android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
-            )
-            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
-                view = this, scaleOnFocus = 1.03f, cornerRadiusDp = 12f, makeFocusable = true
-            )
-            setOnClickListener {
+        val dialog = com.primeott.app.presentation.common.ReyzoPremiumPopups.createPremiumModalDialog(
+            activity = this,
+            iconRes = iconRes,
+            accentColor = accentColor,
+            badgeLabel = badgeLabel,
+            title = title,
+            subtitleMessage = message,
+            changelogText = changelogText,
+            primaryLabel = primaryLabel,
+            secondaryLabel = secondaryLabel,
+            cancelable = false,
+            onPrimary = { dlg ->
                 onPrimary()
-                runCatching { dialog.dismiss() }
-            }
-        })
-
-        // Secondary Action Button (styled glass pill)
-        if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
-            card.addView(android.widget.TextView(this).apply {
-                text = secondaryLabel
-                setTextColor(Color.parseColor("#CBD5E1"))
-                textSize = 13.5f
-                typeface = fontBold ?: android.graphics.Typeface.DEFAULT_BOLD
-                gravity = android.view.Gravity.CENTER
-                setBackgroundResource(R.drawable.wt_bg_btn_glass)
-                layoutParams = android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
-                ).apply { topMargin = dp(10) }
-                com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
-                    view = this, scaleOnFocus = 1.03f, cornerRadiusDp = 12f, makeFocusable = true
-                )
-                setOnClickListener {
-                    runCatching { dialog.dismiss() }
-                    onSecondary()
-                }
-            })
-        }
-
-        dialog.setContentView(card)
-        val dialogWidth = minOf((resources.displayMetrics.widthPixels * 0.88).toInt(), dp(460))
-        dialog.window?.setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
+                runCatching { dlg.dismiss() }
+            },
+            onSecondary = if (onSecondary != null) { dlg ->
+                runCatching { dlg.dismiss() }
+                onSecondary()
+            } else null
+        )
         dialog.setOnDismissListener {
             if (activeGateDialog === dialog) {
                 activeGateDialog = null

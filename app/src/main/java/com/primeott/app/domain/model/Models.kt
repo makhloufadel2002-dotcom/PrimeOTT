@@ -122,7 +122,9 @@ data class MovieFullDetails(
     val recommended: List<VodItem>,
     val similar: List<VodItem>,
     val providerEmbedUrls: List<StreamSource>,
-    val numberOfSeasons: Int = 1
+    val numberOfSeasons: Int = 1,
+    val releaseDateIso: String = "",
+    val tmdbStatus: String = ""
 )
 
 @Parcelize

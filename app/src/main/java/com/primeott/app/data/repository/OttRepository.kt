@@ -72,10 +72,106 @@ object OttRepository {
     private var cachedCustomChannels = listOf<Channel>()
     private val channelCategoryNameMap = HashMap<String, String>()
     private var cachedMatches = listOf<MatchFixture>()
+    @Volatile
     private var cachedHomeSections: HomeCatalogSections? = null
+    @Volatile
+    private var cachedComingSoonMovies: List<VodItem> = emptyList()
+    @Volatile
+    private var cachedHomeWatchHistory: List<WatchHistoryEntry>? = null
+    @Volatile
+    private var cachedHomeMyList: List<VodItem>? = null
     private val heroArtworkCache = java.util.concurrent.ConcurrentHashMap<String, HeroArtwork>()
 
     fun getCachedHeroArtwork(vodId: String): HeroArtwork? = heroArtworkCache[vodId]
+    fun getCachedHomeSectionsOrNull(): HomeCatalogSections? = cachedHomeSections
+    fun getCachedComingSoonOrNull(): List<VodItem>? = cachedComingSoonMovies.takeIf { it.isNotEmpty() }
+    fun getCachedHomeWatchHistoryOrNull(): List<WatchHistoryEntry>? = cachedHomeWatchHistory
+    fun getCachedHomeMyListOrNull(): List<VodItem>? = cachedHomeMyList
+
+    /**
+     * Full Splash-time preloader: prepares Home sections, Hero Banners + official TMDB title logos,
+     * Coming Soon, REYZO AI picks, Continue Watching, My List, and warms Glide's image cache before
+     * HomeFragment opens so the user lands directly on a populated screen with zero empty flash.
+     */
+    suspend fun preloadHomeExperience(context: Context, lang: String) = coroutineScope {
+        val appCtx = context.applicationContext
+        val syncJob = async(Dispatchers.IO) {
+            runCatching { syncWithCloudflare(lang) }
+        }
+        val historyJob = async(Dispatchers.IO) {
+            runCatching {
+                initFavorites(appCtx)
+                cachedHomeWatchHistory = SessionManager.getWatchHistoryList(appCtx)
+                    .filter { it.positionMs > 1000L && it.durationMs > 0L }
+                cachedHomeMyList = SessionManager.getFavoriteVodList(appCtx)
+            }
+        }
+        val sectionsJob = async(Dispatchers.IO) {
+            runCatching { fetchHomeSections() }.getOrNull()
+        }
+        val comingSoonJob = async(Dispatchers.IO) {
+            runCatching {
+                val list = fetchComingSoonMovies(1)
+                if (list.isNotEmpty()) cachedComingSoonMovies = list
+                list
+            }.getOrDefault(emptyList())
+        }
+        val aiJob = async(Dispatchers.IO) {
+            runCatching {
+                if (SessionManager.AI_ENABLED) {
+                    ReyzoAiRepository.fetchPersonalizedForYou(appCtx, forceRefresh = false)
+                }
+            }
+        }
+
+        val sections = sectionsJob.await()
+        if (sections != null) {
+            val heroSlice = (sections.heroItems + sections.trendingToday.take(6))
+                .distinctBy { it.id }
+                .filter { it.posterUrl.isNotEmpty() }
+                .take(5)
+
+            // Resolve official TMDB title logos + clean posters for the top Hero Banners in parallel
+            val artDeferreds = heroSlice.map { vod ->
+                async(Dispatchers.IO) { vod to runCatching { fetchHeroArtwork(vod) }.getOrNull() }
+            }
+            val heroArtPairs = artDeferreds.map { it.await() }
+
+            // Warm Glide image cache on main thread for Hero Banners, Logos, Top 10, Trending & Popular
+            withContext(Dispatchers.Main) {
+                runCatching {
+                    val gm = com.bumptech.glide.Glide.with(appCtx)
+                    heroArtPairs.forEach { (vod, art) ->
+                        val poster = art?.cleanPosterUrl?.ifEmpty { vod.posterUrl } ?: vod.posterUrl
+                        if (poster.isNotBlank()) {
+                            gm.load(poster)
+                                .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
+                                .preload()
+                        }
+                        val logo = art?.logoUrl.orEmpty()
+                        if (logo.isNotBlank()) {
+                            gm.load(logo)
+                                .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
+                                .preload()
+                        }
+                    }
+                    val firstRailUrls = (sections.trendingToday.take(6) + sections.popularMovies.take(6))
+                        .distinctBy { it.id }
+                        .mapNotNull { it.posterUrl.takeIf { u -> u.isNotBlank() }?.replace("/w500/", "/w342/") }
+                    firstRailUrls.forEach { u ->
+                        gm.load(u)
+                            .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
+                            .preload()
+                    }
+                }
+            }
+        }
+
+        runCatching { historyJob.await() }
+        runCatching { comingSoonJob.await() }
+        runCatching { syncJob.await() }
+        runCatching { aiJob.await() }
+    }
 
     /**
      * جلب الشعار الرسمي الأصلي للفيلم/المسلسل (Transparent Title Logo PNG) + بوستر نظيف بدون نص مكرر من TMDB
@@ -187,10 +283,12 @@ object OttRepository {
 
     fun clearHomeCache() {
         cachedHomeSections = null
+        cachedComingSoonMovies = emptyList()
     }
 
     fun clearLanguageDependentCaches(context: Context? = null) {
         cachedHomeSections = null
+        cachedComingSoonMovies = emptyList()
         platformCatalogCache.clear()
         heroArtworkCache.clear()
         if (context != null) {
@@ -465,21 +563,31 @@ object OttRepository {
         isSeries: Boolean,
         page: Int,
         filterCode: String = "",
-        sortMode: String = "POPULAR"
+        sortMode: String = "POPULAR",
+        yearCode: String = "ALL",
+        languageCode: String = "ALL"
     ): List<VodItem> = withContext(Dispatchers.IO) {
         try {
             val safePage = page.coerceIn(1, 500)
             val media = if (isSeries) "tv" else "movie"
             val baseReleaseFilter = if (isSeries) RELEASED_TV_FILTER else RELEASED_MOVIE_FILTER
             val langQ = tmdbLangParam()
+            val hasYearFilter = yearCode.isNotBlank() && yearCode != "ALL"
+            val hasLangFilter = languageCode.isNotBlank() && languageCode != "ALL"
+            val hasGenreFilter = filterCode.isNotBlank() && filterCode != "ALL"
 
-            // إذا كان التصنيف ALL وماكانش فلتر خاص، نستعملو مسارات TMDB المباشرة حسب الـ SortMode
-            if (!isSeries && sortMode == "UPCOMING" && (filterCode.isEmpty() || filterCode == "ALL")) {
+            if (!isSeries && sortMode == "UPCOMING" && !hasGenreFilter && !hasYearFilter && !hasLangFilter) {
                 return@withContext fetchComingSoonMovies(safePage)
             }
-            val url = if (filterCode.isEmpty() || filterCode == "ALL") {
+
+            val url = if (!hasGenreFilter && !hasYearFilter && !hasLangFilter) {
                 when (sortMode) {
+                    "TRENDING" -> "https://api.themoviedb.org/3/trending/$media/week?api_key=$TMDB_API_KEY&$langQ&page=$safePage"
                     "TOP_RATED" -> "https://api.themoviedb.org/3/$media/top_rated?api_key=$TMDB_API_KEY&$langQ&page=$safePage"
+                    "LATEST" -> {
+                        val latestSort = if (isSeries) "first_air_date.desc" else "primary_release_date.desc"
+                        "https://api.themoviedb.org/3/discover/$media?api_key=$TMDB_API_KEY&$langQ&sort_by=$latestSort&vote_count.gte=15&$baseReleaseFilter&page=$safePage"
+                    }
                     "UPCOMING" -> "https://api.themoviedb.org/3/tv/on_the_air?api_key=$TMDB_API_KEY&$langQ&page=$safePage"
                     "NOW_PLAYING" -> if (isSeries) {
                         "https://api.themoviedb.org/3/tv/airing_today?api_key=$TMDB_API_KEY&$langQ&page=$safePage"
@@ -489,23 +597,39 @@ object OttRepository {
                     else -> "https://api.themoviedb.org/3/$media/popular?api_key=$TMDB_API_KEY&$langQ&page=$safePage"
                 }
             } else {
+                val dateField = if (isSeries) "first_air_date" else "primary_release_date"
                 val sortParam = when (sortMode) {
-                    "TOP_RATED" -> "vote_average.desc&vote_count.gte=120"
-                    "UPCOMING" -> if (isSeries) "first_air_date.desc" else "primary_release_date.desc"
-                    "NOW_PLAYING" -> "popularity.desc"
+                    "TOP_RATED" -> "vote_average.desc&vote_count.gte=80"
+                    "LATEST", "UPCOMING" -> "${dateField}.desc&vote_count.gte=5"
+                    "TRENDING" -> "popularity.desc"
                     else -> "popularity.desc"
                 }
-                val extraGenreOrLang = when (filterCode) {
-                    "TOP_MOVIE", "TOP_TV" -> "&vote_count.gte=200"
-                    "TR" -> "&with_original_language=tr"
-                    "KR" -> "&with_original_language=ko"
-                    "ACTION" -> if (isSeries) "&with_genres=10759" else "&with_genres=28"
-                    "ANIME" -> "&with_genres=16"
-                    "SCIFI" -> if (isSeries) "&with_genres=10765" else "&with_genres=878"
-                    "DOC" -> "&with_genres=99"
-                    else -> "&with_genres=$filterCode"
-                }
-                "https://api.themoviedb.org/3/discover/$media?api_key=$TMDB_API_KEY&$langQ&sort_by=$sortParam&$baseReleaseFilter$extraGenreOrLang&page=$safePage"
+                val trendingWindow = if (sortMode == "TRENDING" && !hasYearFilter) {
+                    "&$dateField.gte=${com.primeott.app.core.AppConfig.isoDatePlusDays(-180)}"
+                } else ""
+
+                val extraGenreOrLang = if (hasGenreFilter) {
+                    when (filterCode) {
+                        "TOP_MOVIE", "TOP_TV" -> "&vote_count.gte=200"
+                        "TR" -> "&with_original_language=tr"
+                        "KR" -> "&with_original_language=ko"
+                        "ACTION" -> if (isSeries) "&with_genres=10759" else "&with_genres=28"
+                        "ANIME" -> "&with_genres=16"
+                        "SCIFI" -> if (isSeries) "&with_genres=10765" else "&with_genres=878"
+                        "DOC" -> "&with_genres=99"
+                        else -> "&with_genres=$filterCode"
+                    }
+                } else ""
+
+                val yearParams = if (hasYearFilter) {
+                    com.primeott.app.presentation.sections.StreamingProFilters.buildYearDateQueryParams(yearCode, isSeries)
+                } else ""
+                val effectiveDateFilter = if (hasYearFilter) yearParams else "&$baseReleaseFilter$trendingWindow"
+                val langFilterParam = if (hasLangFilter && !extraGenreOrLang.contains("with_original_language=")) {
+                    "&with_original_language=$languageCode"
+                } else ""
+
+                "https://api.themoviedb.org/3/discover/$media?api_key=$TMDB_API_KEY&$langQ&sort_by=$sortParam$effectiveDateFilter$extraGenreOrLang$langFilterParam&page=$safePage"
             }
 
             val raw = fastGet(url)
@@ -615,8 +739,8 @@ object OttRepository {
     private val platformCatalogCache = java.util.concurrent.ConcurrentHashMap<String, List<VodItem>>()
 
     /**
-     * جلب أفلام ومسلسلات كل منصة بث بدقة عالية (Netflix / HBO Max / Disney+ / Prime / Apple TV+ / ...)
-     * مع كاش فوري بالذاكرة لمنع إعادة التحميل وتأكيد انتماء كل عمل للمنصة بدقة.
+     * جلب أفلام ومسلسلات كل منصة بث بدقة عالية مع دعم نظام التصفية الاحترافي
+     * (Popular / Trending / Top Rated / Latest + Genre + Release Year + Language).
      */
     suspend fun fetchPlatformCatalogPage(
         platformId: String,
@@ -627,19 +751,49 @@ object OttRepository {
         watchRegion: String = "US",
         useProviderOnlyForTv: Boolean = false,
         excludeTalkAndKids: Boolean = true,
-        minVoteCount: Int = 15
+        minVoteCount: Int = 15,
+        sortMode: String = "POPULAR",
+        genreId: String = "ALL",
+        yearCode: String = "ALL",
+        languageCode: String = "ALL"
     ): List<VodItem> = withContext(Dispatchers.IO) {
         val safePage = page.coerceIn(1, 50)
         val langCode = tmdbLanguageCode()
         val langQ = "language=$langCode"
-        val cacheKey = "${langCode}_${platformId}_${if (isSeries) "tv" else "mov"}_$safePage"
+        val cacheKey = "${langCode}_${platformId}_${if (isSeries) "tv" else "mov"}_${sortMode}_${genreId}_${yearCode}_${languageCode}_$safePage"
         platformCatalogCache[cacheKey]?.let { if (it.isNotEmpty()) return@withContext it }
 
         val todayIso = com.primeott.app.core.AppConfig.todayIso()
         val encNetworks = URLEncoder.encode(networkIds, "UTF-8")
         val encProviders = URLEncoder.encode(providerIds, "UTF-8")
         val withoutGenres = if (excludeTalkAndKids) "&without_genres=10767,10763,10762,10764" else ""
-        val voteFilter = if (minVoteCount > 0) "&vote_count.gte=$minVoteCount" else ""
+
+        val dateField = if (isSeries) "first_air_date" else "primary_release_date"
+        val hasYearFilter = yearCode.isNotBlank() && yearCode != "ALL"
+        val yearBounds = if (hasYearFilter) {
+            com.primeott.app.presentation.sections.StreamingProFilters.buildYearDateQueryParams(yearCode, isSeries)
+        } else ""
+        val trendingWindow = if (sortMode == "TRENDING" && !hasYearFilter) {
+            "&$dateField.gte=${com.primeott.app.core.AppConfig.isoDatePlusDays(-210)}"
+        } else ""
+        val dateBoundsParam = if (hasYearFilter) yearBounds else "&$dateField.lte=$todayIso$trendingWindow"
+
+        val genreParam = if (genreId.isNotBlank() && genreId != "ALL") "&with_genres=$genreId" else ""
+        val origLangParam = if (languageCode.isNotBlank() && languageCode != "ALL") "&with_original_language=$languageCode" else ""
+
+        val effectiveMinVotes = when (sortMode) {
+            "TOP_RATED" -> maxOf(minVoteCount, 60)
+            "LATEST" -> minOf(minVoteCount, 5)
+            else -> if (hasYearFilter || genreParam.isNotEmpty() || origLangParam.isNotEmpty()) minOf(minVoteCount, 5) else minVoteCount
+        }
+        val voteFilter = if (effectiveMinVotes > 0) "&vote_count.gte=$effectiveMinVotes" else ""
+        val sortByParam = when (sortMode) {
+            "TOP_RATED" -> "vote_average.desc"
+            "LATEST" -> "$dateField.desc"
+            else -> "popularity.desc"
+        }
+
+        val extraFilters = "$genreParam$origLangParam$dateBoundsParam&sort_by=$sortByParam"
 
         fun parseDiscover(url: String, catLabel: String): List<VodItem> {
             return runCatching {
@@ -655,17 +809,17 @@ object OttRepository {
             val primaryUrl = if (useProviderOnlyForTv || networkIds.isBlank()) {
                 "https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ" +
                     "&with_watch_providers=$encProviders&watch_region=$watchRegion&with_watch_monetization_types=flatrate" +
-                    "$withoutGenres$voteFilter&first_air_date.lte=$todayIso&sort_by=popularity.desc&page=$safePage"
+                    "$withoutGenres$voteFilter$extraFilters&page=$safePage"
             } else {
                 "https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ" +
                     "&with_networks=$encNetworks&with_type=4%7C2$withoutGenres$voteFilter" +
-                    "&first_air_date.lte=$todayIso&sort_by=popularity.desc&page=$safePage"
+                    "$extraFilters&page=$safePage"
             }
             var list = parseDiscover(primaryUrl, "Series")
             if (list.size < 4 && providerIds.isNotBlank()) {
                 val fallbackUrl = "https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ" +
                     "&with_watch_providers=$encProviders&watch_region=$watchRegion&with_watch_monetization_types=flatrate" +
-                    "$withoutGenres&first_air_date.lte=$todayIso&sort_by=popularity.desc&page=$safePage"
+                    "$withoutGenres$extraFilters&page=$safePage"
                 val extra = parseDiscover(fallbackUrl, "Series")
                 list = (list + extra).distinctBy { it.id }
             }
@@ -676,17 +830,17 @@ object OttRepository {
             for (reg in regionsToTry) {
                 val url = "https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ" +
                     "&with_watch_providers=$encProviders&watch_region=$reg&with_watch_monetization_types=flatrate" +
-                    "$voteFilter&primary_release_date.lte=$todayIso&sort_by=popularity.desc&page=$safePage"
+                    "$voteFilter$extraFilters&page=$safePage"
                 val found = parseDiscover(url, "Movie")
                 if (found.isNotEmpty()) {
                     list = found
                     break
                 }
             }
-            if (list.isEmpty() && minVoteCount > 0) {
+            if (list.isEmpty() && effectiveMinVotes > 0) {
                 val relaxedUrl = "https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ" +
                     "&with_watch_providers=$encProviders&watch_region=$watchRegion" +
-                    "&primary_release_date.lte=$todayIso&sort_by=popularity.desc&page=$safePage"
+                    "$extraFilters&page=$safePage"
                 list = parseDiscover(relaxedUrl, "Movie")
             }
             list
@@ -859,6 +1013,12 @@ object OttRepository {
             val overview = root.optString("overview", vod.description).ifEmpty { vod.description }
             val backdropPath = root.optString("backdrop_path", "")
             val backdropUrl = if (backdropPath.isNotEmpty() && backdropPath != "null") "$TMDB_BACKDROP_BASE$backdropPath" else vod.posterUrl
+            val releaseDateIso = if (vod.isSeries) {
+                root.optString("first_air_date", "").trim()
+            } else {
+                root.optString("release_date", "").trim()
+            }
+            val tmdbStatus = root.optString("status", "").trim()
 
             return@withContext MovieFullDetails(
                 id = vod.id,
@@ -876,7 +1036,9 @@ object OttRepository {
                 recommended = recommendedList.ifEmpty { similarList },
                 similar = similarList.ifEmpty { recommendedList },
                 providerEmbedUrls = emptyList(),
-                numberOfSeasons = numSeasons
+                numberOfSeasons = numSeasons,
+                releaseDateIso = releaseDateIso,
+                tmdbStatus = tmdbStatus
             )
         } catch (_: Exception) {
             return@withContext MovieFullDetails(
@@ -895,7 +1057,9 @@ object OttRepository {
                 recommended = emptyList(),
                 similar = emptyList(),
                 providerEmbedUrls = emptyList(),
-                numberOfSeasons = 1
+                numberOfSeasons = 1,
+                releaseDateIso = "",
+                tmdbStatus = ""
             )
         }
     }

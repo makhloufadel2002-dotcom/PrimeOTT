@@ -98,12 +98,12 @@
                 android:paddingHorizontal="12dp">
 
                 <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:layout_marginEnd="6dp"
                     android:contentDescription="Reels"
                     android:src="@drawable/ic_reels_clapper"
-                    app:tint="#FF4B55" />
+                    app:tint="#FFFFFF" />
 
                 <TextView
                     android:layout_width="wrap_content"

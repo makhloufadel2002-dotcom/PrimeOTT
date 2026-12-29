@@ -157,48 +157,59 @@ object InAppUpdater {
 
         val d = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { ResourcesCompat.getFont(activity, R.font.product_sans_bold) }.getOrNull()
-        val fontReg = runCatching { ResourcesCompat.getFont(activity, R.font.product_sans_egular) }.getOrNull()
-        val accentColor = Color.parseColor("#38BDF8")
+        val fontBold = AppFontManager.getBold(activity)
+        val fontReg = AppFontManager.getRegular(activity)
+        val accentColor = Color.parseColor("#E50914")
 
         val dialog = Dialog(activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setCancelable(!isForce)
         dialog.setCanceledOnTouchOutside(!isForce)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setDimAmount(0.76f)
+        }
 
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LocaleHelper.layoutDirection(activity)
-            setBackgroundResource(R.drawable.wt_bg_dialog_card)
-            setPadding(dp(24), dp(26), dp(24), dp(22))
+            background = ReyzoPremiumPopups.makeObsidianCardBg(d, 26f, "#28FFFFFF")
+            setPadding(dp(22), dp(0), dp(22), dp(22))
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
+        val topAccentBar = View(activity).apply {
+            background = ReyzoPremiumPopups.makeAccentBar(d, accentColor)
+            layoutParams = LinearLayout.LayoutParams(dp(116), dp(3)).apply {
+                bottomMargin = dp(20)
+            }
+        }
+        card.addView(topAccentBar)
+
         val iconWrap = FrameLayout(activity).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).apply { bottomMargin = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(dp(80), dp(80)).apply { bottomMargin = dp(12) }
             clipChildren = false
         }
         val iconOuterRing = View(activity).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(26, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setColor(Color.argb(24, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
                 setStroke(dp(1), Color.argb(86, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
             }
-            layoutParams = FrameLayout.LayoutParams(dp(80), dp(80), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(76), dp(76), Gravity.CENTER)
         }
         val iconCircle = FrameLayout(activity).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(56, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                setStroke(dp(1) + 1, Color.argb(145, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setColor(Color.argb(52, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setStroke(dp(1) + 1, Color.argb(150, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
             }
-            layoutParams = FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER)
         }
         val ivUpdaterIcon = ImageView(activity).apply {
             setImageResource(R.drawable.ic_download_cloud)
             setColorFilter(Color.WHITE)
-            layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER)
         }
         iconCircle.addView(ivUpdaterIcon)
         iconWrap.addView(iconOuterRing)
@@ -207,11 +218,11 @@ object InAppUpdater {
 
         val updaterPulse = android.animation.ObjectAnimator.ofPropertyValuesHolder(
             iconOuterRing,
-            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.94f, 1.09f),
-            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.94f, 1.09f),
-            android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.45f, 0.95f)
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.94f, 1.10f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.94f, 1.10f),
+            android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.42f, 0.95f)
         ).apply {
-            duration = 1600L
+            duration = 1500L
             repeatCount = android.animation.ValueAnimator.INFINITE
             repeatMode = android.animation.ValueAnimator.REVERSE
             start()
@@ -219,12 +230,13 @@ object InAppUpdater {
 
         fun applyUpdaterVisualMode(isDelta: Boolean) {
             val modeColor = if (isDelta) Color.parseColor("#10B981") else accentColor
+            topAccentBar.background = ReyzoPremiumPopups.makeAccentBar(d, modeColor)
             (iconOuterRing.background as? GradientDrawable)?.apply {
-                setColor(Color.argb(28, Color.red(modeColor), Color.green(modeColor), Color.blue(modeColor)))
+                setColor(Color.argb(26, Color.red(modeColor), Color.green(modeColor), Color.blue(modeColor)))
                 setStroke(dp(1), Color.argb(95, Color.red(modeColor), Color.green(modeColor), Color.blue(modeColor)))
             }
             (iconCircle.background as? GradientDrawable)?.apply {
-                setColor(Color.argb(60, Color.red(modeColor), Color.green(modeColor), Color.blue(modeColor)))
+                setColor(Color.argb(56, Color.red(modeColor), Color.green(modeColor), Color.blue(modeColor)))
                 setStroke(dp(1) + 1, Color.argb(165, Color.red(modeColor), Color.green(modeColor), Color.blue(modeColor)))
             }
             ivUpdaterIcon.setImageResource(if (isDelta) R.drawable.ic_updater_bolt else R.drawable.ic_download_cloud)
@@ -239,22 +251,22 @@ object InAppUpdater {
         val tvTitle = TextView(activity).apply {
             text = titleText
             setTextColor(Color.WHITE)
-            textSize = 18.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            textSize = 19f
+            typeface = fontBold
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         card.addView(tvTitle)
 
-        // Smart Delta Patch pill (shown only when eligible for tiny delta download)
+        // Smart Delta Patch pill
         val tvDeltaPill = TextView(activity).apply {
             visibility = View.GONE
             setTextColor(Color.parseColor("#34D399"))
             textSize = 11.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            typeface = fontBold
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#2210B981"))
+                setColor(Color.parseColor("#2010B981"))
                 cornerRadius = dp(999).toFloat()
                 setStroke(dp(1), Color.parseColor("#6610B981"))
             }
@@ -272,19 +284,16 @@ object InAppUpdater {
         if (changelogText.isNotEmpty()) {
             val tvChangelog = TextView(activity).apply {
                 text = changelogText
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(Color.parseColor("#CBD5E1"))
                 textSize = 12.5f
-                typeface = fontReg ?: Typeface.DEFAULT
+                typeface = fontReg
                 gravity = Gravity.START
-                setLineSpacing(dp(2).toFloat(), 1f)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1AFFFFFF"))
-                    cornerRadius = dp(10).toFloat()
-                    setStroke(dp(1), Color.parseColor("#2AFFFFFF"))
-                }
-                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setLineSpacing(dp(3).toFloat(), 1f)
+                background = ReyzoPremiumPopups.makeSubtleSurfaceBg(d, 14f)
+                setPadding(dp(14), dp(11), dp(14), dp(11))
+                maxLines = 6
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = dp(10)
+                    topMargin = dp(12)
                     bottomMargin = dp(4)
                 }
             }
@@ -295,9 +304,9 @@ object InAppUpdater {
             text = activity.getString(R.string.updater_preparing)
             setTextColor(Color.parseColor("#CBD5E1"))
             textSize = 13.5f
-            typeface = fontReg ?: Typeface.DEFAULT
+            typeface = fontReg
             gravity = Gravity.CENTER
-            setPadding(dp(4), dp(10), dp(4), dp(14))
+            setPadding(dp(4), dp(10), dp(4), dp(12))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         activeStatusView = tvStatus
@@ -309,7 +318,7 @@ object InAppUpdater {
             isIndeterminate = true
             progressDrawable = androidx.core.content.ContextCompat.getDrawable(activity, R.drawable.bg_updater_progress)
             indeterminateDrawable?.setTint(Color.parseColor("#FF2D37"))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)).apply {
                 bottomMargin = dp(8)
             }
         }
@@ -317,9 +326,9 @@ object InAppUpdater {
 
         val tvDetails = TextView(activity).apply {
             text = "0%"
-            setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 12f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#E2E8F0"))
+            textSize = 12.5f
+            typeface = fontBold
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = dp(18)
@@ -331,29 +340,29 @@ object InAppUpdater {
             text = activity.getString(R.string.updater_install_now)
             setTextColor(Color.WHITE)
             textSize = 14.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            typeface = fontBold
             gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+            background = ReyzoPremiumPopups.makePrimaryBtnBg(d, Color.parseColor("#E50914"), 14f)
             visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
                 bottomMargin = dp(10)
             }
-            DeviceDisplayUtils.attachTvFocusEffect(this, scaleOnFocus = 1.03f, cornerRadiusDp = 12f, makeFocusable = true)
+            DeviceDisplayUtils.attachTvFocusEffect(this, scaleOnFocus = 1.03f, cornerRadiusDp = 14f, makeFocusable = true)
         }
         card.addView(btnPrimary)
 
         val btnBrowser = TextView(activity).apply {
             text = activity.getString(R.string.updater_open_browser)
-            setTextColor(Color.parseColor("#93C5FD"))
+            setTextColor(Color.WHITE)
             textSize = 13.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            typeface = fontBold
             gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_glass)
+            background = ReyzoPremiumPopups.makeSecondaryBtnBg(d, 14f)
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply {
                 bottomMargin = dp(8)
             }
-            DeviceDisplayUtils.attachTvFocusEffect(this, scaleOnFocus = 1.03f, cornerRadiusDp = 12f, makeFocusable = true)
+            DeviceDisplayUtils.attachTvFocusEffect(this, scaleOnFocus = 1.03f, cornerRadiusDp = 14f, makeFocusable = true)
             setOnClickListener {
                 openInBrowser(activity, cleanUrl)
             }
@@ -364,11 +373,11 @@ object InAppUpdater {
             text = activity.getString(if (isForce) R.string.gate_close_app else R.string.common_cancel)
             setTextColor(Color.parseColor("#CBD5E1"))
             textSize = 13.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            typeface = fontBold
             gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_glass)
+            background = ReyzoPremiumPopups.makeSecondaryBtnBg(d, 14f)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
-            DeviceDisplayUtils.attachTvFocusEffect(this, scaleOnFocus = 1.03f, cornerRadiusDp = 12f, makeFocusable = true)
+            DeviceDisplayUtils.attachTvFocusEffect(this, scaleOnFocus = 1.03f, cornerRadiusDp = 14f, makeFocusable = true)
             setOnClickListener {
                 downloadJob?.cancel()
                 downloadJob = null
@@ -385,8 +394,8 @@ object InAppUpdater {
 
         dialog.setContentView(card)
         val dialogWidth = minOf(
-            (activity.resources.displayMetrics.widthPixels * 0.88).toInt(),
-            dp(460)
+            (activity.resources.displayMetrics.widthPixels * 0.90).toInt(),
+            dp(440)
         )
         dialog.window?.setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
         dialog.setOnCancelListener {
@@ -410,6 +419,7 @@ object InAppUpdater {
             }
         }
         activeDialog = dialog
+        ReyzoPremiumPopups.animatePopupEntrance(card)
         dialog.show()
 
         fun showReadyToInstall(apkFile: File, triggerImmediately: Boolean) {

@@ -641,6 +641,7 @@ class StreamingPlatformActivity : AppCompatActivity() {
     private var currentPage = 1
     private var isLoading = false
     private var isSearchActive = false
+    private var filterState = StreamingProFilters.FilterState()
     private var loadJob: Job? = null
     private var searchJob: Job? = null
 
@@ -705,7 +706,7 @@ class StreamingPlatformActivity : AppCompatActivity() {
         val searchPillBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 23f * d
-            setColor(Color.parseColor("#14FFFFFF"))
+            setColor(Color.parseColor("#16171E"))
             setStroke(dp(1), Color.parseColor("#2EFFFFFF"))
         }
         binding.platformSearchBar.background = searchPillBg
@@ -738,8 +739,10 @@ class StreamingPlatformActivity : AppCompatActivity() {
         binding.btnTabPlatformSeries.setOnClickListener {
             if (!isSeriesTab) {
                 isSeriesTab = true
+                filterState = filterState.copy(genreId = "ALL")
                 if (!binding.etPlatformSearch.text.isNullOrEmpty()) binding.etPlatformSearch.setText("")
                 updateTabsStyle()
+                renderPlatformProFilters()
                 loadFirstPage()
             }
         }
@@ -747,8 +750,10 @@ class StreamingPlatformActivity : AppCompatActivity() {
         binding.btnTabPlatformMovies.setOnClickListener {
             if (isSeriesTab) {
                 isSeriesTab = false
+                filterState = filterState.copy(genreId = "ALL")
                 if (!binding.etPlatformSearch.text.isNullOrEmpty()) binding.etPlatformSearch.setText("")
                 updateTabsStyle()
+                renderPlatformProFilters()
                 loadFirstPage()
             }
         }
@@ -787,7 +792,24 @@ class StreamingPlatformActivity : AppCompatActivity() {
         })
 
         updateTabsStyle()
+        renderPlatformProFilters()
         loadFirstPage()
+    }
+
+    private fun renderPlatformProFilters() {
+        StreamingProFilters.renderFilterBar(
+            ctx = this,
+            container = binding.platformProFiltersContainer,
+            isSeries = isSeriesTab,
+            state = filterState,
+            accentColor = platform.accentColor,
+            activeTextColor = platform.activeTabTextColor,
+            showGenreChip = true
+        ) { newState ->
+            filterState = newState
+            renderPlatformProFilters()
+            loadFirstPage()
+        }
     }
 
     private fun makeTabBg(isActive: Boolean): Drawable {
@@ -799,11 +821,12 @@ class StreamingPlatformActivity : AppCompatActivity() {
                 setColor(platform.accentColor)
             }
         } else {
-            LiquidGlassDrawable(
-                cornerRadiusPx = 13f * d,
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = (1.1f * d).coerceAtLeast(1.5f)
-            )
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 13f * d
+                setColor(Color.parseColor("#18FFFFFF"))
+                setStroke((1f * d).toInt().coerceAtLeast(1), Color.parseColor("#2AFFFFFF"))
+            }
         }
     }
 
@@ -822,6 +845,7 @@ class StreamingPlatformActivity : AppCompatActivity() {
         loadJob?.cancel()
         searchJob?.cancel()
         isSearchActive = false
+        binding.platformProFiltersContainer.visibility = View.VISIBLE
         isLoading = true
         currentPage = 1
         displayedItems.clear()
@@ -835,6 +859,7 @@ class StreamingPlatformActivity : AppCompatActivity() {
             isSeries = isSeriesTab
         )
 
+        val snapFilter = filterState
         loadJob = lifecycleScope.launch {
             val page1 = OttRepository.fetchPlatformCatalogPage(
                 platformId = platform.id,
@@ -845,7 +870,11 @@ class StreamingPlatformActivity : AppCompatActivity() {
                 watchRegion = platform.watchRegion,
                 useProviderOnlyForTv = platform.useProviderOnlyForTv,
                 excludeTalkAndKids = platform.excludeTalkAndKids,
-                minVoteCount = platform.minVoteCount
+                minVoteCount = platform.minVoteCount,
+                sortMode = snapFilter.sortMode,
+                genreId = snapFilter.genreId,
+                yearCode = snapFilter.yearCode,
+                languageCode = snapFilter.languageCode
             )
             if (isFinishing || isDestroyed) return@launch
 
@@ -867,7 +896,11 @@ class StreamingPlatformActivity : AppCompatActivity() {
                     watchRegion = platform.watchRegion,
                     useProviderOnlyForTv = platform.useProviderOnlyForTv,
                     excludeTalkAndKids = platform.excludeTalkAndKids,
-                    minVoteCount = platform.minVoteCount
+                    minVoteCount = platform.minVoteCount,
+                    sortMode = snapFilter.sortMode,
+                    genreId = snapFilter.genreId,
+                    yearCode = snapFilter.yearCode,
+                    languageCode = snapFilter.languageCode
                 ).filter { n -> loadedCatalogItems.none { it.id == n.id } }
                 if (!isFinishing && !isDestroyed && !isSearchActive && page2.isNotEmpty()) {
                     val start = displayedItems.size
@@ -884,6 +917,7 @@ class StreamingPlatformActivity : AppCompatActivity() {
         if (isLoading || isSearchActive) return
         isLoading = true
         val targetPage = currentPage
+        val snapFilter = filterState
         loadJob = lifecycleScope.launch {
             val more = OttRepository.fetchPlatformCatalogPage(
                 platformId = platform.id,
@@ -894,7 +928,11 @@ class StreamingPlatformActivity : AppCompatActivity() {
                 watchRegion = platform.watchRegion,
                 useProviderOnlyForTv = platform.useProviderOnlyForTv,
                 excludeTalkAndKids = platform.excludeTalkAndKids,
-                minVoteCount = platform.minVoteCount
+                minVoteCount = platform.minVoteCount,
+                sortMode = snapFilter.sortMode,
+                genreId = snapFilter.genreId,
+                yearCode = snapFilter.yearCode,
+                languageCode = snapFilter.languageCode
             ).filter { n -> loadedCatalogItems.none { it.id == n.id } }
 
             if (!isFinishing && !isDestroyed && !isSearchActive && more.isNotEmpty()) {
@@ -913,6 +951,7 @@ class StreamingPlatformActivity : AppCompatActivity() {
         searchJob?.cancel()
         if (clean.isEmpty()) {
             isSearchActive = false
+            binding.platformProFiltersContainer.visibility = View.VISIBLE
             binding.pbPlatformSearch.visibility = View.GONE
             displayedItems.clear()
             displayedItems.addAll(loadedCatalogItems)
@@ -923,6 +962,7 @@ class StreamingPlatformActivity : AppCompatActivity() {
         }
 
         isSearchActive = true
+        binding.platformProFiltersContainer.visibility = View.GONE
         val instantLocal = loadedCatalogItems.filter { it.title.contains(clean, ignoreCase = true) }
         displayedItems.clear()
         displayedItems.addAll(instantLocal)

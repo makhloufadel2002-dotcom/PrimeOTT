@@ -14,7 +14,9 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import com.primeott.app.R
+import com.primeott.app.presentation.common.AppFontManager
 import com.primeott.app.presentation.common.LocaleHelper
+import com.primeott.app.presentation.common.ReyzoPremiumPopups
 
 /**
  * PlayerReconnectOverlay — واجهة إعادة الاتصال التلقائي الأنيقة داخل أي مشغّل فيديو (ExoPlayer / Media3).
@@ -26,8 +28,8 @@ class PlayerReconnectOverlay(
 ) {
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
-    private val fontBold = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_bold) }.getOrNull()
-    private val fontReg = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_egular) }.getOrNull()
+    private val fontBold = AppFontManager.getBold(context)
+    private val fontReg = AppFontManager.getRegular(context)
 
     private val overlayRoot: FrameLayout
     private val card: LinearLayout
@@ -38,7 +40,7 @@ class PlayerReconnectOverlay(
 
     init {
         overlayRoot = FrameLayout(context).apply {
-            setBackgroundColor(Color.parseColor("#B805070D"))
+            setBackgroundColor(Color.parseColor("#BA06070A"))
             visibility = View.GONE
             isClickable = true
             isFocusable = false
@@ -49,13 +51,8 @@ class PlayerReconnectOverlay(
         card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            minimumWidth = dp(236)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(18).toFloat()
-                setColor(Color.parseColor("#EC121622"))
-                setStroke(dp(1), Color.parseColor("#38FFFFFF"))
-            }
+            minimumWidth = dp(244)
+            background = ReyzoPremiumPopups.makeObsidianCardBg(density, 20f, "#33FFFFFF")
             setPadding(dp(22), dp(18), dp(22), dp(18))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,

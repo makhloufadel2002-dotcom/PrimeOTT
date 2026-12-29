@@ -42,7 +42,8 @@ class LiveTvPlayerEngine(
     private val onBufferingChanged: (Boolean) -> Unit = {},
     private val onFirstFrameRendered: () -> Unit = {},
     private val onPlaybackExhausted: () -> Unit = {},
-    private val onReconnectStateChanged: (attempt: Int, maxAttempts: Int, failed: Boolean) -> Unit = { _, _, _ -> }
+    private val onReconnectStateChanged: (attempt: Int, maxAttempts: Int, failed: Boolean) -> Unit = { _, _, _ -> },
+    private val onQualitySwitchFallback: (restoredBadge: String) -> Unit = {}
 ) {
     companion object {
         private const val TAG = "LiveTvPlayerEngine"
@@ -69,6 +70,10 @@ class LiveTvPlayerEngine(
     private var currentLink: StreamSource? = null
     private var activePlayingUrl: String = ""
     private var selectedQualityKey: String = "AUTO"
+    private var previousStableUrl: String = ""
+    private var previousStableQualityKey: String = "AUTO"
+    private var previousStableBadge: String = ""
+    private var pendingManualQualitySwitch: Boolean = false
     private var retryCount: Int = 0
     private var forceSoftwareDecoder: Boolean = false
     private var useSwForThisAttempt: Boolean = false
@@ -463,9 +468,15 @@ class LiveTvPlayerEngine(
         qualityLabel: String? = null
     ) {
         val srv = currentLink ?: return
+        if (hasRenderedVout && activePlayingUrl.isNotBlank()) {
+            previousStableUrl = activePlayingUrl
+            previousStableQualityKey = selectedQualityKey
+            previousStableBadge = getCurrentQualityBadge()
+        }
         selectedQualityKey = qualityKey
         when {
             qualityKey == "AUTO" -> {
+                pendingManualQualitySwitch = false
                 adaptiveTierPenalty = 0
                 failedQualityUrls.clear()
                 val (autoUrl, autoBadge) = resolveSmartAutoTarget(srv)
@@ -477,11 +488,25 @@ class LiveTvPlayerEngine(
                 )
             }
             !customQualityUrl.isNullOrEmpty() -> {
+                val targetTrim = customQualityUrl.trim()
+                if (targetTrim == activePlayingUrl && hasRenderedVout) {
+                    pendingManualQualitySwitch = false
+                    val badge = normalizeQualityBadge(qualityLabel)
+                        .ifBlank { qualityLabel?.trim()?.uppercase(Locale.ROOT).orEmpty() }
+                    if (badge.isNotBlank()) {
+                        activePanelQualityBadge = badge
+                        currentQualityBadge = badge
+                    }
+                    onTracksUpdated(getCurrentQualityBadge(), emptyList(), detectedAudioTracks)
+                    onFirstFrameRendered()
+                    return
+                }
+                pendingManualQualitySwitch = true
                 val badge = normalizeQualityBadge(qualityLabel)
                     .ifBlank { qualityLabel?.trim()?.uppercase(Locale.ROOT).orEmpty() }
                 startStreamInternal(
                     link = srv,
-                    targetPlayUrl = customQualityUrl,
+                    targetPlayUrl = targetTrim,
                     preferSoftware = forceSoftwareDecoder,
                     panelQualityLabel = badge
                 )
@@ -677,6 +702,10 @@ class LiveTvPlayerEngine(
                     mainHandler.post {
                         if (isReleased || playSeq.get() != seq) return@post
                         hasRenderedVout = true
+                        pendingManualQualitySwitch = false
+                        previousStableUrl = activePlayingUrl
+                        previousStableQualityKey = selectedQualityKey
+                        previousStableBadge = getCurrentQualityBadge()
                         cancelStallTimer()
                         retryCount = 0
                         onBufferingChanged(false)
@@ -816,6 +845,27 @@ class LiveTvPlayerEngine(
     private fun handleFailure(expectedSeq: Long, isHardLinkError: Boolean = false) {
         if (isReleased || playSeq.get() != expectedSeq) return
         val link = currentLink ?: return
+
+        // Safe manual quality switch rollback: never freeze or drop playback if a chosen quality link is down
+        if (pendingManualQualitySwitch && !hasRenderedVout &&
+            previousStableUrl.isNotBlank() && previousStableUrl != activePlayingUrl
+        ) {
+            Log.w(TAG, "Manual quality switch failed ($activePlayingUrl) — rolling back safely to previous stable stream ($previousStableBadge)")
+            pendingManualQualitySwitch = false
+            failedQualityUrls.add(activePlayingUrl)
+            selectedQualityKey = previousStableQualityKey.ifBlank { "AUTO" }
+            val restoreBadge = previousStableBadge.ifBlank { "AUTO" }
+            retryCount = 0
+            onReconnectStateChanged(0, MAX_RETRIES, false)
+            startStreamInternal(
+                link = link,
+                targetPlayUrl = previousStableUrl,
+                preferSoftware = forceSoftwareDecoder,
+                panelQualityLabel = restoreBadge
+            )
+            onQualitySwitchFallback(restoreBadge)
+            return
+        }
 
         // إذا انقطع رابط السيرفر الحالي نهائياً (Error / EndReached / Initial Stall) ويوجد سيرفر بديل (Source 2+):
         // ننتقل فوراً (sur place) إلى السيرفر التالي بأعلى جودة يدعمها الاتصال (4K إن كانت الشبكة قوية، وإن لم تستطع يهبط تلقائياً)

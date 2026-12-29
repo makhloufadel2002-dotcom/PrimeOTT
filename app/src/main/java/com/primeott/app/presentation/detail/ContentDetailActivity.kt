@@ -159,6 +159,11 @@ class ContentDetailActivity : AppCompatActivity() {
     private var currentRankPointer: Int = 0
     private var currentProviderIndex: Int = 0
     private var triedServersCount: Int = 0
+    private val triedProviderIndices = LinkedHashSet<Int>()
+    @Volatile
+    private var extractionSessionToken: Long = 0L
+    @Volatile
+    private var backupPrewarmOnly: Boolean = false
     @Volatile
     private var hasLockedPrimaryStream: Boolean = false
     @Volatile
@@ -183,6 +188,7 @@ class ContentDetailActivity : AppCompatActivity() {
 
     private var snifferTimeoutJob: Job? = null
     private var snifferGraceLaunchJob: Job? = null
+    private var playbackStallWatchdogJob: Job? = null
     private var silentHdUpgradeTimeoutJob: Job? = null
     private var subtitlePrefetchJob: Job? = null
     private var detailsFetchJob: Job? = null
@@ -218,6 +224,15 @@ class ContentDetailActivity : AppCompatActivity() {
     private lateinit var tvMovieTitle: TextView
     private lateinit var tvMovieGenresLine: TextView
     private lateinit var metaPillsRow: LinearLayout
+    private lateinit var primaryActionsRow: LinearLayout
+    private lateinit var upcomingReleaseBannerContainer: LinearLayout
+    private var isCurrentVodUpcoming: Boolean = false
+    private data class UpcomingReleaseInfo(
+        val isUpcoming: Boolean,
+        val formattedDate: String,
+        val daysRemaining: Long,
+        val statusLabel: String
+    )
     private lateinit var btnPlayNowMain: LinearLayout
     private lateinit var tvPlayNowBtnLabel: TextView
     private lateinit var btnWatchPartyBox: LinearLayout
@@ -340,23 +355,43 @@ class ContentDetailActivity : AppCompatActivity() {
                         pendingResumePositionMs = exo.currentPosition
                     }
                 }
+                extractionSessionToken++
+                val activeToken = extractionSessionToken
+                playbackStallWatchdogJob?.cancel()
+                snifferTimeoutJob?.cancel()
+                snifferGraceLaunchJob?.cancel()
                 playerEngine.pauseAndReleaseSocket()
-                stopParallelBackupSniffer()
+                stopAllSniffersSafely()
+                backupPrewarmOnly = false
                 currentProviderIndex = srvIdx
+                triedProviderIndices.clear()
+                triedProviderIndices.add(srvIdx)
                 triedServersCount = 0
                 hasLockedPrimaryStream = false
                 resolvedDirectStreams.clear()
 
-                moviePlayerController.onServerSwitchingStarted(server.label)
+                moviePlayerController.onServerSwitchingStarted(server.label, isFailover = false)
 
-                if (server.isDirectStream) {
+                val cachedDirect = discoveredVerifiedDirectByIdx[srvIdx]
+                if (cachedDirect != null && cachedDirect.url !in shortClipRejectedUrls) {
+                    onRawStreamIntercepted(
+                        url = cachedDirect.url,
+                        referer = cachedDirect.referer,
+                        origin = cachedDirect.origin,
+                        userAgent = cachedDirect.userAgent,
+                        explicitLabel = server.label,
+                        winningProviderIndex = srvIdx,
+                        sessionToken = activeToken
+                    )
+                } else if (server.isDirectStream) {
                     onRawStreamIntercepted(
                         url = server.url,
                         referer = server.referer,
                         origin = server.origin,
                         userAgent = server.userAgent,
                         explicitLabel = server.label,
-                        winningProviderIndex = srvIdx
+                        winningProviderIndex = srvIdx,
+                        sessionToken = activeToken
                     )
                 } else {
                     loadProviderInHeadlessSniffer(srvIdx, allowParallelRace = false)
@@ -444,12 +479,14 @@ class ContentDetailActivity : AppCompatActivity() {
             },
             onFirstFrameRendered = {
                 runOnUiThread {
+                    playbackStallWatchdogJob?.cancel()
                     reconnectOverlay.hide()
                     moviePlayerController.onFirstFrameRendered()
                 }
             },
             onPlaybackExhausted = {
                 runOnUiThread {
+                    playbackStallWatchdogJob?.cancel()
                     hasLockedPrimaryStream = false
                     tryNextProviderInBackground()
                 }
@@ -687,6 +724,8 @@ class ContentDetailActivity : AppCompatActivity() {
         tvMovieTitle = findViewById(R.id.tvMovieTitle)
         tvMovieGenresLine = findViewById(R.id.tvMovieGenresLine)
         metaPillsRow = findViewById(R.id.metaPillsRow)
+        primaryActionsRow = findViewById(R.id.primaryActionsRow)
+        upcomingReleaseBannerContainer = findViewById(R.id.upcomingReleaseBannerContainer)
 
         btnPlayNowMain = findViewById(R.id.btnPlayNowMain)
         tvPlayNowBtnLabel = findViewById(R.id.tvPlayNowBtnLabel)
@@ -1244,6 +1283,7 @@ class ContentDetailActivity : AppCompatActivity() {
     }
 
     private fun activateInlinePlayerSmoothly() {
+        if (isCurrentVodUpcoming) return
         isPlayerModeActive = true
         fullScreenAmbientDrawable.setPlayerModeActive(true)
 
@@ -1260,12 +1300,23 @@ class ContentDetailActivity : AppCompatActivity() {
 
         if (resolvedDirectStreams.isNotEmpty()) {
             moviePlayerController.playerView.onResume()
+            val activeUrl = resolvedDirectStreams.first().url
+            val activeLabel = resolvedDirectStreams.first().label
             if (playerEngine.player != null) {
                 val readyNow = playerEngine.attachPlayerViewAndResume(moviePlayerController.playerView)
                 moviePlayerController.setLoadingState(!readyNow)
                 moviePlayerController.updatePlayPauseVectorIcon(true)
+                if (!readyNow) {
+                    moviePlayerController.showStreamStageTelemetry(
+                        telemetryTr("جاري تشغيل $activeLabel...", "Démarrage de $activeLabel...", "Starting $activeLabel...")
+                    )
+                    startPlaybackFirstFrameWatchdog(extractionSessionToken, currentProviderIndex, activeUrl)
+                }
             } else {
                 moviePlayerController.setLoadingState(true)
+                moviePlayerController.showStreamStageTelemetry(
+                    telemetryTr("جاري تشغيل $activeLabel...", "Démarrage de $activeLabel...", "Starting $activeLabel...")
+                )
                 playerEngine.playSources(
                     moviePlayerController.playerView,
                     resolvedDirectStreams.toList(),
@@ -1273,12 +1324,14 @@ class ContentDetailActivity : AppCompatActivity() {
                     pendingResumePositionMs,
                     autoPlay = true
                 )
+                startPlaybackFirstFrameWatchdog(extractionSessionToken, currentProviderIndex, activeUrl)
             }
         } else {
             ensureSnifferReady()
             moviePlayerController.setLoadingState(true)
+            val activeSrvLabel = providerTargets.getOrNull(currentProviderIndex)?.label ?: "REYZO Multi"
             moviePlayerController.showStreamStageTelemetry(
-                telemetryTr("جاري فحص السيرفرات...", "Analyse des serveurs...", "Scanning servers...")
+                telemetryTr("جاري الاتصال بـ $activeSrvLabel...", "Connexion à $activeSrvLabel...", "Connecting to $activeSrvLabel...")
             )
             val vod = currentVod ?: return
             if (streamFetchJob?.isActive == true || snifferTimeoutJob?.isActive == true || snifferGraceLaunchJob?.isActive == true) {
@@ -1312,8 +1365,14 @@ class ContentDetailActivity : AppCompatActivity() {
         pContainer.visibility = View.GONE
         vHeroTopSpacer.visibility = View.VISIBLE
 
-        btnPlayNowMain.visibility = View.VISIBLE
-        tvPlayNowBtnLabel.text = if (pendingResumePositionMs > 15_000L) "RESUME" else "PLAY"
+        if (isCurrentVodUpcoming) {
+            primaryActionsRow.visibility = View.GONE
+            btnPlayNowMain.visibility = View.GONE
+        } else {
+            primaryActionsRow.visibility = View.VISIBLE
+            btnPlayNowMain.visibility = View.VISIBLE
+            tvPlayNowBtnLabel.text = if (pendingResumePositionMs > 15_000L) "RESUME" else "PLAY"
+        }
 
         heroBackdropFixedContainer.animate().cancel()
         heroTopActionsRow.animate().cancel()
@@ -2630,6 +2689,36 @@ class ContentDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun isReyzoMultiProvider(source: StreamSource?): Boolean {
+        if (source == null) return false
+        return source.label.contains("multi", ignoreCase = true) ||
+            source.url.contains("vidfast", ignoreCase = true)
+    }
+
+    private fun startPlaybackFirstFrameWatchdog(sessionToken: Long, providerIdx: Int, streamUrl: String) {
+        playbackStallWatchdogJob?.cancel()
+        if (!isPlayerModeActive || isDestroyed || isFinishing) return
+        playbackStallWatchdogJob = lifecycleScope.launch {
+            delay(8_500L)
+            if (isDestroyed || isFinishing || !isPlayerModeActive) return@launch
+            if (sessionToken != extractionSessionToken) return@launch
+            if (moviePlayerController.hasRenderedFirstFrame() || playerEngine.isPlaying()) return@launch
+
+            // Stream stalled before rendering frame 1 — evict & fail over cleanly so loader NEVER hangs!
+            shortClipRejectedUrls.add(streamUrl)
+            currentVod?.let { v ->
+                val cacheKey = "${v.id}_${selectedSeason}_$selectedEpisode"
+                resolvedStreamCache.remove(cacheKey)
+                PrimeVodExtractor.evictCachedDirectStream(v.id, v.isSeries, selectedSeason, selectedEpisode)
+            }
+            discoveredVerifiedDirectByIdx.entries.removeAll { it.value.url == streamUrl }
+            triedProviderIndices.add(providerIdx)
+            playerEngine.pauseAndReleaseSocket()
+            hasLockedPrimaryStream = false
+            tryNextProviderInBackground()
+        }
+    }
+
     private fun onRawStreamIntercepted(
         url: String,
         referer: String,
@@ -2637,13 +2726,38 @@ class ContentDetailActivity : AppCompatActivity() {
         userAgent: String,
         explicitLabel: String? = null,
         winningProviderIndex: Int = currentProviderIndex,
-        fromBackupWebView: Boolean = false
+        fromBackupWebView: Boolean = false,
+        sessionToken: Long = extractionSessionToken
     ) {
+        if (sessionToken != extractionSessionToken) return
         val normalizedStreamUrl = normalizeCapturedStreamUrl(url)
         if (normalizedStreamUrl in shortClipRejectedUrls) return
 
+        // CRITICAL FIX: While REYZO Multi (#1) is loading in primary WebView, backup WebView (Ultra)
+        // ONLY pre-warms silently into discoveredVerifiedDirectByIdx and NEVER steals #1 priority!
+        if (fromBackupWebView && backupPrewarmOnly && !hasLockedPrimaryStream) {
+            val backupLabel = explicitLabel
+                ?: providerTargets.getOrNull(winningProviderIndex)?.label
+                ?: "REYZO ${winningProviderIndex + 1}"
+            val prewarmed = StreamSource(
+                label = backupLabel,
+                url = normalizedStreamUrl,
+                referer = referer,
+                origin = origin,
+                userAgent = userAgent,
+                isDirectStream = true
+            )
+            runOnUiThread {
+                if (sessionToken != extractionSessionToken || isDestroyed || isFinishing) return@runOnUiThread
+                registerDiscoveredDirectServer(winningProviderIndex, prewarmed)
+                stopParallelBackupSniffer()
+            }
+            return
+        }
+
         val shouldHandleAsBackgroundDiscovery: Boolean
         synchronized(this) {
+            if (sessionToken != extractionSessionToken) return
             if (hasLockedPrimaryStream) {
                 shouldHandleAsBackgroundDiscovery =
                     fromBackupWebView && (isSilentHdUpgradeInProgress || isBackgroundMultiScanActive)
@@ -2673,11 +2787,14 @@ class ContentDetailActivity : AppCompatActivity() {
         }
 
         runOnUiThread {
+            if (sessionToken != extractionSessionToken || isDestroyed || isFinishing) return@runOnUiThread
+            backupPrewarmOnly = false
             stopPrimarySnifferOnly()
             stopParallelBackupSniffer()
             if (winningProviderIndex in providerTargets.indices) {
                 currentProviderIndex = winningProviderIndex
             }
+            triedProviderIndices.add(currentProviderIndex)
             attemptedUpgradeProviderIndices.add(currentProviderIndex)
 
             val providerLabel = explicitLabel
@@ -2733,7 +2850,11 @@ class ContentDetailActivity : AppCompatActivity() {
                 autoPlay = isPlayerModeActive
             )
 
-            // مواصلة مسح سيرفرات إضافية في الخلفية بصمت مثل Prime OTT لتوفير 3 سيرفرات جاهزة وترقية SD تلقائياً!
+            if (isPlayerModeActive) {
+                startPlaybackFirstFrameWatchdog(sessionToken, currentProviderIndex, normalizedStreamUrl)
+            }
+
+            // مواصلة مسح سيرفرات إضافية في الخلفية بصمت لتوفير سيرفرات احتياطية جاهزة وترقية SD تلقائياً
             if (willScanMore) {
                 scheduleBackgroundMultiServerScan()
             }
@@ -2803,7 +2924,6 @@ class ContentDetailActivity : AppCompatActivity() {
      */
     private fun trySilentUpgradeFromSdInBackground() {
         if (isDestroyed || isFinishing) return
-        // إذا كان لدينا سيرفر HD مكتشف بالفعل في الخلفية، نرقّي إليه فوراً!
         val existingCandidate = discoveredVerifiedDirectByIdx.entries.firstOrNull { (idx, src) ->
             idx != currentProviderIndex && src.url != resolvedDirectStreams.firstOrNull()?.url
         }
@@ -2916,11 +3036,15 @@ class ContentDetailActivity : AppCompatActivity() {
         episode: Int = 1,
         runWebViewNow: Boolean = true
     ) {
+        extractionSessionToken++
+        val activeToken = extractionSessionToken
         snifferTimeoutJob?.cancel()
         snifferGraceLaunchJob?.cancel()
+        playbackStallWatchdogJob?.cancel()
         silentHdUpgradeTimeoutJob?.cancel()
         streamFetchJob?.cancel()
         hasLockedPrimaryStream = false
+        backupPrewarmOnly = false
         isSilentHdUpgradeInProgress = false
         isBackgroundMultiScanActive = false
         needsHdUpgradeAfterSd = false
@@ -2928,6 +3052,7 @@ class ContentDetailActivity : AppCompatActivity() {
         attemptedUpgradeProviderIndices.clear()
         discoveredVerifiedDirectByIdx.clear()
         shortClipRejectedUrls.clear()
+        triedProviderIndices.clear()
         triedServersCount = 0
         currentRankPointer = 0
 
@@ -2947,13 +3072,13 @@ class ContentDetailActivity : AppCompatActivity() {
 
         if (isPlayerModeActive) {
             moviePlayerController.showStreamStageTelemetry(
-                telemetryTr("جاري جلب البيانات...", "Récupération des données...", "Fetching data...")
+                telemetryTr("جاري الاتصال بـ REYZO Multi...", "Connexion à REYZO Multi...", "Connecting to REYZO Multi...")
             )
         }
 
         val cacheKey = "${vod.id}_${season}_$episode"
 
-        // 0. فحص الكاش فوراً في 0ms قبل أي طلب شبكة!
+        // 0. Instant cache check (0ms) — prefer cached REYZO Multi or valid cached direct stream
         val instantCached = resolvedStreamCache[cacheKey]
             ?: PrimeVodExtractor.getCachedDirectStream(vod.id, vod.isSeries, season, episode)?.let { 0 to it }
         if (instantCached != null) {
@@ -2964,7 +3089,8 @@ class ContentDetailActivity : AppCompatActivity() {
                 origin = cachedSource.origin,
                 userAgent = cachedSource.userAgent,
                 explicitLabel = cachedSource.label,
-                winningProviderIndex = cachedIdx
+                winningProviderIndex = cachedIdx,
+                sessionToken = activeToken
             )
         }
 
@@ -2978,20 +3104,21 @@ class ContentDetailActivity : AppCompatActivity() {
                     season = season,
                     episode = episode,
                     onFastestDirectReady = { winIdx, fastestServer ->
-                        if (!hasLockedPrimaryStream) {
+                        if (activeToken == extractionSessionToken && !hasLockedPrimaryStream) {
                             onRawStreamIntercepted(
                                 url = fastestServer.url,
                                 referer = fastestServer.referer,
                                 origin = fastestServer.origin,
                                 userAgent = fastestServer.userAgent,
                                 explicitLabel = fastestServer.label,
-                                winningProviderIndex = winIdx
+                                winningProviderIndex = winIdx,
+                                sessionToken = activeToken
                             )
                         }
                     },
                     onAdditionalDirectReady = { extraIdx, extraServer ->
                         runOnUiThread {
-                            if (isDestroyed || isFinishing || currentVod?.id != vod.id) return@runOnUiThread
+                            if (activeToken != extractionSessionToken || isDestroyed || isFinishing || currentVod?.id != vod.id) return@runOnUiThread
                             registerDiscoveredDirectServer(extraIdx, extraServer)
                             if (hasLockedPrimaryStream && isPlayerModeActive) {
                                 moviePlayerController.showStreamStageTelemetry(
@@ -3003,7 +3130,7 @@ class ContentDetailActivity : AppCompatActivity() {
                     },
                     onVodHiddenByAdmin = {
                         runOnUiThread {
-                            if (isDestroyed || isFinishing || currentVod?.id != vod.id) return@runOnUiThread
+                            if (activeToken != extractionSessionToken || isDestroyed || isFinishing || currentVod?.id != vod.id) return@runOnUiThread
                             stopAllSniffersSafely()
                             playerEngine.pauseAndReleaseSocket()
                             moviePlayerController.onAllServersExhausted()
@@ -3011,30 +3138,38 @@ class ContentDetailActivity : AppCompatActivity() {
                     },
                     onServersListReady = { earlyServers, fastBest, fastSecond ->
                         runOnUiThread {
-                            if (isDestroyed || isFinishing || currentVod?.id != vod.id) return@runOnUiThread
+                            if (activeToken != extractionSessionToken || isDestroyed || isFinishing || currentVod?.id != vod.id) return@runOnUiThread
                             if (earlyServers.isNotEmpty() && (providerTargets.isEmpty() || earlyServers.first().isDirectStream)) {
-                                // الحفاظ على الروابط المباشرة المكتشفة مسبقاً عند تحديث القائمة
                                 providerTargets = earlyServers.mapIndexed { idx, srv ->
                                     discoveredVerifiedDirectByIdx[idx] ?: srv
                                 }
                             }
                             if (!hasLockedPrimaryStream && (runWebViewNow || isPlayerModeActive) && providerTargets.isNotEmpty()) {
+                                // Enforce REYZO Multi as strict #1 first choice!
+                                val multiIdx = providerTargets.indexOfFirst { isReyzoMultiProvider(it) }
+                                val primaryIdx = if (multiIdx >= 0) multiIdx else fastBest.coerceIn(0, providerTargets.lastIndex)
+                                val backupIdx = if (fastSecond in providerTargets.indices && fastSecond != primaryIdx) {
+                                    fastSecond
+                                } else {
+                                    providerTargets.indices.firstOrNull { it != primaryIdx } ?: -1
+                                }
+
                                 if (isPlayerModeActive) {
+                                    val lbl = providerTargets[primaryIdx].label
                                     moviePlayerController.showStreamStageTelemetry(
-                                        telemetryTr("جاري فحص السيرفرات...", "Analyse des serveurs...", "Scanning servers...")
+                                        telemetryTr("جاري الاتصال بـ $lbl...", "Connexion à $lbl...", "Connecting to $lbl...")
                                     )
                                 }
-                                // نافذة 160ms فقط للمستخرج المباشر ثم نطلق سباق الـ WebView بالتوازي فوراً لإقلاع في ~2-3ث!
                                 if (snifferTimeoutJob?.isActive != true) {
                                     snifferGraceLaunchJob?.cancel()
                                     snifferGraceLaunchJob = lifecycleScope.launch {
-                                        delay(160L)
-                                        if (!hasLockedPrimaryStream && !isDestroyed && !isFinishing && providerTargets.isNotEmpty()) {
+                                        delay(120L)
+                                        if (activeToken == extractionSessionToken && !hasLockedPrimaryStream && !isDestroyed && !isFinishing && providerTargets.isNotEmpty()) {
                                             ensureSnifferReady()
                                             loadProviderInHeadlessSniffer(
-                                                index = fastBest.coerceIn(0, providerTargets.lastIndex),
+                                                index = primaryIdx,
                                                 allowParallelRace = true,
-                                                backupRaceIndex = fastSecond
+                                                backupRaceIndex = backupIdx
                                             )
                                         }
                                     }
@@ -3044,11 +3179,19 @@ class ContentDetailActivity : AppCompatActivity() {
                     }
                 )
             }
+            if (activeToken != extractionSessionToken || isDestroyed || isFinishing) return@launch
+
             val panelServers = smartSelection.servers
             providerTargets = panelServers.mapIndexed { idx, srv ->
                 discoveredVerifiedDirectByIdx[idx] ?: srv
             }
-            smartRankedIndices = smartSelection.rankedWorkingIndices
+            // Guarantee REYZO Multi is index 0 in smartRankedIndices as well
+            val multiIdxFinal = providerTargets.indexOfFirst { isReyzoMultiProvider(it) }
+            smartRankedIndices = if (multiIdxFinal >= 0) {
+                listOf(multiIdxFinal) + smartSelection.rankedWorkingIndices.filter { it != multiIdxFinal && it in providerTargets.indices }
+            } else {
+                smartSelection.rankedWorkingIndices
+            }
 
             if (panelServers.isEmpty()) {
                 if (!hasLockedPrimaryStream) {
@@ -3069,10 +3212,11 @@ class ContentDetailActivity : AppCompatActivity() {
                 return@launch
             }
 
-            // إذا كان السباق لم يبدأ بعد، نطلقه الآن على أفضل سيرفرين
             if (snifferTimeoutJob?.isActive != true) {
                 snifferGraceLaunchJob?.cancel()
-                val bestIdx = smartSelection.bestStartIndex.coerceIn(0, providerTargets.lastIndex)
+                val bestIdx = (if (multiIdxFinal >= 0) multiIdxFinal else smartSelection.bestStartIndex)
+                    .coerceIn(0, providerTargets.lastIndex)
+                val secondIdx = smartRankedIndices.firstOrNull { it != bestIdx && it in providerTargets.indices } ?: -1
                 currentProviderIndex = bestIdx
                 val chosenServer = providerTargets[bestIdx]
                 moviePlayerController.setServerBadgeLabel(chosenServer.label)
@@ -3084,14 +3228,15 @@ class ContentDetailActivity : AppCompatActivity() {
                         origin = chosenServer.origin,
                         userAgent = chosenServer.userAgent,
                         explicitLabel = chosenServer.label,
-                        winningProviderIndex = bestIdx
+                        winningProviderIndex = bestIdx,
+                        sessionToken = activeToken
                     )
                 } else if (runWebViewNow || isPlayerModeActive) {
                     ensureSnifferReady()
                     loadProviderInHeadlessSniffer(
                         index = bestIdx,
                         allowParallelRace = true,
-                        backupRaceIndex = smartSelection.secondBestIndex
+                        backupRaceIndex = secondIdx
                     )
                 }
             }
@@ -3105,17 +3250,22 @@ class ContentDetailActivity : AppCompatActivity() {
     ) {
         if (providerTargets.isEmpty() || hasLockedPrimaryStream) return
         ensureSnifferReady()
+        val activeToken = extractionSessionToken
         currentProviderIndex = index.coerceIn(0, providerTargets.lastIndex)
+        triedProviderIndices.add(currentProviderIndex)
+
         val target = providerTargets[currentProviderIndex]
+        val isMulti = isReyzoMultiProvider(target)
         moviePlayerController.setServerBadgeLabel(target.label)
         moviePlayerController.setLoadingState(isPlayerModeActive)
         if (isPlayerModeActive) {
             moviePlayerController.showStreamStageTelemetry(
-                telemetryTr("جاري فحص السيرفرات...", "Analyse des serveurs...", "Scanning servers..."),
-                target.label
+                telemetryTr("جاري الاتصال بـ ${target.label}...", "Connexion à ${target.label}...", "Connecting to ${target.label}...")
             )
         }
 
+        // Clean WebView start: stop any previous page cleanly BEFORE resuming & loading new URL
+        headlessSnifferWebView.stopLoading()
         headlessSnifferWebView.onResume()
         val headers = if (target.referer.isNotEmpty()) mapOf("Referer" to target.referer) else emptyMap()
         headlessSnifferWebView.loadUrl(target.url, headers)
@@ -3123,27 +3273,37 @@ class ContentDetailActivity : AppCompatActivity() {
         val secondCandidateIdx = if (backupRaceIndex in providerTargets.indices && backupRaceIndex != currentProviderIndex) {
             backupRaceIndex
         } else {
-            smartRankedIndices.firstOrNull { it != currentProviderIndex && it in providerTargets.indices } ?: -1
+            smartRankedIndices.firstOrNull { it != currentProviderIndex && it in providerTargets.indices && it !in triedProviderIndices } ?: -1
         }
 
+        // CRITICAL: When primary is REYZO Multi, backup WebView ONLY pre-warms silently (backupPrewarmOnly = true)
+        // so REYZO Ultra NEVER steals first-choice priority from REYZO Multi!
         if (allowParallelRace && secondCandidateIdx != -1) {
             val backupTarget = providerTargets[secondCandidateIdx]
             if (!backupTarget.isDirectStream) {
+                backupPrewarmOnly = isMulti
                 parallelSnifferProviderIndex = secondCandidateIdx
                 parallelBackupSnifferWebView?.let { wv ->
+                    wv.stopLoading()
                     wv.onResume()
                     val bHeaders = if (backupTarget.referer.isNotEmpty()) mapOf("Referer" to backupTarget.referer) else emptyMap()
                     wv.loadUrl(backupTarget.url, bHeaders)
                 }
+            } else {
+                backupPrewarmOnly = false
             }
         } else {
+            backupPrewarmOnly = false
             stopParallelBackupSniffer()
         }
 
+        // Give REYZO Multi a clean 5.8s window to complete JS stream extraction (others 4.2s)
+        val timeoutMs = if (isMulti) 5_800L else 4_200L
         snifferTimeoutJob?.cancel()
         snifferTimeoutJob = lifecycleScope.launch {
-            delay(3600L)
-            if (!hasLockedPrimaryStream && !playerEngine.isPlaying()) {
+            delay(timeoutMs)
+            if (activeToken == extractionSessionToken && !hasLockedPrimaryStream && !playerEngine.isPlaying()) {
+                backupPrewarmOnly = false
                 tryNextProviderInBackground()
             }
         }
@@ -3151,12 +3311,17 @@ class ContentDetailActivity : AppCompatActivity() {
 
     private fun tryNextProviderInBackground() {
         if (providerTargets.isEmpty()) return
+        snifferTimeoutJob?.cancel()
+        playbackStallWatchdogJob?.cancel()
+        backupPrewarmOnly = false
         hasLockedPrimaryStream = false
-        triedServersCount++
+        triedProviderIndices.add(currentProviderIndex)
+        triedServersCount = triedProviderIndices.size
 
         val orderedList = if (smartRankedIndices.isNotEmpty()) smartRankedIndices else providerTargets.indices.toList()
+        val remaining = orderedList.filter { it in providerTargets.indices && it !in triedProviderIndices }
 
-        if (triedServersCount >= orderedList.size) {
+        if (remaining.isEmpty()) {
             stopAllSniffersSafely()
             if (isPlayerModeActive) {
                 moviePlayerController.onAllServersExhausted()
@@ -3166,25 +3331,33 @@ class ContentDetailActivity : AppCompatActivity() {
             return
         }
 
-        currentRankPointer = (currentRankPointer + 1) % orderedList.size
-        val nextIdx = orderedList[currentRankPointer].coerceIn(0, providerTargets.lastIndex)
-        val nextServer = providerTargets[nextIdx]
+        // Prefer any already pre-warmed direct server first for 0ms instant failover!
+        val nextIdx = remaining.firstOrNull { idx ->
+            val cached = discoveredVerifiedDirectByIdx[idx]
+            cached != null && cached.url !in shortClipRejectedUrls
+        } ?: remaining.first()
+
+        val nextServer = discoveredVerifiedDirectByIdx[nextIdx] ?: providerTargets[nextIdx]
         currentProviderIndex = nextIdx
+        triedProviderIndices.add(nextIdx)
+        extractionSessionToken++
+        val activeToken = extractionSessionToken
 
         if (isPlayerModeActive) {
-            moviePlayerController.onServerSwitchingStarted(nextServer.label)
+            moviePlayerController.onServerSwitchingStarted(nextServer.label, isFailover = true)
         } else {
             moviePlayerController.setServerBadgeLabel(nextServer.label)
         }
 
-        if (nextServer.isDirectStream) {
+        if (nextServer.isDirectStream && nextServer.url !in shortClipRejectedUrls) {
             onRawStreamIntercepted(
                 url = nextServer.url,
                 referer = nextServer.referer,
                 origin = nextServer.origin,
                 userAgent = nextServer.userAgent,
                 explicitLabel = nextServer.label,
-                winningProviderIndex = nextIdx
+                winningProviderIndex = nextIdx,
+                sessionToken = activeToken
             )
         } else {
             loadProviderInHeadlessSniffer(nextIdx, allowParallelRace = false)
@@ -3318,6 +3491,401 @@ class ContentDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun resolveUpcomingReleaseInfo(vod: VodItem, details: MovieFullDetails?): UpcomingReleaseInfo {
+        val todayIso = com.primeott.app.core.AppConfig.isoDatePlusDays(0)
+        val candidateRaw = details?.releaseDateIso?.trim().orEmpty().ifBlank { vod.year.trim() }
+
+        fun parseToIso(raw: String): String {
+            if (raw.isBlank()) return ""
+            if (raw.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) return raw
+            val parsers = listOf("dd MMM yyyy", "MMM dd, yyyy", "yyyy/MM/dd", "dd/MM/yyyy")
+            for (pattern in parsers) {
+                val parsed = runCatching {
+                    java.text.SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(raw)
+                }.getOrNull()
+                if (parsed != null) {
+                    return java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(parsed)
+                }
+            }
+            return ""
+        }
+
+        val releaseIso = parseToIso(candidateRaw)
+        var daysRemaining = -1L
+        if (releaseIso.length >= 10) {
+            runCatching {
+                val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                val todayMs = fmt.parse(todayIso)?.time ?: 0L
+                val relMs = fmt.parse(releaseIso.take(10))?.time ?: 0L
+                if (todayMs > 0L && relMs > 0L) {
+                    daysRemaining = ((relMs - todayMs) / 86_400_000L)
+                }
+            }
+        }
+
+        val tmdbStatus = details?.tmdbStatus?.trim().orEmpty()
+        val isUnreleasedStatus = tmdbStatus.equals("Planned", true) ||
+            tmdbStatus.equals("In Production", true) ||
+            tmdbStatus.equals("Post Production", true) ||
+            tmdbStatus.equals("Rumored", true)
+
+        val isUpcoming = vod.rating.equals("Soon", ignoreCase = true) ||
+            daysRemaining > 0L ||
+            (isUnreleasedStatus && (releaseIso.isBlank() || daysRemaining >= 0L))
+
+        val lang = SessionManager.getLanguage(this)
+        val displayLocale = when (lang) {
+            "ar" -> Locale("ar")
+            "fr" -> Locale.FRENCH
+            else -> Locale.ENGLISH
+        }
+        val formattedDate = if (releaseIso.length >= 10) {
+            runCatching {
+                val parsed = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(releaseIso.take(10))
+                if (parsed != null) {
+                    java.text.SimpleDateFormat("dd MMMM yyyy", displayLocale).format(parsed)
+                } else candidateRaw
+            }.getOrDefault(candidateRaw)
+        } else {
+            candidateRaw.ifBlank {
+                when (lang) {
+                    "ar" -> "سيُعلن قريباً"
+                    "fr" -> "Date à annoncer"
+                    else -> "To Be Announced"
+                }
+            }
+        }
+
+        val statusLabel = when (lang) {
+            "ar" -> "قريباً • لم يصدر بعد"
+            "fr" -> "BIENTÔT • PAS ENCORE SORTI"
+            else -> "COMING SOON • NOT YET RELEASED"
+        }
+
+        return UpcomingReleaseInfo(
+            isUpcoming = isUpcoming,
+            formattedDate = formattedDate,
+            daysRemaining = daysRemaining,
+            statusLabel = statusLabel
+        )
+    }
+
+    private fun applyUpcomingShowcaseUi(vod: VodItem, info: UpcomingReleaseInfo) {
+        isCurrentVodUpcoming = true
+
+        // Abort any background stream sniffing or player activity for unreleased titles
+        extractionSessionToken++
+        streamFetchJob?.cancel()
+        snifferTimeoutJob?.cancel()
+        snifferGraceLaunchJob?.cancel()
+        playbackStallWatchdogJob?.cancel()
+        subtitlePrefetchJob?.cancel()
+        stopAllSniffersSafely()
+        playerEngine.pauseAndReleaseSocket()
+        moviePlayerController.playerContainer.visibility = View.GONE
+
+        // Remove Play / Watch Party / Trailer / Download and unreleased episode triggers
+        primaryActionsRow.visibility = View.GONE
+        btnPlayNowMain.visibility = View.GONE
+        seriesContainer.visibility = View.GONE
+
+        val lang = SessionManager.getLanguage(this)
+        val d = resources.displayMetrics.density
+        upcomingReleaseBannerContainer.removeAllViews()
+        upcomingReleaseBannerContainer.visibility = View.VISIBLE
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this@ContentDetailActivity)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    Color.parseColor("#1D1916"),
+                    Color.parseColor("#13141B"),
+                    Color.parseColor("#0B0C10")
+                )
+            ).apply {
+                cornerRadius = dpF(20f)
+                setStroke(dp(1), Color.parseColor("#59F59E0B"))
+            }
+            setPadding(dp(16), dp(14), dp(16), dp(16))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        // Top amber-to-crimson cinema shimmer bar
+        card.addView(View(this).apply {
+            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#F59E0B"))
+            layoutParams = LinearLayout.LayoutParams(dp(56), dp(3)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(12)
+            }
+        })
+
+        // Status & Countdown Header Row
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+
+        val statusPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = makeRoundedBg("#2BF59E0B".toColorInt(), 999f, "#78F59E0B".toColorInt(), 1f)
+            setPadding(dp(10), dp(5), dp(11), dp(5))
+        }
+        statusPill.addView(View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#FBBF24"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(6) }
+        })
+        statusPill.addView(TextView(this).apply {
+            text = info.statusLabel
+            setTextColor(Color.parseColor("#FDE68A"))
+            textSize = 10.5f
+            typeface = fontProductBold
+            letterSpacing = 0.03f
+        })
+        headerRow.addView(statusPill)
+
+        headerRow.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        })
+
+        if (info.daysRemaining > 0L) {
+            val countdownText = when {
+                info.daysRemaining == 1L -> when (lang) {
+                    "ar" -> "غداً"
+                    "fr" -> "Demain"
+                    else -> "Tomorrow"
+                }
+                else -> when (lang) {
+                    "ar" -> "متبقي ${info.daysRemaining} يوم"
+                    "fr" -> "Dans ${info.daysRemaining} j"
+                    else -> "In ${info.daysRemaining} days"
+                }
+            }
+            headerRow.addView(TextView(this).apply {
+                text = countdownText
+                setTextColor(Color.WHITE)
+                textSize = 11f
+                typeface = fontProductBold
+                background = makeRoundedBg("#2BE50914".toColorInt(), 999f, "#80E50914".toColorInt(), 1f)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            })
+        }
+        card.addView(headerRow)
+
+        // Official Release Date Showcase Surface (replaces Play button)
+        val dateBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = makeRoundedBg("#14FFFFFF".toColorInt(), 14f, "#24FFFFFF".toColorInt(), 1f)
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+
+        val iconBadge = FrameLayout(this).apply {
+            background = makeRoundedBg("#26F59E0B".toColorInt(), 12f, "#59F59E0B".toColorInt(), 1f)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) }
+        }
+        iconBadge.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_auth_bell)
+            setColorFilter(Color.parseColor("#FBBF24"))
+            layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
+        })
+        dateBox.addView(iconBadge)
+
+        val dateTextCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        dateTextCol.addView(TextView(this).apply {
+            text = when (lang) {
+                "ar" -> "تاريخ الإصدار الرسمي"
+                "fr" -> "Date de sortie officielle"
+                else -> "Official Release Date"
+            }
+            setTextColor(Color.parseColor("#A1A1AA"))
+            textSize = 11.5f
+            typeface = fontProductRegular
+        })
+        dateTextCol.addView(TextView(this).apply {
+            text = info.formattedDate
+            setTextColor(Color.WHITE)
+            textSize = 18.5f
+            typeface = fontProductBold
+            setPadding(0, dp(2), 0, 0)
+        })
+        dateBox.addView(dateTextCol)
+        card.addView(dateBox)
+
+        // Subtle info note clarifying unreleased status
+        card.addView(TextView(this).apply {
+            text = when (lang) {
+                "ar" -> "هذا العمل لم يصدر بعد — فعّل التذكير ليصلك إشعار فور توفره للمشاهدة."
+                "fr" -> "Ce titre n'est pas encore sorti — activez le rappel pour être averti dès sa sortie."
+                else -> "This title has not been released yet — enable a reminder to be notified upon release."
+            }
+            setTextColor(Color.parseColor("#B4B8C5"))
+            textSize = 12f
+            typeface = fontProductRegular
+            setLineSpacing(dpF(2f), 1f)
+            setPadding(dp(2), 0, dp(2), dp(13))
+        })
+
+        // Appropriate Actions Row: Remind Me + My List
+        val actionsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val btnRemind = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1.25f).apply { marginEnd = dp(9) }
+        }
+        val ivRemind = ImageView(this).apply {
+            setImageResource(R.drawable.ic_auth_bell)
+            layoutParams = LinearLayout.LayoutParams(dp(17), dp(17)).apply { marginEnd = dp(8) }
+        }
+        val tvRemind = TextView(this).apply {
+            textSize = 13.5f
+            typeface = fontProductBold
+            maxLines = 1
+        }
+        btnRemind.addView(ivRemind)
+        btnRemind.addView(tvRemind)
+
+        fun renderRemindBtn(active: Boolean) {
+            if (active) {
+                btnRemind.background = makeRoundedBg("#2E10B981".toColorInt(), 13f, "#8C34D399".toColorInt(), 1.1f)
+                ivRemind.setImageDrawable(VectorIcons.createCheckMarkIcon(this, Color.parseColor("#34D399")))
+                ivRemind.clearColorFilter()
+                tvRemind.setTextColor(Color.parseColor("#34D399"))
+                tvRemind.text = when (lang) {
+                    "ar" -> "تم تفعيل التذكير"
+                    "fr" -> "Rappel activé"
+                    else -> "Reminder Set"
+                }
+            } else {
+                btnRemind.background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makePrimaryBtnBg(d, Color.parseColor("#E50914"), 13f)
+                ivRemind.setImageResource(R.drawable.ic_auth_bell)
+                ivRemind.setColorFilter(Color.WHITE)
+                tvRemind.setTextColor(Color.WHITE)
+                tvRemind.text = when (lang) {
+                    "ar" -> "ذكّرني عند الصدور"
+                    "fr" -> "Me rappeler"
+                    else -> "Remind Me"
+                }
+            }
+        }
+        renderRemindBtn(SessionManager.isReminded(this, vod.id))
+        btnRemind.setOnClickListener {
+            val nowReminded = SessionManager.toggleRemindMe(this, vod)
+            renderRemindBtn(nowReminded)
+            val toastMsg = if (nowReminded) {
+                when (lang) {
+                    "ar" -> "تم تفعيل التذكير لـ «${vod.title}»"
+                    "fr" -> "Rappel activé pour « ${vod.title} »"
+                    else -> "Reminder set for \"${vod.title}\""
+                }
+            } else {
+                when (lang) {
+                    "ar" -> "تم إلغاء التذكير"
+                    "fr" -> "Rappel désactivé"
+                    else -> "Reminder removed"
+                }
+            }
+            Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show()
+        }
+        AnimUtils.attachPressBounce(btnRemind)
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(btnRemind, 1.04f, 13f, true)
+
+        val btnMyList = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 0.95f)
+        }
+        val ivMyList = ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(17), dp(17)).apply { marginEnd = dp(7) }
+        }
+        val tvMyList = TextView(this).apply {
+            textSize = 13f
+            typeface = fontProductBold
+            maxLines = 1
+        }
+        btnMyList.addView(ivMyList)
+        btnMyList.addView(tvMyList)
+
+        fun renderMyListBtn(inList: Boolean) {
+            if (inList) {
+                btnMyList.background = makeRoundedBg("#24FFFFFF".toColorInt(), 13f, "#66FFFFFF".toColorInt(), 1f)
+                ivMyList.setImageResource(R.drawable.ic_mylist_check)
+                ivMyList.setColorFilter(Color.parseColor("#FF3B47"))
+                tvMyList.setTextColor(Color.WHITE)
+                tvMyList.text = when (lang) {
+                    "ar" -> "في قائمتي"
+                    "fr" -> "Dans ma liste"
+                    else -> "In My List"
+                }
+            } else {
+                btnMyList.background = makeRoundedBg("#16FFFFFF".toColorInt(), 13f, "#2EFFFFFF".toColorInt(), 1f)
+                ivMyList.setImageResource(R.drawable.ic_mylist_add)
+                ivMyList.setColorFilter(Color.WHITE)
+                tvMyList.setTextColor(Color.WHITE)
+                tvMyList.text = when (lang) {
+                    "ar" -> "قائمتي"
+                    "fr" -> "Ma liste"
+                    else -> "My List"
+                }
+            }
+        }
+        OttRepository.initFavorites(this)
+        val initialInList = OttRepository.isChannelFavorite(vod.id) || SessionManager.getFavoriteIds(this).contains(vod.id)
+        renderMyListBtn(initialInList)
+        btnMyList.setOnClickListener {
+            val nowFav = OttRepository.toggleFavoriteVod(vod, this)
+            renderMyListBtn(nowFav)
+            updateFavoriteIcon(vod.id)
+        }
+        AnimUtils.attachPressBounce(btnMyList)
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(btnMyList, 1.04f, 13f, true)
+
+        actionsRow.addView(btnRemind)
+        actionsRow.addView(btnMyList)
+        card.addView(actionsRow)
+
+        upcomingReleaseBannerContainer.addView(card)
+    }
+
+    private fun clearUpcomingShowcaseUi() {
+        isCurrentVodUpcoming = false
+        upcomingReleaseBannerContainer.removeAllViews()
+        upcomingReleaseBannerContainer.visibility = View.GONE
+        primaryActionsRow.visibility = View.VISIBLE
+        if (!isPlayerModeActive) {
+            btnPlayNowMain.visibility = View.VISIBLE
+        }
+    }
+
     private fun loadVodItemIntoScreen(
         vod: VodItem,
         resetScroll: Boolean = true,
@@ -3339,6 +3907,10 @@ class ContentDetailActivity : AppCompatActivity() {
         playerEngine.pauseAndReleaseSocket()
         moviePlayerController.playerView.player = null
 
+        val cachedDetails = detailsCache[vod.id]
+        val initialUpcoming = resolveUpcomingReleaseInfo(vod, cachedDetails)
+        isCurrentVodUpcoming = initialUpcoming.isUpcoming
+
         switchToPosterShowcaseMode(saveCurrentPlayerPos = false, animateTransition = false)
 
         currentVod = vod
@@ -3347,16 +3919,21 @@ class ContentDetailActivity : AppCompatActivity() {
         isOverviewExpanded = false
         moviePlayerController.updateAvailableSubtitles(emptyList(), emptyList(), "")
 
-        pendingResumePositionMs = if (vod.savedPositionMs > 15_000L) vod.savedPositionMs else 0L
-        tvPlayNowBtnLabel.text = if (pendingResumePositionMs > 15_000L) "RESUME" else "PLAY"
+        if (initialUpcoming.isUpcoming) {
+            applyUpcomingShowcaseUi(vod, initialUpcoming)
+        } else {
+            clearUpcomingShowcaseUi()
+            pendingResumePositionMs = if (vod.savedPositionMs > 15_000L) vod.savedPositionMs else 0L
+            tvPlayNowBtnLabel.text = if (pendingResumePositionMs > 15_000L) "RESUME" else "PLAY"
 
-        lifecycleScope.launch(Dispatchers.IO) {
-            val savedPos = SessionManager.getSavedPositionForVod(this@ContentDetailActivity, vod.id)
-                .coerceAtLeast(vod.savedPositionMs)
-            if (savedPos > 15_000L && currentVod?.id == vod.id) {
-                pendingResumePositionMs = savedPos
-                withContext(Dispatchers.Main) {
-                    tvPlayNowBtnLabel.text = "RESUME"
+            lifecycleScope.launch(Dispatchers.IO) {
+                val savedPos = SessionManager.getSavedPositionForVod(this@ContentDetailActivity, vod.id)
+                    .coerceAtLeast(vod.savedPositionMs)
+                if (savedPos > 15_000L && currentVod?.id == vod.id && !isCurrentVodUpcoming) {
+                    pendingResumePositionMs = savedPos
+                    withContext(Dispatchers.Main) {
+                        tvPlayNowBtnLabel.text = "RESUME"
+                    }
                 }
             }
         }
@@ -3375,14 +3952,14 @@ class ContentDetailActivity : AppCompatActivity() {
         loadPosterAndExtractPalette(vod)
 
         renderSmallLuxuryInfoCards(
-            rating = vod.rating,
-            year = vod.year,
-            runtime = if (vod.isSeries) "1 Season" else "1h 54m",
+            rating = if (initialUpcoming.isUpcoming) "" else vod.rating,
+            year = if (initialUpcoming.isUpcoming) initialUpcoming.formattedDate else vod.year,
+            runtime = if (initialUpcoming.isUpcoming) "" else if (vod.isSeries) "1 Season" else "1h 54m",
             ageBadge = if (vod.isSeries) "Series" else "Film",
-            qualityBadge = "FHD"
+            qualityBadge = if (initialUpcoming.isUpcoming) "" else "FHD",
+            isUpcomingBadge = initialUpcoming.isUpcoming
         )
 
-        val cachedDetails = detailsCache[vod.id]
         if (cachedDetails != null) {
             bindMovieFullDetailsToUi(vod, cachedDetails)
         } else {
@@ -3429,26 +4006,29 @@ class ContentDetailActivity : AppCompatActivity() {
                 .start()
         }
 
-        // بدء استخراج البث وجلب الترجمات فوراً بالتوازي بدون انتظار تفاصيل TMDB
-        startStreamExtractionForEpisodeOrMovie(vod, 1, 1, runWebViewNow = true)
+        // Skip stream extraction & subtitle fetching completely for Upcoming unreleased titles
+        if (!initialUpcoming.isUpcoming) {
+            // بدء استخراج البث وجلب الترجمات فوراً بالتوازي بدون انتظار تفاصيل TMDB
+            startStreamExtractionForEpisodeOrMovie(vod, 1, 1, runWebViewNow = true)
 
-        subtitlePrefetchJob?.cancel()
-        subtitlePrefetchJob = lifecycleScope.launch(Dispatchers.IO) {
-            val earlySubs = OttRepository.fetchRealSubtitlesForMovie(
-                vod.id,
-                cachedDetails?.imdbId.orEmpty(),
-                vod.isSeries,
-                selectedSeason,
-                selectedEpisode
-            )
-            if (earlySubs.isNotEmpty() && currentVod?.id == vod.id) {
-                val merged = com.primeott.app.presentation.player.SubtitleEngine.dedupeAndRankTracks(
-                    moviePlayerController.getAvailableSubtitles() + earlySubs
+            subtitlePrefetchJob?.cancel()
+            subtitlePrefetchJob = lifecycleScope.launch(Dispatchers.IO) {
+                val earlySubs = OttRepository.fetchRealSubtitlesForMovie(
+                    vod.id,
+                    cachedDetails?.imdbId.orEmpty(),
+                    vod.isSeries,
+                    selectedSeason,
+                    selectedEpisode
                 )
-                withContext(Dispatchers.Main) {
-                    moviePlayerController.updateAvailableSubtitles(merged)
+                if (earlySubs.isNotEmpty() && currentVod?.id == vod.id && !isCurrentVodUpcoming) {
+                    val merged = com.primeott.app.presentation.player.SubtitleEngine.dedupeAndRankTracks(
+                        moviePlayerController.getAvailableSubtitles() + earlySubs
+                    )
+                    withContext(Dispatchers.Main) {
+                        moviePlayerController.updateAvailableSubtitles(merged)
+                    }
+                    autoSelectPreferredSubtitle(merged)
                 }
-                autoSelectPreferredSubtitle(merged)
             }
         }
 
@@ -3461,7 +4041,7 @@ class ContentDetailActivity : AppCompatActivity() {
             if (cachedDetails == null) {
                 bindMovieFullDetailsToUi(vod, details)
                 // إذا توفّر IMDb ID ولم يتم تفعيل ترجمة عربية بعد، نُعزّز الترجمات فوراً من OpenSubtitles/Wyzie
-                if (details.imdbId.isNotBlank() && currentVod?.id == vod.id) {
+                if (!isCurrentVodUpcoming && details.imdbId.isNotBlank() && currentVod?.id == vod.id) {
                     val hasArabicNow = moviePlayerController.getAvailableSubtitles()
                         .any { it.languageCode.startsWith("ar", ignoreCase = true) }
                     if (!hasArabicNow) {
@@ -3474,7 +4054,7 @@ class ContentDetailActivity : AppCompatActivity() {
                                 selectedEpisode,
                                 forceRefresh = true
                             )
-                            if (imdbSubs.isNotEmpty() && currentVod?.id == vod.id) {
+                            if (imdbSubs.isNotEmpty() && currentVod?.id == vod.id && !isCurrentVodUpcoming) {
                                 val merged = com.primeott.app.presentation.player.SubtitleEngine.dedupeAndRankTracks(
                                     moviePlayerController.getAvailableSubtitles() + imdbSubs
                                 )
@@ -3516,15 +4096,23 @@ class ContentDetailActivity : AppCompatActivity() {
             crewMetadataContainer.visibility = View.GONE
         }
 
+        val resolvedUpcoming = resolveUpcomingReleaseInfo(vod, details)
+        if (resolvedUpcoming.isUpcoming) {
+            applyUpcomingShowcaseUi(vod, resolvedUpcoming)
+        } else {
+            clearUpcomingShowcaseUi()
+        }
+
         renderSmallLuxuryInfoCards(
-            rating = details.rating.ifEmpty { vod.rating },
-            year = details.year.ifEmpty { vod.year },
-            runtime = if (vod.isSeries) "${details.numberOfSeasons} Seasons" else details.runtimeText,
+            rating = if (resolvedUpcoming.isUpcoming) "" else details.rating.ifEmpty { vod.rating },
+            year = if (resolvedUpcoming.isUpcoming) resolvedUpcoming.formattedDate else details.year.ifEmpty { vod.year },
+            runtime = if (resolvedUpcoming.isUpcoming) "" else if (vod.isSeries) "${details.numberOfSeasons} Seasons" else details.runtimeText,
             ageBadge = if (vod.isSeries) "Series" else "Film",
-            qualityBadge = "FHD"
+            qualityBadge = if (resolvedUpcoming.isUpcoming) "" else "FHD",
+            isUpcomingBadge = resolvedUpcoming.isUpcoming
         )
 
-        if (vod.isSeries) {
+        if (vod.isSeries && !resolvedUpcoming.isUpcoming) {
             seriesContainer.visibility = View.VISIBLE
             renderSeasonsAndEpisodes(vod.id, details.numberOfSeasons)
         } else {
@@ -3565,11 +4153,32 @@ class ContentDetailActivity : AppCompatActivity() {
         year: String,
         runtime: String,
         ageBadge: String,
-        qualityBadge: String
+        qualityBadge: String,
+        isUpcomingBadge: Boolean = false
     ) {
         metaPillsRow.removeAllViews()
 
-        if (rating.isNotBlank()) {
+        if (isUpcomingBadge) {
+            val lang = SessionManager.getLanguage(this)
+            val soonPill = TextView(this).apply {
+                text = when (lang) {
+                    "ar" -> "لم يصدر بعد"
+                    "fr" -> "À paraître"
+                    else -> "Unreleased"
+                }
+                setTextColor("#FDE68A".toColorInt())
+                textSize = 11f
+                typeface = fontProductBold
+                isSingleLine = true
+                background = makeRoundedBg("#2BF59E0B".toColorInt(), 18f, "#85F59E0B".toColorInt(), 0.9f)
+                setPadding(dp(10), dp(3), dp(10), dp(3))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(6) }
+            }
+            metaPillsRow.addView(soonPill)
+        } else if (rating.isNotBlank() && !rating.equals("Soon", true)) {
             val ratingCard = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -3604,18 +4213,18 @@ class ContentDetailActivity : AppCompatActivity() {
             qualityBadge to false
         )
 
-        extraCards.forEach { (label, isBlueAccent) ->
+        extraCards.forEach { (label, isAccent) ->
             if (label.isNotBlank()) {
                 val pill = TextView(this).apply {
                     text = label
-                    setTextColor(if (isBlueAccent) "#38BDF8".toColorInt() else "#F1F5F9".toColorInt())
+                    setTextColor(if (isAccent) "#FCA5A5".toColorInt() else "#F1F5F9".toColorInt())
                     textSize = 11f
                     typeface = fontProductBold
                     isSingleLine = true
                     background = makeRoundedBg(
-                        fillColor = if (isBlueAccent) "#1C0284C7".toColorInt() else "#1FFFFFFF".toColorInt(),
+                        fillColor = if (isAccent) "#26E50914".toColorInt() else "#1FFFFFFF".toColorInt(),
                         radiusDp = 18f,
-                        strokeColor = if (isBlueAccent) "#8038BDF8".toColorInt() else "#38FFFFFF".toColorInt(),
+                        strokeColor = if (isAccent) "#80E50914".toColorInt() else "#38FFFFFF".toColorInt(),
                         strokeWidthDp = 0.9f
                     )
                     setPadding(dp(10), dp(3), dp(10), dp(3))
@@ -4209,6 +4818,8 @@ class ContentDetailActivity : AppCompatActivity() {
         streamFetchJob?.cancel()
         snifferTimeoutJob?.cancel()
         snifferGraceLaunchJob?.cancel()
+        playbackStallWatchdogJob?.cancel()
+        silentHdUpgradeTimeoutJob?.cancel()
         subtitlePrefetchJob?.cancel()
         coverResolveJob?.cancel()
         colorExtractionAnimator?.cancel()

@@ -113,10 +113,10 @@
     <!-- 3. Full-Width Equal Tabs: Movies | Series -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="46dp"
         android:layout_marginHorizontal="16dp"
         android:layout_marginTop="12dp"
-        android:layout_marginBottom="12dp"
+        android:layout_marginBottom="10dp"
         android:orientation="horizontal"
         android:weightSum="2">
 
@@ -148,6 +148,13 @@
             android:textColor="#E2E8F0"
             android:textSize="15sp" />
     </LinearLayout>
+
+    <!-- 3.5. Netflix / HBO Pro Filters Strip (Popular, Trending, Top Rated, Latest + Genre, Year, Language) -->
+    <LinearLayout
+        android:id="@+id/platformProFiltersContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
 
     <!-- 4. Full-Screen 3-Column Poster Grid -->
     <FrameLayout
