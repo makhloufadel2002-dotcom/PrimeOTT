@@ -285,22 +285,22 @@
         android:layout_height="match_parent"
         android:visibility="visible">
 
-        <!-- الشريط العلوي -->
+        <!-- الشريط العلوي (تصميم السينما النظيف — Screenshot 4) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="6dp">
+            android:paddingHorizontal="18dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="8dp">
 
             <ImageView
                 android:id="@+id/btnMinimizePlayer"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_marginEnd="8dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="10dp"
                 android:padding="7dp"
                 android:src="@drawable/ic_back_chevron"
                 android:visibility="gone" />
@@ -313,9 +313,36 @@
                 android:ellipsize="end"
                 android:fontFamily="@font/product_sans_bold"
                 android:maxLines="1"
-                android:paddingEnd="8dp"
+                android:paddingEnd="10dp"
                 android:textColor="#FFFFFF"
-                android:textSize="12.5sp" />
+                android:textSize="14sp" />
+
+            <!-- Live Speed + Buffer Pill (e.g. 5.7 MB/s · 4m 15s) -->
+            <LinearLayout
+                android:id="@+id/pillNetworkBuffer"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="11dp"
+                android:visibility="gone">
+
+                <View
+                    android:id="@+id/vNetworkDot"
+                    android:layout_width="7dp"
+                    android:layout_height="7dp"
+                    android:layout_marginEnd="7dp" />
+
+                <TextView
+                    android:id="@+id/tvNetworkBufferStats"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/product_sans_bold"
+                    android:text="0.0 MB/s · 0m 00s"
+                    android:textColor="#E2E8F0"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/btnTopServerOnly"
@@ -336,7 +363,7 @@
                 android:gravity="center"
                 android:minWidth="40dp"
                 android:paddingHorizontal="9dp"
-                android:text="FHD"
+                android:text="Auto"
                 android:textColor="#FFFFFF"
                 android:textSize="10.5sp"
                 android:visibility="visible" />
@@ -366,12 +393,20 @@
                 android:id="@+id/btnTopLock"
                 android:layout_width="34dp"
                 android:layout_height="34dp"
-                android:layout_marginStart="7dp"
+                android:layout_marginStart="8dp"
+                android:padding="6dp"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/btnTopResizeFullscreen"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
                 android:padding="6dp"
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- أزرار الوسط -->
+        <!-- أزرار الوسط النظيفة (-10s • Play/Pause • +10s) -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -383,7 +418,7 @@
                 android:id="@+id/btnRewind15Container"
                 android:layout_width="58dp"
                 android:layout_height="58dp"
-                android:layout_marginEnd="26dp">
+                android:layout_marginEnd="40dp">
 
                 <View
                     android:id="@+id/btnRewind15BgCircle"
@@ -396,13 +431,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:layout_gravity="center"
-                    android:padding="11dp" />
+                    android:padding="10dp" />
             </FrameLayout>
 
             <FrameLayout
                 android:id="@+id/centerActionSlot"
-                android:layout_width="74dp"
-                android:layout_height="74dp">
+                android:layout_width="76dp"
+                android:layout_height="76dp">
 
                 <View
                     android:id="@+id/btnCenterPlayPauseBgCircle"
@@ -415,7 +450,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:layout_gravity="center"
-                    android:padding="18dp"
+                    android:padding="16dp"
                     android:visibility="invisible" />
 
                 <ProgressBar
@@ -431,7 +466,7 @@
                 android:id="@+id/btnForward15Container"
                 android:layout_width="58dp"
                 android:layout_height="58dp"
-                android:layout_marginStart="26dp">
+                android:layout_marginStart="40dp">
 
                 <View
                     android:id="@+id/btnForward15BgCircle"
@@ -444,19 +479,19 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:layout_gravity="center"
-                    android:padding="11dp" />
+                    android:padding="10dp" />
             </FrameLayout>
         </LinearLayout>
 
-        <!-- الشريط السفلي (SeekBar + أزرار Fullscreen) -->
+        <!-- الشريط السفلي (SeekBar أبيض أنيق + صف أزرار Screenshot 4 النظيف) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
             android:orientation="vertical"
-            android:paddingHorizontal="12dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="8dp">
+            android:paddingHorizontal="20dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="14dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -471,7 +506,7 @@
                     android:fontFamily="@font/product_sans_bold"
                     android:text="00:00"
                     android:textColor="#FFFFFF"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
 
                 <SeekBar
                     android:id="@+id/seekBar"
@@ -480,9 +515,10 @@
                     android:layout_weight="1"
                     android:max="1000"
                     android:progress="0"
-                    android:progressTint="#E50914"
-                    android:secondaryProgressTint="#66FFFFFF"
-                    android:thumbTint="#E50914" />
+                    android:progressBackgroundTint="#40FFFFFF"
+                    android:progressTint="#FFFFFF"
+                    android:secondaryProgressTint="#77FFFFFF"
+                    android:thumbTint="#FFFFFF" />
 
                 <TextView
                     android:id="@+id/tvDuration"
@@ -491,7 +527,7 @@
                     android:fontFamily="@font/product_sans_bold"
                     android:text="00:00"
                     android:textColor="#CBD5E1"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
 
                 <ImageView
                     android:id="@+id/btnInlineFullscreen"
@@ -501,122 +537,193 @@
                     android:padding="6dp" />
             </LinearLayout>
 
-            <!-- أزرار التحكم الإضافية في وضع Fullscreen -->
+            <!-- صف أزرار الشاشة الكاملة النظيف (Speed | Audio & Subtitles | Quality | Servers | Next Ep) -->
             <LinearLayout
                 android:id="@+id/fullscreenBottomActionsRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingTop="6dp"
+                android:paddingTop="10dp"
                 android:paddingBottom="2dp"
                 android:visibility="gone">
 
-                <LinearLayout
-                    android:id="@+id/btnBottomSubtitles"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="6dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="13dp"
-                    android:paddingVertical="6dp">
-
-                    <ImageView
-                        android:id="@+id/ivBottomSubIcon"
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:layout_marginEnd="6dp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/product_sans_bold"
-                        android:text="Subtitles"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btnBottomAudio"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="6dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="13dp"
-                    android:paddingVertical="6dp">
-
-                    <ImageView
-                        android:id="@+id/ivBottomAudioIcon"
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:layout_marginEnd="6dp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/product_sans_bold"
-                        android:text="Audio"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
+                <!-- 1. Speed (1x / Speed) -->
                 <LinearLayout
                     android:id="@+id/btnBottomSpeed"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="6dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="13dp"
-                    android:paddingVertical="6dp">
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingVertical="4dp">
 
                     <TextView
                         android:id="@+id/tvBottomSpeedLabel"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="22dp"
                         android:fontFamily="@font/product_sans_bold"
+                        android:gravity="center"
                         android:text="1x"
                         android:textColor="#FFFFFF"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btnBottomAspect"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="6dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="13dp"
-                    android:paddingVertical="6dp">
-
-                    <ImageView
-                        android:id="@+id/ivBottomAspectIcon"
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:layout_marginEnd="6dp" />
+                        android:textSize="14sp" />
 
                     <TextView
-                        android:id="@+id/tvBottomAspectLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/product_sans_bold"
-                        android:text="Fit"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp" />
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="@font/product_sans_egular"
+                        android:text="@string/player_hud_speed"
+                        android:textColor="#CBD5E1"
+                        android:textSize="11.5sp" />
                 </LinearLayout>
 
+                <!-- 2. Audio & Subtitles ([CC] AR / Audio & Subtitles) -->
+                <LinearLayout
+                    android:id="@+id/btnBottomSubtitles"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.35"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingVertical="4dp">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="22dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivBottomSubIcon"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_marginEnd="6dp" />
+
+                        <TextView
+                            android:id="@+id/tvBottomSubBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="18dp"
+                            android:fontFamily="@font/product_sans_bold"
+                            android:gravity="center"
+                            android:paddingHorizontal="6dp"
+                            android:text="CC"
+                            android:textColor="#FFFFFF"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="@font/product_sans_egular"
+                        android:text="@string/player_hud_audio_subs"
+                        android:textColor="#CBD5E1"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <!-- 3. Quality ([≡] Auto / Quality) -->
+                <LinearLayout
+                    android:id="@+id/btnBottomQuality"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingVertical="4dp">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="22dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivBottomQualityIcon"
+                            android:layout_width="17dp"
+                            android:layout_height="17dp"
+                            android:layout_marginEnd="5dp" />
+
+                        <TextView
+                            android:id="@+id/tvBottomQualityBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="18dp"
+                            android:fontFamily="@font/product_sans_bold"
+                            android:gravity="center"
+                            android:paddingHorizontal="6dp"
+                            android:text="Auto"
+                            android:textColor="#FFFFFF"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="@font/product_sans_egular"
+                        android:text="@string/player_hud_quality"
+                        android:textColor="#CBD5E1"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <!-- 4. Servers -->
+                <LinearLayout
+                    android:id="@+id/btnBottomServers"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingVertical="4dp">
+
+                    <TextView
+                        android:id="@+id/tvBottomServersBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="22dp"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:gravity="center"
+                        android:paddingHorizontal="7dp"
+                        android:text="Multi"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="@font/product_sans_egular"
+                        android:text="@string/player_hud_servers"
+                        android:textColor="#CBD5E1"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <!-- Hidden compatibility views preserved for legacy references -->
+                <LinearLayout
+                    android:id="@+id/btnBottomAudio"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone">
+                    <ImageView android:id="@+id/ivBottomAudioIcon" android:layout_width="1dp" android:layout_height="1dp" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/btnBottomAspect"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone">
+                    <ImageView android:id="@+id/ivBottomAspectIcon" android:layout_width="1dp" android:layout_height="1dp" />
+                    <TextView android:id="@+id/tvBottomAspectLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Fit" />
+                </LinearLayout>
+
+                <!-- 5. Next Episode (series only) -->
                 <LinearLayout
                     android:id="@+id/btnBottomNextEpisode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="6dp"
+                    android:layout_marginStart="6dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="13dp"
-                    android:paddingVertical="6dp"
+                    android:paddingVertical="7dp"
                     android:visibility="gone">
 
                     <ImageView
@@ -629,7 +736,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/product_sans_bold"
-                        android:text="Next Ep"
+                        android:text="@string/player_hud_next_ep"
                         android:textColor="#FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>

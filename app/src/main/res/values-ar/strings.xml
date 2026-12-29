@@ -626,4 +626,14 @@
     <string name="settings_font_sheet_sub">اختر نوع الخط المفضل لديك من بين 5 خطوط مميزة</string>
     <string name="settings_font_saved">تم تفعيل خط %1$s بنجاح</string>
     <string name="auth_referral_code_hint">كود دعوة صديق (اختياري • مثلاً @username)</string>
+
+    <string name="player_hud_speed">السرعة</string>
+    <string name="player_hud_audio_subs">الصوت والترجمة</string>
+    <string name="player_hud_quality">الجودة</string>
+    <string name="player_hud_servers">السيرفرات</string>
+    <string name="player_hud_next_ep">الحلقة التالية</string>
+    <string name="see_all_sort_default">الافتراضي</string>
+    <string name="see_all_sort_top_rated">الأعلى تقييماً</string>
+    <string name="see_all_sort_newest">الأحدث</string>
+    <string name="home_award_winners">أفلام حائزة على جوائز</string>
 </resources>

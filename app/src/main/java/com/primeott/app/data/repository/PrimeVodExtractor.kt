@@ -385,6 +385,22 @@ object PrimeVodExtractor {
         }
     }
 
+    private fun resolvePanelTemplateUrl(
+        template: String,
+        cleanTmdbId: String,
+        imdbId: String,
+        season: Int,
+        episode: Int
+    ): String {
+        val effectiveImdb = imdbId.ifBlank { cleanTmdbId }
+        return template
+            .replace("{tmdb_id}", cleanTmdbId, ignoreCase = true)
+            .replace("{imdb_id}", effectiveImdb, ignoreCase = true)
+            .replace("{season}", season.toString(), ignoreCase = true)
+            .replace("{episode}", episode.toString(), ignoreCase = true)
+            .trim()
+    }
+
     private fun buildDefaultFallbackPoolUrls(
         cleanTmdbId: String,
         imdbId: String,
@@ -392,8 +408,17 @@ object PrimeVodExtractor {
         season: Int,
         episode: Int
     ): List<Pair<String, String>> {
+        // Admin Panel-controlled VOD servers (Default #1 always first, disabled/deleted servers excluded!)
+        val panelConfigured = SessionManager.getEnabledPanelVodServers()
+        if (panelConfigured.isNotEmpty()) {
+            return panelConfigured.mapNotNull { srv ->
+                val rawTpl = if (isSeries) srv.tvUrlTemplate.ifBlank { srv.movieUrlTemplate } else srv.movieUrlTemplate
+                val resolved = resolvePanelTemplateUrl(rawTpl, cleanTmdbId, imdbId, season, episode)
+                if (resolved.isBlank()) null else (srv.name to resolved)
+            }
+        }
         return listOf(
-            // #1 ALWAYS FIRST CHOICE: REYZO Multi (vidfast.pro using canonical TMDB ID)
+            // #1 Default fallback when panel config not yet synced
             "REYZO Multi" to if (isSeries) "https://vidfast.pro/tv/$cleanTmdbId/$season/$episode?autoPlay=true&theme=E50914&sub=ar"
             else "https://vidfast.pro/movie/$cleanTmdbId?autoPlay=true&theme=E50914&sub=ar",
             "REYZO Ultra" to if (isSeries) "https://vidlink.pro/tv/$cleanTmdbId/$season/$episode?autoplay=true"
@@ -525,7 +550,10 @@ object PrimeVodExtractor {
             }
         }
 
-        // ضمان وضع REYZO Multi دائماً في المرتبة الأولى (#1 First Choice)
+        // الحفاظ على الترتيب المختار من لوحة الأدمن (الافتراضي #1 دائماً في المرتبة الأولى)
+        if (SessionManager.getEnabledPanelVodServers().isNotEmpty()) {
+            return mapped
+        }
         val multiIdx = mapped.indexOfFirst { isReyzoMultiServer(it) }
         return if (multiIdx > 0) {
             listOf(mapped[multiIdx]) + mapped.filterIndexed { i, _ -> i != multiIdx }
@@ -887,6 +915,11 @@ object PrimeVodExtractor {
                     val rawJson = runCatching { httpGetFast(primaryUrl) }.getOrDefault("")
                     if (rawJson.isNotEmpty()) {
                         val root = JSONObject(rawJson)
+                        root.optJSONArray("global_servers")?.let { gsArr ->
+                            if (gsArr.length() > 0) {
+                                SessionManager.applyPanelVodServersJson(gsArr)
+                            }
+                        }
                         if (root.optBoolean("hidden", false) || root.optString("status") == "hidden") {
                             vodHiddenByServer.set(true)
                             return@withTimeoutOrNull list
@@ -934,7 +967,7 @@ object PrimeVodExtractor {
             )
         }
 
-        // دمج روابط البانل (إن وُجدت) مع السيرفرات المدمجة عالية السرعة كنسخ احتياطية
+        // دمج روابط البانل المخصصة للفيلم (إن وُجدت) مع السيرفرات العامة المفعّلة من لوحة التحكم (حسب الترتيب والافتراضي #1)
         val combinedRaw = if (normalizedPanelList.isNotEmpty()) {
             val defaults = buildInstantDefaultServers(cleanTmdbId, meta.imdbId, isSeries, season, episode)
             normalizedPanelList + defaults.filter { d -> normalizedPanelList.none { it.url == d.url } }
@@ -955,11 +988,11 @@ object PrimeVodExtractor {
             return@coroutineScope SmartServerSelection(emptyList(), 0, 0, emptyList())
         }
 
-        // إطلاق أي رابط VIP مباشر من الـ Panel (كاحتياطي أو أساسي إن لم يكن Multi)
+        // إطلاق أي رابط VIP مباشر من الـ Panel (إن كان هو الافتراضي #1 يُشغّل فوراً وإلا كاحتياطي جاهز)
         enrichedPanelServers.forEachIndexed { idx, srv ->
             if (srv.isDirectStream) {
                 fastDirectStreamCache[cacheKey] = System.currentTimeMillis() to srv
-                if (isReyzoMultiServer(srv) && fastestDispatched.compareAndSet(false, true)) {
+                if (idx == 0 && fastestDispatched.compareAndSet(false, true)) {
                     onFastestDirectReady(idx, srv)
                 } else {
                     onAdditionalDirectReady(idx, srv)
@@ -967,16 +1000,15 @@ object PrimeVodExtractor {
             }
         }
 
-        // REYZO Multi هو دائماً الخيار الأول #1 في القائمة
-        val multiIdx = enrichedPanelServers.indexOfFirst { isReyzoMultiServer(it) }
+        // السيرفر رقم 0 (الافتراضي المختار من لوحة الأدمن) هو دائماً الخيار الأول #1 في القائمة
         val initialAffinityOrder = enrichedPanelServers.indices.sortedByDescending { idx ->
             val s = enrichedPanelServers[idx]
-            if (idx == multiIdx) 5000 else computeEngineAffinityForProfile(detectServerEngine(s.url, s.isDirectStream), meta.profile)
+            if (idx == 0) 5000 else (4000 - idx * 80) + computeEngineAffinityForProfile(detectServerEngine(s.url, s.isDirectStream), meta.profile) / 10
         }
-        val initialBest = initialAffinityOrder.firstOrNull() ?: 0
+        val initialBest = 0
         val initialSecond = initialAffinityOrder.firstOrNull { it != initialBest } ?: initialBest
 
-        if (normalizedPanelList.isNotEmpty() || meta.profile != ContentProfile.WESTERN_GLOBAL) {
+        if (normalizedPanelList.isNotEmpty() || SessionManager.getEnabledPanelVodServers().isNotEmpty()) {
             onServersListReady(enrichedPanelServers, initialBest, initialSecond)
         }
 
@@ -986,29 +1018,29 @@ object PrimeVodExtractor {
         val probedResults = enrichedPanelServers.mapIndexed { idx, srv ->
             async(Dispatchers.IO) {
                 val initialEngine = detectServerEngine(srv.url, srv.isDirectStream)
-                val isMulti = isReyzoMultiServer(srv)
+                val isPanelDefault = (idx == 0)
 
                 if (srv.isDirectStream) {
-                    return@async ProbedServerResult(idx, srv, ServerEngine.DIRECT_STREAM, true, 10L, if (isMulti) 3000 else 1900)
+                    return@async ProbedServerResult(idx, srv, ServerEngine.DIRECT_STREAM, true, 10L, if (isPanelDefault) 5000 else 1900)
                 }
 
                 if (initialEngine == ServerEngine.VIXSRC) {
                     if (specVixResult != null) {
                         val labeled = specVixResult.copy(label = srv.label)
                         onAdditionalDirectReady(idx, labeled)
-                        return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 120L, 1450)
+                        return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 120L, if (isPanelDefault) 5000 else 1450)
                     }
-                    val vixAffinity = computeEngineAffinityForProfile(initialEngine, meta.profile)
+                    val vixAffinity = if (isPanelDefault) 5000 else computeEngineAffinityForProfile(initialEngine, meta.profile)
                     return@async ProbedServerResult(idx, srv, initialEngine, true, 320L, vixAffinity)
                 }
 
                 if (initialEngine == ServerEngine.MULTIEMBED && specMultiResult != null) {
                     val labeled = specMultiResult.copy(label = srv.label)
                     onAdditionalDirectReady(idx, labeled)
-                    return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 180L, 1380)
+                    return@async ProbedServerResult(idx, labeled, ServerEngine.DIRECT_STREAM, true, 180L, if (isPanelDefault) 5000 else 1380)
                 }
 
-                val baseAffinity = if (isMulti) 2600 else computeEngineAffinityForProfile(initialEngine, meta.profile)
+                val baseAffinity = if (isPanelDefault) 5000 else computeEngineAffinityForProfile(initialEngine, meta.profile)
                 if (fastestDispatched.get()) {
                     return@async ProbedServerResult(idx, srv, initialEngine, true, 260L, baseAffinity)
                 }
@@ -1018,8 +1050,8 @@ object PrimeVodExtractor {
                 } ?: (true to 750L)
 
                 val speedBonus = ((900L - latency.coerceAtMost(900L)) / 6L).toInt()
-                val finalScore = if (alive || isMulti) baseAffinity + speedBonus else -800
-                ProbedServerResult(idx, srv, initialEngine, alive || isMulti, latency, finalScore)
+                val finalScore = if (alive || isPanelDefault) baseAffinity + speedBonus else -800
+                ProbedServerResult(idx, srv, initialEngine, alive || isPanelDefault, latency, finalScore)
             }
         }.awaitAll()
 
@@ -1038,8 +1070,8 @@ object PrimeVodExtractor {
             probedResults.sortedByDescending { it.smartScore }.map { it.originalIndex }
         }
 
-        val bestIdx = finalRankedIndices.firstOrNull() ?: 0
-        val secondIdx = finalRankedIndices.getOrNull(1) ?: bestIdx
+        val bestIdx = 0
+        val secondIdx = finalRankedIndices.firstOrNull { it != bestIdx } ?: bestIdx
 
         SmartServerSelection(
             servers = finalServersInPanelOrder,

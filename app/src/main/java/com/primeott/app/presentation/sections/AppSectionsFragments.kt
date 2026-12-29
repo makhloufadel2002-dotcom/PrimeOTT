@@ -204,9 +204,9 @@ private fun extractDominantBannerColor(bitmap: Bitmap): Int {
 private fun applyTrueFullscreenDialog(dialog: Dialog, rootView: View) {
     dialog.window?.let { w ->
         WindowCompat.setDecorFitsSystemWindows(w, false)
-        w.setBackgroundDrawable(com.primeott.app.FlixVisionStandardBgDrawable())
-        w.statusBarColor = Color.parseColor("#08080C")
-        w.navigationBarColor = Color.parseColor("#08080C")
+        w.setBackgroundDrawableResource(R.drawable.wt_bg_screen)
+        w.statusBarColor = Color.TRANSPARENT
+        w.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             w.attributes = w.attributes.apply {
                 layoutInDisplayCutoutMode =
@@ -237,6 +237,8 @@ private fun showLuxurySearchDialog(
     filterType: String,
     onSelectVod: (VodItem) -> Unit
 ) {
+    ReyzoSearchPage.show(ctx, scope, filterType, onSelectVod)
+    return
     val d = ctx.resources.displayMetrics.density
     fun dp(v: Int): Int = (v * d).toInt()
     val dialog = Dialog(ctx)
@@ -1074,24 +1076,79 @@ class HomeFragment : Fragment() {
         container.addView(rowView)
     }
 
-    private fun showSeeAllInfiniteDialog(sectionTitle: String, isSeries: Boolean, filterCode: String) {
+    private fun showSeeAllInfiniteDialog(
+        sectionTitle: String,
+        isSeries: Boolean,
+        filterCode: String,
+        initialItems: List<VodItem>? = null
+    ) {
         val ctx = requireContext()
+        val d = ctx.resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * d).toInt()
         val dialog = Dialog(ctx, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
         val root = layoutInflater.inflate(R.layout.dialog_see_all_grid, null, false)
-        root.background = com.primeott.app.FlixVisionStandardBgDrawable()
+        root.setBackgroundResource(R.drawable.wt_bg_screen)
 
         val btnBack = root.findViewById<ImageView>(R.id.btnSeeAllBack)
         val tvHeader = root.findViewById<TextView>(R.id.tvSeeAllHeaderTitle)
+        val tvCount = root.findViewById<TextView>(R.id.tvSeeAllSubtitleCount)
+        val sortContainer = root.findViewById<LinearLayout>(R.id.seeAllSortContainer)
+        val btnSortDefault = root.findViewById<TextView>(R.id.btnSeeAllSortDefault)
+        val btnSortTopRated = root.findViewById<TextView>(R.id.btnSeeAllSortTopRated)
+        val btnSortNewest = root.findViewById<TextView>(R.id.btnSeeAllSortNewest)
         val rv = root.findViewById<RecyclerView>(R.id.rvSeeAllGrid)
 
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
+
+        btnBack.setColorFilter(Color.WHITE)
         btnBack.setOnClickListener { dialog.dismiss() }
-        tvHeader.text = buildTwoToneHeaderTitle(sectionTitle)
+        tvHeader.text = sectionTitle
+        tvHeader.typeface = fontBold
+
+        sortContainer.background = GradientDrawable().apply {
+            cornerRadius = 999f * d
+            setColor(Color.parseColor("#B812131A"))
+            setStroke(dp(1), Color.parseColor("#22FFFFFF"))
+        }
 
         val allItems = mutableListOf<VodItem>()
+        val originalFixed = initialItems?.distinctBy { it.id }
+        var activeSort = "POPULAR" // "POPULAR" (Default) | "TOP_RATED" | "LATEST" (Newest)
         var currentPage = 1
         var isLoadingPage = false
+
+        fun updateCountLabel() {
+            val n = allItems.size
+            val lang = SessionManager.getLanguage(ctx)
+            tvCount.text = when (lang) {
+                "ar" -> "$n عنوان"
+                "fr" -> "$n titres"
+                else -> "$n titles"
+            }
+        }
+
+        val activeTabBg = {
+            GradientDrawable().apply {
+                cornerRadius = 999f * d
+                setColor(Color.parseColor("#2A2D36"))
+                setStroke(dp(1), Color.parseColor("#28FFFFFF"))
+            }
+        }
+        fun updateSortTabsUi() {
+            listOf(
+                "POPULAR" to btnSortDefault,
+                "TOP_RATED" to btnSortTopRated,
+                "LATEST" to btnSortNewest
+            ).forEach { (code, tv) ->
+                val sel = code == activeSort
+                tv.background = if (sel) activeTabBg() else null
+                tv.setTextColor(if (sel) Color.WHITE else Color.parseColor("#8A92A6"))
+                tv.typeface = if (sel) fontBold else fontReg
+            }
+        }
 
         val gridLayoutManager = GridLayoutManager(ctx, com.primeott.app.presentation.common.DeviceDisplayUtils.vodGridSpanCount(ctx))
         rv.layoutManager = gridLayoutManager
@@ -1101,23 +1158,57 @@ class HomeFragment : Fragment() {
         rv.adapter = gridAdapter
 
         fun loadNextPage() {
+            if (originalFixed != null) {
+                val sorted = when (activeSort) {
+                    "TOP_RATED" -> originalFixed.sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 }
+                    "LATEST" -> originalFixed.sortedByDescending { it.year.toIntOrNull() ?: 0 }
+                    else -> originalFixed
+                }
+                allItems.clear()
+                allItems.addAll(sorted)
+                gridAdapter.notifyDataSetChanged()
+                updateCountLabel()
+                return
+            }
             if (isLoadingPage) return
             isLoadingPage = true
             viewLifecycleOwner.lifecycleScope.launch {
-                val newItems = OttRepository.fetchVodCatalogPage(isSeries, currentPage, filterCode)
+                val newItems = OttRepository.fetchVodCatalogPage(isSeries, currentPage, filterCode, activeSort)
                 if (newItems.isNotEmpty()) {
-                    val startPos = allItems.size
-                    allItems.addAll(newItems)
-                    gridAdapter.notifyItemRangeInserted(startPos, newItems.size)
+                    val existingIds = allItems.map { it.id }.toHashSet()
+                    val fresh = newItems.filter { it.id !in existingIds }
+                    if (fresh.isNotEmpty()) {
+                        val startPos = allItems.size
+                        allItems.addAll(fresh)
+                        gridAdapter.notifyItemRangeInserted(startPos, fresh.size)
+                        updateCountLabel()
+                    }
                     currentPage++
                 }
                 isLoadingPage = false
             }
         }
 
+        fun switchSort(nextSort: String) {
+            if (activeSort == nextSort) return
+            activeSort = nextSort
+            updateSortTabsUi()
+            if (originalFixed == null) {
+                allItems.clear()
+                gridAdapter.notifyDataSetChanged()
+                currentPage = 1
+                isLoadingPage = false
+            }
+            loadNextPage()
+        }
+
+        btnSortDefault.setOnClickListener { switchSort("POPULAR") }
+        btnSortTopRated.setOnClickListener { switchSort("TOP_RATED") }
+        btnSortNewest.setOnClickListener { switchSort("LATEST") }
+
         rv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (dy > 0) {
+                if (dy > 0 && originalFixed == null) {
                     val total = gridLayoutManager.itemCount
                     val lastVisible = gridLayoutManager.findLastVisibleItemPosition()
                     if (lastVisible >= total - 6) {
@@ -1127,9 +1218,11 @@ class HomeFragment : Fragment() {
             }
         })
 
+        updateSortTabsUi()
         loadNextPage()
         dialog.setContentView(root)
         applyTrueFullscreenDialog(dialog, root)
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
         dialog.show()
     }
 
@@ -1665,16 +1758,27 @@ class HomeFragment : Fragment() {
             openVodDetail(vod)
         }
 
-        // 1) Top 10 على Reyzo مباشرة تحت صف منصات البث
+        // 1) Top 10 على Reyzo مباشرة تحت صف منصات البث (بقائمة TMDB مخصصة + زر عرض الكل)
         binding.homeTop10Slot.removeAllViews()
         val ctxHome = context
         if (ctxHome != null) {
-            val top10Source = (sections.trendingToday.take(7) + sections.popularMovies.take(6))
-                .distinctBy { it.id }
-                .take(10)
+            val top10Source = sections.top10Today.ifEmpty {
+                (sections.trendingToday.take(7) + sections.popularMovies.take(6)).distinctBy { it.id }.take(10)
+            }
             if (top10Source.isNotEmpty()) {
+                val top10PageTitle = when (SessionManager.getLanguage(ctxHome)) {
+                    "ar" -> "الأكثر مشاهدة اليوم (Top 10)"
+                    "fr" -> "Top 10 aujourd'hui"
+                    else -> "Top 10 Today"
+                }
                 binding.homeTop10Slot.addView(
-                    HomeShowcaseSections.buildTop10SectionView(ctxHome, top10Source) { vod ->
+                    HomeShowcaseSections.buildTop10SectionView(
+                        context = ctxHome,
+                        items = top10Source,
+                        onSeeAllClick = {
+                            showSeeAllInfiniteDialog(top10PageTitle, false, "TRENDING", initialItems = top10Source)
+                        }
+                    ) { vod ->
                         openVodDetail(vod)
                     }
                 )
@@ -1693,6 +1797,30 @@ class HomeFragment : Fragment() {
 
         extraSectionsContainer?.removeAllViews()
         if (ctxHome != null) {
+            // Award Winners & Nominees (Screenshot 2)
+            if (sections.awardWinners.isNotEmpty()) {
+                addHomeRowSection(
+                    title = getString(R.string.home_award_winners),
+                    items = sections.awardWinners,
+                    isSeries = false,
+                    filterCode = "TOP_MOVIE"
+                )
+            }
+            // "We think you'll love this!" Cinematic Spotlight Cards (Screenshots 2 & 6)
+            val spotlightSource = sections.featuredSpotlight.ifEmpty {
+                (sections.topRatedTv.take(4) + sections.topRatedMovies.take(4)).distinctBy { it.id }
+            }
+            if (spotlightSource.isNotEmpty()) {
+                extraSectionsContainer?.addView(
+                    HomeShowcaseSections.buildWeThinkYoullLoveSectionView(
+                        context = ctxHome,
+                        items = spotlightSource,
+                        scope = viewLifecycleOwner.lifecycleScope
+                    ) { vod ->
+                        openVodDetail(vod)
+                    }
+                )
+            }
             val reelsSource = (sections.trendingToday + sections.popularMovies)
                 .distinctBy { it.id }
                 .take(10)

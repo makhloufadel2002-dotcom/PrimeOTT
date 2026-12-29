@@ -45,8 +45,21 @@ export function createContentManager({ getMe, showToast, openModal, closeModal, 
     chPage: 1,
     chTotalPages: 1,
     vods: [],
+    vodGlobalServers: [],
     streamHealth: {} // channelId -> { ok, status, latencyMs }
   };
+
+  const VOD_SERVER_PRESETS = [
+    { name: "REYZO Multi", movie: "https://vidfast.pro/movie/{tmdb_id}?autoPlay=true&theme=E50914&sub=ar", tv: "https://vidfast.pro/tv/{tmdb_id}/{season}/{episode}?autoPlay=true&theme=E50914&sub=ar" },
+    { name: "REYZO Ultra", movie: "https://vidlink.pro/movie/{tmdb_id}?autoplay=true", tv: "https://vidlink.pro/tv/{tmdb_id}/{season}/{episode}?autoplay=true" },
+    { name: "REYZO Original", movie: "https://vixsrc.to/movie/{tmdb_id}", tv: "https://vixsrc.to/tv/{tmdb_id}/{season}/{episode}" },
+    { name: "REYZO Prime", movie: "https://player.videasy.net/movie/{tmdb_id}?autoPlay=true", tv: "https://player.videasy.net/tv/{tmdb_id}/{season}/{episode}?autoPlay=true" },
+    { name: "REYZO HD", movie: "https://vidsrc.cc/v2/embed/movie/{tmdb_id}?autoPlay=true", tv: "https://vidsrc.cc/v2/embed/tv/{tmdb_id}/{season}/{episode}?autoPlay=true" },
+    { name: "REYZO Plus", movie: "https://player.autoembed.cc/embed/movie/{tmdb_id}?autoplay=true", tv: "https://player.autoembed.cc/embed/tv/{tmdb_id}/{season}/{episode}?autoplay=true" },
+    { name: "REYZO Global", movie: "https://embed.su/embed/movie/{tmdb_id}", tv: "https://embed.su/embed/tv/{tmdb_id}/{season}/{episode}" },
+    { name: "REYZO Backup", movie: "https://multiembed.mov/directstream.php?video_id={tmdb_id}&tmdb=1", tv: "https://multiembed.mov/directstream.php?video_id={tmdb_id}&tmdb=1&s={season}&e={episode}" },
+    { name: "REYZO Rive", movie: "https://rivestream.org/embed?type=movie&id={tmdb_id}", tv: "https://rivestream.org/embed?type=tv&id={tmdb_id}&season={season}&episode={episode}" }
+  ];
 
   function canAdmin() {
     const me = getMe();
@@ -69,7 +82,10 @@ export function createContentManager({ getMe, showToast, openModal, closeModal, 
     }
     if (validTab === "categories") loadCategories();
     else if (validTab === "channels") loadChannels();
-    else if (validTab === "vod") loadVodOverrides();
+    else if (validTab === "vod") {
+      loadGlobalVodServers();
+      loadVodOverrides();
+    }
   }
 
   // ==================== 1. CATEGORIES ====================
@@ -428,7 +444,119 @@ export function createContentManager({ getMe, showToast, openModal, closeModal, 
     openModal("channelModal");
   }
 
-  // ==================== 3. VOD OVERRIDES ====================
+  // ==================== 3A. GLOBAL VOD SERVERS ====================
+  async function loadGlobalVodServers() {
+    const tbody = $("vodGlobalServersTableBody");
+    if (!tbody) return;
+    tbody.innerHTML = `<tr><td colspan="4" class="empty-cell">...</td></tr>`;
+    try {
+      const res = await AdminApi.getConfig();
+      const cfg = res.config || res || {};
+      cState.vodGlobalServers = Array.isArray(cfg.vod_servers) ? cfg.vod_servers : [];
+      renderGlobalVodServers();
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="4" class="empty-cell">${escapeHtml(err.message)}</td></tr>`;
+      showToast(err.message, "error");
+    }
+  }
+
+  async function saveGlobalVodServers(nextList, successMsg = "تم حفظ سيرفرات الأفلام والمسلسلات وتحديث التطبيق فوراً") {
+    try {
+      const normalized = nextList.map((s, idx) => ({
+        id: s.id || `srv_${Date.now()}_${idx}`,
+        name: s.name,
+        movie_url_template: s.movie_url_template,
+        tv_url_template: s.tv_url_template || s.movie_url_template,
+        enabled: s.enabled !== false,
+        is_default: !!s.is_default,
+        priority: idx + 1,
+        is_direct: !!s.is_direct
+      }));
+      const res = await AdminApi.saveConfig({ vod_servers: normalized });
+      cState.vodGlobalServers = res?.config?.vod_servers || normalized;
+      renderGlobalVodServers();
+      showToast(successMsg, "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderGlobalVodServers() {
+    const tbody = $("vodGlobalServersTableBody");
+    const countEl = $("vodGlobalServersCount");
+    const isAdmin = canAdmin();
+    const list = cState.vodGlobalServers || [];
+    if (countEl) countEl.textContent = `${list.filter(s => s.enabled !== false).length} / ${list.length}`;
+    if (!tbody) return;
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="4" class="empty-cell">لا توجد سيرفرات مضافة — اضغط «+ إضافة سيرفر» أو «استعادة الافتراضي»</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = list.map((s, idx) => `
+      <tr>
+        <td data-label="الأولوية / الاسم">
+          <div class="user-cell">
+            <span class="user-cell-name" style="display:flex;align-items:center;gap:6px">
+              <span class="mono" style="opacity:0.65">#${idx + 1}</span>
+              <span>${escapeHtml(s.name)}</span>
+              ${s.is_default ? `<span class="pref-server-pill" style="margin:0">★ الافتراضي #1</span>` : ""}
+            </span>
+            <span class="user-cell-meta mono">${escapeHtml(s.id)}</span>
+          </div>
+        </td>
+        <td data-label="قالب الرابط" class="mono" dir="ltr" style="font-size:11.5px;max-width:340px;overflow-wrap:anywhere">
+          <div>🎬 ${escapeHtml(s.movie_url_template || "")}</div>
+          <div style="opacity:0.7;margin-top:2px">📺 ${escapeHtml(s.tv_url_template || "")}</div>
+        </td>
+        <td data-label="الحالة">
+          <span class="status-badge ${s.enabled !== false ? "status-active" : "status-banned"}">
+            ${s.enabled !== false ? "مفعّل" : "معطّل"}
+          </span>
+        </td>
+        <td data-label="إجراءات">
+          <div class="actions-cell">
+            ${isAdmin ? `
+              ${!s.is_default && s.enabled !== false ? `<button type="button" class="btn btn-primary btn-sm" data-gsrv-act="default" data-idx="${idx}">★ افتراضي #1</button>` : ""}
+              ${idx > 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-gsrv-act="up" data-idx="${idx}" title="أعلى">▲</button>` : ""}
+              ${idx < list.length - 1 ? `<button type="button" class="btn btn-ghost btn-sm" data-gsrv-act="down" data-idx="${idx}" title="أسفل">▼</button>` : ""}
+              <button type="button" class="btn btn-secondary btn-sm" data-gsrv-act="edit" data-idx="${idx}">${escapeHtml(t("btn_edit"))}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-gsrv-act="toggle" data-idx="${idx}">${s.enabled !== false ? "تعطيل" : "تفعيل"}</button>
+              <button type="button" class="btn btn-danger btn-sm" data-gsrv-act="delete" data-idx="${idx}">${escapeHtml(t("btn_delete"))}</button>
+            ` : "—"}
+          </div>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  function openGlobalVodServerModal(srv = null) {
+    $("vodGlobalSrvEditId").value = srv ? srv.id : "";
+    $("vodGlobalSrvModalTitle").textContent = srv ? `تعديل السيرفر: ${srv.name}` : "إضافة سيرفر أفلام ومسلسلات";
+    $("vodGlobalSrvName").value = srv ? srv.name : "";
+    $("vodGlobalSrvMovieUrl").value = srv ? (srv.movie_url_template || "") : "";
+    $("vodGlobalSrvTvUrl").value = srv ? (srv.tv_url_template || "") : "";
+    $("vodGlobalSrvDefault").checked = !!(srv && srv.is_default);
+    $("vodGlobalSrvEnabled").checked = srv ? (srv.enabled !== false) : true;
+
+    const presetsWrap = $("vodGlobalSrvPresets");
+    if (presetsWrap) {
+      presetsWrap.innerHTML = VOD_SERVER_PRESETS.map((p, i) =>
+        `<button type="button" class="btn btn-ghost btn-sm" data-gsrv-preset="${i}">${escapeHtml(p.name)}</button>`
+      ).join("");
+      presetsWrap.querySelectorAll("[data-gsrv-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = VOD_SERVER_PRESETS[Number(btn.getAttribute("data-gsrv-preset"))];
+          if (!p) return;
+          $("vodGlobalSrvName").value = p.name;
+          $("vodGlobalSrvMovieUrl").value = p.movie;
+          $("vodGlobalSrvTvUrl").value = p.tv;
+        });
+      });
+    }
+    openModal("vodGlobalServerModal");
+  }
+
+  // ==================== 3B. VOD OVERRIDES ====================
   async function loadVodOverrides() {
     const tbody = $("vodTableBody");
     if (!tbody) return;
@@ -995,6 +1123,95 @@ export function createContentManager({ getMe, showToast, openModal, closeModal, 
         if (submitBtn) submitBtn.disabled = false;
       }
     });
+
+    // Global VOD Servers Manager Events
+    $("btnReloadGlobalVodServers")?.addEventListener("click", () => loadGlobalVodServers());
+    $("btnAddGlobalVodServer")?.addEventListener("click", () => openGlobalVodServerModal(null));
+    $("btnResetGlobalVodServers")?.addEventListener("click", async () => {
+      const defaults = VOD_SERVER_PRESETS.slice(0, 8).map((p, idx) => ({
+        id: p.name.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
+        name: p.name,
+        movie_url_template: p.movie,
+        tv_url_template: p.tv,
+        enabled: true,
+        is_default: idx === 0,
+        priority: idx + 1,
+        is_direct: false
+      }));
+      await saveGlobalVodServers(defaults, "تمت استعادة السيرفرات الافتراضية");
+    });
+
+    $("vodGlobalServersTableBody")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-gsrv-act]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-gsrv-act");
+      const idx = Number(btn.getAttribute("data-idx"));
+      const list = (cState.vodGlobalServers || []).map(s => ({ ...s }));
+      if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return;
+
+      if (act === "edit") {
+        openGlobalVodServerModal(list[idx]);
+      } else if (act === "default") {
+        list.forEach((s, i) => { s.is_default = (i === idx); });
+        const chosen = list.splice(idx, 1)[0];
+        chosen.enabled = true;
+        chosen.is_default = true;
+        list.unshift(chosen);
+        await saveGlobalVodServers(list, `تم تعيين «${chosen.name}» كالسيرفر الافتراضي الأول (#1)`);
+      } else if (act === "up" && idx > 0) {
+        [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
+        await saveGlobalVodServers(list, "تم تحديث ترتيب السيرفرات");
+      } else if (act === "down" && idx < list.length - 1) {
+        [list[idx + 1], list[idx]] = [list[idx], list[idx + 1]];
+        await saveGlobalVodServers(list, "تم تحديث ترتيب السيرفرات");
+      } else if (act === "toggle") {
+        list[idx].enabled = list[idx].enabled === false;
+        if (!list[idx].enabled) list[idx].is_default = false;
+        await saveGlobalVodServers(list, list[idx].enabled ? "تم تفعيل السيرفر" : "تم تعطيل السيرفر");
+      } else if (act === "delete") {
+        const removed = list.splice(idx, 1)[0];
+        await saveGlobalVodServers(list, `تم حذف السيرفر «${removed?.name || ""}»`);
+      }
+    });
+
+    $("vodGlobalServerForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const editId = $("vodGlobalSrvEditId").value.trim();
+      const name = $("vodGlobalSrvName").value.trim();
+      const movieUrl = $("vodGlobalSrvMovieUrl").value.trim();
+      const tvUrl = $("vodGlobalSrvTvUrl").value.trim() || movieUrl;
+      const isDefault = $("vodGlobalSrvDefault").checked;
+      const enabled = $("vodGlobalSrvEnabled").checked;
+      if (!name || !movieUrl) return;
+
+      const list = (cState.vodGlobalServers || []).map(s => ({ ...s }));
+      if (isDefault) list.forEach(s => { s.is_default = false; });
+
+      const existingIdx = editId ? list.findIndex(s => s.id === editId) : -1;
+      const entry = {
+        id: editId || `${name.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 24)}_${Date.now().toString(36).slice(-4)}`,
+        name,
+        movie_url_template: movieUrl,
+        tv_url_template: tvUrl,
+        enabled: isDefault ? true : enabled,
+        is_default: isDefault,
+        priority: existingIdx >= 0 ? list[existingIdx].priority : (list.length + 1),
+        is_direct: false
+      };
+      if (existingIdx >= 0) {
+        list[existingIdx] = entry;
+        if (isDefault) {
+          list.splice(existingIdx, 1);
+          list.unshift(entry);
+        }
+      } else if (isDefault) {
+        list.unshift(entry);
+      } else {
+        list.push(entry);
+      }
+      closeModal("vodGlobalServerModal");
+      await saveGlobalVodServers(list, `تم حفظ السيرفر «${name}» وتحديث التطبيق`);
+    });
   }
 
   return {
@@ -1002,7 +1219,7 @@ export function createContentManager({ getMe, showToast, openModal, closeModal, 
     getSubtab: () => cState.subtab,
     load(targetSub = null) {
       const isAdmin = canAdmin();
-      ["btnImportJson", "btnAutoOrganizeCatalog", "btnBulkReplaceServer", "btnExportCatalog", "btnAddCategory", "btnAddChannel", "btnClearAllChannels", "btnAddVod", "btnClearAllVod"].forEach((id) => {
+      ["btnImportJson", "btnAutoOrganizeCatalog", "btnBulkReplaceServer", "btnExportCatalog", "btnAddCategory", "btnAddChannel", "btnClearAllChannels", "btnAddVod", "btnClearAllVod", "btnAddGlobalVodServer", "btnResetGlobalVodServers"].forEach((id) => {
         const el = $(id);
         if (el) el.classList.toggle("hidden", !isAdmin);
       });

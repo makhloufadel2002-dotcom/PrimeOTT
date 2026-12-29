@@ -26,6 +26,7 @@ import com.primeott.app.domain.model.VodItem
 import com.primeott.app.presentation.common.AnimUtils
 import com.primeott.app.presentation.common.DeviceDisplayUtils
 import com.primeott.app.presentation.common.LocaleHelper
+import kotlinx.coroutines.launch
 
 /**
  * HomeShowcaseSections — أقسام العرض الفاخرة الجديدة في الرئيسية (Reyzo TV v3.7.0):
@@ -196,6 +197,7 @@ object HomeShowcaseSections {
     fun buildTop10SectionView(
         context: Context,
         items: List<VodItem>,
+        onSeeAllClick: (() -> Unit)? = null,
         onVodClick: (VodItem) -> Unit
     ): View {
         val top10 = items.filter { it.posterUrl.isNotBlank() }.distinctBy { it.id }.take(10)
@@ -211,7 +213,7 @@ object HomeShowcaseSections {
             ).apply { topMargin = dp(context, 18) }
         }
 
-        // Section Header with Flame icon + TOP 10 badge
+        // Section Header with TOP 10 badge + See All pill
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -234,7 +236,7 @@ object HomeShowcaseSections {
             ).apply { marginEnd = dp(context, 8) }
         }
         val tvTitle = TextView(context).apply {
-            text = tr(context, "الأكثر مشاهدة في Reyzo اليوم", "Top 10 sur Reyzo aujourd'hui", "Top 10 on Reyzo Today")
+            text = tr(context, "الأكثر مشاهدة في Reyzo اليوم", "Top 10 sur Reyzo aujourd'hui", "Top 10 Today")
             setTextColor(Color.WHITE)
             textSize = 16.5f
             typeface = fontBold
@@ -242,6 +244,17 @@ object HomeShowcaseSections {
         }
         header.addView(badge)
         header.addView(tvTitle)
+        if (onSeeAllClick != null) {
+            val btnSeeAll = TextView(context).apply {
+                text = tr(context, "عرض الكل ›", "Voir tout ›", "View All ›")
+                setTextColor(Color.parseColor("#CBD5E1"))
+                textSize = 12.5f
+                typeface = fontBold
+                setPadding(dp(context, 8), dp(context, 4), dp(context, 2), dp(context, 4))
+                setOnClickListener { onSeeAllClick() }
+            }
+            header.addView(btnSeeAll)
+        }
         root.addView(header)
 
         val rv = RecyclerView(context).apply {
@@ -254,6 +267,252 @@ object HomeShowcaseSections {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
             adapter = Top10Adapter(top10, fontBold, onVodClick)
+        }
+        root.addView(rv)
+        return root
+    }
+
+    /**
+     * قسم "We think you'll love this!" (Screenshots 2 & 6):
+     * بطاقات عمودية سينمائية فخمة تعرض الخلفية + FEATURED SERIES/MOVIE + شعار العمل الرسمي من TMDB + شريط WATCH SERIES / WATCH MOVIE
+     */
+    fun buildWeThinkYoullLoveSectionView(
+        context: Context,
+        items: List<VodItem>,
+        scope: androidx.lifecycle.LifecycleCoroutineScope,
+        onVodClick: (VodItem) -> Unit
+    ): View {
+        val spotlight = items.filter { it.posterUrl.isNotBlank() || it.backdropUrl.isNotBlank() }
+            .distinctBy { it.id }
+            .take(8)
+        val fontBold = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_bold) }.getOrNull()
+            ?: Typeface.DEFAULT_BOLD
+        val fontReg = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_egular) }.getOrNull()
+            ?: Typeface.DEFAULT
+
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LocaleHelper.layoutDirection(context)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(context, 22) }
+        }
+
+        root.addView(TextView(context).apply {
+            text = tr(context, "نعتقد أنك ستحب هذا!", "Vous allez adorer !", "We think you'll love this!")
+            setTextColor(Color.WHITE)
+            textSize = 19f
+            typeface = fontBold
+            setPadding(dp(context, 16), 0, dp(context, 16), dp(context, 12))
+        })
+
+        val rv = RecyclerView(context).apply {
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setPadding(dp(context, 16), 0, dp(context, 16), dp(context, 4))
+            layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+                override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                    val ctx = parent.context
+                    val cardW = dp(ctx, 266)
+                    val cardH = dp(ctx, 372)
+                    val card = FrameLayout(ctx).apply {
+                        background = GradientDrawable().apply {
+                            cornerRadius = dpF(ctx, 20f)
+                            setColor(Color.parseColor("#131116"))
+                            setStroke(dp(ctx, 1), Color.parseColor("#24FFFFFF"))
+                        }
+                        outlineProvider = object : ViewOutlineProvider() {
+                            override fun getOutline(view: View, outline: Outline) {
+                                outline.setRoundRect(0, 0, view.width, view.height, dpF(ctx, 20f))
+                            }
+                        }
+                        clipToOutline = true
+                        layoutParams = RecyclerView.LayoutParams(cardW, cardH).apply {
+                            marginEnd = dp(ctx, 14)
+                        }
+                    }
+
+                    val ivBg = ImageView(ctx).apply {
+                        id = android.R.id.icon
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    }
+                    card.addView(ivBg)
+
+                    // Rich cinematic bottom vignette scrim
+                    card.addView(View(ctx).apply {
+                        background = GradientDrawable(
+                            GradientDrawable.Orientation.TOP_BOTTOM,
+                            intArrayOf(
+                                Color.parseColor("#10000000"),
+                                Color.parseColor("#22000000"),
+                                Color.parseColor("#C81C1612"),
+                                Color.parseColor("#F5171210")
+                            )
+                        )
+                        layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    })
+
+                    // Bottom Editorial Stack + Full-Width Action Bar
+                    val bottomCol = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            Gravity.BOTTOM
+                        )
+                    }
+
+                    val tvKicker = TextView(ctx).apply {
+                        id = android.R.id.summary
+                        setTextColor(Color.parseColor("#CBD5E1"))
+                        textSize = 10.5f
+                        letterSpacing = 0.14f
+                        typeface = fontBold
+                        gravity = Gravity.CENTER
+                        setPadding(dp(ctx, 14), 0, dp(ctx, 14), dp(ctx, 8))
+                    }
+                    bottomCol.addView(tvKicker)
+
+                    val logoSlot = FrameLayout(ctx).apply {
+                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 64)).apply {
+                            marginStart = dp(ctx, 18)
+                            marginEnd = dp(ctx, 18)
+                        }
+                    }
+                    val ivLogo = ImageView(ctx).apply {
+                        id = android.R.id.icon1
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        visibility = View.GONE
+                        layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER)
+                    }
+                    val tvTitleFallback = TextView(ctx).apply {
+                        id = android.R.id.text1
+                        setTextColor(Color.WHITE)
+                        textSize = 21f
+                        typeface = fontBold
+                        gravity = Gravity.CENTER
+                        maxLines = 2
+                        ellipsize = TextUtils.TruncateAt.END
+                        layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+                    }
+                    logoSlot.addView(ivLogo)
+                    logoSlot.addView(tvTitleFallback)
+                    bottomCol.addView(logoSlot)
+
+                    val tvTypeTag = TextView(ctx).apply {
+                        id = android.R.id.text2
+                        setTextColor(Color.parseColor("#94A3B8"))
+                        textSize = 11.5f
+                        letterSpacing = 0.08f
+                        typeface = fontReg
+                        gravity = Gravity.CENTER
+                        setPadding(0, dp(ctx, 4), 0, dp(ctx, 14))
+                    }
+                    bottomCol.addView(tvTypeTag)
+
+                    // Subtle top divider above full-width WATCH CTA bar
+                    bottomCol.addView(View(ctx).apply {
+                        setBackgroundColor(Color.parseColor("#24FFFFFF"))
+                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 1))
+                    })
+
+                    val ctaBar = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setBackgroundColor(Color.parseColor("#CC141112"))
+                        setPadding(dp(ctx, 16), dp(ctx, 13), dp(ctx, 16), dp(ctx, 13))
+                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    }
+                    val playCircle = FrameLayout(ctx).apply {
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(Color.TRANSPARENT)
+                            setStroke(dp(ctx, 1), Color.parseColor("#CCFFFFFF"))
+                        }
+                        layoutParams = LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 28)).apply { marginEnd = dp(ctx, 11) }
+                    }
+                    playCircle.addView(ImageView(ctx).apply {
+                        setImageResource(R.drawable.ic_wt_play)
+                        setColorFilter(Color.WHITE)
+                        layoutParams = FrameLayout.LayoutParams(dp(ctx, 12), dp(ctx, 12), Gravity.CENTER)
+                    })
+                    val tvCtaLabel = TextView(ctx).apply {
+                        id = android.R.id.button1
+                        setTextColor(Color.WHITE)
+                        textSize = 12.5f
+                        letterSpacing = 0.08f
+                        typeface = fontBold
+                    }
+                    ctaBar.addView(playCircle)
+                    ctaBar.addView(tvCtaLabel)
+                    bottomCol.addView(ctaBar)
+
+                    card.addView(bottomCol)
+                    AnimUtils.attachPressBounce(card)
+                    DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 20f, true)
+                    return object : RecyclerView.ViewHolder(card) {}
+                }
+
+                override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                    val vod = spotlight[position]
+                    val ctx = holder.itemView.context
+                    val ivBg = holder.itemView.findViewById<ImageView>(android.R.id.icon)
+                    val ivLogo = holder.itemView.findViewById<ImageView>(android.R.id.icon1)
+                    val tvTitle = holder.itemView.findViewById<TextView>(android.R.id.text1)
+                    val tvKicker = holder.itemView.findViewById<TextView>(android.R.id.summary)
+                    val tvType = holder.itemView.findViewById<TextView>(android.R.id.text2)
+                    val tvCta = holder.itemView.findViewById<TextView>(android.R.id.button1)
+
+                    tvKicker.text = if (vod.isSeries) {
+                        tr(ctx, "مسلسل مميز", "SÉRIE VEDETTE", "FEATURED SERIES")
+                    } else {
+                        tr(ctx, "فيلم مميز", "FILM VEDETTE", "FEATURED MOVIE")
+                    }
+                    tvType.text = if (vod.isSeries) {
+                        "TV  •  ★ ${vod.rating}"
+                    } else {
+                        "MOVIE  •  ★ ${vod.rating}"
+                    }
+                    tvCta.text = if (vod.isSeries) {
+                        tr(ctx, "شاهد المسلسل", "REGARDER LA SÉRIE", "WATCH SERIES")
+                    } else {
+                        tr(ctx, "شاهد الفيلم", "REGARDER LE FILM", "WATCH MOVIE")
+                    }
+
+                    val imgUrl = vod.posterUrl.ifBlank { vod.backdropUrl }
+                    Glide.with(ivBg).load(imgUrl).diskCacheStrategy(DiskCacheStrategy.ALL).centerCrop().into(ivBg)
+
+                    tvTitle.text = vod.title
+                    tvTitle.visibility = View.VISIBLE
+                    ivLogo.visibility = View.GONE
+                    ivLogo.tag = vod.id
+
+                    val cachedArt = com.primeott.app.data.repository.OttRepository.getCachedHeroArtwork(vod.id)
+                    if (cachedArt != null && cachedArt.logoUrl.isNotBlank()) {
+                        tvTitle.visibility = View.GONE
+                        ivLogo.visibility = View.VISIBLE
+                        Glide.with(ivLogo).load(cachedArt.logoUrl).diskCacheStrategy(DiskCacheStrategy.ALL).into(ivLogo)
+                    } else {
+                        scope.launch {
+                            val art = com.primeott.app.data.repository.OttRepository.fetchHeroArtwork(vod)
+                            if (ivLogo.tag == vod.id && art.logoUrl.isNotBlank()) {
+                                tvTitle.visibility = View.GONE
+                                ivLogo.visibility = View.VISIBLE
+                                Glide.with(ivLogo).load(art.logoUrl).diskCacheStrategy(DiskCacheStrategy.ALL).into(ivLogo)
+                            }
+                        }
+                    }
+
+                    holder.itemView.setOnClickListener { onVodClick(vod) }
+                }
+
+                override fun getItemCount(): Int = spotlight.size
+            }
         }
         root.addView(rv)
         return root

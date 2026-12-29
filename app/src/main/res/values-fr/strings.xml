@@ -626,4 +626,14 @@
     <string name="settings_font_sheet_sub">Choisissez parmi 5 polices soigneusement sélectionnées</string>
     <string name="settings_font_saved">Police %1$s activée</string>
     <string name="auth_referral_code_hint">Code d\'invitation d\'un ami (optionnel • @pseudo)</string>
+
+    <string name="player_hud_speed">Vitesse</string>
+    <string name="player_hud_audio_subs">Audio &amp; Sous-titres</string>
+    <string name="player_hud_quality">Qualité</string>
+    <string name="player_hud_servers">Serveurs</string>
+    <string name="player_hud_next_ep">Ép. suivant</string>
+    <string name="see_all_sort_default">Par défaut</string>
+    <string name="see_all_sort_top_rated">Mieux notés</string>
+    <string name="see_all_sort_newest">Plus récents</string>
+    <string name="home_award_winners">Films primés &amp; nommés</string>
 </resources>

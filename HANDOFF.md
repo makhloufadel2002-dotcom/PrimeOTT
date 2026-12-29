@@ -1,3 +1,15 @@
+# REYZO v4.0.3 — Cinema HUD, Panel VOD Servers, Full-Screen Search/SeeAll, Home Spotlight & Onboarding Pro (versionCode 67)
+
+- **Admin Panel + API (`reyzo-api` & `reyzo-admin`)**: Global VOD Servers Manager (add/edit/delete/toggle/reorder/set Default #1) synced live via `/api/app/config` and `/api/v2/vod-stream`.
+- **Smart Instant Playback + Silent Background Probe**: Starts immediately on admin Default #1 server, silently tests remaining enabled servers for the current movie, prunes unsupported servers, and announces verified server count.
+- **Movie/Series Player Redesign**: Minimalist cinema HUD (live speed & buffer pill, remaining time `-2:21:20`, clean `-10s`/Play/`+10s`, borderless bottom Speed/Audio & Subtitles/Quality/Servers bar) + 5-Tab Right Side Drawer (`Subtitles` with Auto/Manual Sync & flags, `Style`, `Audio`, `Picture`, `Playback`).
+- **Unified Atmospheric Backgrounds (`wt_bg_screen`)**: Replaced all grey/slate backgrounds in My List, Continue Watching, Search, and See All pages.
+- **Full-Screen Search & See All Redesign**: Search with genre filter pills + Popular on REYZO 3-column grid; See All with title count + `Default | Top Rated | Newest` segmented switcher.
+- **Home Upgrades**: Exclusive `Syncopate-Bold` display font for Home & Splash `REYZO TV` wordmarks, sleek matte obsidian floating bottom bar, genuine distinct TMDB lists with cross-row deduplication, Award Winners & Nominees row, and "We think you'll love this!" vertical featured spotlight cards with TMDB title logos.
+- **Onboarding & Account Cards**: Refined Onboarding card proportions + expanded with real app controls (Default Start Screen, Streaming Quality, Auto-Play Next Episode, Home Backdrop, Floating AI Orb toggle, Smart Alerts); restyled Account & Settings cards to match Onboarding dark smoked obsidian surface.
+
+---
+
 # REYZO v4.0.2 — Full Redesign (versionCode 66)
 
 - Roboto fonts + new nav/Reels/Live Favorites icons

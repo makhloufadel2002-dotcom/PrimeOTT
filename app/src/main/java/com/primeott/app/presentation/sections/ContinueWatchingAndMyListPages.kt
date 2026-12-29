@@ -82,7 +82,7 @@ object ContinueWatchingAndMyListPages {
     private fun configureFullscreenDialog(dialog: Dialog, contentRoot: View) {
         dialog.window?.apply {
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            setBackgroundDrawable(ColorDrawable(Color.parseColor("#07080C")))
+            setBackgroundDrawableResource(R.drawable.wt_bg_screen)
             clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             statusBarColor = Color.TRANSPARENT
@@ -241,7 +241,7 @@ object ContinueWatchingAndMyListPages {
 
         val overlayRoot = FrameLayout(ctx).apply {
             layoutDirection = LocaleHelper.layoutDirection(ctx)
-            background = FlixVisionStandardBgDrawable()
+            setBackgroundResource(R.drawable.wt_bg_screen)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -969,7 +969,7 @@ object ContinueWatchingAndMyListPages {
 
         val overlayRoot = FrameLayout(ctx).apply {
             layoutDirection = LocaleHelper.layoutDirection(ctx)
-            background = FlixVisionStandardBgDrawable()
+            setBackgroundResource(R.drawable.wt_bg_screen)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT

@@ -175,6 +175,9 @@ class ContentDetailActivity : AppCompatActivity() {
     private var silentHdUpgradeAttemptedCount: Int = 0
     private val attemptedUpgradeProviderIndices = HashSet<Int>()
     private val discoveredVerifiedDirectByIdx = LinkedHashMap<Int, StreamSource>()
+    private val unavailableProviderIndices = LinkedHashSet<Int>()
+    @Volatile
+    private var backgroundScanCompleted: Boolean = false
     private val shortClipRejectedUrls = HashSet<String>()
     private var isPlayerModeActive: Boolean = false
     private var isSnifferInitialized: Boolean = false
@@ -350,6 +353,9 @@ class ContentDetailActivity : AppCompatActivity() {
             },
             onServerSelected = { srvIdx, server ->
                 ensureSnifferReady()
+                val realIdx = providerTargets.indexOfFirst {
+                    it.label.equals(server.label, ignoreCase = true) || it.url == server.url
+                }.takeIf { it >= 0 } ?: srvIdx.coerceIn(0, (providerTargets.size - 1).coerceAtLeast(0))
                 playerEngine.player?.let { exo ->
                     if (exo.currentPosition > 3000L) {
                         pendingResumePositionMs = exo.currentPosition
@@ -363,16 +369,16 @@ class ContentDetailActivity : AppCompatActivity() {
                 playerEngine.pauseAndReleaseSocket()
                 stopAllSniffersSafely()
                 backupPrewarmOnly = false
-                currentProviderIndex = srvIdx
+                currentProviderIndex = realIdx
                 triedProviderIndices.clear()
-                triedProviderIndices.add(srvIdx)
+                triedProviderIndices.add(realIdx)
                 triedServersCount = 0
                 hasLockedPrimaryStream = false
                 resolvedDirectStreams.clear()
 
                 moviePlayerController.onServerSwitchingStarted(server.label, isFailover = false)
 
-                val cachedDirect = discoveredVerifiedDirectByIdx[srvIdx]
+                val cachedDirect = discoveredVerifiedDirectByIdx[realIdx]
                 if (cachedDirect != null && cachedDirect.url !in shortClipRejectedUrls) {
                     onRawStreamIntercepted(
                         url = cachedDirect.url,
@@ -380,7 +386,7 @@ class ContentDetailActivity : AppCompatActivity() {
                         origin = cachedDirect.origin,
                         userAgent = cachedDirect.userAgent,
                         explicitLabel = server.label,
-                        winningProviderIndex = srvIdx,
+                        winningProviderIndex = realIdx,
                         sessionToken = activeToken
                     )
                 } else if (server.isDirectStream) {
@@ -390,11 +396,11 @@ class ContentDetailActivity : AppCompatActivity() {
                         origin = server.origin,
                         userAgent = server.userAgent,
                         explicitLabel = server.label,
-                        winningProviderIndex = srvIdx,
+                        winningProviderIndex = realIdx,
                         sessionToken = activeToken
                     )
                 } else {
-                    loadProviderInHeadlessSniffer(srvIdx, allowParallelRace = false)
+                    loadProviderInHeadlessSniffer(realIdx, allowParallelRace = false)
                 }
             },
             onRequestRefreshSubtitles = { onResult ->
@@ -574,10 +580,11 @@ class ContentDetailActivity : AppCompatActivity() {
             }
         )
 
+        SessionManager.loadCachedPanelVodServers(this)
         moviePlayerController.bindEngineAndActions(
             engine = playerEngine,
-            getProviders = { providerTargets },
-            getCurrentProviderIdx = { currentProviderIndex }
+            getProviders = { getVisibleWorkingProviders().first },
+            getCurrentProviderIdx = { getVisibleWorkingProviders().second }
         )
 
         val offlineUri = intent.getStringExtra("offline_local_uri").orEmpty()
@@ -2827,8 +2834,7 @@ class ContentDetailActivity : AppCompatActivity() {
             }
 
             moviePlayerController.setServerBadgeLabel(providerLabel)
-            val foundCount = discoveredVerifiedDirectByIdx.size.coerceAtLeast(1)
-            val willScanMore = providerTargets.size > 1 && foundCount < 3
+            val willScanMore = providerTargets.size > 1
             if (isPlayerModeActive) {
                 val startMsg = telemetryTr(
                     "جاري تشغيل $providerLabel...",
@@ -2837,8 +2843,7 @@ class ContentDetailActivity : AppCompatActivity() {
                 )
                 moviePlayerController.showStreamStageTelemetry(
                     startMsg,
-                    formatServerCountBadge(foundCount, scanningMore = willScanMore),
-                    autoFadeMs = if (willScanMore) 0L else 2000L
+                    autoFadeMs = 1600L
                 )
             }
 
@@ -2861,18 +2866,32 @@ class ContentDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun getVisibleWorkingProviders(): Pair<List<StreamSource>, Int> {
+        if (providerTargets.isEmpty()) return emptyList<StreamSource>() to 0
+        val visiblePairs = ArrayList<Pair<Int, StreamSource>>()
+        providerTargets.forEachIndexed { idx, srv ->
+            val isCurrent = idx == currentProviderIndex
+            val isVerified = discoveredVerifiedDirectByIdx.containsKey(idx) || srv.isDirectStream
+            val isDead = idx in unavailableProviderIndices
+            if (isCurrent || (!isDead && (!backgroundScanCompleted || isVerified))) {
+                visiblePairs.add(idx to (discoveredVerifiedDirectByIdx[idx] ?: srv))
+            }
+        }
+        val finalPairs = if (visiblePairs.isNotEmpty()) visiblePairs else listOf(
+            currentProviderIndex.coerceIn(0, providerTargets.lastIndex) to providerTargets[currentProviderIndex.coerceIn(0, providerTargets.lastIndex)]
+        )
+        val mappedActiveIdx = finalPairs.indexOfFirst { it.first == currentProviderIndex }.coerceAtLeast(0)
+        return finalPairs.map { it.second } to mappedActiveIdx
+    }
+
     /**
-     * مسح هادئ في الخلفية لاكتشاف 2-3 سيرفرات عالية الجودة جاهزة للتبديل الفوري بدون التأثير على تشغيل الفيلم الحالي
+     * مسح ذكي وصامت في الخلفية لكل السيرفرات المفعّلة من لوحة الأدمن:
+     * يبقي فقط السيرفرات التي تحمل هذا الفيلم فعلياً ويحذف غير المدعومة، ثم يعرض عدد السيرفرات المتاحة بهدوء.
      */
     private fun scheduleBackgroundMultiServerScan() {
         if (isDestroyed || isFinishing || isSilentHdUpgradeInProgress || isBackgroundMultiScanActive) return
-        if (discoveredVerifiedDirectByIdx.size >= 3 || silentHdUpgradeAttemptedCount >= 3 || providerTargets.size < 2) {
-            if (isPlayerModeActive && discoveredVerifiedDirectByIdx.size >= 2) {
-                moviePlayerController.showStreamStageTelemetry(
-                    formatServerCountBadge(discoveredVerifiedDirectByIdx.size, scanningMore = false),
-                    autoFadeMs = 1800L
-                )
-            }
+        if (providerTargets.size < 2) {
+            backgroundScanCompleted = true
             return
         }
         val ordered = if (smartRankedIndices.isNotEmpty()) smartRankedIndices else providerTargets.indices.toList()
@@ -2880,12 +2899,15 @@ class ContentDetailActivity : AppCompatActivity() {
             idx in providerTargets.indices &&
                 idx != currentProviderIndex &&
                 idx !in attemptedUpgradeProviderIndices &&
+                idx !in unavailableProviderIndices &&
                 !discoveredVerifiedDirectByIdx.containsKey(idx)
         } ?: run {
-            if (isPlayerModeActive && discoveredVerifiedDirectByIdx.isNotEmpty()) {
+            backgroundScanCompleted = true
+            val workingCount = getVisibleWorkingProviders().first.size.coerceAtLeast(1)
+            if (isPlayerModeActive) {
                 moviePlayerController.showStreamStageTelemetry(
-                    formatServerCountBadge(discoveredVerifiedDirectByIdx.size, scanningMore = false),
-                    autoFadeMs = 1600L
+                    formatServerCountBadge(workingCount, scanningMore = false),
+                    autoFadeMs = 2400L
                 )
             }
             return
@@ -2911,8 +2933,10 @@ class ContentDetailActivity : AppCompatActivity() {
 
         silentHdUpgradeTimeoutJob?.cancel()
         silentHdUpgradeTimeoutJob = lifecycleScope.launch {
-            delay(3_200L)
+            delay(2_900L)
             if (isBackgroundMultiScanActive || isSilentHdUpgradeInProgress) {
+                // Server did not return a playable stream for this title in time -> prune it silently
+                unavailableProviderIndices.add(nextIdx)
                 stopParallelBackupSniffer()
                 scheduleBackgroundMultiServerScan()
             }
@@ -2955,6 +2979,7 @@ class ContentDetailActivity : AppCompatActivity() {
                 stopParallelBackupSniffer()
 
                 if (detectedMaxHeight > 0) {
+                    unavailableProviderIndices.remove(slotIdx)
                     val labeledCandidate = candidate.copy(isDirectStream = true)
                     registerDiscoveredDirectServer(slotIdx, labeledCandidate)
 
@@ -2976,21 +3001,11 @@ class ContentDetailActivity : AppCompatActivity() {
                         moviePlayerController.setServerBadgeLabel(labeledCandidate.label)
                         playerEngine.seamlesslyUpgradeSource(labeledCandidate)
                     }
-
-                    val countNow = discoveredVerifiedDirectByIdx.size
-                    val keepScanning = countNow < 3 && silentHdUpgradeAttemptedCount < 3
-                    if (isPlayerModeActive) {
-                        moviePlayerController.showStreamStageTelemetry(
-                            formatServerCountBadge(countNow, scanningMore = keepScanning),
-                            autoFadeMs = if (keepScanning) 0L else 1900L
-                        )
-                    }
-                    if (keepScanning) {
-                        scheduleBackgroundMultiServerScan()
-                    }
                 } else {
-                    scheduleBackgroundMultiServerScan()
+                    // Stream failed live probe -> hide this server for this title
+                    unavailableProviderIndices.add(slotIdx)
                 }
+                scheduleBackgroundMultiServerScan()
             }
         }
     }
@@ -3051,6 +3066,8 @@ class ContentDetailActivity : AppCompatActivity() {
         silentHdUpgradeAttemptedCount = 0
         attemptedUpgradeProviderIndices.clear()
         discoveredVerifiedDirectByIdx.clear()
+        unavailableProviderIndices.clear()
+        backgroundScanCompleted = false
         shortClipRejectedUrls.clear()
         triedProviderIndices.clear()
         triedServersCount = 0
@@ -3145,9 +3162,8 @@ class ContentDetailActivity : AppCompatActivity() {
                                 }
                             }
                             if (!hasLockedPrimaryStream && (runWebViewNow || isPlayerModeActive) && providerTargets.isNotEmpty()) {
-                                // Enforce REYZO Multi as strict #1 first choice!
-                                val multiIdx = providerTargets.indexOfFirst { isReyzoMultiProvider(it) }
-                                val primaryIdx = if (multiIdx >= 0) multiIdx else fastBest.coerceIn(0, providerTargets.lastIndex)
+                                // Start instantly on Admin Panel's Default #1 server (index 0)
+                                val primaryIdx = fastBest.coerceIn(0, providerTargets.lastIndex)
                                 val backupIdx = if (fastSecond in providerTargets.indices && fastSecond != primaryIdx) {
                                     fastSecond
                                 } else {
@@ -3185,10 +3201,9 @@ class ContentDetailActivity : AppCompatActivity() {
             providerTargets = panelServers.mapIndexed { idx, srv ->
                 discoveredVerifiedDirectByIdx[idx] ?: srv
             }
-            // Guarantee REYZO Multi is index 0 in smartRankedIndices as well
-            val multiIdxFinal = providerTargets.indexOfFirst { isReyzoMultiProvider(it) }
-            smartRankedIndices = if (multiIdxFinal >= 0) {
-                listOf(multiIdxFinal) + smartSelection.rankedWorkingIndices.filter { it != multiIdxFinal && it in providerTargets.indices }
+            // Respect Admin Panel Default #1 (index 0) first in smartRankedIndices
+            smartRankedIndices = if (providerTargets.isNotEmpty()) {
+                listOf(0) + smartSelection.rankedWorkingIndices.filter { it != 0 && it in providerTargets.indices }
             } else {
                 smartSelection.rankedWorkingIndices
             }
@@ -3214,8 +3229,7 @@ class ContentDetailActivity : AppCompatActivity() {
 
             if (snifferTimeoutJob?.isActive != true) {
                 snifferGraceLaunchJob?.cancel()
-                val bestIdx = (if (multiIdxFinal >= 0) multiIdxFinal else smartSelection.bestStartIndex)
-                    .coerceIn(0, providerTargets.lastIndex)
+                val bestIdx = smartSelection.bestStartIndex.coerceIn(0, providerTargets.lastIndex)
                 val secondIdx = smartRankedIndices.firstOrNull { it != bestIdx && it in providerTargets.indices } ?: -1
                 currentProviderIndex = bestIdx
                 val chosenServer = providerTargets[bestIdx]

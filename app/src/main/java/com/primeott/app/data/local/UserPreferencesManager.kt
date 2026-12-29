@@ -15,6 +15,11 @@ object UserPreferencesManager {
     private const val KEY_WATCH_VIBE = "watch_vibe"
     private const val KEY_FAVORITE_GENRES = "favorite_genres"
     private const val KEY_STYLE_PREFS = "style_prefs"
+    private const val KEY_QUALITY_IDX = "pref_quality_idx"
+    private const val KEY_AUTO_NEXT_EP = "pref_auto_next_ep"
+    private const val KEY_SHOW_FLOATING_AI = "pref_show_floating_ai"
+    private const val KEY_HOME_BACKDROP = "pref_home_backdrop"
+    private const val KEY_START_TAB = "pref_start_tab"
 
     fun isOnboardingCompleted(context: Context): Boolean {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -34,7 +39,12 @@ object UserPreferencesManager {
         subtitleLang: String,
         watchVibe: String,
         favoriteGenres: Set<String>,
-        stylePrefs: Set<String>
+        stylePrefs: Set<String>,
+        preferredQualityIdx: Int = 0,
+        autoPlayNextEpisode: Boolean = true,
+        showFloatingAiOrb: Boolean = true,
+        homeBackdrop: String = "dynamic",
+        preferredStartTab: String = "HOME"
     ) {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -44,8 +54,32 @@ object UserPreferencesManager {
             .putString(KEY_WATCH_VIBE, watchVibe.trim().lowercase())
             .putStringSet(KEY_FAVORITE_GENRES, favoriteGenres.toSet())
             .putStringSet(KEY_STYLE_PREFS, stylePrefs.toSet())
+            .putInt(KEY_QUALITY_IDX, preferredQualityIdx.coerceIn(0, 3))
+            .putBoolean(KEY_AUTO_NEXT_EP, autoPlayNextEpisode)
+            .putBoolean(KEY_SHOW_FLOATING_AI, showFloatingAiOrb)
+            .putString(KEY_HOME_BACKDROP, if (homeBackdrop == "static") "static" else "dynamic")
+            .putString(KEY_START_TAB, preferredStartTab.uppercase())
             .apply()
     }
+
+    fun getPreferredQualityIdx(context: Context): Int =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getInt(KEY_QUALITY_IDX, 0)
+
+    fun isAutoPlayNextEpisode(context: Context): Boolean =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getBoolean(KEY_AUTO_NEXT_EP, true)
+
+    fun isShowFloatingAiOrb(context: Context): Boolean =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getBoolean(KEY_SHOW_FLOATING_AI, true)
+
+    fun setShowFloatingAiOrb(context: Context, show: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_SHOW_FLOATING_AI, show).apply()
+    }
+
+    fun getHomeBackdropPref(context: Context): String =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_HOME_BACKDROP, "dynamic") ?: "dynamic"
+
+    fun getPreferredStartTab(context: Context): String =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_START_TAB, "HOME") ?: "HOME"
 
     fun getContentFocus(context: Context): Set<String> {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)

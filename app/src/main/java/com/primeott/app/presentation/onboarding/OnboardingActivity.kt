@@ -63,6 +63,12 @@ class OnboardingActivity : AppCompatActivity() {
     private var selectedVibe: String = "solo"
     private val selectedGenres = LinkedHashSet<String>()
     private val selectedStyles = LinkedHashSet<String>()
+    private var selectedQualityIdx: Int = 0 // 0=Auto, 1=4K, 2=1080p, 3=720p
+    private var autoPlayNextEp: Boolean = true
+    private var showFloatingAiOrb: Boolean = true
+    private var selectedHomeBg: String = "dynamic"
+    private var enableSmartAlerts: Boolean = true
+    private var preferredStartTab: String = "HOME"
 
     private lateinit var rootCanvas: FrameLayout
     private lateinit var mainContainer: LinearLayout
@@ -456,18 +462,18 @@ class OnboardingActivity : AppCompatActivity() {
 
     // ==================== STEP 1: VIP WELCOME & LANGUAGE (OFFICIAL FLAGS + APP LOGO) ====================
     private fun buildStep1Language() {
-        // Official REYZO App Logo inside luminous Liquid-Glass frame
+        // Official REYZO App Logo inside luminous Liquid-Glass frame (refined compact proportion)
         val logoWrap = FrameLayout(this).apply {
             background = LiquidGlassDrawable(
-                cornerRadiusPx = dpF(26f),
+                cornerRadiusPx = dpF(22f),
                 style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1.35f)
+                strokeWidthPx = dpF(1.25f)
             )
-            elevation = dpF(14f)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            layoutParams = LinearLayout.LayoutParams(dp(92), dp(92)).apply {
-                topMargin = dp(8)
-                bottomMargin = dp(14)
+            elevation = dpF(12f)
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            layoutParams = LinearLayout.LayoutParams(dp(74), dp(74)).apply {
+                topMargin = dp(4)
+                bottomMargin = dp(10)
             }
         }
         val ivLogo = ImageView(this).apply {
@@ -475,7 +481,7 @@ class OnboardingActivity : AppCompatActivity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dpF(22f))
+                    outline.setRoundRect(0, 0, view.width, view.height, dpF(19f))
                 }
             }
             clipToOutline = true
@@ -512,9 +518,9 @@ class OnboardingActivity : AppCompatActivity() {
             val desc: String
         )
         val langs = listOf(
-            LangCard("ar", R.drawable.ic_flag_dz, "العربية", "واجهة عربية كاملة • ترجمة فورية • REYZO AI بالدارجة والفصحى"),
-            LangCard("fr", R.drawable.ic_flag_fr, "Français", "Interface fluide • Sous-titres FR • REYZO AI en français"),
-            LangCard("en", R.drawable.ic_flag_gb, "English", "Full English UI • Instant subtitles • Global REYZO AI")
+            LangCard("ar", R.drawable.ic_flag_dz, "العربية", "واجهة عربية كاملة • ترجمة فورية • REYZO AI"),
+            LangCard("fr", R.drawable.ic_flag_fr, "Français", "Interface fluide • Sous-titres FR • REYZO AI"),
+            LangCard("en", R.drawable.ic_flag_gb, "English", "Full English UI • Instant subtitles • REYZO AI")
         )
 
         langs.forEach { lang ->
@@ -522,12 +528,12 @@ class OnboardingActivity : AppCompatActivity() {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = if (isSel) makeSelectedCardBg() else makeNormalCardBg()
-                setPadding(dp(16), dp(15), dp(16), dp(15))
+                background = if (isSel) makeSelectedCardBg(18f) else makeNormalCardBg(18f)
+                setPadding(dp(14), dp(11), dp(14), dp(11))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(12) }
+                ).apply { bottomMargin = dp(9) }
                 setOnClickListener {
                     if (selectedLang != lang.code) {
                         selectedLang = lang.code
@@ -548,8 +554,8 @@ class OnboardingActivity : AppCompatActivity() {
                     setStroke(dp(1).coerceAtLeast(1), if (isSel) Color.parseColor("#B8FF4D57") else Color.parseColor("#29FFFFFF"))
                 }
                 setPadding(dp(3), dp(3), dp(3), dp(3))
-                layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply {
-                    marginEnd = dp(14)
+                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                    marginEnd = dp(12)
                 }
             }
             flagPod.addView(ImageView(this).apply {
@@ -567,23 +573,23 @@ class OnboardingActivity : AppCompatActivity() {
             }
             textCol.addView(TextView(this).apply {
                 text = lang.nativeName
-                textSize = 16.5f
+                textSize = 15.5f
                 setTextColor(Color.WHITE)
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
             })
             textCol.addView(TextView(this).apply {
                 text = lang.desc
-                textSize = 11.5f
-                setTextColor(if (isSel) Color.parseColor("#FFE4E6") else Color.parseColor("#DCE3F0"))
+                textSize = 11f
+                setTextColor(if (isSel) Color.parseColor("#FFE4E6") else Color.parseColor("#CBD5E1"))
                 typeface = fontReg ?: Typeface.DEFAULT
-                setPadding(0, dp(3), 0, 0)
+                setPadding(0, dp(2), 0, 0)
             })
 
             card.addView(flagPod)
             card.addView(textCol)
             card.addView(makeCheckCircle(isSel))
             AnimUtils.attachPressBounce(card)
-            DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 20f, true)
+            DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 18f, true)
             stepContentHost.addView(card)
         }
     }
@@ -689,6 +695,48 @@ class OnboardingActivity : AppCompatActivity() {
             DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 20f, true)
             stepContentHost.addView(card)
         }
+
+        // Default Launch Screen (Home / Library / Live TV) — actually opens user's preferred tab!
+        stepContentHost.addView(TextView(this).apply {
+            text = tr("الشاشة الافتراضية عند فتح التطبيق", "Écran d'ouverture par défaut", "Default Opening Screen")
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(10)
+                bottomMargin = dp(8)
+            }
+        })
+        val tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        listOf(
+            "HOME" to tr("الرئيسية", "Accueil", "Home"),
+            "LIBRARY" to tr("المكتبة", "Bibliothèque", "Library"),
+            "LIVE" to tr("البث المباشر", "Live TV", "Live TV")
+        ).forEachIndexed { i, (key, title) ->
+            val isSel = preferredStartTab == key
+            val pill = TextView(this).apply {
+                text = title
+                textSize = 12.5f
+                setTextColor(Color.WHITE)
+                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                background = if (isSel) makeSelectedCardBg(14f) else makeNormalCardBg(14f)
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (i < 2) marginEnd = dp(8)
+                }
+                setOnClickListener {
+                    preferredStartTab = key
+                    renderStep(1, forward = true, animate = false)
+                }
+            }
+            AnimUtils.attachPressBounce(pill)
+            tabRow.addView(pill)
+        }
+        stepContentHost.addView(tabRow)
     }
 
     // ==================== STEP 3: SUBTITLES (FLAGS + CC BADGE) & VIEWING VIBE (3D ICONS) ====================
@@ -867,6 +915,83 @@ class OnboardingActivity : AppCompatActivity() {
             vibeRow.addView(vibeCard)
         }
         stepContentHost.addView(vibeRow)
+
+        // Default Streaming Quality (real app-wide quality preference!)
+        stepContentHost.addView(TextView(this).apply {
+            text = tr("جودة التشغيل الافتراضية", "Qualité vidéo par défaut", "Default Streaming Quality")
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(12)
+                bottomMargin = dp(8)
+            }
+        })
+        val qRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        listOf(
+            0 to tr("تلقائي ذكي", "Auto", "Smart Auto"),
+            1 to "4K UHD",
+            2 to "1080p FHD",
+            3 to "720p HD"
+        ).forEachIndexed { idx, (qVal, label) ->
+            val isSel = selectedQualityIdx == qVal
+            val chip = TextView(this).apply {
+                text = label
+                textSize = 11.5f
+                setTextColor(Color.WHITE)
+                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                background = if (isSel) makeSelectedCardBg(14f) else makeNormalCardBg(14f)
+                setPadding(dp(4), dp(10), dp(4), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx < 3) marginEnd = dp(6)
+                }
+                setOnClickListener {
+                    selectedQualityIdx = qVal
+                    renderStep(2, forward = true, animate = false)
+                }
+            }
+            AnimUtils.attachPressBounce(chip)
+            qRow.addView(chip)
+        }
+        stepContentHost.addView(qRow)
+
+        // Auto-Play Next Episode toggle card
+        val autoNextCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = if (autoPlayNextEp) makeSelectedCardBg(16f) else makeNormalCardBg(16f)
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(10)
+            }
+            setOnClickListener {
+                autoPlayNextEp = !autoPlayNextEp
+                renderStep(2, forward = true, animate = false)
+            }
+        }
+        val autoCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        autoCol.addView(TextView(this).apply {
+            text = tr("التشغيل التلقائي للحلقة التالية", "Lecture auto de l'épisode suivant", "Auto-Play Next Episode")
+            textSize = 13.5f
+            setTextColor(Color.WHITE)
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+        })
+        autoCol.addView(TextView(this).apply {
+            text = tr("الانتقال تلقائياً للحلقة الموالية في المسلسلات", "Enchaîner automatiquement les épisodes", "Automatically play the next episode in series")
+            textSize = 11f
+            setTextColor(Color.parseColor("#CBD5E1"))
+            typeface = fontReg ?: Typeface.DEFAULT
+        })
+        autoNextCard.addView(autoCol)
+        autoNextCard.addView(makeCheckCircle(autoPlayNextEp))
+        stepContentHost.addView(autoNextCard)
     }
 
     // ==================== STEP 4: TRAIN REYZO AI ON MOVIE & SERIES TASTE ====================
@@ -1018,6 +1143,101 @@ class OnboardingActivity : AppCompatActivity() {
             }
             stepContentHost.addView(row)
         }
+
+        // Real App Customization Controls (Home Backdrop + Floating AI Button + Alerts)
+        stepContentHost.addView(TextView(this).apply {
+            text = tr("تخصيص مظهر التطبيق والذكاء الاصطناعي", "Apparence de l'application & IA", "App Experience & Controls")
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(12)
+                bottomMargin = dp(8)
+            }
+        })
+
+        // 1. Home Backdrop Mode (Dynamic vs Obsidian Static)
+        val bgRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(8)
+            }
+        }
+        listOf(
+            "dynamic" to tr("خلفية متغيرة حسب الفيلم", "Fond dynamique cinéma", "Dynamic Cinema Backdrop"),
+            "static" to tr("خلفية داكنة فاخرة ثابتة", "Fond obsidienne fixe", "Obsidian Static Backdrop")
+        ).forEachIndexed { idx, (key, title) ->
+            val isSel = selectedHomeBg == key
+            val pill = TextView(this).apply {
+                text = title
+                textSize = 11.5f
+                setTextColor(Color.WHITE)
+                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                background = if (isSel) makeSelectedCardBg(14f) else makeNormalCardBg(14f)
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx == 0) marginEnd = dp(8)
+                }
+                setOnClickListener {
+                    selectedHomeBg = key
+                    renderStep(3, forward = true, animate = false)
+                }
+            }
+            AnimUtils.attachPressBounce(pill)
+            bgRow.addView(pill)
+        }
+        stepContentHost.addView(bgRow)
+
+        fun addAppToggleRow(title: String, sub: String, active: Boolean, onToggle: () -> Unit) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = if (active) makeSelectedCardBg(16f) else makeNormalCardBg(16f)
+                setPadding(dp(13), dp(10), dp(13), dp(10))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(8)
+                }
+                setOnClickListener { onToggle() }
+            }
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(this).apply {
+                text = title
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            })
+            col.addView(TextView(this).apply {
+                text = sub
+                textSize = 11f
+                setTextColor(Color.parseColor("#CBD5E1"))
+                typeface = fontReg ?: Typeface.DEFAULT
+            })
+            card.addView(col)
+            card.addView(makeCheckCircle(active))
+            stepContentHost.addView(card)
+        }
+
+        addAppToggleRow(
+            tr("زر المساعد الذكي العائم (REYZO AI)", "Bouton flottant REYZO AI", "Floating REYZO AI Button"),
+            tr("إظهار زر REYZO AI السريع في الشاشات الرئيسية", "Afficher l'accès rapide REYZO AI à l'écran", "Show quick-access REYZO AI orb across tabs"),
+            showFloatingAiOrb
+        ) {
+            showFloatingAiOrb = !showFloatingAiOrb
+            renderStep(3, forward = true, animate = false)
+        }
+
+        addAppToggleRow(
+            tr("تنبيهات المباريات والإصدارات الجديدة", "Alertes matchs & nouveautés", "Live Matches & New Release Alerts"),
+            tr("إشعارك عند انطلاق المباريات أو توفر أفلام جديدة", "Être averti des matchs et nouvelles sorties", "Get notified for live matches & fresh drops"),
+            enableSmartAlerts
+        ) {
+            enableSmartAlerts = !enableSmartAlerts
+            renderStep(3, forward = true, animate = false)
+        }
     }
 
     // ==================== STEP 5: VIP PERSONALIZED READY SUMMARY ====================
@@ -1165,8 +1385,17 @@ class OnboardingActivity : AppCompatActivity() {
                 subtitleLang = selectedSubLang,
                 watchVibe = selectedVibe,
                 favoriteGenres = selectedGenres,
-                stylePrefs = selectedStyles
+                stylePrefs = selectedStyles,
+                preferredQualityIdx = selectedQualityIdx,
+                autoPlayNextEpisode = autoPlayNextEp,
+                showFloatingAiOrb = showFloatingAiOrb,
+                homeBackdrop = selectedHomeBg,
+                preferredStartTab = preferredStartTab
             )
+            SessionManager.saveHomeBgMode(this, selectedHomeBg)
+            runCatching {
+                com.primeott.app.presentation.common.ReyzoNotificationCenter.setMasterEnabled(this, enableSmartAlerts)
+            }
             ReyzoAiRepository.invalidateForYouCache(this)
         }
 

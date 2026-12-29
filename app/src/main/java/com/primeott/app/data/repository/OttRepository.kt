@@ -26,9 +26,12 @@ import java.util.zip.GZIPInputStream
 
 data class HomeCatalogSections(
     val heroItems: List<VodItem>,
+    val top10Today: List<VodItem> = emptyList(),
     val trendingToday: List<VodItem>,
     val popularMovies: List<VodItem>,
     val popularTvShows: List<VodItem>,
+    val awardWinners: List<VodItem> = emptyList(),
+    val featuredSpotlight: List<VodItem> = emptyList(),
     val topRatedMovies: List<VodItem>,
     val topRatedTv: List<VodItem>,
     val turkishDrama: List<VodItem>,
@@ -414,143 +417,166 @@ object OttRepository {
         cachedHomeSections?.let { return@coroutineScope it }
         val langQ = tmdbLangParam()
 
-        val dTrending: Deferred<List<VodItem>> = async(Dispatchers.IO) {
+        val dTrendingDay: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
                 val raw = fastGet("https://api.themoviedb.org/3/trending/all/day?api_key=$TMDB_API_KEY&$langQ&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "Trending")
-            } catch (_: Exception) {
-                emptyList()
-            }
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Trending")
+            } catch (_: Exception) { emptyList() }
+        }
+
+        val dTrendingWeek: Deferred<List<VodItem>> = async(Dispatchers.IO) {
+            try {
+                val raw = fastGet("https://api.themoviedb.org/3/trending/all/week?api_key=$TMDB_API_KEY&$langQ&page=1")
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Top 10")
+            } catch (_: Exception) { emptyList() }
         }
 
         val dPopMovies: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "Movie", false)
-            } catch (_: Exception) {
-                emptyList()
-            }
+                val r1 = fastGet("https://api.themoviedb.org/3/movie/popular?api_key=$TMDB_API_KEY&$langQ&page=1")
+                val r2 = fastGet("https://api.themoviedb.org/3/movie/now_playing?api_key=$TMDB_API_KEY&$langQ&page=1")
+                val l1 = parseTmdbArrayToVodList(JSONObject(r1).optJSONArray("results"), "Movie", false)
+                val l2 = parseTmdbArrayToVodList(JSONObject(r2).optJSONArray("results"), "Movie", false)
+                (l1 + l2).distinctBy { it.id }
+            } catch (_: Exception) { emptyList() }
         }
 
         val dPopTv: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ&sort_by=popularity.desc&$RELEASED_TV_FILTER&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "TV Show", true)
-            } catch (_: Exception) {
-                emptyList()
-            }
+                val r1 = fastGet("https://api.themoviedb.org/3/tv/popular?api_key=$TMDB_API_KEY&$langQ&page=1")
+                val r2 = fastGet("https://api.themoviedb.org/3/tv/on_the_air?api_key=$TMDB_API_KEY&$langQ&page=1")
+                val l1 = parseTmdbArrayToVodList(JSONObject(r1).optJSONArray("results"), "TV Show", true)
+                val l2 = parseTmdbArrayToVodList(JSONObject(r2).optJSONArray("results"), "TV Show", true)
+                (l1 + l2).distinctBy { it.id }
+            } catch (_: Exception) { emptyList() }
         }
 
         val dTopMovies: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&sort_by=vote_average.desc&vote_count.gte=1500&$RELEASED_MOVIE_FILTER&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "Top Rated", false)
-            } catch (_: Exception) {
-                emptyList()
-            }
+                val raw = fastGet("https://api.themoviedb.org/3/movie/top_rated?api_key=$TMDB_API_KEY&$langQ&page=1")
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Top Rated", false)
+            } catch (_: Exception) { emptyList() }
         }
 
         val dTopTv: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ&sort_by=vote_average.desc&vote_count.gte=800&$RELEASED_TV_FILTER&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "Top Rated TV", true)
-            } catch (_: Exception) {
-                emptyList()
-            }
+                val raw = fastGet("https://api.themoviedb.org/3/tv/top_rated?api_key=$TMDB_API_KEY&$langQ&page=1")
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Top Rated TV", true)
+            } catch (_: Exception) { emptyList() }
+        }
+
+        val dAwards: Deferred<List<VodItem>> = async(Dispatchers.IO) {
+            try {
+                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&sort_by=vote_average.desc&vote_count.gte=4500&page=2")
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Award Winners", false)
+            } catch (_: Exception) { emptyList() }
         }
 
         val dTurkish: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
                 val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ&with_origin_country=TR&sort_by=popularity.desc&$RELEASED_TV_FILTER&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "Turkish Drama", true)
-            } catch (_: Exception) {
-                emptyList()
-            }
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Turkish Drama", true)
+            } catch (_: Exception) { emptyList() }
         }
 
         val dKorean: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
                 val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ&with_origin_country=KR&sort_by=popularity.desc&$RELEASED_TV_FILTER&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "Korean Drama", true)
-            } catch (_: Exception) {
-                emptyList()
-            }
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Korean Drama", true)
+            } catch (_: Exception) { emptyList() }
         }
 
         val dAction: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&with_genres=28,53&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "Action & Thriller", false)
-            } catch (_: Exception) {
-                emptyList()
-            }
+                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&with_genres=28,53&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=2")
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Action & Thriller", false)
+            } catch (_: Exception) { emptyList() }
         }
 
         val dAnime: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
                 val raw = fastGet("https://api.themoviedb.org/3/discover/tv?api_key=$TMDB_API_KEY&$langQ&with_genres=16&with_origin_country=JP&sort_by=popularity.desc&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "Anime", true)
-            } catch (_: Exception) {
-                emptyList()
-            }
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Anime", true)
+            } catch (_: Exception) { emptyList() }
         }
 
         val dSciFi: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
-                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&with_genres=878,14&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "Sci-Fi & Fantasy", false)
-            } catch (_: Exception) {
-                emptyList()
-            }
+                val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&with_genres=878,14&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=2")
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Sci-Fi & Fantasy", false)
+            } catch (_: Exception) { emptyList() }
         }
 
         val dDocs: Deferred<List<VodItem>> = async(Dispatchers.IO) {
             try {
                 val raw = fastGet("https://api.themoviedb.org/3/discover/movie?api_key=$TMDB_API_KEY&$langQ&with_genres=99&sort_by=popularity.desc&$RELEASED_MOVIE_FILTER&page=1")
-                val json = JSONObject(raw)
-                parseTmdbArrayToVodList(json.optJSONArray("results"), "Documentary", false)
-            } catch (_: Exception) {
-                emptyList()
-            }
+                parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), "Documentary", false)
+            } catch (_: Exception) { emptyList() }
         }
 
-        val trendingToday: List<VodItem> = dTrending.await()
-        val popularMovies: List<VodItem> = dPopMovies.await()
-        val popularTv: List<VodItem> = dPopTv.await()
-        val topRatedMovies: List<VodItem> = dTopMovies.await()
-        val topRatedTv: List<VodItem> = dTopTv.await()
-        val turkishDrama: List<VodItem> = dTurkish.await()
-        val koreanDrama: List<VodItem> = dKorean.await()
-        val actionMovies: List<VodItem> = dAction.await()
-        val animeShows: List<VodItem> = dAnime.await()
-        val sciFiMovies: List<VodItem> = dSciFi.await()
-        val documentaries: List<VodItem> = dDocs.await()
+        val rawTrendingDay = dTrendingDay.await()
+        val rawTrendingWeek = dTrendingWeek.await()
+        val rawPopMovies = dPopMovies.await()
+        val rawPopTv = dPopTv.await()
+        val rawTopMovies = dTopMovies.await()
+        val rawTopTv = dTopTv.await()
+        val rawAwards = dAwards.await()
+        val turkishDrama = dTurkish.await()
+        val koreanDrama = dKorean.await()
+        val rawAction = dAction.await()
+        val animeShows = dAnime.await()
+        val rawSciFi = dSciFi.await()
+        val documentaries = dDocs.await()
 
-        val finalTrending: List<VodItem> = trendingToday.ifEmpty { popularMovies }
-        val heroList: List<VodItem> = (finalTrending.take(7) + popularMovies.take(5)).distinctBy { it.id }
+        // Cross-row deduplication so every Home row has genuinely distinct TMDB covers!
+        val usedIds = HashSet<String>()
+        fun takeDistinct(source: List<VodItem>, fallback: List<VodItem> = emptyList(), maxCount: Int = 20): List<VodItem> {
+            val fresh = source.filter { it.id !in usedIds }.distinctBy { it.id }
+            val chosen = if (fresh.size >= 8) {
+                fresh.take(maxCount)
+            } else {
+                (fresh + source.filter { it.id in usedIds } + fallback)
+                    .distinctBy { it.id }
+                    .take(maxCount)
+            }
+            chosen.take(10).forEach { usedIds.add(it.id) }
+            return chosen
+        }
+
+        val top10Today = (rawTrendingDay.take(10).ifEmpty { rawTrendingWeek.take(10) }).distinctBy { it.id }.take(10)
+        val heroList = (rawTrendingDay.take(6) + rawPopMovies.take(4)).distinctBy { it.id }.take(8)
+        top10Today.forEach { usedIds.add(it.id) }
+
+        val trendingDistinct = takeDistinct(rawTrendingWeek + rawTrendingDay, rawPopMovies)
+        val popMoviesDistinct = takeDistinct(rawPopMovies, rawTrendingWeek)
+        val popTvDistinct = takeDistinct(rawPopTv, rawTopTv)
+        val awardsDistinct = takeDistinct(rawAwards, rawTopMovies)
+        val topMoviesDistinct = takeDistinct(rawTopMovies, rawAwards)
+        val topTvDistinct = takeDistinct(rawTopTv, rawPopTv)
+        val actionDistinct = takeDistinct(rawAction, rawPopMovies)
+        val scifiDistinct = takeDistinct(rawSciFi, rawPopMovies)
+
+        // Curated high-rated spotlight cards for "We think you'll love this!" (Screenshot 2 & 6)
+        val featuredSpotlight = (topTvDistinct.take(4) + awardsDistinct.take(4) + topMoviesDistinct.take(3))
+            .distinctBy { it.id }
+            .filter { it.backdropUrl.isNotBlank() || it.posterUrl.isNotBlank() }
+            .take(8)
 
         val result = HomeCatalogSections(
             heroItems = heroList,
-            trendingToday = finalTrending,
-            popularMovies = popularMovies,
-            popularTvShows = popularTv,
-            topRatedMovies = topRatedMovies,
-            topRatedTv = topRatedTv,
+            top10Today = top10Today,
+            trendingToday = trendingDistinct,
+            popularMovies = popMoviesDistinct,
+            popularTvShows = popTvDistinct,
+            awardWinners = awardsDistinct,
+            featuredSpotlight = featuredSpotlight,
+            topRatedMovies = topMoviesDistinct,
+            topRatedTv = topTvDistinct,
             turkishDrama = turkishDrama,
             koreanDrama = koreanDrama,
-            actionMovies = actionMovies,
+            actionMovies = actionDistinct,
             animeShows = animeShows,
-            sciFiMovies = sciFiMovies,
+            sciFiMovies = scifiDistinct,
             documentaries = documentaries
         )
         if (heroList.isNotEmpty()) {
@@ -1141,6 +1167,9 @@ object OttRepository {
         val topBgMode = root.optString("home_bg_mode", "")
         if (topBgMode.isNotBlank()) {
             SessionManager.HOME_BG_MODE = if (topBgMode.equals("static", ignoreCase = true)) "static" else "dynamic"
+        }
+        root.optJSONArray("vod_servers")?.let { vodSrvArr ->
+            SessionManager.applyPanelVodServersJson(vodSrvArr)
         }
 
         // Remote Maintenance, Force Update, Announcement, Telegram/Support & Feature Flags

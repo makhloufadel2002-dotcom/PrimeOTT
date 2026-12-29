@@ -94,22 +94,32 @@
                 android:id="@+id/tvSplashBrandRey"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/product_sans_bold"
-                android:letterSpacing="0.34"
+                android:fontFamily="@font/reyzo_brand_display"
+                android:letterSpacing="0.28"
+                android:shadowColor="#66FFFFFF"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="12"
+                android:tag="reyzo_keep_custom_font"
                 android:text="REY"
                 android:textColor="#FFFFFF"
-                android:textSize="36sp"
+                android:textSize="32sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvSplashBrandZo"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/product_sans_bold"
-                android:letterSpacing="0.34"
+                android:fontFamily="@font/reyzo_brand_display"
+                android:letterSpacing="0.28"
+                android:shadowColor="#AAFF2432"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="14"
+                android:tag="reyzo_keep_custom_font"
                 android:text="ZO"
                 android:textColor="#FF2432"
-                android:textSize="36sp"
+                android:textSize="32sp"
                 android:textStyle="bold" />
         </LinearLayout>
 

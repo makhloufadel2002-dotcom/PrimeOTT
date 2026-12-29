@@ -158,12 +158,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         val restoredTab = savedInstanceState?.getString("reyzo_active_tab").orEmpty()
+        val preferredStart = com.primeott.app.data.local.UserPreferencesManager.getPreferredStartTab(this)
+        val initialTab = if (preferredStart in tabOrder) preferredStart else "HOME"
         if (restoredTab.isNotBlank() && tabOrder.contains(restoredTab)) {
             switchToTab(restoredTab, animate = false)
-        } else if (savedInstanceState == null) {
-            switchToTab("HOME", animate = false)
         } else {
-            switchToTab("HOME", animate = false)
+            switchToTab(initialTab, animate = false)
         }
 
         listOf(
@@ -1081,7 +1081,8 @@ class MainActivity : AppCompatActivity() {
             binding.floatingBottomBar.isEnabled = false
         }
         binding.fabReyzoAiContainer.animate().cancel()
-        if (showAiFab) {
+        val allowUserAiOrb = com.primeott.app.data.local.UserPreferencesManager.isShowFloatingAiOrb(this)
+        if (showAiFab && allowUserAiOrb) {
             binding.fabReyzoAiContainer.visibility = View.VISIBLE
             binding.fabReyzoAiContainer.alpha = 1f
             binding.fabReyzoAiContainer.scaleX = 1f
@@ -1487,7 +1488,7 @@ class BottomBarHarmonyGlassDrawable(private val density: Float) : Drawable() {
     private val topGlossPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.1f * density
+        strokeWidth = 1.0f * density
     }
     private val rectF = RectF()
     private val glossRectF = RectF()
@@ -1500,22 +1501,23 @@ class BottomBarHarmonyGlassDrawable(private val density: Float) : Drawable() {
         val inset = strokePaint.strokeWidth / 2f
         rectF.set(inset, inset, w - inset, h - inset)
 
+        // Sleek pure matte obsidian capsule (Screenshots 2 & 3 — zero blue tint!)
         bgPaint.shader = LinearGradient(
             0f, 0f, 0f, h,
             intArrayOf(
-                Color.parseColor("#F2151922"),
-                Color.parseColor("#F60E1118"),
-                Color.parseColor("#FA090B10")
+                Color.parseColor("#F5111216"),
+                Color.parseColor("#FA0B0B0E"),
+                Color.parseColor("#FC070709")
             ),
-            floatArrayOf(0f, 0.5f, 1f),
+            floatArrayOf(0f, 0.55f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRoundRect(rectF, radius, radius, bgPaint)
 
-        glossRectF.set(inset + 2f * density, inset + 1f * density, w - inset - 2f * density, h * 0.45f)
+        glossRectF.set(inset + 3f * density, inset + 1f * density, w - inset - 3f * density, h * 0.34f)
         topGlossPaint.shader = LinearGradient(
-            0f, 0f, 0f, h * 0.45f,
-            intArrayOf(Color.parseColor("#18FFFFFF"), Color.TRANSPARENT),
+            0f, 0f, 0f, h * 0.34f,
+            intArrayOf(Color.parseColor("#12FFFFFF"), Color.TRANSPARENT),
             floatArrayOf(0f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -1524,8 +1526,8 @@ class BottomBarHarmonyGlassDrawable(private val density: Float) : Drawable() {
         strokePaint.shader = LinearGradient(
             0f, 0f, 0f, h,
             intArrayOf(
-                Color.parseColor("#38FFFFFF"),
-                Color.parseColor("#1AFFFFFF")
+                Color.parseColor("#2BFFFFFF"),
+                Color.parseColor("#14FFFFFF")
             ),
             floatArrayOf(0f, 1f),
             Shader.TileMode.CLAMP
@@ -1550,11 +1552,15 @@ class BottomBarHarmonyGlassDrawable(private val density: Float) : Drawable() {
 class ActiveNavPillGlowDrawable(private val density: Float) : Drawable() {
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val accentBarPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        color = Color.parseColor("#E50914")
+    }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.15f * density
+        strokeWidth = 0.9f * density
     }
     private val rectF = RectF()
+    private val accentBarRect = RectF()
 
     override fun draw(canvas: Canvas) {
         val b = bounds
@@ -1564,35 +1570,45 @@ class ActiveNavPillGlowDrawable(private val density: Float) : Drawable() {
         val inset = strokePaint.strokeWidth / 2f
         rectF.set(inset, inset, w - inset, h - inset)
 
+        // Soft smoked-graphite active pill (Screenshots 2 & 3 — clean, refined, zero harsh red oval!)
         fillPaint.shader = LinearGradient(
-            0f, 0f, w, h,
+            0f, 0f, 0f, h,
             intArrayOf(
-                Color.parseColor("#42E50914"),
-                Color.parseColor("#2499060E"),
-                Color.parseColor("#CC10131B")
+                Color.parseColor("#E62C2E36"),
+                Color.parseColor("#E622242B")
             ),
-            floatArrayOf(0f, 0.55f, 1f),
+            floatArrayOf(0f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRoundRect(rectF, radius, radius, fillPaint)
 
         strokePaint.shader = LinearGradient(
             0f, 0f, 0f, h,
-            intArrayOf(Color.parseColor("#B3FF2A36"), Color.parseColor("#38FF1E27")),
+            intArrayOf(Color.parseColor("#2EFFFFFF"), Color.parseColor("#10FFFFFF")),
             floatArrayOf(0f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRoundRect(rectF, radius, radius, strokePaint)
+
+        // Subtle signature crimson whisper line at the bottom center of the active pill
+        val barW = (w * 0.28f).coerceIn(14f * density, 22f * density)
+        val barH = 2.2f * density
+        val bx = (w - barW) * 0.5f
+        val by = h - barH - 2.2f * density
+        accentBarRect.set(bx, by, bx + barW, by + barH)
+        canvas.drawRoundRect(accentBarRect, barH, barH, accentBarPaint)
     }
 
     override fun setAlpha(alpha: Int) {
         fillPaint.alpha = alpha
         strokePaint.alpha = alpha
+        accentBarPaint.alpha = alpha
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
         fillPaint.colorFilter = colorFilter
         strokePaint.colorFilter = colorFilter
+        accentBarPaint.colorFilter = colorFilter
     }
 
     @Deprecated("Deprecated in Java")

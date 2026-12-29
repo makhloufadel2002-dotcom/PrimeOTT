@@ -103,6 +103,72 @@ object SessionManager {
                 .apply()
         }
     }
+
+    data class PanelVodServerConfig(
+        val id: String,
+        val name: String,
+        val movieUrlTemplate: String,
+        val tvUrlTemplate: String,
+        val enabled: Boolean = true,
+        val isDefault: Boolean = false,
+        val priority: Int = 1,
+        val isDirect: Boolean = false
+    )
+
+    @Volatile
+    var PANEL_VOD_SERVERS: List<PanelVodServerConfig> = emptyList()
+
+    fun getEnabledPanelVodServers(): List<PanelVodServerConfig> {
+        return PANEL_VOD_SERVERS
+            .filter { it.enabled && (it.movieUrlTemplate.isNotBlank() || it.tvUrlTemplate.isNotBlank()) }
+            .sortedWith(compareByDescending<PanelVodServerConfig> { it.isDefault }.thenBy { it.priority })
+    }
+
+    fun applyPanelVodServersJson(arr: JSONArray?, context: Context? = null) {
+        if (arr == null) return
+        val parsed = ArrayList<PanelVodServerConfig>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val name = o.optString("name", o.optString("label", "")).trim()
+            val movieTpl = o.optString("movie_url_template", o.optString("url", "")).trim()
+            val tvTpl = o.optString("tv_url_template", movieTpl).trim()
+            if (name.isEmpty() || (movieTpl.isEmpty() && tvTpl.isEmpty())) continue
+            parsed.add(
+                PanelVodServerConfig(
+                    id = o.optString("id", "srv_$i"),
+                    name = name,
+                    movieUrlTemplate = movieTpl,
+                    tvUrlTemplate = tvTpl.ifEmpty { movieTpl },
+                    enabled = o.optBoolean("enabled", true),
+                    isDefault = o.optBoolean("is_default", false),
+                    priority = o.optInt("priority", i + 1),
+                    isDirect = o.optBoolean("is_direct", false)
+                )
+            )
+        }
+        PANEL_VOD_SERVERS = parsed
+        if (context != null) {
+            runCatching {
+                context.applicationContext
+                    .getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("panel_vod_servers_json", arr.toString())
+                    .apply()
+            }
+        }
+    }
+
+    fun loadCachedPanelVodServers(context: Context) {
+        if (PANEL_VOD_SERVERS.isNotEmpty()) return
+        runCatching {
+            val raw = context.applicationContext
+                .getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+                .getString("panel_vod_servers_json", null)
+            if (!raw.isNullOrBlank()) {
+                applyPanelVodServersJson(JSONArray(raw))
+            }
+        }
+    }
     var REMOTE_UPDATE_VERSION = 3
     var REMOTE_UPDATE_URL = ""
     var REMOTE_UPDATE_MSG = ""

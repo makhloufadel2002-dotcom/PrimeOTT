@@ -330,6 +330,145 @@ export function parseSectionMaintenance(rawJson) {
   }
 }
 
+export const DEFAULT_VOD_SERVERS = [
+  {
+    id: "reyzo_multi",
+    name: "REYZO Multi",
+    movie_url_template: "https://vidfast.pro/movie/{tmdb_id}?autoPlay=true&theme=E50914&sub=ar",
+    tv_url_template: "https://vidfast.pro/tv/{tmdb_id}/{season}/{episode}?autoPlay=true&theme=E50914&sub=ar",
+    enabled: true,
+    is_default: true,
+    priority: 1,
+    is_direct: false
+  },
+  {
+    id: "reyzo_ultra",
+    name: "REYZO Ultra",
+    movie_url_template: "https://vidlink.pro/movie/{tmdb_id}?autoplay=true",
+    tv_url_template: "https://vidlink.pro/tv/{tmdb_id}/{season}/{episode}?autoplay=true",
+    enabled: true,
+    is_default: false,
+    priority: 2,
+    is_direct: false
+  },
+  {
+    id: "reyzo_original",
+    name: "REYZO Original",
+    movie_url_template: "https://vixsrc.to/movie/{tmdb_id}",
+    tv_url_template: "https://vixsrc.to/tv/{tmdb_id}/{season}/{episode}",
+    enabled: true,
+    is_default: false,
+    priority: 3,
+    is_direct: false
+  },
+  {
+    id: "reyzo_prime",
+    name: "REYZO Prime",
+    movie_url_template: "https://player.videasy.net/movie/{tmdb_id}?autoPlay=true",
+    tv_url_template: "https://player.videasy.net/tv/{tmdb_id}/{season}/{episode}?autoPlay=true",
+    enabled: true,
+    is_default: false,
+    priority: 4,
+    is_direct: false
+  },
+  {
+    id: "reyzo_hd",
+    name: "REYZO HD",
+    movie_url_template: "https://vidsrc.cc/v2/embed/movie/{tmdb_id}?autoPlay=true",
+    tv_url_template: "https://vidsrc.cc/v2/embed/tv/{tmdb_id}/{season}/{episode}?autoPlay=true",
+    enabled: true,
+    is_default: false,
+    priority: 5,
+    is_direct: false
+  },
+  {
+    id: "reyzo_plus",
+    name: "REYZO Plus",
+    movie_url_template: "https://player.autoembed.cc/embed/movie/{tmdb_id}?autoplay=true",
+    tv_url_template: "https://player.autoembed.cc/embed/tv/{tmdb_id}/{season}/{episode}?autoplay=true",
+    enabled: true,
+    is_default: false,
+    priority: 6,
+    is_direct: false
+  },
+  {
+    id: "reyzo_global",
+    name: "REYZO Global",
+    movie_url_template: "https://embed.su/embed/movie/{tmdb_id}",
+    tv_url_template: "https://embed.su/embed/tv/{tmdb_id}/{season}/{episode}",
+    enabled: true,
+    is_default: false,
+    priority: 7,
+    is_direct: false
+  },
+  {
+    id: "reyzo_backup",
+    name: "REYZO Backup",
+    movie_url_template: "https://multiembed.mov/directstream.php?video_id={tmdb_id}&tmdb=1",
+    tv_url_template: "https://multiembed.mov/directstream.php?video_id={tmdb_id}&tmdb=1&s={season}&e={episode}",
+    enabled: true,
+    is_default: false,
+    priority: 8,
+    is_direct: false
+  }
+];
+
+export function sanitizeVodServers(raw) {
+  if (!Array.isArray(raw)) return DEFAULT_VOD_SERVERS.map(s => ({ ...s }));
+  const out = [];
+  const seenIds = new Set();
+  for (let i = 0; i < raw.length && out.length < 30; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== "object") continue;
+    const name = (item.name || item.label || "").toString().trim().slice(0, 60);
+    const movieTpl = (item.movie_url_template || item.movieUrl || item.url || "").toString().trim().slice(0, 500);
+    const tvTpl = (item.tv_url_template || item.tvUrl || movieTpl).toString().trim().slice(0, 500);
+    if (!name || (!movieTpl && !tvTpl)) continue;
+    let id = (item.id || "").toString().trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 48);
+    if (!id || seenIds.has(id)) {
+      id = `srv_${i + 1}_${Math.random().toString(36).slice(2, 6)}`;
+    }
+    seenIds.add(id);
+    out.push({
+      id,
+      name,
+      movie_url_template: movieTpl,
+      tv_url_template: tvTpl,
+      enabled: item.enabled !== false,
+      is_default: !!item.is_default,
+      priority: Number.isFinite(Number(item.priority)) ? Math.max(1, parseInt(item.priority, 10)) : (out.length + 1),
+      is_direct: !!item.is_direct
+    });
+  }
+  if (out.length === 0) return [];
+  out.sort((a, b) => (a.is_default === b.is_default ? a.priority - b.priority : (a.is_default ? -1 : 1)));
+  let defaultAssigned = false;
+  for (let i = 0; i < out.length; i++) {
+    out[i].priority = i + 1;
+    if (out[i].is_default && out[i].enabled && !defaultAssigned) {
+      defaultAssigned = true;
+    } else {
+      out[i].is_default = false;
+    }
+  }
+  if (!defaultAssigned) {
+    const firstEnabled = out.find(s => s.enabled);
+    if (firstEnabled) firstEnabled.is_default = true;
+  }
+  return out;
+}
+
+export function parseVodServers(rawJson) {
+  if (!rawJson) return DEFAULT_VOD_SERVERS.map(s => ({ ...s }));
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!Array.isArray(parsed)) return DEFAULT_VOD_SERVERS.map(s => ({ ...s }));
+    return sanitizeVodServers(parsed);
+  } catch (_) {
+    return DEFAULT_VOD_SERVERS.map(s => ({ ...s }));
+  }
+}
+
 export function buildStructuredConfig(cfgMap, updatedAt = 0, updatedBy = "", maskSecrets = false) {
   let featureFlags = { ...DEFAULT_FEATURE_FLAGS };
   if (cfgMap.feature_flags) {
@@ -394,6 +533,7 @@ export function buildStructuredConfig(cfgMap, updatedAt = 0, updatedBy = "", mas
     banner_title: cfgMap.banner_title || "REYZO Cinema & Live",
     banner_stream_id: cfgMap.banner_stream_id || "6171",
     home_bg_mode: cfgMap.home_bg_mode === "static" ? "static" : "dynamic",
+    vod_servers: parseVodServers(cfgMap.vod_servers_json),
     xtream_host: cfgMap.xtream_host || "",
     xtream_username: maskSecrets ? "" : (cfgMap.xtream_username || ""),
     xtream_password: maskSecrets ? "" : (cfgMap.xtream_password || ""),
@@ -614,6 +754,7 @@ export async function handlePublicAppConfig(request, env, helpers) {
       home_bg_mode: cfg.home_bg_mode || "dynamic"
     },
     home_bg_mode: cfg.home_bg_mode || "dynamic",
+    vod_servers: Array.isArray(cfg.vod_servers) ? cfg.vod_servers : DEFAULT_VOD_SERVERS,
     maintenance: localized.maintenance,
     section_maintenance: localized.section_maintenance,
     update: localized.update,
@@ -1787,6 +1928,11 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
       if (body.home_bg_mode !== undefined) {
         const mode = body.home_bg_mode.toString().trim().toLowerCase();
         setKey("home_bg_mode", mode === "static" ? "static" : "dynamic");
+      }
+      if (body.vod_servers !== undefined && Array.isArray(body.vod_servers)) {
+        const cleanVodServers = sanitizeVodServers(body.vod_servers);
+        setKey("vod_servers_json", JSON.stringify(cleanVodServers));
+        setKey("catalog_version", String(now));
       }
       if (body.xtream_host !== undefined) setKey("xtream_host", body.xtream_host.toString().trim().slice(0, 300));
       // Only update Xtream credentials if explicitly submitted (never wipe on masked GET roundtrip)

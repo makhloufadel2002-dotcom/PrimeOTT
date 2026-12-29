@@ -12,7 +12,7 @@
  *     GET/POST /api/admin/vod-overrides, PATCH/DELETE /api/admin/vod-overrides/:id
  */
 
-import { requireAdmin, logAudit } from "./admin.js";
+import { requireAdmin, logAudit, parseVodServers } from "./admin.js";
 import { organizeCatalogInput, parseM3uPlaylist } from "./catalog-organizer.js";
 
 function safeJsonParse(raw, fallback) {
@@ -308,11 +308,22 @@ export async function handlePublicContentRoutes(request, env, url, path, helpers
       } catch (_) {}
     }
 
+    let globalServers = [];
+    try {
+      const cfgRow = await env.DB.prepare(
+        "SELECT value FROM app_config WHERE key = 'vod_servers_json' LIMIT 1"
+      ).first();
+      globalServers = parseVodServers(cfgRow?.value || "");
+    } catch (_) {
+      globalServers = parseVodServers("");
+    }
+
     return jsonResp({
       status: "success",
       source: "reyzo-api-d1",
       streams: customStreams,
-      subtitles: customSubtitles
+      subtitles: customSubtitles,
+      global_servers: globalServers
     });
   }
 

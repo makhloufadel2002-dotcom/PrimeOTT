@@ -154,6 +154,15 @@ class MovieInlinePlayerController(
     private lateinit var btnInlineFullscreen: ImageView
     private lateinit var fullscreenBottomActionsRow: LinearLayout
     private lateinit var btnBottomSubtitles: LinearLayout
+    private lateinit var tvBottomSubBadge: TextView
+    private lateinit var btnBottomQuality: LinearLayout
+    private lateinit var tvBottomQualityBadge: TextView
+    private lateinit var btnBottomServers: LinearLayout
+    private lateinit var tvBottomServersBadge: TextView
+    private lateinit var pillNetworkBuffer: LinearLayout
+    private lateinit var vNetworkDot: View
+    private lateinit var tvNetworkBufferStats: TextView
+    private lateinit var btnTopResizeFullscreen: ImageView
     private lateinit var btnBottomAudio: LinearLayout
     private lateinit var btnBottomSpeed: LinearLayout
     private lateinit var tvBottomSpeedLabel: TextView
@@ -161,6 +170,9 @@ class MovieInlinePlayerController(
     private lateinit var tvBottomAspectLabel: TextView
     private lateinit var btnBottomNextEpisode: LinearLayout
     private lateinit var btnUnlockScreenOnly: LinearLayout
+    private var lastRxBytes: Long = -1L
+    private var lastRxSampleMs: Long = 0L
+    private var smoothedSpeedMbps: Double = 0.0
 
     var isFullscreen: Boolean = false
         private set
@@ -397,6 +409,15 @@ class MovieInlinePlayerController(
         btnInlineFullscreen = rootPlayerFrame.findViewById(R.id.btnInlineFullscreen)
         fullscreenBottomActionsRow = rootPlayerFrame.findViewById(R.id.fullscreenBottomActionsRow)
         btnBottomSubtitles = rootPlayerFrame.findViewById(R.id.btnBottomSubtitles)
+        tvBottomSubBadge = rootPlayerFrame.findViewById(R.id.tvBottomSubBadge)
+        btnBottomQuality = rootPlayerFrame.findViewById(R.id.btnBottomQuality)
+        tvBottomQualityBadge = rootPlayerFrame.findViewById(R.id.tvBottomQualityBadge)
+        btnBottomServers = rootPlayerFrame.findViewById(R.id.btnBottomServers)
+        tvBottomServersBadge = rootPlayerFrame.findViewById(R.id.tvBottomServersBadge)
+        pillNetworkBuffer = rootPlayerFrame.findViewById(R.id.pillNetworkBuffer)
+        vNetworkDot = rootPlayerFrame.findViewById(R.id.vNetworkDot)
+        tvNetworkBufferStats = rootPlayerFrame.findViewById(R.id.tvNetworkBufferStats)
+        btnTopResizeFullscreen = rootPlayerFrame.findViewById(R.id.btnTopResizeFullscreen)
         btnBottomAudio = rootPlayerFrame.findViewById(R.id.btnBottomAudio)
         btnBottomSpeed = rootPlayerFrame.findViewById(R.id.btnBottomSpeed)
         tvBottomSpeedLabel = rootPlayerFrame.findViewById(R.id.tvBottomSpeedLabel)
@@ -427,11 +448,14 @@ class MovieInlinePlayerController(
             btnTopCast,
             btnTopPip,
             btnTopLock,
+            btnTopResizeFullscreen,
             btnRewind15Container,
             centerActionSlot,
             btnForward15Container,
             btnInlineFullscreen,
             btnBottomSubtitles,
+            btnBottomQuality,
+            btnBottomServers,
             btnBottomAudio,
             btnBottomSpeed,
             btnBottomAspect,
@@ -450,7 +474,25 @@ class MovieInlinePlayerController(
             )
         }
 
-        btnTopCast.background = makeRoundedBg("#2EFFFFFF".toColorInt(), 9f, "#4DFFFFFF".toColorInt(), 0.8f)
+        btnTopCast.background = null
+        pillNetworkBuffer.background = makeRoundedBg("#B80A0C10".toColorInt(), 16f, "#38FFFFFF".toColorInt(), 1f)
+        vNetworkDot.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor("#22C55E".toColorInt())
+        }
+        val microBadgeBg = { makeRoundedBg("#24FFFFFF".toColorInt(), 5f, "#36FFFFFF".toColorInt(), 0.7f) }
+        tvBottomSubBadge.background = microBadgeBg()
+        tvBottomQualityBadge.background = microBadgeBg()
+        tvBottomServersBadge.background = microBadgeBg()
+        rootPlayerFrame.findViewById<ImageView>(R.id.ivBottomQualityIcon)
+            .setImageDrawable(VectorIcons.createAspectRatioIcon(activity, Color.WHITE))
+        btnTopResizeFullscreen.setImageDrawable(VectorIcons.createAspectRatioIcon(activity, Color.WHITE))
+        btnTopResizeFullscreen.setOnClickListener {
+            resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size
+            playerView.resizeMode = resizeModes[resizeModeIndex]
+            tvBottomAspectLabel.text = resizeLabels[resizeModeIndex]
+            Toast.makeText(activity, resizeLabels[resizeModeIndex], Toast.LENGTH_SHORT).show()
+        }
 
         vTopEdgeSoftGradient.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -458,7 +500,7 @@ class MovieInlinePlayerController(
         )
         controlsOverlay.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf("#B8000000".toColorInt(), "#26000000".toColorInt(), "#CC000000".toColorInt())
+            intArrayOf("#C2000000".toColorInt(), "#14000000".toColorInt(), "#D6000000".toColorInt())
         )
         vBottomPlayerSeparator.background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
@@ -500,35 +542,36 @@ class MovieInlinePlayerController(
             onRetryPlayback()
         }
         btnPlayerErrorServers.setOnClickListener {
-            showServersOnlyPopup(currentProvidersProvider(), currentProviderIdxProvider())
+            openReyzoSideSheet(ReyzoPlayerSideSheet.InitialTab.PLAYBACK)
         }
 
-        btnMinimizePlayer.background = makeRoundedBg("#2EFFFFFF".toColorInt(), 18f)
+        btnMinimizePlayer.background = null
+        btnMinimizePlayer.setColorFilter(Color.WHITE)
         btnMinimizePlayer.setOnClickListener {
             if (isFullscreen) applyFullscreenState(false) else onMinimizeToCover()
         }
 
         gestureIndicatorCard.background = makeRoundedBg("#CC0D1018".toColorInt(), 18f, "#4DFFFFFF".toColorInt(), 0.9f)
 
-        btnTopServerOnly.background = makeRoundedBg("#2EFFFFFF".toColorInt(), 9f, "#4DFFFFFF".toColorInt(), 0.8f)
+        btnTopServerOnly.background = makeRoundedBg("#24FFFFFF".toColorInt(), 9f, "#38FFFFFF".toColorInt(), 0.8f)
         btnTopServerOnly.text = ""
         val srvIcon = VectorIcons.createSmallServerStackIcon(activity, Color.WHITE).apply {
             setBounds(0, 0, intrinsicWidth, intrinsicHeight)
         }
         btnTopServerOnly.setCompoundDrawables(srvIcon, null, null, null)
 
-        btnTopQualityOnly.background = makeRoundedBg("#2EFFFFFF".toColorInt(), 9f, "#4DFFFFFF".toColorInt(), 0.8f)
+        btnTopQualityOnly.background = makeRoundedBg("#24FFFFFF".toColorInt(), 9f, "#38FFFFFF".toColorInt(), 0.8f)
         btnTopQualityOnly.setCompoundDrawables(null, null, null, null)
         btnTopQualityOnly.visibility = View.VISIBLE
 
-        btnTopSubtitles.background = makeRoundedBg("#2EFFFFFF".toColorInt(), 9f, "#4DFFFFFF".toColorInt(), 0.8f)
+        btnTopSubtitles.background = makeRoundedBg("#24FFFFFF".toColorInt(), 9f, "#38FFFFFF".toColorInt(), 0.8f)
         btnTopSubtitles.setImageDrawable(VectorIcons.createSubtitlesCcIcon(activity, Color.WHITE))
 
-        btnTopPip.background = makeRoundedBg("#2EFFFFFF".toColorInt(), 9f, "#4DFFFFFF".toColorInt(), 0.8f)
+        btnTopPip.background = null
         btnTopPip.setImageDrawable(VectorIcons.createPipMiniPlayerIcon(activity, Color.WHITE))
         btnTopPip.setOnClickListener { enterMiniPipMode() }
 
-        btnTopLock.background = makeRoundedBg("#2EFFFFFF".toColorInt(), 9f, "#4DFFFFFF".toColorInt(), 0.8f)
+        btnTopLock.background = null
         btnTopLock.setImageDrawable(VectorIcons.createLockIcon(activity, Color.WHITE, locked = false))
         btnTopLock.setOnClickListener {
             isControlsLocked = true
@@ -545,11 +588,12 @@ class MovieInlinePlayerController(
         btnInlineFullscreen.setImageDrawable(VectorIcons.createFullscreenIcon(activity, isFullscreen = false))
         btnInlineFullscreen.setOnClickListener { applyFullscreenState(!isFullscreen) }
 
-        val chipBg = { makeRoundedBg("#24FFFFFF".toColorInt(), 16f, "#40FFFFFF".toColorInt(), 0.8f) }
-        btnBottomSubtitles.background = chipBg()
-        btnBottomAudio.background = chipBg()
-        btnBottomSpeed.background = chipBg()
-        btnBottomAspect.background = chipBg()
+        btnBottomSubtitles.background = null
+        btnBottomAudio.background = null
+        btnBottomSpeed.background = null
+        btnBottomAspect.background = null
+        btnBottomQuality.background = null
+        btnBottomServers.background = null
         btnBottomNextEpisode.background = makeRoundedBg("#38E50914".toColorInt(), 16f, "#80FF4D57".toColorInt(), 0.9f)
 
         rootPlayerFrame.findViewById<ImageView>(R.id.ivBottomSubIcon)
@@ -1011,23 +1055,32 @@ class MovieInlinePlayerController(
         }
 
         btnTopServerOnly.setOnClickListener {
-            showServersOnlyPopup(getProviders(), getCurrentProviderIdx())
+            openReyzoSideSheet(ReyzoPlayerSideSheet.InitialTab.PLAYBACK)
         }
 
         btnTopQualityOnly.setOnClickListener {
-            showQualityOnlyPopup(engine)
+            openReyzoSideSheet(ReyzoPlayerSideSheet.InitialTab.PICTURE)
         }
 
         btnBottomAudio.setOnClickListener {
-            showAudioTracksDialog(engine)
+            openReyzoSideSheet(ReyzoPlayerSideSheet.InitialTab.AUDIO)
         }
 
-        val openSubsAction = { showSubtitlesDialog() }
-        btnTopSubtitles.setOnClickListener { openSubsAction() }
-        btnBottomSubtitles.setOnClickListener { openSubsAction() }
+        btnTopSubtitles.setOnClickListener {
+            openReyzoSideSheet(ReyzoPlayerSideSheet.InitialTab.SUBTITLES)
+        }
+        btnBottomSubtitles.setOnClickListener {
+            openReyzoSideSheet(ReyzoPlayerSideSheet.InitialTab.SUBTITLES)
+        }
 
         btnBottomSpeed.setOnClickListener {
-            showPlaybackSpeedDialog(engine)
+            openReyzoSideSheet(ReyzoPlayerSideSheet.InitialTab.PLAYBACK)
+        }
+        btnBottomQuality.setOnClickListener {
+            openReyzoSideSheet(ReyzoPlayerSideSheet.InitialTab.PICTURE)
+        }
+        btnBottomServers.setOnClickListener {
+            openReyzoSideSheet(ReyzoPlayerSideSheet.InitialTab.PLAYBACK)
         }
 
         seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -1298,7 +1351,12 @@ class MovieInlinePlayerController(
                         seekBar.progress = ((pos * 1000L) / dur).toInt().coerceIn(0, 1000)
                         seekBar.secondaryProgress = (p.bufferedPercentage * 10).coerceIn(0, 1000)
                         tvElapsed.text = formatTimeMs(pos)
-                        tvDuration.text = formatTimeMs(dur)
+                        tvDuration.text = if (isFullscreen) {
+                            "-${formatTimeMs((dur - pos).coerceAtLeast(0L))}"
+                        } else {
+                            formatTimeMs(dur)
+                        }
+                        updateNetworkBufferTelemetry(p, pos)
                     }
 
                     val hasValidIntroWindow = detectedIntroStartMs >= 0L && detectedIntroEndMs > detectedIntroStartMs
@@ -2413,6 +2471,164 @@ class MovieInlinePlayerController(
         dialog.show()
     }
 
+    private fun updateNetworkBufferTelemetry(p: Player, posMs: Long) {
+        if (!this::tvNetworkBufferStats.isInitialized || !isFullscreen) return
+        val nowMs = System.currentTimeMillis()
+        val rx = runCatching { android.net.TrafficStats.getUidRxBytes(Process.myUid()) }.getOrDefault(-1L)
+        if (rx >= 0L) {
+            if (lastRxBytes >= 0L && nowMs > lastRxSampleMs + 450L) {
+                val deltaBytes = (rx - lastRxBytes).coerceAtLeast(0L)
+                val dtSec = (nowMs - lastRxSampleMs) / 1000.0
+                val mbPerSec = (deltaBytes / (1024.0 * 1024.0)) / dtSec
+                smoothedSpeedMbps = if (smoothedSpeedMbps <= 0.01) mbPerSec else (smoothedSpeedMbps * 0.55 + mbPerSec * 0.45)
+                lastRxBytes = rx
+                lastRxSampleMs = nowMs
+            } else if (lastRxBytes < 0L) {
+                lastRxBytes = rx
+                lastRxSampleMs = nowMs
+            }
+        }
+        val bufferedAheadSec = ((p.bufferedPosition - posMs).coerceAtLeast(0L) / 1000L).toInt()
+        val bm = bufferedAheadSec / 60
+        val bs = bufferedAheadSec % 60
+        val speedStr = if (smoothedSpeedMbps >= 0.1) {
+            String.format(Locale.US, "%.1f MB/s", smoothedSpeedMbps)
+        } else {
+            val kb = (smoothedSpeedMbps * 1024.0).toInt().coerceAtLeast(0)
+            "$kb KB/s"
+        }
+        tvNetworkBufferStats.text = "$speedStr · ${bm}m ${String.format(Locale.US, "%02d", bs)}s"
+    }
+
+    private fun updateBottomHudBadges() {
+        if (!this::tvBottomSubBadge.isInitialized) return
+        val activeTrack = availableSubtitles.firstOrNull { it.id == selectedSubtitleId }
+        tvBottomSubBadge.text = if (activeTrack != null) {
+            activeTrack.languageCode.uppercase(Locale.ROOT).take(2).ifBlank { "CC" }
+        } else {
+            "OFF"
+        }
+        tvBottomQualityBadge.text = selectedQualityHeight?.let { "${it}p" } ?: "Auto"
+        val shortSrv = currentActiveServerName
+            .replace("REYZO ", "", ignoreCase = true)
+            .trim()
+            .ifBlank { "Server" }
+        val totalWorking = currentProvidersProvider().size
+        tvBottomServersBadge.text = if (totalWorking > 1) "$shortSrv ($totalWorking)" else shortSrv
+    }
+
+    private fun openReyzoSideSheet(initialTab: ReyzoPlayerSideSheet.InitialTab) {
+        val engine = boundEngine
+        val providers = currentProvidersProvider()
+        val curIdx = currentProviderIdxProvider()
+        val snap = ReyzoPlayerSideSheet.StateSnapshot(
+            isFullscreen = isFullscreen,
+            subtitles = availableSubtitles,
+            selectedSubtitleId = selectedSubtitleId,
+            subtitleOffsetMs = subtitleOffsetMs,
+            subtitleSizeSp = subtitleTextSizeSp,
+            subtitleColor = subtitleTextColor,
+            subtitleBgAlpha = subtitleBgAlpha,
+            subtitleLiftDp = subtitleExtraLiftDp,
+            resizeModeIndex = resizeModeIndex,
+            currentSpeed = currentPlaybackSpeed,
+            servers = providers,
+            currentServerIdx = curIdx,
+            selectedQualityHeight = selectedQualityHeight
+        )
+        ReyzoPlayerSideSheet.show(
+            activity = activity,
+            engine = engine,
+            initialTab = initialTab,
+            snapshot = snap,
+            callbacks = object : ReyzoPlayerSideSheet.Callbacks {
+                override fun onSelectSubtitleOff() {
+                    selectedSubtitleId = "NONE"
+                    activeSubtitleCues = emptyList()
+                    tvSubtitleOverlay.visibility = View.GONE
+                    updateBottomHudBadges()
+                }
+
+                override fun onSelectSubtitleTrack(track: SubtitleTrack) {
+                    selectedSubtitleId = track.id
+                    updateBottomHudBadges()
+                    scope.launch {
+                        val cues = runCatching { onDownloadSubtitleTrack(track) }.getOrDefault(emptyList())
+                        if (selectedSubtitleId == track.id) {
+                            activeSubtitleCues = cues
+                            attachedPlayer?.currentPosition?.let { renderSubtitleAtPosition(it) }
+                        }
+                    }
+                }
+
+                override fun onRefreshSubtitles(onDone: (List<SubtitleTrack>) -> Unit) {
+                    onRequestRefreshSubtitles { fresh ->
+                        availableSubtitles = fresh
+                        onDone(fresh)
+                    }
+                }
+
+                override fun onPickLocalSubtitle() {
+                    onPickLocalSubtitleFile()
+                }
+
+                override fun onChangeSubtitleOffset(newOffsetMs: Long) {
+                    subtitleOffsetMs = newOffsetMs
+                    attachedPlayer?.currentPosition?.let { renderSubtitleAtPosition(it) }
+                }
+
+                override fun onAutoSyncSubtitle(): Long {
+                    subtitleOffsetMs = 0L
+                    attachedPlayer?.currentPosition?.let { renderSubtitleAtPosition(it) }
+                    return 0L
+                }
+
+                override fun onUpdateSubtitleStyle(sizeSp: Float, color: Int, bgAlpha: Int, liftDp: Int) {
+                    subtitleTextSizeSp = sizeSp
+                    subtitleTextColor = color
+                    subtitleBgAlpha = bgAlpha
+                    subtitleExtraLiftDp = liftDp
+                    saveAndApplySubtitleStyle()
+                }
+
+                override fun onSelectResizeMode(index: Int) {
+                    resizeModeIndex = index.coerceIn(0, resizeModes.lastIndex)
+                    playerView.resizeMode = resizeModes[resizeModeIndex]
+                    tvBottomAspectLabel.text = resizeLabels[resizeModeIndex]
+                }
+
+                override fun onChangeBrightness(fraction: Float) {
+                    val lp = activity.window.attributes
+                    lp.screenBrightness = fraction.coerceIn(0.08f, 1f)
+                    activity.window.attributes = lp
+                }
+
+                override fun onSelectSpeed(speed: Float) {
+                    currentPlaybackSpeed = speed
+                    attachedPlayer?.playbackParameters = PlaybackParameters(speed)
+                    tvBottomSpeedLabel.text = if (speed == 1.0f) "1x" else if (speed == 2.0f) "2x" else "${speed}x"
+                }
+
+                override fun onSelectServer(index: Int, server: StreamSource) {
+                    onServerSelected(index, server)
+                    setServerBadgeLabel(server.label)
+                }
+
+                override fun onSelectQualityHeight(height: Int?) {
+                    selectedQualityHeight = height
+                    engine?.selectVideoQualityHeight(height)
+                    val label = height?.let { "${it}p" } ?: "Auto"
+                    btnTopQualityOnly.text = label
+                    tvBottomQualityBadge.text = label
+                    showStreamStageTelemetry(
+                        "${if (height != null) "${height}p" else "Auto"}",
+                        autoFadeMs = 1400L
+                    )
+                }
+            }
+        )
+    }
+
     fun applyFullscreenState(enterFullscreen: Boolean) {
         isFullscreen = enterFullscreen
         btnInlineFullscreen.setImageDrawable(
@@ -2422,12 +2638,18 @@ class MovieInlinePlayerController(
 
         if (enterFullscreen) {
             btnMinimizePlayer.visibility = View.VISIBLE
-            btnTopServerOnly.visibility = View.VISIBLE
-            btnTopQualityOnly.visibility = View.VISIBLE
+            tvTopPlayerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            pillNetworkBuffer.visibility = View.VISIBLE
+            btnTopServerOnly.visibility = View.GONE
+            btnTopQualityOnly.visibility = View.GONE
+            btnTopSubtitles.visibility = View.GONE
             btnTopLock.visibility = View.VISIBLE
+            btnTopResizeFullscreen.visibility = View.VISIBLE
+            btnInlineFullscreen.visibility = View.GONE
             fullscreenBottomActionsRow.visibility = View.VISIBLE
             btnBottomNextEpisode.visibility = if (hasNextEpisodeAvailable) View.VISIBLE else View.GONE
             vBottomPlayerSeparator.visibility = View.GONE
+            updateBottomHudBadges()
 
             playerContainer.layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2447,9 +2669,14 @@ class MovieInlinePlayerController(
             WindowInsetsControllerCompat(activity.window, playerContainer).show(WindowInsetsCompat.Type.systemBars())
 
             btnMinimizePlayer.visibility = View.GONE
+            tvTopPlayerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            pillNetworkBuffer.visibility = View.GONE
             btnTopServerOnly.visibility = View.VISIBLE
             btnTopQualityOnly.visibility = View.VISIBLE
+            btnTopSubtitles.visibility = View.VISIBLE
             btnTopLock.visibility = View.GONE
+            btnTopResizeFullscreen.visibility = View.GONE
+            btnInlineFullscreen.visibility = View.VISIBLE
             fullscreenBottomActionsRow.visibility = View.GONE
             vBottomPlayerSeparator.visibility = View.VISIBLE
 
@@ -2474,11 +2701,16 @@ class MovieInlinePlayerController(
     fun setServerBadgeLabel(serverName: String) {
         currentActiveServerName = serverName
         btnTopServerOnly.text = ""
+        updateBottomHudBadges()
     }
 
     fun onEngineQualityDetected(qualityBadge: String) {
         if (selectedQualityHeight == null) {
-            btnTopQualityOnly.text = formatShortQualityLogo(qualityBadge)
+            val short = formatShortQualityLogo(qualityBadge)
+            btnTopQualityOnly.text = short
+            if (this::tvBottomQualityBadge.isInitialized) {
+                tvBottomQualityBadge.text = if (short.isBlank()) "Auto" else "Auto"
+            }
         }
     }
 
