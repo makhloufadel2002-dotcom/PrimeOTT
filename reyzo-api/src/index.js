@@ -1161,10 +1161,14 @@ export class RoomHubDO {
 
         const enriched = await this.enrichParticipants(room.participants);
         const hostMeta = await this.resolveUserMeta(room.host_handle, room.host_name);
+        const liveJoinPos = (room.is_playing && Number(room.playback_position_ms || 0) > 0 && Number(room.playback_updated_at || 0) > 0 && room.content_type !== "LIVE")
+          ? Math.round(Number(room.playback_position_ms) + Math.max(0, Math.min(25000, now - Number(room.playback_updated_at))))
+          : Number(room.playback_position_ms || 0);
         return jsonResp({
           status: "success",
           room: {
             ...room,
+            playback_position_ms: liveJoinPos,
             host_avatar: hostMeta.avatarB64,
             host_verified: hostMeta.isVerified,
             host_badge: hostMeta.verifiedBadge,
@@ -1220,7 +1224,10 @@ export class RoomHubDO {
           }
           if (pu.is_playing !== undefined) room.is_playing = !!pu.is_playing;
           const pos = pu.playback_position_ms ?? pu.position_ms;
-          if (pos !== undefined) room.playback_position_ms = Number(pos) || 0;
+          if (pos !== undefined) {
+            room.playback_position_ms = Number(pos) || 0;
+            room.playback_updated_at = now;
+          }
           room.sync_seq = (room.sync_seq || 1) + 1;
         }
 
@@ -1230,10 +1237,14 @@ export class RoomHubDO {
         const enriched = await this.enrichParticipants(room.participants);
         const hostPart = enriched.find(p => p.device_id === room.host_id);
         const newMessages = (room.messages || []).filter(m => Number(m.id) > lastMsgId);
+        const liveSyncPos = (room.is_playing && Number(room.playback_position_ms || 0) > 0 && Number(room.playback_updated_at || 0) > 0 && room.content_type !== "LIVE")
+          ? Math.round(Number(room.playback_position_ms) + Math.max(0, Math.min(25000, now - Number(room.playback_updated_at))))
+          : Number(room.playback_position_ms || 0);
         return jsonResp({
           status: "success",
           room: {
             ...room,
+            playback_position_ms: liveSyncPos,
             host_verified: !!(hostPart && hostPart.is_verified),
             host_badge: (hostPart && hostPart.verified_badge) || "",
             is_host: isHost,

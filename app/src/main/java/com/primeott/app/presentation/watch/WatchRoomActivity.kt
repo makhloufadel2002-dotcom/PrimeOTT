@@ -179,6 +179,12 @@ class WatchTogetherController(
     private var hasLiveVlcFirstFrame = false
     private val knownFriendHandles = mutableSetOf<String>()
     private val sentFriendRequestHandles = mutableSetOf<String>()
+    private var lastWsPlaybackSyncAtMs = 0L
+    private var lastHardSeekAtMs = 0L
+    private var guestLocalStreamForMovieId: String = ""
+    private var guestAutoOptimizedStreamId: String = ""
+    private val guestRebufferTimestamps = ArrayDeque<Long>()
+    private var reconnectOverlayRef: com.primeott.app.presentation.player.PlayerReconnectOverlay? = null
 
     fun init() {
         rootView.layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(hostContext)
@@ -429,8 +435,8 @@ class WatchTogetherController(
             },
             onEmojiReceived = { emoji -> spawnFloatingEmoji(emoji) },
             onSyncResultReceived = { res -> applyServerSyncResult(res) },
-            onRealtimePlaybackSync = { packedUrl, streamId, title, isPlaying, posMs, sentAt ->
-                handleRealtimePlaybackFromHost(packedUrl, streamId, title, isPlaying, posMs, sentAt)
+            onRealtimePlaybackSync = { packedUrl, streamId, title, isPlaying, posMs, sentAt, isExplicit ->
+                handleRealtimePlaybackFromHost(packedUrl, streamId, title, isPlaying, posMs, sentAt, isExplicit)
             },
             onRemoteSpeakerChanged = { speakerId, speakerName, isSpeaking ->
                 handleRemoteSpeakerIndicator(speakerId, speakerName, isSpeaking)
@@ -530,6 +536,7 @@ class WatchTogetherController(
             }
         }
         reconnectOverlay.attachTo(playerFrameContainer)
+        reconnectOverlayRef = reconnectOverlay
 
         liveTvPlayerEngine = com.primeott.app.presentation.player.LiveTvPlayerEngine(
             context = hostContext,
@@ -625,7 +632,13 @@ class WatchTogetherController(
                     val room = currentRoom
                     val exo = playerEngine.player
                     if (room != null && exo != null) {
-                        if (room.hostId != localUserId && room.playbackPositionMs > 1500L && abs(exo.currentPosition - room.playbackPositionMs) > 1800L) {
+                        val now = System.currentTimeMillis()
+                        if (room.hostId != localUserId &&
+                            room.playbackPositionMs > 1500L &&
+                            abs(exo.currentPosition - room.playbackPositionMs) > 4000L &&
+                            (now - lastHardSeekAtMs) > 6000L
+                        ) {
+                            lastHardSeekAtMs = now
                             exo.seekTo(room.playbackPositionMs)
                         }
                         if (room.hostId != localUserId && exo.isPlaying != room.isPlaying) {
@@ -641,10 +654,21 @@ class WatchTogetherController(
             },
             onPlaybackExhausted = {
                 mainHandler.post {
+                    val room = currentRoom
                     val nextIdx = streamSniffer.currentProviderTargets.indices.firstOrNull { it !in streamSniffer.triedProviderIndices }
                     if (nextIdx != null) {
                         reconnectOverlay.hide()
-                        streamSniffer.loadProviderInHeadlessSniffer(nextIdx, currentRoom?.streamTitle ?: "")
+                        streamSniffer.loadProviderInHeadlessSniffer(nextIdx, room?.streamTitle ?: "")
+                    } else if (room != null &&
+                        room.hostId != localUserId &&
+                        room.isMovie &&
+                        room.streamId.isNotBlank() &&
+                        room.streamId != "0" &&
+                        guestAutoOptimizedStreamId != room.streamId &&
+                        !streamSniffer.isExtractingNewMovie
+                    ) {
+                        // Host's shared .m3u8 was likely IP-locked/expired — extract a fresh IP-native stream for this guest!
+                        triggerGuestLocalStreamOptimization(room, reasonExhausted = true)
                     } else {
                         streamSniffer.isExtractingNewMovie = false
                         playerUI.setBuffering(false)
@@ -658,6 +682,25 @@ class WatchTogetherController(
                     reconnectOverlay.hide()
                 } else {
                     reconnectOverlay.updateState(attempt, maxAttempts, failed)
+                }
+            },
+            onRebufferAfterPlay = {
+                mainHandler.post {
+                    val room = currentRoom ?: return@post
+                    if (isUsingLiveVlcEngine || room.hostId == localUserId || !room.isMovie) return@post
+                    if (room.streamId.isBlank() || room.streamId == "0") return@post
+                    if (guestAutoOptimizedStreamId == room.streamId || streamSniffer.isExtractingNewMovie) return@post
+                    val now = System.currentTimeMillis()
+                    // Ignore rebuffer caused immediately by an intentional seek
+                    if ((now - lastHardSeekAtMs) < 3500L) return@post
+                    guestRebufferTimestamps.addLast(now)
+                    while (guestRebufferTimestamps.isNotEmpty() && (now - guestRebufferTimestamps.first()) > 25_000L) {
+                        guestRebufferTimestamps.removeFirst()
+                    }
+                    if (guestRebufferTimestamps.size >= 3) {
+                        guestRebufferTimestamps.clear()
+                        triggerGuestLocalStreamOptimization(room, reasonExhausted = false)
+                    }
                 }
             }
         )
@@ -906,7 +949,7 @@ class WatchTogetherController(
         }
     }
 
-    private fun applySmartPlaybackDriftCorrection(targetPosMs: Long, isPlaying: Boolean) {
+    private fun applySmartPlaybackDriftCorrection(targetPosMs: Long, isPlaying: Boolean, isExplicitHostAction: Boolean = false) {
         if (isUsingLiveVlcEngine) {
             if (!hasLiveVlcFirstFrame) {
                 // Never pause an IPTV live stream while it is still connecting/buffering its initial frame!
@@ -932,25 +975,65 @@ class WatchTogetherController(
         }
         if (targetPosMs <= 0L) return
 
+        val now = System.currentTimeMillis()
+        val isBuffering = player.playbackState == androidx.media3.common.Player.STATE_BUFFERING
         val drift = targetPosMs - player.currentPosition
         val absDrift = abs(drift)
 
-        when {
-            absDrift > 1800L -> {
+        // Never interrupt active HLS buffering with passive drift seeks (eliminates guest seek-loop stutter!)
+        if (isBuffering && !(isExplicitHostAction && absDrift > 4000L)) {
+            return
+        }
+
+        // 1. Explicit Host Seek / Skip -> snap immediately if > 1.5s apart
+        if (isExplicitHostAction) {
+            if (absDrift > 1500L) {
                 mainHandler.removeCallbacks(resetPlaybackSpeedRunnable)
                 if (player.playbackParameters.speed != 1.0f) {
                     player.playbackParameters = PlaybackParameters(1.0f)
                 }
+                lastHardSeekAtMs = now
                 player.seekTo(targetPosMs)
                 playerUI.updateSeekProgressUI(targetPosMs, player.duration)
             }
-            absDrift in 450L..1800L && isPlaying && currentRoom?.isMovie == true -> {
-                val targetSpeed = if (drift > 0) 1.06f else 0.94f
+            return
+        }
+
+        // 2. Passive Sync during normal watching -> smooth speed catchup up to 5.5s, hard-seek ONLY if > 5.5s with 10s cooldown
+        when {
+            absDrift > 5500L -> {
+                if ((now - lastHardSeekAtMs) >= 10_000L) {
+                    mainHandler.removeCallbacks(resetPlaybackSpeedRunnable)
+                    if (player.playbackParameters.speed != 1.0f) {
+                        player.playbackParameters = PlaybackParameters(1.0f)
+                    }
+                    lastHardSeekAtMs = now
+                    player.seekTo(targetPosMs)
+                    playerUI.updateSeekProgressUI(targetPosMs, player.duration)
+                } else if (isPlaying && currentRoom?.isMovie == true) {
+                    val targetSpeed = if (drift > 0) 1.08f else 0.92f
+                    if (player.playbackParameters.speed != targetSpeed) {
+                        player.playbackParameters = PlaybackParameters(targetSpeed)
+                    }
+                    mainHandler.removeCallbacks(resetPlaybackSpeedRunnable)
+                    mainHandler.postDelayed(resetPlaybackSpeedRunnable, 2800L)
+                }
+            }
+            absDrift in 2200L..5500L && isPlaying && currentRoom?.isMovie == true -> {
+                val targetSpeed = if (drift > 0) 1.08f else 0.92f
                 if (player.playbackParameters.speed != targetSpeed) {
                     player.playbackParameters = PlaybackParameters(targetSpeed)
                 }
                 mainHandler.removeCallbacks(resetPlaybackSpeedRunnable)
-                mainHandler.postDelayed(resetPlaybackSpeedRunnable, 1500L)
+                mainHandler.postDelayed(resetPlaybackSpeedRunnable, 2800L)
+            }
+            absDrift in 800L..2200L && isPlaying && currentRoom?.isMovie == true -> {
+                val targetSpeed = if (drift > 0) 1.04f else 0.96f
+                if (player.playbackParameters.speed != targetSpeed) {
+                    player.playbackParameters = PlaybackParameters(targetSpeed)
+                }
+                mainHandler.removeCallbacks(resetPlaybackSpeedRunnable)
+                mainHandler.postDelayed(resetPlaybackSpeedRunnable, 2400L)
             }
             else -> {
                 if (player.playbackParameters.speed != 1.0f) {
@@ -961,30 +1044,68 @@ class WatchTogetherController(
         }
     }
 
+    private fun triggerGuestLocalStreamOptimization(room: WatchRoomModel, reasonExhausted: Boolean) {
+        if (room.streamId.isBlank() || room.streamId == "0") return
+        guestAutoOptimizedStreamId = room.streamId
+        guestLocalStreamForMovieId = room.streamId
+        reconnectOverlayRef?.hide()
+        val lang = com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)
+        val msg = when (lang) {
+            "fr" -> if (reasonExhausted) "⚡ Changement automatique vers un serveur rapide..." else "⚡ Serveur optimisé automatiquement pour votre connexion"
+            "en" -> if (reasonExhausted) "⚡ Switching to a faster stream server for you..." else "⚡ Stream server auto-optimized for your connection"
+            else -> if (reasonExhausted) "⚡ جارٍ التحويل لسيرفر بث أسرع لجهازك..." else "⚡ تم تحسين سيرفر البث تلقائياً لجهازك"
+        }
+        Toast.makeText(hostContext, msg, Toast.LENGTH_SHORT).show()
+        streamSniffer.extractAndPlayMovie(
+            MediaStreamOption(
+                id = room.streamId,
+                title = room.streamTitle,
+                subtitle = hostContext.getString(R.string.wt_badge_movie),
+                streamUrl = "",
+                isMovie = true
+            )
+        ) { cleanTmdbId ->
+            subtitleManager.loadSubtitlesForMovieAutomatically(cleanTmdbId)
+        }
+    }
+
     private fun handleRealtimePlaybackFromHost(
         packedUrl: String,
         streamId: String,
         title: String,
         isPlaying: Boolean,
         posMs: Long,
-        sentAt: Long
+        @Suppress("UNUSED_PARAMETER") sentAt: Long,
+        isExplicitHostAction: Boolean = true
     ) {
         val room = currentRoom ?: return
         if (room.hostId == localUserId || streamSniffer.isExtractingNewMovie) return
 
-        val transitDelayMs = if (sentAt > 0L) (System.currentTimeMillis() - sentAt).coerceIn(0L, 4000L) else 0L
-        val compensatedPosMs = if (isPlaying && posMs > 0L) posMs + transitDelayMs else posMs
+        lastWsPlaybackSyncAtMs = System.currentTimeMillis()
+        // Fixed ~120ms edge WS transit offset (avoids phone-to-phone clock skew jumps!)
+        val compensatedPosMs = if (isPlaying && posMs > 0L) posMs + 120L else posMs
 
         val (srvCleanUrl, srvRef) = WatchRoomStreamSniffer.unpackUrlAndReferer(packedUrl)
-        if (title.isNotBlank()) room.streamTitle = title
+        val prevStreamId = room.streamId
+        if (title.isNotBlank()) room.streamTitle = WatchRoomUtils.localizeContentTitle(hostContext, title)
         if (streamId.isNotBlank()) room.streamId = streamId
+        val movieChanged = streamId.isNotBlank() && streamId != "0" && streamId != prevStreamId
+        if (movieChanged) {
+            guestLocalStreamForMovieId = ""
+            guestAutoOptimizedStreamId = ""
+            guestRebufferTimestamps.clear()
+        }
         room.isPlaying = isPlaying
         room.playbackPositionMs = compensatedPosMs
         room.status = if (isPlaying) "LIVE" else "PAUSED"
 
-        if (srvCleanUrl.isNotEmpty() && srvCleanUrl != room.streamUrl) {
+        val guestHasOwnStream = guestLocalStreamForMovieId.isNotBlank() && guestLocalStreamForMovieId == room.streamId
+        val shouldLoadHostUrl = srvCleanUrl.isNotEmpty() && (movieChanged || (!guestHasOwnStream && srvCleanUrl != room.streamUrl))
+
+        if (shouldLoadHostUrl) {
             room.streamUrl = srvCleanUrl
             room.streamReferer = srvRef
+            lastHardSeekAtMs = System.currentTimeMillis()
             val guestSource = StreamSource(
                 label = room.streamServerLabel.ifBlank { "REYZO 1" },
                 url = room.streamUrl,
@@ -994,15 +1115,17 @@ class WatchTogetherController(
             playStreamSourceInEngine(guestSource, room.streamTitle, compensatedPosMs)
             if (room.streamId.isNotBlank() && room.streamId != "0") {
                 subtitleManager.loadSubtitlesForMovieAutomatically(room.streamId)
+                streamSniffer.fetchBackupServersInBackground(room.streamId, room.streamTitle)
             }
         } else {
-            applySmartPlaybackDriftCorrection(compensatedPosMs, isPlaying)
+            applySmartPlaybackDriftCorrection(compensatedPosMs, isPlaying, isExplicitHostAction)
         }
         updateRoomHeaderAndPermissionsUI()
     }
 
     private fun triggerPlaybackSyncBroadcast() {
         val room = currentRoom ?: return
+        if (room.hostId != localUserId) return
         if (streamSniffer.isExtractingNewMovie || room.streamUrl.isBlank()) return
         statSyncCount++
         val activePlaying = if (isUsingLiveVlcEngine) liveTvPlayerEngine.isPlaying() else (playerEngine.player?.isPlaying ?: room.isPlaying)
@@ -1018,9 +1141,18 @@ class WatchTogetherController(
 
     private fun switchServerInRoom(index: Int, target: StreamSource) {
         val room = currentRoom ?: return
-        if (room.hostId != localUserId) {
-            Toast.makeText(hostContext, hostContext.getString(R.string.wt_host_only_server), Toast.LENGTH_SHORT).show()
-            return
+        val isHost = room.hostId == localUserId
+        if (!isHost) {
+            // Allow guests to switch to a faster local server for their own ISP without altering the host's stream
+            guestLocalStreamForMovieId = room.streamId
+            lastHardSeekAtMs = System.currentTimeMillis()
+            val lang = com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)
+            val msg = when (lang) {
+                "fr" -> "⚡ Serveur changé localement pour votre connexion"
+                "en" -> "⚡ Switched stream server locally for your connection"
+                else -> "⚡ تم تبديل السيرفر محلياً لجهازك"
+            }
+            Toast.makeText(hostContext, msg, Toast.LENGTH_SHORT).show()
         }
         if (isUsingLiveVlcEngine) {
             playerUI.updateServerPillText("  ${target.label.ifBlank { "LIVE ${index + 1}" }}")
@@ -1031,7 +1163,7 @@ class WatchTogetherController(
             } else {
                 playStreamSourceInEngine(target, room.streamTitle, seekMs = 0L)
             }
-            triggerPlaybackSyncBroadcast()
+            if (isHost) triggerPlaybackSyncBroadcast()
             return
         }
         streamSniffer.currentProviderIndex = index
@@ -1040,8 +1172,9 @@ class WatchTogetherController(
         playerUI.setBuffering(true)
 
         if (target.isDirectStream || streamSniffer.isLikelyDirectStreamUrl(target.url)) {
-            playStreamSourceInEngine(target, room.streamTitle, seekMs = playerEngine.player?.currentPosition ?: 0L)
-            triggerPlaybackSyncBroadcast()
+            val currentPos = playerEngine.player?.currentPosition?.takeIf { it > 0L } ?: room.playbackPositionMs
+            playStreamSourceInEngine(target, room.streamTitle, seekMs = currentPos)
+            if (isHost) triggerPlaybackSyncBroadcast()
         } else {
             streamSniffer.loadProviderInHeadlessSniffer(index, room.streamTitle)
         }
@@ -1088,6 +1221,11 @@ class WatchTogetherController(
         if (isGuestLocked || WatchRoomUtils.isGuestUser(hostContext)) return
         currentRoom = room
         lastSyncedMessageId = 0L
+        lastWsPlaybackSyncAtMs = 0L
+        lastHardSeekAtMs = 0L
+        guestLocalStreamForMovieId = ""
+        guestAutoOptimizedStreamId = ""
+        guestRebufferTimestamps.clear()
         lobbyManager.hideLobby()
         layoutActiveRoomContainer.visibility = View.VISIBLE
 
@@ -1591,6 +1729,7 @@ class WatchTogetherController(
         isMovie: Boolean
     ) {
         val room = currentRoom ?: return
+        val isHost = room.hostId == localUserId
         streamSniffer.isExtractingNewMovie = false
         room.streamUrl = source.url
         room.streamReferer = source.referer
@@ -1601,14 +1740,23 @@ class WatchTogetherController(
         room.isMovie = isMovie
         room.isPlaying = true
 
-        if (room.hostId == localUserId || room.playbackPositionMs <= 0L) {
+        val resumeSeekMs = if (isHost) {
             room.playbackPositionMs = 0L
+            0L
+        } else {
+            // Guest resolved an IP-native local stream — protect it from host URL overwrites and resume seamlessly!
+            guestLocalStreamForMovieId = room.streamId
+            lastHardSeekAtMs = System.currentTimeMillis()
+            val playerPos = playerEngine.player?.currentPosition?.takeIf { it > 0L } ?: 0L
+            maxOf(room.playbackPositionMs, playerPos)
         }
 
         room.status = "LIVE"
-        playStreamSourceInEngine(source, title, seekMs = room.playbackPositionMs)
-        triggerPlaybackSyncBroadcast()
-        appendSystemChat(hostContext.getString(R.string.wt_now_playing, title))
+        playStreamSourceInEngine(source, title, seekMs = resumeSeekMs)
+        if (isHost) {
+            triggerPlaybackSyncBroadcast()
+            appendSystemChat(hostContext.getString(R.string.wt_now_playing, title))
+        }
         updateRoomHeaderAndPermissionsUI()
     }
 
@@ -1783,6 +1931,9 @@ class WatchTogetherController(
                 triggerPlaybackSyncBroadcast()
                 Toast.makeText(hostContext, hostContext.getString(R.string.wt_synced_all), Toast.LENGTH_SHORT).show()
             } else {
+                // Reset anti-stutter cooldowns on explicit user manual sync tap so HTTP sync snaps immediately
+                lastWsPlaybackSyncAtMs = 0L
+                lastHardSeekAtMs = 0L
                 syncClient.performCloudflareRoomSync(
                     room = room,
                     isHost = false,
@@ -2223,17 +2374,27 @@ class WatchTogetherController(
                 room.isMovie = !srvRoom.contentType.equals("LIVE", ignoreCase = true)
             }
             val (srvCleanUrl, srvRef) = WatchRoomStreamSniffer.unpackUrlAndReferer(srvRoom.streamUrl)
+            val prevStreamId = room.streamId
             room.isPlaying = srvRoom.isPlaying
             room.playbackPositionMs = srvRoom.playbackPositionMs
             room.status = if (srvRoom.isPlaying) "LIVE" else "PAUSED"
             if (srvRoom.streamId.isNotBlank() && srvRoom.streamId != "0") {
                 room.streamId = srvRoom.streamId
             }
+            val movieChanged = srvRoom.streamId.isNotBlank() && srvRoom.streamId != "0" && srvRoom.streamId != prevStreamId
+            if (movieChanged) {
+                guestLocalStreamForMovieId = ""
+                guestAutoOptimizedStreamId = ""
+                guestRebufferTimestamps.clear()
+            }
+            val guestHasOwnStream = guestLocalStreamForMovieId.isNotBlank() && guestLocalStreamForMovieId == room.streamId
+            val shouldLoadHostUrl = srvCleanUrl.isNotEmpty() && (movieChanged || (!guestHasOwnStream && srvCleanUrl != room.streamUrl))
 
-            if (srvCleanUrl.isNotEmpty() && srvCleanUrl != room.streamUrl) {
+            if (shouldLoadHostUrl) {
                 room.streamUrl = srvCleanUrl
                 room.streamReferer = srvRef
-                room.streamTitle = srvRoom.contentTitle.ifEmpty { room.streamTitle }
+                room.streamTitle = WatchRoomUtils.localizeContentTitle(hostContext, srvRoom.contentTitle.ifEmpty { room.streamTitle })
+                lastHardSeekAtMs = System.currentTimeMillis()
                 val guestSource = StreamSource(
                     label = room.streamServerLabel.ifBlank { "REYZO 1" },
                     url = room.streamUrl,
@@ -2243,9 +2404,10 @@ class WatchTogetherController(
                 playStreamSourceInEngine(guestSource, room.streamTitle, srvRoom.playbackPositionMs)
                 if (room.streamId.isNotBlank() && room.streamId != "0") {
                     subtitleManager.loadSubtitlesForMovieAutomatically(room.streamId)
+                    streamSniffer.fetchBackupServersInBackground(room.streamId, room.streamTitle)
                 }
             } else if (srvCleanUrl.isEmpty() && room.streamUrl.isEmpty() && srvRoom.streamId.isNotBlank() && srvRoom.streamId != "0") {
-                room.streamTitle = srvRoom.contentTitle.ifEmpty { room.streamTitle }
+                room.streamTitle = WatchRoomUtils.localizeContentTitle(hostContext, srvRoom.contentTitle.ifEmpty { room.streamTitle })
                 streamSniffer.extractAndPlayMovie(
                     MediaStreamOption(
                         id = srvRoom.streamId,
@@ -2258,7 +2420,11 @@ class WatchTogetherController(
                     subtitleManager.loadSubtitlesForMovieAutomatically(cleanTmdbId)
                 }
             } else {
-                applySmartPlaybackDriftCorrection(srvRoom.playbackPositionMs, srvRoom.isPlaying)
+                // Only apply HTTP drift correction if real-time WebSocket sync hasn't arrived recently (prevents HTTP vs WS seek clash!)
+                val wsFresh = (System.currentTimeMillis() - lastWsPlaybackSyncAtMs) < 12_000L
+                if (!wsFresh) {
+                    applySmartPlaybackDriftCorrection(srvRoom.playbackPositionMs, srvRoom.isPlaying, isExplicitHostAction = false)
+                }
             }
         }
         updateRoomHeaderAndPermissionsUI()
@@ -2435,6 +2601,11 @@ class WatchTogetherController(
         activeLivePoll = null
         com.primeott.app.data.remote.ReyzoV4CloudManager.updateNowWatchingAsync(hostContext, "", "", "", "")
         syncClient.disconnectWebSocket()
+        lastWsPlaybackSyncAtMs = 0L
+        lastHardSeekAtMs = 0L
+        guestLocalStreamForMovieId = ""
+        guestAutoOptimizedStreamId = ""
+        guestRebufferTimestamps.clear()
         currentRoom = null
         layoutActiveRoomContainer.visibility = View.GONE
         (hostActivity as? com.primeott.app.MainActivity)?.setBottomNavVisible(true)

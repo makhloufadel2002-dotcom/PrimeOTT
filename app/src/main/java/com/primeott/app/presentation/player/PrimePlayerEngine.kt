@@ -84,7 +84,8 @@ class PrimePlayerEngine(
     private val onEmbeddedSubtitlesFound: (List<SubtitleTrack>) -> Unit = {},
     private val onStreamQualityAnalyzed: (maxAvailableHeight: Int, variantCount: Int) -> Unit = { _, _ -> },
     private val onReconnectStateChanged: (attempt: Int, maxAttempts: Int, failed: Boolean) -> Unit = { _, _, _ -> },
-    private val onDurationValidated: (durationMs: Long) -> Unit = {}
+    private val onDurationValidated: (durationMs: Long) -> Unit = {},
+    private val onRebufferAfterPlay: () -> Unit = {}
 ) {
     companion object {
         private const val TAG = "PrimePlayerEngine"
@@ -188,7 +189,12 @@ class PrimePlayerEngine(
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
             when (playbackState) {
-                Player.STATE_BUFFERING -> startStallTimer()
+                Player.STATE_BUFFERING -> {
+                    startStallTimer()
+                    if (hasRenderedFirstFrameForLink) {
+                        onRebufferAfterPlay()
+                    }
+                }
                 Player.STATE_READY -> {
                     cancelStallTimer()
                     if (retryCount > 0) {
@@ -1272,8 +1278,8 @@ class PrimePlayerEngine(
             .setBufferDurationsMs(
                 15_000,        // minBufferMs
                 maxBufferMs,   // maxBufferMs
-                200,           // bufferForPlaybackMs (إقلاع فوري في 0.2ث!)
-                1_000          // bufferForPlaybackAfterRebufferMs
+                350,           // bufferForPlaybackMs (إقلاع سريع في 0.35ث)
+                2_500          // bufferForPlaybackAfterRebufferMs (وسادة 2.5ث لمنع التقطيع المتكرر)
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .setTargetBufferBytes(C.LENGTH_UNSET)

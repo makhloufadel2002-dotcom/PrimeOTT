@@ -28,7 +28,7 @@ class WatchRoomSyncClient(
     private val onChatMessageReceived: (ChatMessageModel) -> Unit,
     private val onEmojiReceived: (String) -> Unit,
     private val onSyncResultReceived: (RoomSyncResult) -> Unit,
-    private val onRealtimePlaybackSync: (String, String, String, Boolean, Long, Long) -> Unit = { _, _, _, _, _, _ -> },
+    private val onRealtimePlaybackSync: (String, String, String, Boolean, Long, Long, Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
     private val onRemoteSpeakerChanged: (String, String, Boolean) -> Unit = { _, _, _ -> },
     private val onRemoteTypingChanged: (String, String, Boolean) -> Unit = { _, _, _ -> },
     private val onBinaryVoiceReceived: (String, ByteArray) -> Unit = { _, _ -> },
@@ -238,7 +238,8 @@ class WatchRoomSyncClient(
                     val title = data.optString("content_title", "")
                     val isPlaying = data.optBoolean("is_playing", true)
                     val posMs = data.optLong("playback_position_ms", data.optLong("position_ms", 0L))
-                    onRealtimePlaybackSync(packedUrl, streamId, title, isPlaying, posMs, sentAt)
+                    val isExplicit = data.optBoolean("explicit", true)
+                    onRealtimePlaybackSync(packedUrl, streamId, title, isPlaying, posMs, sentAt, isExplicit)
                 }
                 "VOICE_SPEAKING" -> {
                     val speaking = data.optBoolean("isSpeaking", true)
@@ -306,7 +307,8 @@ class WatchRoomSyncClient(
         isPlaying: Boolean,
         currentPosMs: Long,
         lastSyncedMessageId: Long,
-        isMicMuted: Boolean
+        isMicMuted: Boolean,
+        isExplicitAction: Boolean = true
     ) {
         val packedStream = WatchRoomStreamSniffer.packUrlAndReferer(room.streamUrl, room.streamReferer)
         val payload = JSONObject().apply {
@@ -319,6 +321,7 @@ class WatchRoomSyncClient(
             put("is_playing", isPlaying)
             put("playback_position_ms", currentPosMs)
             put("position_ms", currentPosMs)
+            put("explicit", isExplicitAction)
             put("sent_at", System.currentTimeMillis())
         }
         broadcastRoomEvent(room.roomCode, "PLAYBACK_SYNC", payload)
@@ -343,23 +346,29 @@ class WatchRoomSyncClient(
         lastSyncedMessageId: Long,
         isMicMuted: Boolean
     ) {
-        scope.launch {
-            val playbackObj = if (isHost) {
-                JSONObject().apply {
-                    if (room.streamUrl.isNotBlank() || room.streamId.isNotBlank()) {
-                        put("stream_id", room.streamId)
-                        put("stream_url", WatchRoomStreamSniffer.packUrlAndReferer(room.streamUrl, room.streamReferer))
-                        put("content_title", room.streamTitle)
-                        put("content_type", if (room.isMovie) "VOD" else "LIVE")
-                        put("is_playing", isPlaying)
-                        put("playback_position_ms", currentPosMs)
-                        put("position_ms", currentPosMs)
-                    }
-                    put("is_private", room.isPrivate)
-                    put("sent_at", System.currentTimeMillis())
+        val playbackObj = if (isHost) {
+            JSONObject().apply {
+                if (room.streamUrl.isNotBlank() || room.streamId.isNotBlank()) {
+                    put("stream_id", room.streamId)
+                    put("stream_url", WatchRoomStreamSniffer.packUrlAndReferer(room.streamUrl, room.streamReferer))
+                    put("content_title", room.streamTitle)
+                    put("content_type", if (room.isMovie) "VOD" else "LIVE")
+                    put("is_playing", isPlaying)
+                    put("playback_position_ms", currentPosMs)
+                    put("position_ms", currentPosMs)
                 }
-            } else null
+                put("is_private", room.isPrivate)
+                put("explicit", false)
+                put("sent_at", System.currentTimeMillis())
+            }
+        } else null
 
+        // Broadcast lightweight passive sync pulse over WebSocket so viewers stay smoothly aligned without stale HTTP lag
+        if (isHost && playbackObj != null && isWebSocketConnected && (room.streamUrl.isNotBlank() || room.streamId.isNotBlank())) {
+            broadcastRoomEvent(room.roomCode, "PLAYBACK_SYNC", playbackObj)
+        }
+
+        scope.launch {
             val res = OttRepository.syncWatchRoom(
                 roomId = room.roomId,
                 deviceId = localUserId,
