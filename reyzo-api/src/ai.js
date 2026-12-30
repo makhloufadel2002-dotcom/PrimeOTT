@@ -189,22 +189,22 @@ async function callGeminiJson(env, systemPrompt, userPrompt, overrideApiKey = ""
   if (!apiKey) return null;
 
   const models = [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-2.5-flash-lite"
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash"
   ];
 
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 14000);
+    const timer = setTimeout(() => controller.abort(), 16000);
     try {
       const genCfg = {
-        temperature: 0.65,
+        temperature: 0.6,
         maxOutputTokens: 2048,
         responseMimeType: "application/json"
       };
-      // Disable hidden thinking tokens on 2.5 models so all output tokens go to fast, sharp JSON answers
       if (model.startsWith("gemini-2.5")) {
         genCfg.thinkingConfig = { thinkingBudget: 0 };
       }
@@ -220,13 +220,16 @@ async function callGeminiJson(env, systemPrompt, userPrompt, overrideApiKey = ""
       });
       clearTimeout(timer);
       if (!resp.ok) {
-        // 400/401/403 invalid key -> stop trying other models immediately
         if (resp.status === 401 || resp.status === 403) return null;
         continue;
       }
       const data = await resp.json();
       const parts = data?.candidates?.[0]?.content?.parts || [];
-      const text = parts.map(p => p?.text || "").join("\n").trim();
+      const text = parts
+        .filter(p => p && !p.thought && typeof p.text === "string")
+        .map(p => p.text)
+        .join("\n")
+        .trim();
       const parsed = extractJsonObject(text);
       if (parsed) {
         return { engine: model, data: parsed };
@@ -1036,7 +1039,7 @@ export async function handleAiRoutes(request, env, url, path, helpers) {
     return jsonResp({
       status: "success",
       enabled: !!cfg.ai_enabled,
-      engine: hasGemini ? "gemini-2.5-flash" : (env.GROQ_API_KEY ? "groq-llama-3.3" : "reyzo-hybrid-ai"),
+      engine: hasGemini ? "gemini-3.5-flash" : (env.GROQ_API_KEY ? "groq-llama-3.3" : "reyzo-hybrid-ai"),
       used,
       limit,
       remaining: Math.max(0, limit - used)
