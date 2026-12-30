@@ -56,28 +56,37 @@ object AppFontManager {
         if (root == null) return
         val reg = getRegular(context)
         val bold = getBold(context)
+        val boldItalic = getBoldItalic(context)
+        val brandDisplay = runCatching {
+            getTypefaceByRes(context, R.font.reyzo_brand_display)
+        }.getOrNull()
         val displayNumeral = runCatching {
             getTypefaceByRes(context, R.font.reyzo_display_numeral)
         }.getOrNull()
         val numbersTf = runCatching {
             getTypefaceByRes(context, R.font.roboto_medium_numbers)
         }.getOrNull()
-        applyRecursive(root, reg, bold, displayNumeral, numbersTf)
+        applyRecursive(root, reg, bold, boldItalic, brandDisplay, displayNumeral, numbersTf)
     }
 
     private fun applyRecursive(
         view: View,
         reg: Typeface,
         bold: Typeface,
+        boldItalic: Typeface,
+        brandDisplay: Typeface?,
         displayNumeral: Typeface?,
         numbersTf: Typeface?
     ) {
         if (view.tag == TAG_KEEP_CUSTOM_FONT) return
         if (view is TextView) {
             val currentTf = view.typeface
-            if ((displayNumeral == null || currentTf !== displayNumeral) &&
-                (numbersTf == null || currentTf !== numbersTf)
-            ) {
+            val isPreserved = currentTf === bold ||
+                currentTf === boldItalic ||
+                (brandDisplay != null && currentTf === brandDisplay) ||
+                (displayNumeral != null && currentTf === displayNumeral) ||
+                (numbersTf != null && currentTf === numbersTf)
+            if (!isPreserved) {
                 val isBold = currentTf?.isBold == true ||
                     (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P &&
                         (currentTf?.weight ?: 400) >= 600)
@@ -89,7 +98,7 @@ object AppFontManager {
         }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
-                applyRecursive(view.getChildAt(i), reg, bold, displayNumeral, numbersTf)
+                applyRecursive(view.getChildAt(i), reg, bold, boldItalic, brandDisplay, displayNumeral, numbersTf)
             }
         }
     }

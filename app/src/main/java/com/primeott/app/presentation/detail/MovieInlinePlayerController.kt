@@ -1634,7 +1634,7 @@ class MovieInlinePlayerController(
         card.addView(divider)
 
         val realQualities = engine.getAvailableQualityTracks()
-        val detectedBadge = engine.getCurrentDetectedQualityLabel()
+        val detectedBadge = engine.getLiveActualQualityShortBadge()
 
         fun buildQualityRow(
             title: String,
@@ -1647,15 +1647,15 @@ class MovieInlinePlayerController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 background = if (isSelected) {
-                    makeRoundedBg("#2EE50914".toColorInt(), 12f, "#99FF4D57".toColorInt(), 1f)
+                    makeRoundedBg("#1B283C".toColorInt(), 14f, "#8038BDF8".toColorInt(), 1.1f)
                 } else {
-                    makeRoundedBg("#10FFFFFF".toColorInt(), 12f, "#18FFFFFF".toColorInt(), 0.8f)
+                    makeRoundedBg("#121621".toColorInt(), 14f, "#1E2534".toColorInt(), 0.9f)
                 }
-                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setPadding(dp(14), dp(11), dp(14), dp(11))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(6) }
+                ).apply { bottomMargin = dp(7) }
 
                 val textCol = LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
@@ -1682,24 +1682,24 @@ class MovieInlinePlayerController(
                         text = badge
                         textSize = 10f
                         typeface = boldTf
-                        setTextColor(if (isSelected) Color.WHITE else "#CBD5E1".toColorInt())
+                        setTextColor(if (isSelected) "#0B0D12".toColorInt() else "#CBD5E1".toColorInt())
                         background = makeRoundedBg(
-                            if (isSelected) "#55E50914".toColorInt() else "#1FFFFFFF".toColorInt(),
-                            8f,
-                            if (isSelected) "#99FF4D57".toColorInt() else "#29FFFFFF".toColorInt(),
+                            if (isSelected) "#38BDF8".toColorInt() else "#1C2230".toColorInt(),
+                            99f,
+                            if (isSelected) "#7DD3FC".toColorInt() else "#2A3346".toColorInt(),
                             0.8f
                         )
-                        setPadding(dp(7), dp(2), dp(7), dp(2))
+                        setPadding(dp(8), dp(2.5f.toInt()), dp(8), dp(2.5f.toInt()))
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply { marginEnd = if (isSelected) dp(6) else 0 }
+                        ).apply { marginEnd = if (isSelected) dp(8) else 0 }
                     })
                 }
 
                 if (isSelected) {
                     addView(ImageView(activity).apply {
-                        setImageDrawable(VectorIcons.createCheckMarkIcon(activity, Color.WHITE))
+                        setImageDrawable(VectorIcons.createCheckMarkIcon(activity, "#38BDF8".toColorInt()))
                         layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
                     })
                 }
@@ -1722,31 +1722,35 @@ class MovieInlinePlayerController(
             ) {
                 selectedQualityHeight = null
                 engine.selectVideoQualityHeight(null)
-                val finalBadge = formatShortQualityLogo(engine.getCurrentDetectedQualityLabel())
+                val finalBadge = engine.getLiveActualQualityShortBadge()
                 btnTopQualityOnly.text = finalBadge
+                updateBottomHudBadges()
                 dialog.dismiss()
                 triggerQualitySwitchFeedback("Auto ($finalBadge)")
             }
         )
 
         realQualities.forEach { qTrack ->
+            val (effH, _) = engine.classifyResolution(qTrack.width, qTrack.height)
             val qLabel = when {
-                qTrack.height >= 2160 -> "4K Ultra HD"
-                qTrack.height >= 1080 -> "Full HD"
-                qTrack.height >= 720 -> "HD"
-                qTrack.height >= 480 -> "SD"
-                else -> "${qTrack.height}p"
+                effH >= 2160 -> "4K Ultra HD"
+                effH >= 1440 -> "2K Quad HD"
+                effH >= 1080 -> "Full HD"
+                effH >= 720 -> "HD"
+                effH >= 480 -> "SD"
+                else -> "${effH}p"
             }
             val mbpsSuffix = if (qTrack.bitrate > 0) {
-                String.format(Locale.US, "${qTrack.height}p • %.1f Mbps", qTrack.bitrate / 1_000_000f)
-            } else "${qTrack.height}p"
+                String.format(Locale.US, "${effH}p • %.1f Mbps", qTrack.bitrate / 1_000_000f)
+            } else "${effH}p"
             val shortBadge = when {
-                qTrack.height >= 2160 -> "4K"
-                qTrack.height >= 1080 -> "FHD"
-                qTrack.height >= 720 -> "HD"
-                else -> "${qTrack.height}p"
+                effH >= 2160 -> "4K"
+                effH >= 1440 -> "2K"
+                effH >= 1080 -> "FHD"
+                effH >= 720 -> "HD"
+                else -> "SD"
             }
-            val isSel = selectedQualityHeight == qTrack.height
+            val isSel = selectedQualityHeight == effH || selectedQualityHeight == qTrack.height
             card.addView(
                 buildQualityRow(
                     title = qLabel,
@@ -1754,11 +1758,12 @@ class MovieInlinePlayerController(
                     badge = shortBadge,
                     isSelected = isSel
                 ) {
-                    selectedQualityHeight = qTrack.height
-                    engine.selectVideoQualityHeight(qTrack.height)
+                    selectedQualityHeight = effH
+                    engine.selectVideoQualityHeight(effH)
                     btnTopQualityOnly.text = shortBadge
+                    updateBottomHudBadges()
                     dialog.dismiss()
-                    triggerQualitySwitchFeedback("$qLabel (${qTrack.height}p)")
+                    triggerQualitySwitchFeedback("$qLabel (${effH}p)")
                 }
             )
         }
@@ -2538,6 +2543,20 @@ class MovieInlinePlayerController(
             "$kb KB/s"
         }
         tvNetworkBufferStats.text = "$speedStr · ${bm}m ${String.format(Locale.US, "%02d", bs)}s"
+        // Live ABR quality sync so HUD badge never lags behind actual playing stream resolution
+        boundEngine?.getLiveActualQualityShortBadge()?.takeIf { it.isNotBlank() }?.let { liveBadge ->
+            if (selectedQualityHeight == null) {
+                if (this::btnTopQualityOnly.isInitialized && btnTopQualityOnly.text.toString() != liveBadge) {
+                    btnTopQualityOnly.text = liveBadge
+                }
+                if (this::tvBottomQualityBadge.isInitialized) {
+                    val want = "Auto · $liveBadge"
+                    if (tvBottomQualityBadge.text.toString() != want) {
+                        tvBottomQualityBadge.text = want
+                    }
+                }
+            }
+        }
     }
 
     private fun updateBottomHudBadges() {
@@ -2548,7 +2567,16 @@ class MovieInlinePlayerController(
         } else {
             "OFF"
         }
-        tvBottomQualityBadge.text = selectedQualityHeight?.let { "${it}p" } ?: "Auto"
+        val liveShort = boundEngine?.getLiveActualQualityShortBadge().orEmpty()
+        tvBottomQualityBadge.text = selectedQualityHeight?.let { h ->
+            when {
+                h >= 2160 -> "4K"
+                h >= 1440 -> "2K"
+                h >= 1080 -> "FHD"
+                h >= 720 -> "HD"
+                else -> "${h}p"
+            }
+        } ?: if (liveShort.isNotBlank()) "Auto · $liveShort" else "Auto"
         val shortSrv = currentActiveServerName
             .replace("REYZO ", "", ignoreCase = true)
             .trim()
@@ -2746,10 +2774,13 @@ class MovieInlinePlayerController(
 
     fun onEngineQualityDetected(qualityBadge: String) {
         if (selectedQualityHeight == null) {
-            val short = formatShortQualityLogo(qualityBadge)
-            btnTopQualityOnly.text = short
+            val short = boundEngine?.getLiveActualQualityShortBadge()?.takeIf { it.isNotBlank() }
+                ?: formatShortQualityLogo(qualityBadge)
+            if (this::btnTopQualityOnly.isInitialized) {
+                btnTopQualityOnly.text = short
+            }
             if (this::tvBottomQualityBadge.isInitialized) {
-                tvBottomQualityBadge.text = if (short.isBlank()) "Auto" else "Auto"
+                tvBottomQualityBadge.text = if (short.isBlank()) "Auto" else "Auto · $short"
             }
         }
     }
@@ -2757,6 +2788,7 @@ class MovieInlinePlayerController(
     private fun formatShortQualityLogo(raw: String): String {
         return when {
             raw.contains("2160") || raw.contains("4K", true) -> "4K"
+            raw.contains("1440") || raw.contains("2K", true) -> "2K"
             raw.contains("1080") || raw.contains("FHD", true) -> "FHD"
             raw.contains("720") || raw.contains("HD", true) -> "HD"
             raw.contains("480") || raw.contains("SD", true) -> "SD"

@@ -114,6 +114,13 @@ object UserPreferencesManager {
             .orEmpty()
     }
 
+    fun setContentFocus(context: Context, focus: Set<String>) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_CONTENT_FOCUS, focus.toSet())
+            .apply()
+    }
+
     /** Returns "ar", "fr", "en", or "off" (empty string if user hasn't explicitly configured yet). */
     fun getPreferredSubtitleLang(context: Context): String {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -135,6 +142,13 @@ object UserPreferencesManager {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .getStringSet(KEY_FAVORITE_GENRES, emptySet())
             .orEmpty()
+    }
+
+    fun setFavoriteGenres(context: Context, genres: Set<String>) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_FAVORITE_GENRES, genres.toSet())
+            .apply()
     }
 
     fun getStylePrefs(context: Context): Set<String> {

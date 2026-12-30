@@ -48,20 +48,41 @@
             android:textColor="#FFC107"
             android:textSize="13sp" />
 
-        <!-- شارة السنة الفخمة أعلى اليمين -->
+        <!-- شارة السنة الفخمة المضيئة أعلى اليمين (Light Pearl Pill) -->
         <TextView
             android:id="@+id/tvHeroYear"
             android:layout_width="wrap_content"
-            android:layout_height="30dp"
+            android:layout_height="28dp"
             android:layout_gravity="top|end"
             android:layout_margin="12dp"
             android:background="@drawable/bg_year_badge_luxury"
+            android:elevation="3dp"
             android:fontFamily="@font/product_sans_bold"
             android:gravity="center"
-            android:paddingHorizontal="12dp"
+            android:paddingHorizontal="11dp"
             android:text="2026"
-            android:textColor="#FFFFFF"
-            android:textSize="12.5sp" />
+            android:textColor="#0B0D12"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <!-- Centered White Pill New Movie / New Series Badge right on Cover (Ref Photo 3) -->
+        <TextView
+            android:id="@+id/tvHeroNewBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="98dp"
+            android:background="@drawable/bg_new_content_badge_white"
+            android:elevation="5dp"
+            android:fontFamily="@font/product_sans_bold"
+            android:letterSpacing="0.02"
+            android:paddingHorizontal="13dp"
+            android:paddingVertical="4dp"
+            android:text="New Series"
+            android:textColor="#0B0D12"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
 
         <!-- الشعار الأصلي الرسمي للفيلم/المسلسل من TMDB (يُعرض تلقائياً مكان النص العادي) -->
         <ImageView
@@ -95,7 +116,8 @@
             android:shadowRadius="12"
             android:text="Movie Title"
             android:textColor="#FFFFFF"
-            android:textSize="23sp" />
+            android:textSize="23sp"
+            android:textStyle="bold" />
 
     </FrameLayout>
 

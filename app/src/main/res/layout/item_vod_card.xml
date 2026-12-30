@@ -19,7 +19,7 @@
             android:layout_height="match_parent"
             android:scaleType="centerCrop" />
 
-        <!-- شارة السنة الفخمة المعاد تصميمها (Item 31) -->
+        <!-- شارة السنة الفخمة المضيئة (Light Pearl Pill — NOT Dark) -->
         <TextView
             android:id="@+id/tvVodYear"
             android:layout_width="wrap_content"
@@ -27,13 +27,15 @@
             android:layout_gravity="top|start"
             android:layout_margin="6dp"
             android:background="@drawable/bg_year_badge_luxury"
+            android:elevation="2dp"
             android:fontFamily="@font/product_sans_bold"
             android:gravity="center"
             android:letterSpacing="0.03"
-            android:paddingHorizontal="6.5dp"
+            android:paddingHorizontal="7dp"
             android:text="2026"
-            android:textColor="#F1F5F9"
-            android:textSize="9.5sp" />
+            android:textColor="#0B0D12"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
 
         <!-- التقييم بخط product_sans_bold -->
         <TextView
@@ -42,7 +44,7 @@
             android:layout_height="20dp"
             android:layout_gravity="top|end"
             android:layout_margin="6dp"
-            android:background="@drawable/bg_year_badge_luxury"
+            android:background="@drawable/bg_rating_badge_dark"
             android:drawableStart="@drawable/ic_star_gold"
             android:drawablePadding="3dp"
             android:fontFamily="@font/product_sans_bold"
@@ -50,23 +52,25 @@
             android:paddingHorizontal="6.5dp"
             android:text="8.5"
             android:textColor="#FFC107"
-            android:textSize="10sp" />
+            android:textSize="10sp"
+            android:textStyle="bold" />
 
-        <!-- Pure White New Movie / New Series Pill Badge (Item 32 — Ref Photo 3) -->
+        <!-- Pure White New Movie / New Series Pill Badge — Centered on Cover (Bold Product Sans) -->
         <TextView
             android:id="@+id/tvVodNewBadge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="top|start"
-            android:layout_marginStart="6dp"
-            android:layout_marginTop="30dp"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="34dp"
             android:background="@drawable/bg_new_content_badge_white"
+            android:elevation="4dp"
             android:fontFamily="@font/product_sans_bold"
-            android:paddingHorizontal="6.5dp"
-            android:paddingVertical="2dp"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="2.5dp"
             android:text="New Movie"
             android:textColor="#0B0D12"
             android:textSize="8.5sp"
+            android:textStyle="bold"
             android:visibility="gone" />
 
         <!-- Minimal Watched Check Indicator (Item 8) -->
@@ -77,7 +81,7 @@
             android:layout_gravity="top|end"
             android:layout_marginTop="30dp"
             android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_year_badge_luxury"
+            android:background="@drawable/bg_rating_badge_dark"
             android:visibility="gone">
 
             <ImageView
@@ -108,7 +112,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="3dp"
-                android:background="@drawable/bg_year_badge_luxury"
+                android:background="@drawable/bg_rating_badge_dark"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="5.5dp"
@@ -119,7 +123,7 @@
                     android:layout_width="10dp"
                     android:layout_height="10dp"
                     android:src="@drawable/ic_tv_show_mini"
-                    app:tint="#FF4D57" />
+                    app:tint="#38BDF8" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -129,7 +133,8 @@
                     android:letterSpacing="0.04"
                     android:text="TV"
                     android:textColor="#F8FAFC"
-                    android:textSize="8.5sp" />
+                    android:textSize="8.5sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <TextView

@@ -84,13 +84,13 @@
                     android:paddingTop="10dp"
                     android:paddingBottom="44dp">
 
-                    <!-- Pure White Luxury New Movie / New Series / New Season Badge (Ref Photo 3) -->
+                    <!-- Pure White Luxury New Movie / New Series / New Season Badge — Centered on Cover (Ref Photo 3) -->
                     <LinearLayout
                         android:id="@+id/newBadgeRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
-                        android:gravity="center_vertical"
+                        android:layout_marginBottom="10dp"
+                        android:gravity="center"
                         android:orientation="horizontal"
                         android:visibility="gone">
 
@@ -99,19 +99,21 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_new_content_badge_white"
+                            android:elevation="4dp"
                             android:fontFamily="@font/product_sans_bold"
                             android:letterSpacing="0.02"
-                            android:paddingHorizontal="12dp"
-                            android:paddingVertical="4dp"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="4.5dp"
                             android:textColor="#0B0D12"
-                            android:textSize="11.5sp" />
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
 
                         <LinearLayout
                             android:id="@+id/watchedStatusPill"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:background="@drawable/bg_year_badge_luxury"
+                            android:background="@drawable/bg_rating_badge_dark"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
                             android:paddingHorizontal="9dp"
@@ -132,7 +134,8 @@
                                 android:fontFamily="@font/product_sans_bold"
                                 android:text="Watched"
                                 android:textColor="#E2E8F0"
-                                android:textSize="10.5sp" />
+                                android:textSize="10.5sp"
+                                android:textStyle="bold" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -159,7 +162,8 @@
                         android:shadowDy="3"
                         android:shadowRadius="10"
                         android:textColor="#FFFFFF"
-                        android:textSize="26sp" />
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
 
                     <!-- Localized Subtitle when Original Title differs from App Language Title (Item 2) -->
                     <TextView
@@ -206,7 +210,7 @@
                             android:orientation="horizontal" />
                     </HorizontalScrollView>
 
-                    <!-- Continue Watching Progress Bar + Remaining Time (Ref Photo 2 — Item 6) -->
+                    <!-- Continue Watching Progress Bar + Remaining Time (Electric Sky-Blue — Ref Photo 2) -->
                     <LinearLayout
                         android:id="@+id/watchProgressContainer"
                         android:layout_width="match_parent"
@@ -220,12 +224,12 @@
                             android:id="@+id/pbDetailWatchProgress"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="0dp"
-                            android:layout_height="4dp"
+                            android:layout_height="4.5dp"
                             android:layout_weight="1"
                             android:max="100"
                             android:progress="0"
                             android:progressBackgroundTint="#38FFFFFF"
-                            android:progressTint="#E50914" />
+                            android:progressTint="#38BDF8" />
 
                         <TextView
                             android:id="@+id/tvDetailRemainingTime"
@@ -233,11 +237,12 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="12dp"
                             android:fontFamily="@font/product_sans_bold"
-                            android:textColor="#CBD5E1"
-                            android:textSize="11.5sp" />
+                            android:textColor="#E2E8F0"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
 
-                    <!-- Action Row matching Ref Photos 1 & 2: Play/Continue -> Trailer -> Party -> Download -> Watched -->
+                    <!-- Action Row: Spacious untruncated Bold Product Sans white pills (Play/Continue -> Trailer -> Party -> Download) -->
                     <LinearLayout
                         android:id="@+id/primaryActionsRow"
                         android:layout_width="match_parent"
@@ -246,24 +251,24 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <!-- 1. PLAY / CONTINUE (Pure White Pill) -->
+                        <!-- 1. PLAY / CONTINUE (Pure White Pill, Bold Product Sans) -->
                         <LinearLayout
                             android:id="@+id/btnPlayNowMain"
                             android:layout_width="0dp"
                             android:layout_height="44dp"
                             android:layout_marginEnd="8dp"
-                            android:layout_weight="1.15"
+                            android:layout_weight="1.35"
                             android:background="@drawable/bg_btn_play_white_luxury"
                             android:elevation="3dp"
                             android:gravity="center"
                             android:orientation="horizontal"
-                            android:paddingHorizontal="12dp">
+                            android:paddingHorizontal="10dp">
 
                             <ImageView
-                                android:layout_width="15dp"
-                                android:layout_height="15dp"
+                                android:layout_width="14dp"
+                                android:layout_height="14dp"
                                 android:src="@drawable/ic_play_watch_now"
-                                app:tint="#111318" />
+                                app:tint="#0B0D12" />
 
                             <TextView
                                 android:id="@+id/tvPlayNowBtnLabel"
@@ -274,8 +279,9 @@
                                 android:paddingStart="6dp"
                                 android:singleLine="true"
                                 android:text="PLAY"
-                                android:textColor="#111318"
-                                android:textSize="13sp" />
+                                android:textColor="#0B0D12"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
                         </LinearLayout>
 
                         <!-- 2. Trailer (Pure White Pill — hidden smoothly during playback mode) -->
@@ -284,18 +290,18 @@
                             android:layout_width="0dp"
                             android:layout_height="44dp"
                             android:layout_marginEnd="8dp"
-                            android:layout_weight="1.05"
+                            android:layout_weight="1.0"
                             android:background="@drawable/bg_btn_play_white_luxury"
                             android:elevation="3dp"
                             android:gravity="center"
                             android:orientation="horizontal"
-                            android:paddingHorizontal="10dp">
+                            android:paddingHorizontal="8dp">
 
                             <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
                                 android:src="@drawable/ic_trailer_film"
-                                app:tint="#111318" />
+                                app:tint="#0B0D12" />
 
                             <TextView
                                 android:id="@+id/tvTrailerBtnLabel"
@@ -303,11 +309,12 @@
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/product_sans_bold"
                                 android:maxLines="1"
-                                android:paddingStart="6dp"
+                                android:paddingStart="5dp"
                                 android:singleLine="true"
                                 android:text="Trailer"
-                                android:textColor="#111318"
-                                android:textSize="13sp" />
+                                android:textColor="#0B0D12"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
                         </LinearLayout>
 
                         <!-- 3. Watch Together (Party) -->
@@ -316,18 +323,18 @@
                             android:layout_width="0dp"
                             android:layout_height="44dp"
                             android:layout_marginEnd="8dp"
-                            android:layout_weight="0.95"
+                            android:layout_weight="0.92"
                             android:background="@drawable/bg_btn_play_white_luxury"
                             android:elevation="3dp"
                             android:gravity="center"
                             android:orientation="horizontal"
-                            android:paddingHorizontal="10dp">
+                            android:paddingHorizontal="8dp">
 
                             <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
                                 android:src="@drawable/ic_nav_events"
-                                app:tint="#111318" />
+                                app:tint="#0B0D12" />
 
                             <TextView
                                 android:id="@+id/tvPartyBtnLabel"
@@ -338,16 +345,16 @@
                                 android:paddingStart="5dp"
                                 android:singleLine="true"
                                 android:text="Party"
-                                android:textColor="#111318"
-                                android:textSize="13sp" />
+                                android:textColor="#0B0D12"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
                         </LinearLayout>
 
-                        <!-- 4. Download (Compact icon in showcase; expands with label during playback mode!) -->
+                        <!-- 4. Download (Compact circular icon in showcase; expands with label during playback mode!) -->
                         <LinearLayout
                             android:id="@+id/btnDownloadBox"
                             android:layout_width="44dp"
                             android:layout_height="44dp"
-                            android:layout_marginEnd="8dp"
                             android:background="@drawable/bg_btn_play_white_luxury"
                             android:elevation="3dp"
                             android:gravity="center"
@@ -359,7 +366,7 @@
                                 android:layout_width="21dp"
                                 android:layout_height="21dp"
                                 android:src="@drawable/ic_download_cloud"
-                                app:tint="#111318" />
+                                app:tint="#0B0D12" />
 
                             <TextView
                                 android:id="@+id/tvDownloadExpandedLabel"
@@ -370,8 +377,9 @@
                                 android:paddingStart="6dp"
                                 android:singleLine="true"
                                 android:text="Download"
-                                android:textColor="#111318"
+                                android:textColor="#0B0D12"
                                 android:textSize="13sp"
+                                android:textStyle="bold"
                                 android:visibility="gone" />
 
                             <TextView
@@ -380,27 +388,11 @@
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/product_sans_bold"
                                 android:text="0%"
-                                android:textColor="#E50914"
+                                android:textColor="#0EA5E9"
                                 android:textSize="11sp"
+                                android:textStyle="bold"
                                 android:visibility="gone" />
                         </LinearLayout>
-
-                        <!-- 5. Mark as Watched Circular Button (Ref Photo 2 — Items 7 & 8) -->
-                        <FrameLayout
-                            android:id="@+id/btnMarkWatchedBox"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:clickable="true"
-                            android:focusable="true">
-
-                            <ImageView
-                                android:id="@+id/ivMarkWatchedIcon"
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:layout_gravity="center"
-                                android:src="@drawable/ic_watched_check"
-                                app:tint="#FFFFFF" />
-                        </FrameLayout>
                     </LinearLayout>
 
                     <!-- بطاقة العرض الحصري للأعمال القادمة قريباً (تظهر مكان أزرار التشغيل) -->
@@ -702,48 +694,33 @@
                     android:textSize="11.5sp" />
             </LinearLayout>
 
-            <!-- Cast -->
-            <ImageView
-                android:id="@+id/btnTopCastHero"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:layout_marginEnd="7dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:padding="9dp"
-                android:src="@drawable/ic_cast_luxury" />
-
             <!-- My List (Sleek Bookmark — NOT Plus!) -->
             <ImageView
                 android:id="@+id/btnFavBox"
                 android:layout_width="38dp"
                 android:layout_height="38dp"
-                android:layout_marginEnd="7dp"
+                android:layout_marginEnd="8dp"
                 android:clickable="true"
                 android:focusable="true"
                 android:padding="9dp"
                 android:src="@drawable/ic_mylist_bookmark_outline" />
 
-            <!-- Settings -->
-            <ImageView
-                android:id="@+id/btnTopSettingsHero"
+            <!-- Mark as Watched Circular Button (Top Cover Action Row) -->
+            <FrameLayout
+                android:id="@+id/btnMarkWatchedBox"
                 android:layout_width="38dp"
                 android:layout_height="38dp"
-                android:layout_marginEnd="7dp"
                 android:clickable="true"
-                android:focusable="true"
-                android:padding="9dp"
-                android:src="@drawable/ic_wt_settings" />
+                android:focusable="true">
 
-            <!-- Search -->
-            <ImageView
-                android:id="@+id/btnTopSearchHero"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:padding="9dp"
-                android:src="@drawable/ic_wt_search" />
+                <ImageView
+                    android:id="@+id/ivMarkWatchedIcon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_watched_check"
+                    app:tint="#FFFFFF" />
+            </FrameLayout>
         </LinearLayout>
     </FrameLayout>
 

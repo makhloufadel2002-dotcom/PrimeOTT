@@ -380,7 +380,8 @@ object ReyzoAiRepository {
 
     /**
      * Personalized "AI Picked For You" for Home screen:
-     * Combines VIP onboarding AI taste signals + user's My List favorites + recent watch history.
+     * Strictly honors the user's onboarding selections (favorite genres, content focus, style prefs,
+     * watch vibe) via targeted TMDB Discover queries + My List / watch history signals.
      */
     suspend fun fetchPersonalizedForYou(
         context: Context,
@@ -388,12 +389,14 @@ object ReyzoAiRepository {
     ): List<AiRecommendation> = withContext(Dispatchers.IO) {
         if (!SessionManager.AI_ENABLED) return@withContext emptyList()
         val lang = SessionManager.getLanguage(context)
+        val favGenres = com.primeott.app.data.local.UserPreferencesManager.getFavoriteGenres(context)
+        val contentFocus = com.primeott.app.data.local.UserPreferencesManager.getContentFocus(context)
+        val stylePrefs = com.primeott.app.data.local.UserPreferencesManager.getStylePrefs(context)
+        val watchVibe = com.primeott.app.data.local.UserPreferencesManager.getWatchVibe(context)
         val favTitles = SessionManager.getFavoriteVodList(context).map { it.title }.filter { it.isNotBlank() }.take(8)
         val recentTitles = SessionManager.getRecentEntries(context).map { it.second }.filter { it.isNotBlank() }.take(6)
-        val onboardingTaste = com.primeott.app.data.local.UserPreferencesManager.buildAiTasteSignals(context)
-        val combinedFavs = (onboardingTaste + favTitles).distinct().take(12)
         val tasteFp = com.primeott.app.data.local.UserPreferencesManager.getTasteFingerprint(context)
-        val fingerprint = "$lang|$tasteFp|${favTitles.joinToString(",")}|${recentTitles.joinToString(",")}".hashCode().toString()
+        val fingerprint = "v2|$lang|$tasteFp|${favTitles.joinToString(",")}|${recentTitles.joinToString(",")}".hashCode().toString()
 
         val prefs = context.getSharedPreferences(PREF_AI_CACHE, Context.MODE_PRIVATE)
         if (!forceRefresh) {
@@ -409,16 +412,38 @@ object ReyzoAiRepository {
             }
         }
 
-        val res = sendChat(
-            context = context,
-            mode = "for_you",
-            message = "",
-            favorites = combinedFavs,
-            recent = recentTitles
-        )
-        if (res.success && res.recommendations.isNotEmpty()) {
+        val hasOnboardingTaste = favGenres.isNotEmpty() || contentFocus.isNotEmpty() || stylePrefs.isNotEmpty() || watchVibe.isNotBlank()
+        val resolved = ArrayList<AiRecommendation>()
+
+        if (hasOnboardingTaste) {
+            val discoverPicks = fetchTasteMatchedTmdbDiscover(
+                lang = lang,
+                favGenres = favGenres,
+                contentFocus = contentFocus,
+                stylePrefs = stylePrefs,
+                watchVibe = watchVibe,
+                pageHint = if (forceRefresh) ((System.currentTimeMillis() / 1000L) % 3L).toInt() + 1 else 1
+            )
+            resolved.addAll(discoverPicks)
+        }
+
+        // Only if no onboarding picks were configured or discover returned empty, fall back to server AI endpoint
+        if (resolved.isEmpty()) {
+            val res = sendChat(
+                context = context,
+                mode = "for_you",
+                message = "",
+                favorites = favTitles.take(6),
+                recent = recentTitles.take(4)
+            )
+            if (res.success && res.recommendations.isNotEmpty()) {
+                resolved.addAll(res.recommendations)
+            }
+        }
+
+        if (resolved.isNotEmpty()) {
             val arr = JSONArray()
-            res.recommendations.forEach { r ->
+            resolved.forEach { r ->
                 arr.put(JSONObject().apply {
                     put("tmdb_id", r.tmdbId)
                     put("media_type", r.mediaType)
@@ -436,9 +461,150 @@ object ReyzoAiRepository {
                 .putLong("for_you_ts", System.currentTimeMillis())
                 .putString("for_you_json", arr.toString())
                 .apply()
-            return@withContext res.recommendations
+            return@withContext resolved
         }
         return@withContext emptyList()
+    }
+
+    private fun fetchTasteMatchedTmdbDiscover(
+        lang: String,
+        favGenres: Set<String>,
+        contentFocus: Set<String>,
+        stylePrefs: Set<String>,
+        watchVibe: String,
+        pageHint: Int
+    ): List<AiRecommendation> {
+        val tmdbLang = when (lang) {
+            "fr" -> "fr-FR"
+            "en" -> "en-US"
+            else -> "ar-SA"
+        }
+        val apiKey = AppConfig.TMDB_API_KEY_ALT
+        val movieGenreMap = mapOf(
+            "action" to 28, "scifi" to 878, "thriller" to 53, "comedy" to 35,
+            "drama" to 18, "horror" to 27, "romance" to 10749, "anime" to 16,
+            "documentary" to 99, "family" to 10751
+        )
+        val tvGenreMap = mapOf(
+            "action" to 10759, "scifi" to 10765, "thriller" to 9648, "comedy" to 35,
+            "drama" to 18, "horror" to 9648, "romance" to 10749, "anime" to 16,
+            "documentary" to 99, "family" to 10751
+        )
+
+        val wantsAnime = contentFocus.contains("anime") || favGenres.contains("anime")
+        val wantsMovies = contentFocus.contains("movies") || (!contentFocus.contains("series") && !contentFocus.contains("anime"))
+        val wantsSeries = contentFocus.contains("series") || (!contentFocus.contains("movies") && !contentFocus.contains("anime"))
+
+        val movieIds = favGenres.filter { it != "anime" }.mapNotNull { movieGenreMap[it] }.toMutableList()
+        val tvIds = favGenres.filter { it != "anime" }.mapNotNull { tvGenreMap[it] }.toMutableList()
+        if (stylePrefs.contains("mind_bending")) {
+            if (movieIds.isEmpty()) movieIds.addAll(listOf(878, 9648, 53))
+            if (tvIds.isEmpty()) tvIds.addAll(listOf(10765, 9648))
+        }
+        if (watchVibe == "family" && movieIds.isEmpty() && !wantsAnime) {
+            movieIds.addAll(listOf(10751, 16, 12))
+            tvIds.addAll(listOf(10751, 16))
+        }
+
+        val sortBy = when {
+            stylePrefs.contains("classics") -> "vote_average.desc"
+            else -> "popularity.desc"
+        }
+        val minVotes = when {
+            stylePrefs.contains("classics") -> "400"
+            stylePrefs.contains("hidden_gems") -> "60"
+            else -> "120"
+        }
+        val minRating = when {
+            stylePrefs.contains("classics") -> "7.7"
+            stylePrefs.contains("hidden_gems") -> "7.3"
+            else -> "6.5"
+        }
+        val excludeGenres = if (watchVibe == "family") "&without_genres=27,53" else ""
+        val reasonLabel = when (lang) {
+            "ar" -> "مختار لك حسب اهتماماتك"
+            "fr" -> "Sélectionné selon vos goûts"
+            else -> "Matched to your interests"
+        }
+
+        fun queryDiscover(endpoint: String, mediaType: String, extraParams: String): List<AiRecommendation> {
+            val out = ArrayList<AiRecommendation>()
+            val url = "https://api.themoviedb.org/3/discover/$endpoint?api_key=$apiKey&language=$tmdbLang" +
+                "&sort_by=$sortBy&vote_count.gte=$minVotes&vote_average.gte=$minRating&page=$pageHint$excludeGenres$extraParams"
+            runCatching {
+                val req = Request.Builder().url(url).get().build()
+                aiHttpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use
+                    val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("results") ?: return@use
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val id = o.optInt("id", 0)
+                        val poster = o.optString("poster_path", "").takeIf { it.isNotEmpty() && it != "null" } ?: continue
+                        val backdrop = o.optString("backdrop_path", "").takeIf { it.isNotEmpty() && it != "null" }.orEmpty()
+                        val title = (if (mediaType == "tv") o.optString("name", "") else o.optString("title", ""))
+                            .ifBlank { if (mediaType == "tv") o.optString("original_name", "") else o.optString("original_title", "") }
+                        if (id <= 0 || title.isBlank()) continue
+                        val date = if (mediaType == "tv") o.optString("first_air_date", "") else o.optString("release_date", "")
+                        val year = date.take(4)
+                        val rating = o.optDouble("vote_average", 7.2)
+                        val overview = o.optString("overview", "")
+                        out.add(
+                            AiRecommendation(
+                                tmdbId = id.toString(),
+                                mediaType = mediaType,
+                                title = title,
+                                year = year,
+                                rating = rating,
+                                posterUrl = "https://image.tmdb.org/t/p/w500$poster",
+                                backdropUrl = if (backdrop.isNotEmpty()) "https://image.tmdb.org/t/p/w780$backdrop" else "https://image.tmdb.org/t/p/w500$poster",
+                                overview = overview,
+                                reason = reasonLabel
+                            )
+                        )
+                    }
+                }
+            }
+            return out
+        }
+
+        val combined = ArrayList<AiRecommendation>()
+        val seen = HashSet<String>()
+        fun addUnique(items: List<AiRecommendation>, limit: Int) {
+            var added = 0
+            for (it in items) {
+                val key = "${it.mediaType}:${it.tmdbId}"
+                if (seen.add(key)) {
+                    combined.add(it)
+                    added++
+                    if (added >= limit) break
+                }
+            }
+        }
+
+        val latestMovieParam = if (stylePrefs.contains("latest")) "&primary_release_date.gte=2023-01-01" else ""
+        val latestTvParam = if (stylePrefs.contains("latest")) "&first_air_date.gte=2023-01-01" else ""
+        val hiddenMaxVotes = if (stylePrefs.contains("hidden_gems")) "&vote_count.lte=1800" else ""
+
+        if (wantsAnime) {
+            val animeTv = queryDiscover("tv", "tv", "&with_genres=16&with_original_language=ja$latestTvParam$hiddenMaxVotes")
+            val animeMovies = queryDiscover("movie", "movie", "&with_genres=16&with_original_language=ja$latestMovieParam$hiddenMaxVotes")
+            val animeLimit = if (!wantsMovies && !wantsSeries) 10 else 5
+            addUnique(animeTv, (animeLimit + 1) / 2)
+            addUnique(animeMovies, animeLimit / 2 + 1)
+        }
+        if (wantsMovies) {
+            val genreParam = if (movieIds.isNotEmpty()) "&with_genres=${movieIds.joinToString("|")}" else ""
+            val movies = queryDiscover("movie", "movie", "$genreParam$latestMovieParam$hiddenMaxVotes")
+            addUnique(movies, if (wantsSeries || wantsAnime) 6 else 12)
+        }
+        if (wantsSeries) {
+            val genreParam = if (tvIds.isNotEmpty()) "&with_genres=${tvIds.joinToString("|")}" else ""
+            val series = queryDiscover("tv", "tv", "$genreParam$latestTvParam$hiddenMaxVotes")
+            addUnique(series, if (wantsMovies || wantsAnime) 6 else 12)
+        }
+
+        // Interleave nicely when user selected multiple formats so Home row feels curated
+        return if (combined.size > 2) combined.take(12).shuffled() else combined
     }
 
     /** Universal cloud voice transcription fallback via Cloudflare Workers AI Whisper */

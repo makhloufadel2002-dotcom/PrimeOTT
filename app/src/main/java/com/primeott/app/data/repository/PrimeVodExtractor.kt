@@ -668,16 +668,56 @@ object PrimeVodExtractor {
             val langCode = OttRepository.tmdbLanguageCode()
             val url = "https://api.themoviedb.org/3/tv/$cleanId/season/$seasonNumber?api_key=$TMDB_API_KEY&language=$langCode"
             val root = JSONObject(httpGetFast(url))
+            val seasonPosterPath = root.optString("poster_path", "").trim().takeIf { it.isNotEmpty() && it != "null" }.orEmpty()
+            val seasonPosterUrl = if (seasonPosterPath.isNotEmpty()) "$TMDB_POSTER_BASE$seasonPosterPath" else ""
             val epArr = root.optJSONArray("episodes") ?: JSONArray()
+
+            // If localized season response has episodes missing stills/overviews, fetch en-US once to backfill
+            val enByEp = HashMap<Int, JSONObject>()
+            var anyMissing = false
+            for (i in 0 until epArr.length()) {
+                val e = epArr.optJSONObject(i) ?: continue
+                val sp = e.optString("still_path", "")
+                val ov = e.optString("overview", "")
+                if (sp.isEmpty() || sp == "null" || ov.isBlank()) {
+                    anyMissing = true
+                    break
+                }
+            }
+            if (anyMissing && !langCode.equals("en-US", ignoreCase = true)) {
+                runCatching {
+                    val enUrl = "https://api.themoviedb.org/3/tv/$cleanId/season/$seasonNumber?api_key=$TMDB_API_KEY&language=en-US"
+                    val enRoot = JSONObject(httpGetFast(enUrl))
+                    val enArr = enRoot.optJSONArray("episodes") ?: JSONArray()
+                    for (i in 0 until enArr.length()) {
+                        val eo = enArr.optJSONObject(i) ?: continue
+                        enByEp[eo.optInt("episode_number", i + 1)] = eo
+                    }
+                }
+            }
+
             for (i in 0 until epArr.length()) {
                 val e = epArr.optJSONObject(i) ?: continue
                 val epNum = e.optInt("episode_number", i + 1)
-                val name = e.optString("name", "Episode $epNum")
-                val overview = e.optString("overview", "")
-                val stillPath = e.optString("still_path", "")
-                val stillUrl = if (stillPath.isNotEmpty() && stillPath != "null") "$TMDB_STILL_BASE$stillPath" else ""
-                val runtime = e.optInt("runtime", 0)
-                val airDate = e.optString("air_date", "").trim().takeIf { it != "null" }.orEmpty()
+                val enFallback = enByEp[epNum]
+                val name = e.optString("name", "").takeIf { it.isNotBlank() && it != "null" }
+                    ?: enFallback?.optString("name", "")?.takeIf { it.isNotBlank() && it != "null" }
+                    ?: "Episode $epNum"
+                val overview = e.optString("overview", "").takeIf { it.isNotBlank() && it != "null" }
+                    ?: enFallback?.optString("overview", "")?.takeIf { it.isNotBlank() && it != "null" }
+                    ?: ""
+                val stillPath = e.optString("still_path", "").takeIf { it.isNotEmpty() && it != "null" }
+                    ?: enFallback?.optString("still_path", "")?.takeIf { it.isNotEmpty() && it != "null" }
+                    ?: ""
+                val stillUrl = when {
+                    stillPath.isNotEmpty() -> "https://image.tmdb.org/t/p/w500$stillPath"
+                    seasonPosterUrl.isNotEmpty() -> seasonPosterUrl
+                    else -> ""
+                }
+                val runtime = e.optInt("runtime", 0).takeIf { it > 0 } ?: (enFallback?.optInt("runtime", 0) ?: 0)
+                val airDate = e.optString("air_date", "").trim().takeIf { it.isNotEmpty() && it != "null" }
+                    ?: enFallback?.optString("air_date", "")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+                    ?: ""
                 list.add(SeriesEpisode(epNum, name, overview, stillUrl, runtime, airDate))
             }
         } catch (_: Exception) {}

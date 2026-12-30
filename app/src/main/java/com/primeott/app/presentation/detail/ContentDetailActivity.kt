@@ -214,10 +214,7 @@ class ContentDetailActivity : AppCompatActivity() {
     private lateinit var rootVerticalLayout: LinearLayout
     private lateinit var heroTopActionsRow: FrameLayout
     private lateinit var btnTopBackHero: ImageView
-    private lateinit var btnTopCastHero: ImageView
     private lateinit var btnFavBox: ImageView
-    private lateinit var btnTopSettingsHero: ImageView
-    private lateinit var btnTopSearchHero: ImageView
     private lateinit var headlessSnifferWebView: WebView
     private var parallelBackupSnifferWebView: WebView? = null
     private var parallelSnifferProviderIndex: Int = -1
@@ -888,20 +885,23 @@ class ContentDetailActivity : AppCompatActivity() {
 
         heroTopActionsRow = findViewById(R.id.heroTopActionsRow)
         btnTopBackHero = findViewById(R.id.btnTopBackHero)
-        btnTopCastHero = findViewById(R.id.btnTopCastHero)
         btnFavBox = findViewById(R.id.btnFavBox)
-        btnTopSettingsHero = findViewById(R.id.btnTopSettingsHero)
-        btnTopSearchHero = findViewById(R.id.btnTopSearchHero)
 
         val topCircleBg = { makeRoundedBg("#660A0C12".toColorInt(), 21f, "#32FFFFFF".toColorInt(), 0.9f) }
         btnTopBackHero.background = topCircleBg()
-        btnTopCastHero.background = topCircleBg()
         btnFavBox.background = topCircleBg()
-        btnTopSettingsHero.background = topCircleBg()
-        btnTopSearchHero.background = topCircleBg()
-        btnMarkWatchedBox.background = makeRoundedBg("#5C141720".toColorInt(), 22f, "#38FFFFFF".toColorInt(), 1f)
+        btnMarkWatchedBox.background = topCircleBg()
 
-        listOf(btnTopBackHero, btnTopCastHero, btnFavBox, btnTopSettingsHero, btnTopSearchHero, btnMarkWatchedBox).forEach { v ->
+        // Enforce genuine Product Sans Bold on action pills & new content badge
+        listOfNotNull(
+            tvPlayNowBtnLabel,
+            findViewById<TextView>(R.id.tvTrailerBtnLabel),
+            findViewById<TextView>(R.id.tvPartyBtnLabel),
+            tvDownloadExpandedLabel,
+            tvNewContentBadge
+        ).forEach { tv -> tv.typeface = fontProductBold }
+
+        listOf(btnTopBackHero, btnFavBox, btnMarkWatchedBox).forEach { v ->
             AnimUtils.attachPressBounce(v)
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(v, 1.09f, 21f, true)
         }
@@ -912,36 +912,6 @@ class ContentDetailActivity : AppCompatActivity() {
         )
 
         btnTopBackHero.setOnClickListener { handleSmartBackNavigation() }
-        btnTopCastHero.setOnClickListener {
-            val activeSrc = resolvedDirectStreams.firstOrNull()
-            val title = fullDetails?.originalTitle?.ifBlank { currentVod?.title } ?: currentVod?.title.orEmpty()
-            com.primeott.app.presentation.player.ReyzoCastManager.showCastBottomSheet(
-                context = this,
-                media = com.primeott.app.presentation.player.ReyzoCastManager.CastMediaRequest(
-                    title = title,
-                    streamUrl = activeSrc?.url.orEmpty(),
-                    isLive = false
-                )
-            )
-        }
-        btnTopSettingsHero.setOnClickListener {
-            com.primeott.app.presentation.common.NavTransitions.startActivitySlideForward(
-                this,
-                Intent(this, com.primeott.app.presentation.auth.ProfileSettingsActivity::class.java)
-            )
-        }
-        btnTopSearchHero.setOnClickListener {
-            com.primeott.app.presentation.sections.ReyzoSearchPage.show(
-                ctx = this,
-                scope = lifecycleScope,
-                filterType = "ALL"
-            ) { clickedVod ->
-                currentVod?.let { cur ->
-                    navigationBackStack.addLast(NavHistoryEntry.MovieState(cur, detailsScrollView.scrollY))
-                }
-                loadVodItemIntoScreen(clickedVod, resetScroll = true, animatePageEntry = true, slideDirection = 1)
-            }
-        }
         btnFavBox.setOnClickListener {
             val vod = currentVod ?: return@setOnClickListener
             val enrichedVod = fullDetails?.let { d ->
@@ -4712,11 +4682,15 @@ class ContentDetailActivity : AppCompatActivity() {
             "fr" -> "$releasedCount / ${episodes.size} dispos"
             else -> "$releasedCount / ${episodes.size} available"
         }
+        val fallbackCover = (fullDetails?.backdropUrl?.takeIf { it.isNotBlank() }
+            ?: currentVod?.backdropUrl?.takeIf { it.isNotBlank() }
+            ?: currentVod?.posterUrl).orEmpty()
         rvEpisodes.adapter = EpisodesHorizontalAdapter(
             seriesId = seriesId,
             seasonNumber = seasonNum,
             items = episodes,
             selectedEpNum = selectedEpisode,
+            fallbackCoverUrl = fallbackCover,
             boldFont = fontProductBold,
             regularFont = fontProductRegular,
             onEpisodeClick = { ep -> playSeriesEpisode(seasonNum, ep) },
@@ -6192,6 +6166,7 @@ class EpisodesHorizontalAdapter(
     private val seasonNumber: Int,
     private val items: List<SeriesEpisode>,
     private var selectedEpNum: Int,
+    private val fallbackCoverUrl: String,
     private val boldFont: Typeface,
     private val regularFont: Typeface,
     private val onEpisodeClick: (SeriesEpisode) -> Unit,
@@ -6202,6 +6177,8 @@ class EpisodesHorizontalAdapter(
         val root: LinearLayout,
         val cardWrap: FrameLayout,
         val ivStill: ImageView,
+        val tvEpNumberBadge: TextView,
+        val tvEpDurationPill: TextView,
         val playOverlay: FrameLayout,
         val upcomingBadgeOverlay: TextView,
         val tvEpTitle: TextView,
@@ -6222,9 +6199,9 @@ class EpisodesHorizontalAdapter(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = dp(10)
+                bottomMargin = dp(12)
             }
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(11), dp(11), dp(11), dp(11))
             isFocusable = true
             isClickable = true
         }
@@ -6238,14 +6215,16 @@ class EpisodesHorizontalAdapter(
             )
         }
 
+        // Luxury 16:9 Widescreen Episode Cover Thumbnail
         val cardWrap = FrameLayout(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(128), dp(74)).apply {
-                marginEnd = dp(12)
+            layoutParams = LinearLayout.LayoutParams(dp(146), dp(84)).apply {
+                marginEnd = dp(13)
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 11f * d
-                setColor("#141720".toColorInt())
+                cornerRadius = 13f * d
+                setColor("#151924".toColorInt())
+                setStroke(dp(1), "#26FFFFFF".toColorInt())
             }
             clipToOutline = true
         }
@@ -6256,17 +6235,68 @@ class EpisodesHorizontalAdapter(
             )
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
+        val scrimBottom = View(ctx).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(34),
+                Gravity.BOTTOM
+            )
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.TRANSPARENT, "#CC07090F".toColorInt())
+            )
+        }
+        val tvEpNumberBadge = TextView(ctx).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.START
+            ).apply {
+                setMargins(dp(6), dp(6), 0, 0)
+            }
+            setTextColor("#0B0D12".toColorInt())
+            textSize = 9.5f
+            typeface = boldFont
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 6f * d
+                setColor("#EBFFFFFF".toColorInt())
+            }
+        }
+        val tvEpDurationPill = TextView(ctx).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.END
+            ).apply {
+                setMargins(0, 0, dp(6), dp(6))
+            }
+            setTextColor("#F1F5F9".toColorInt())
+            textSize = 9.5f
+            typeface = boldFont
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 6f * d
+                setColor("#B80A0C12".toColorInt())
+                setStroke((0.6f * d).toInt().coerceAtLeast(1), "#2EFFFFFF".toColorInt())
+            }
+            visibility = View.GONE
+        }
         val playOverlay = FrameLayout(ctx).apply {
-            layoutParams = FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor("#B30B0D12".toColorInt())
-                setStroke(dp(1), "#80FFFFFF".toColorInt())
+                setColor("#CCFFFFFF".toColorInt())
             }
+            elevation = 3f * d
             addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_play_watch_now)
-                setColorFilter(Color.WHITE)
-                layoutParams = FrameLayout.LayoutParams(dp(13), dp(13), Gravity.CENTER)
+                setColorFilter("#0B0D12".toColorInt())
+                layoutParams = FrameLayout.LayoutParams(dp(13), dp(13), Gravity.CENTER).apply {
+                    marginStart = dp(1)
+                }
             })
         }
         val upcomingBadgeOverlay = TextView(ctx).apply {
@@ -6278,16 +6308,19 @@ class EpisodesHorizontalAdapter(
             setTextColor("#FDE68A".toColorInt())
             textSize = 9.5f
             typeface = boldFont
-            setPadding(dp(7), dp(3), dp(7), dp(3))
+            setPadding(dp(8), dp(3), dp(8), dp(3))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 99f * d
-                setColor("#CC0A0C12".toColorInt())
+                setColor("#DC0A0C12".toColorInt())
                 setStroke(dp(1), "#80F59E0B".toColorInt())
             }
             visibility = View.GONE
         }
         cardWrap.addView(iv)
+        cardWrap.addView(scrimBottom)
+        cardWrap.addView(tvEpNumberBadge)
+        cardWrap.addView(tvEpDurationPill)
         cardWrap.addView(playOverlay)
         cardWrap.addView(upcomingBadgeOverlay)
 
@@ -6297,18 +6330,19 @@ class EpisodesHorizontalAdapter(
         }
         val tvTitle = TextView(ctx).apply {
             setTextColor(Color.WHITE)
-            textSize = 13.5f
+            textSize = 14f
             typeface = boldFont
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
+            setLineSpacing(1.5f * d, 1f)
         }
         val tvMeta = TextView(ctx).apply {
             setTextColor("#94A3B8".toColorInt())
-            textSize = 11f
+            textSize = 11.5f
             typeface = regularFont
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(3), 0, 0)
+            setPadding(0, dp(4), 0, 0)
         }
         textCol.addView(tvTitle)
         textCol.addView(tvMeta)
@@ -6322,7 +6356,7 @@ class EpisodesHorizontalAdapter(
         }
         val ivWatched = ImageView(ctx).apply {
             setImageResource(R.drawable.ic_watched_check)
-            layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER)
         }
         btnWatched.addView(ivWatched)
 
@@ -6331,18 +6365,21 @@ class EpisodesHorizontalAdapter(
         topRow.addView(btnWatched)
 
         val tvOverview = TextView(ctx).apply {
-            setTextColor("#CBD5E1".toColorInt())
-            textSize = 11.8f
+            setTextColor("#A8B3C7".toColorInt())
+            textSize = 12f
             typeface = regularFont
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
-            setLineSpacing(2f * d, 1f)
-            setPadding(0, dp(8), 0, 0)
+            setLineSpacing(2.5f * d, 1f)
+            setPadding(dp(2), dp(9), dp(2), dp(1))
         }
 
         root.addView(topRow)
         root.addView(tvOverview)
-        return VH(root, cardWrap, iv, playOverlay, upcomingBadgeOverlay, tvTitle, tvMeta, tvOverview, btnWatched, ivWatched)
+        return VH(
+            root, cardWrap, iv, tvEpNumberBadge, tvEpDurationPill,
+            playOverlay, upcomingBadgeOverlay, tvTitle, tvMeta, tvOverview, btnWatched, ivWatched
+        )
     }
 
     override fun getItemCount(): Int = items.size
@@ -6357,31 +6394,41 @@ class EpisodesHorizontalAdapter(
         val epWatchKey = SessionManager.buildEpisodeWatchedKey(seriesId, seasonNumber, ep.episodeNumber)
         val isWatched = released && SessionManager.isContentWatched(ctx, epWatchKey)
 
+        // Sleek Apple TV+ / Netflix Obsidian Glass Card (no harsh muddy red box)
         holder.root.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 14f * d
+            cornerRadius = 16f * d
             setColor(
                 when {
-                    isSel -> "#24E50914".toColorInt()
-                    !released -> "#0E1017".toColorInt()
-                    else -> "#141722".toColorInt()
+                    isSel -> "#1C2436".toColorInt()
+                    !released -> "#0B0D14".toColorInt()
+                    else -> "#11141E".toColorInt()
                 }
             )
             setStroke(
                 (1f * d).toInt().coerceAtLeast(1),
                 when {
-                    isSel -> "#99E50914".toColorInt()
-                    !released -> "#16FFFFFF".toColorInt()
-                    else -> "#22FFFFFF".toColorInt()
+                    isSel -> "#8038BDF8".toColorInt()
+                    !released -> "#14FFFFFF".toColorInt()
+                    else -> "#1CFFFFFF".toColorInt()
                 }
             )
         }
 
-        holder.tvEpTitle.text = "${ep.episodeNumber}. ${ep.name.ifBlank { "Episode ${ep.episodeNumber}" }}"
+        holder.tvEpNumberBadge.text = "E${ep.episodeNumber}"
+        if (ep.runtime > 0 && released) {
+            holder.tvEpDurationPill.text = "${ep.runtime}m"
+            holder.tvEpDurationPill.visibility = View.VISIBLE
+        } else {
+            holder.tvEpDurationPill.visibility = View.GONE
+        }
+
+        val cleanName = ep.name.ifBlank { "Episode ${ep.episodeNumber}" }
+        holder.tvEpTitle.text = cleanName
         holder.tvEpTitle.setTextColor(
             when {
-                isSel -> "#FF4D57".toColorInt()
-                !released -> "#8B95A5".toColorInt()
+                isSel -> "#7DD3FC".toColorInt()
+                !released -> "#7C879B".toColorInt()
                 else -> Color.WHITE
             }
         )
@@ -6389,10 +6436,13 @@ class EpisodesHorizontalAdapter(
         val prettyDate = com.primeott.app.presentation.common.ContentBadgeHelper.formatAirDateReadable(ep.airDateIso)
         if (released) {
             val parts = ArrayList<String>(2)
-            if (ep.runtime > 0) parts.add("${ep.runtime}m")
+            if (isSel) {
+                parts.add(when (lang) { "ar" -> "قيد الاختيار"; "fr" -> "Sélectionné"; else -> "Selected" })
+            }
             if (prettyDate.isNotBlank()) parts.add(prettyDate)
+            if (parts.isEmpty() && ep.runtime > 0) parts.add("${ep.runtime}m")
             holder.tvEpMeta.text = parts.joinToString("  •  ").ifBlank { "Available" }
-            holder.tvEpMeta.setTextColor("#94A3B8".toColorInt())
+            holder.tvEpMeta.setTextColor(if (isSel) "#38BDF8".toColorInt() else "#94A3B8".toColorInt())
             holder.playOverlay.visibility = View.VISIBLE
             holder.upcomingBadgeOverlay.visibility = View.GONE
             holder.ivStill.alpha = 1f
@@ -6400,8 +6450,8 @@ class EpisodesHorizontalAdapter(
 
             holder.btnEpWatched.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(if (isWatched) "#2E22C55E".toColorInt() else "#1AFFFFFF".toColorInt())
-                setStroke((1f * d).toInt().coerceAtLeast(1), if (isWatched) "#9922C55E".toColorInt() else "#2CFFFFFF".toColorInt())
+                setColor(if (isWatched) "#2622C55E".toColorInt() else "#14FFFFFF".toColorInt())
+                setStroke((1f * d).toInt().coerceAtLeast(1), if (isWatched) "#9922C55E".toColorInt() else "#26FFFFFF".toColorInt())
             }
             holder.ivEpWatched.setColorFilter(if (isWatched) "#4ADE80".toColorInt() else "#94A3B8".toColorInt())
             holder.btnEpWatched.setOnClickListener {
@@ -6411,7 +6461,7 @@ class EpisodesHorizontalAdapter(
         } else {
             holder.playOverlay.visibility = View.GONE
             holder.btnEpWatched.visibility = View.GONE
-            holder.ivStill.alpha = 0.36f
+            holder.ivStill.alpha = 0.34f
             holder.upcomingBadgeOverlay.visibility = View.VISIBLE
             if (ep.isUpcomingDated() && prettyDate.isNotBlank()) {
                 holder.upcomingBadgeOverlay.text = when (lang) {
@@ -6442,13 +6492,20 @@ class EpisodesHorizontalAdapter(
         if (ep.overview.isNotBlank()) {
             holder.tvEpOverview.visibility = View.VISIBLE
             holder.tvEpOverview.text = ep.overview
-            holder.tvEpOverview.alpha = if (released) 0.88f else 0.55f
+            holder.tvEpOverview.alpha = if (released) 0.88f else 0.52f
         } else {
             holder.tvEpOverview.visibility = View.GONE
         }
 
-        if (ep.stillUrl.isNotEmpty()) {
-            Glide.with(ctx).load(ep.stillUrl).centerCrop().into(holder.ivStill)
+        // Load real TMDB episode still with guaranteed fallback to series backdrop/poster
+        val primaryImg = ep.stillUrl.ifBlank { fallbackCoverUrl }
+        if (primaryImg.isNotBlank()) {
+            val req = Glide.with(ctx).load(primaryImg).centerCrop()
+            if (fallbackCoverUrl.isNotBlank() && fallbackCoverUrl != primaryImg) {
+                req.error(Glide.with(ctx).load(fallbackCoverUrl).centerCrop()).into(holder.ivStill)
+            } else {
+                req.into(holder.ivStill)
+            }
         } else {
             holder.ivStill.setImageDrawable(null)
         }

@@ -240,13 +240,15 @@ class PrimePlayerEngine(
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
+            val w = videoSize.width.takeIf { it > 0 } ?: (player?.videoFormat?.width ?: 0)
             val h = videoSize.height.takeIf { it > 0 } ?: (player?.videoFormat?.height ?: 0)
-            if (h > 0) {
-                currentDetectedQualityLabel = formatHeightToQualityLabel(h)
+            if (w > 0 || h > 0) {
+                val (effH, _) = classifyResolution(w, h)
+                currentDetectedQualityLabel = formatResolutionToQualityLabel(w, h)
                 onRealQualityDetected(currentDetectedQualityLabel, availableQualityTracks)
                 if (!hasReportedQualityAnalysisForLink && availableQualityTracks.isEmpty()) {
                     hasReportedQualityAnalysisForLink = true
-                    onStreamQualityAnalyzed(h, 1)
+                    onStreamQualityAnalyzed(effH, 1)
                 }
             }
         }
@@ -255,7 +257,8 @@ class PrimePlayerEngine(
             val parsedVideo = ArrayList<VideoQualityTrack>()
             val parsedAudio = extractAudioTracksFrom(tracks, player)
             val groups = tracks.groups
-            var selectedVideoHeight = 0
+            var selectedVideoW = 0
+            var selectedVideoH = 0
             for (gIdx in 0 until groups.size) {
                 val group = groups[gIdx]
                 if (group.type == C.TRACK_TYPE_VIDEO) {
@@ -265,18 +268,20 @@ class PrimePlayerEngine(
                         val h = format.height
                         val w = format.width
                         val br = format.bitrate
-                        if (h > 0) {
+                        if (h > 0 || w > 0) {
                             if (group.isTrackSelected(tIdx)) {
-                                selectedVideoHeight = h
+                                selectedVideoW = w
+                                selectedVideoH = h
                             }
+                            val (effH, badge) = classifyResolution(w, h)
                             val mbps = if (br > 0) String.format(Locale.US, " • %.1f Mbps", br / 1_000_000f) else ""
-                            val label = "${h}p (${formatHeightBadge(h)})$mbps"
-                            if (parsedVideo.none { it.height == h }) {
+                            val label = "${effH}p ($badge)$mbps"
+                            if (parsedVideo.none { classifyResolution(it.width, it.height).first == effH }) {
                                 parsedVideo.add(
                                     VideoQualityTrack(
                                         label = label,
                                         width = w,
-                                        height = h,
+                                        height = h.coerceAtLeast(effH),
                                         bitrate = br,
                                         groupIndex = gIdx,
                                         trackIndex = tIdx
@@ -288,7 +293,8 @@ class PrimePlayerEngine(
                 }
             }
             availableQualityTracks = parsedVideo.sortedWith(
-                compareByDescending<VideoQualityTrack> { it.height }.thenByDescending { it.bitrate }
+                compareByDescending<VideoQualityTrack> { classifyResolution(it.width, it.height).first }
+                    .thenByDescending { it.bitrate }
             )
             availableAudioTracks = parsedAudio
 
@@ -296,17 +302,23 @@ class PrimePlayerEngine(
             if (userLockedQualityHeight == null && settingsMaxH != null && availableQualityTracks.isNotEmpty()) {
                 applySavedQualityPreferenceToSelector(settingsMaxH)
             }
-            val liveHeight = player?.videoFormat?.height?.takeIf { it > 0 }
+            val liveW = player?.videoFormat?.width?.takeIf { it > 0 }
+                ?: player?.videoSize?.width?.takeIf { it > 0 }
+                ?: selectedVideoW.takeIf { it > 0 }
+                ?: availableQualityTracks.firstOrNull()?.width
+                ?: 0
+            val liveH = player?.videoFormat?.height?.takeIf { it > 0 }
                 ?: player?.videoSize?.height?.takeIf { it > 0 }
-                ?: selectedVideoHeight.takeIf { it > 0 }
+                ?: selectedVideoH.takeIf { it > 0 }
                 ?: availableQualityTracks.firstOrNull()?.height
                 ?: 0
-            if (liveHeight > 0) {
-                currentDetectedQualityLabel = formatHeightToQualityLabel(liveHeight)
+            if (liveW > 0 || liveH > 0) {
+                currentDetectedQualityLabel = formatResolutionToQualityLabel(liveW, liveH)
             }
             onRealQualityDetected(currentDetectedQualityLabel.ifBlank { "Auto" }, availableQualityTracks)
 
-            val maxAvailableHeight = availableQualityTracks.firstOrNull()?.height ?: liveHeight
+            val maxAvailableHeight = availableQualityTracks.firstOrNull()?.let { classifyResolution(it.width, it.height).first }
+                ?: classifyResolution(liveW, liveH).first
             if (!hasReportedQualityAnalysisForLink && maxAvailableHeight > 0) {
                 hasReportedQualityAnalysisForLink = true
                 onStreamQualityAnalyzed(maxAvailableHeight, availableQualityTracks.size.coerceAtLeast(1))
@@ -331,11 +343,14 @@ class PrimePlayerEngine(
     }
 
     private fun refreshLiveQualityFromPlayer(p: ExoPlayer) {
+        val liveW = p.videoFormat?.width?.takeIf { it > 0 }
+            ?: p.videoSize.width.takeIf { it > 0 }
+            ?: 0
         val liveH = p.videoFormat?.height?.takeIf { it > 0 }
             ?: p.videoSize.height.takeIf { it > 0 }
             ?: 0
-        if (liveH > 0) {
-            currentDetectedQualityLabel = formatHeightToQualityLabel(liveH)
+        if (liveW > 0 || liveH > 0) {
+            currentDetectedQualityLabel = formatResolutionToQualityLabel(liveW, liveH)
             onRealQualityDetected(currentDetectedQualityLabel, availableQualityTracks)
         }
     }
@@ -439,34 +454,88 @@ class PrimePlayerEngine(
         selector.setParameters(paramsBuilder.build())
     }
 
-    private fun formatHeightToQualityLabel(height: Int): String {
+    /**
+     * Classifies stream resolution accurately across both 16:9 AND CinemaScope (2.35:1 / 2.39:1)
+     * encodes (e.g. 1920x800 -> 1080p FHD, 3840x1600 -> 2160p 4K, 1280x536 -> 720p HD).
+     */
+    fun classifyResolution(width: Int, height: Int): Pair<Int, String> {
         return when {
-            height >= 2160 -> "4K"
-            height >= 1080 -> "1080p"
-            height >= 720 -> "720p"
-            height >= 480 -> "480p"
-            height > 0 -> "${height}p"
+            width >= 3200 || height >= 2000 -> 2160 to "4K UHD"
+            width >= 2200 || height >= 1350 -> 1440 to "2K QHD"
+            width >= 1650 || height >= 940 -> 1080 to "FHD"
+            width >= 1100 || height >= 640 -> 720 to "HD"
+            width >= 640 || height >= 420 -> 480 to "SD"
+            height > 0 -> height to "SD"
+            else -> 0 to "Auto"
+        }
+    }
+
+    private fun formatResolutionToQualityLabel(width: Int, height: Int): String {
+        val (effH, _) = classifyResolution(width, height)
+        return when {
+            effH >= 2160 -> "4K"
+            effH >= 1440 -> "1440p"
+            effH >= 1080 -> "1080p"
+            effH >= 720 -> "720p"
+            effH >= 480 -> "480p"
+            effH > 0 -> "${effH}p"
             else -> "Auto"
         }
     }
 
-    private fun formatHeightBadge(height: Int): String {
+    private fun formatHeightToQualityLabel(height: Int): String = formatResolutionToQualityLabel(0, height)
+
+    private fun formatHeightBadge(height: Int): String = classifyResolution(0, height).second
+
+    fun getLiveActualQualityShortBadge(): String {
+        val p = player
+        val liveW = p?.videoFormat?.width?.takeIf { it > 0 }
+            ?: p?.videoSize?.width?.takeIf { it > 0 }
+            ?: 0
+        val liveH = p?.videoFormat?.height?.takeIf { it > 0 }
+            ?: p?.videoSize?.height?.takeIf { it > 0 }
+            ?: 0
+        if (liveW > 0 || liveH > 0) {
+            val (effH, _) = classifyResolution(liveW, liveH)
+            return when {
+                effH >= 2160 -> "4K"
+                effH >= 1440 -> "2K"
+                effH >= 1080 -> "FHD"
+                effH >= 720 -> "HD"
+                else -> "SD"
+            }
+        }
+        val locked = userLockedQualityHeight
+        if (locked != null && locked > 0) {
+            return when {
+                locked >= 2160 -> "4K"
+                locked >= 1080 -> "FHD"
+                locked >= 720 -> "HD"
+                else -> "SD"
+            }
+        }
+        val raw = currentDetectedQualityLabel
         return when {
-            height >= 2160 -> "4K UHD"
-            height >= 1080 -> "FHD"
-            height >= 720 -> "HD"
-            else -> "SD"
+            raw.contains("2160") || raw.contains("4K", true) -> "4K"
+            raw.contains("1440") || raw.contains("2K", true) -> "2K"
+            raw.contains("1080") || raw.contains("FHD", true) -> "FHD"
+            raw.contains("720") || raw.contains("HD", true) -> "HD"
+            raw.contains("480") || raw.contains("SD", true) -> "SD"
+            else -> "FHD"
         }
     }
 
     fun getLiveActualQualityDisplay(): String {
         val p = player
+        val liveW = p?.videoFormat?.width?.takeIf { it > 0 }
+            ?: p?.videoSize?.width?.takeIf { it > 0 }
+            ?: 0
         val liveH = p?.videoFormat?.height?.takeIf { it > 0 }
             ?: p?.videoSize?.height?.takeIf { it > 0 }
             ?: 0
-        if (liveH > 0) {
-            val tier = formatHeightBadge(liveH)
-            return "${liveH}p $tier"
+        if (liveW > 0 || liveH > 0) {
+            val (effH, tier) = classifyResolution(liveW, liveH)
+            if (effH > 0) return "${effH}p $tier"
         }
         val locked = userLockedQualityHeight
         if (locked != null && locked > 0) {
@@ -486,14 +555,16 @@ class PrimePlayerEngine(
         if (maxHeight == null || maxHeight <= 0) {
             paramsBuilder.clearVideoSizeConstraints()
             paramsBuilder.clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-            val liveHeight = p?.videoFormat?.height?.takeIf { it > 0 } ?: (p?.videoSize?.height ?: 0)
-            currentDetectedQualityLabel = if (liveHeight > 0) formatHeightToQualityLabel(liveHeight) else "Auto"
+            val liveW = p?.videoFormat?.width?.takeIf { it > 0 } ?: (p?.videoSize?.width ?: 0)
+            val liveH = p?.videoFormat?.height?.takeIf { it > 0 } ?: (p?.videoSize?.height ?: 0)
+            currentDetectedQualityLabel = if (liveW > 0 || liveH > 0) formatResolutionToQualityLabel(liveW, liveH) else "Auto"
         } else {
             paramsBuilder.clearVideoSizeConstraints()
             paramsBuilder.setMaxVideoSize(Int.MAX_VALUE, maxHeight)
             if (p != null) {
-                val matchingTrack = availableQualityTracks.firstOrNull { it.height == maxHeight }
-                    ?: availableQualityTracks.filter { it.height <= maxHeight }.maxByOrNull { it.height }
+                val matchingTrack = availableQualityTracks.firstOrNull { classifyResolution(it.width, it.height).first == maxHeight }
+                    ?: availableQualityTracks.filter { classifyResolution(it.width, it.height).first <= maxHeight }
+                        .maxByOrNull { classifyResolution(it.width, it.height).first }
                 if (matchingTrack != null && matchingTrack.groupIndex < p.currentTracks.groups.size) {
                     val trackGroup = p.currentTracks.groups[matchingTrack.groupIndex]
                     if (matchingTrack.trackIndex < trackGroup.length && trackGroup.isTrackSupported(matchingTrack.trackIndex)) {

@@ -2284,7 +2284,7 @@ class RecentLandscapeAdapter(
         val progressFill = View(ctx).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#E50914"), Color.parseColor("#FF525D"))
+                intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#0284C7"))
             ).apply {
                 cornerRadius = 4f * d
             }
@@ -2475,6 +2475,14 @@ class HeroBannerAdapter(
         holder.binding.tvHeroTitle.text = item.title
         holder.binding.tvHeroRating.text = item.rating
         holder.binding.tvHeroYear.text = item.year
+        val heroNewLabel = com.primeott.app.presentation.common.ContentBadgeHelper.resolveCardNewBadge(ctx, item)
+        if (!heroNewLabel.isNullOrBlank()) {
+            holder.binding.tvHeroNewBadge.text = heroNewLabel
+            holder.binding.tvHeroNewBadge.typeface = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
+            holder.binding.tvHeroNewBadge.visibility = View.VISIBLE
+        } else {
+            holder.binding.tvHeroNewBadge.visibility = View.GONE
+        }
 
         val placeholder = PrimeSkeletonHelper.createCardPlaceholderDrawable(
             ctx,

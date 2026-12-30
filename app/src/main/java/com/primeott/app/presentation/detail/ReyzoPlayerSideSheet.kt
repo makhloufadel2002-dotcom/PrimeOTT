@@ -16,7 +16,6 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -28,16 +27,15 @@ import com.primeott.app.R
 import com.primeott.app.data.remote.SessionManager
 import com.primeott.app.domain.model.StreamSource
 import com.primeott.app.domain.model.SubtitleTrack
-import com.primeott.app.presentation.common.AnimUtils
 import com.primeott.app.presentation.common.AppFontManager
 import com.primeott.app.presentation.common.DeviceDisplayUtils
 import com.primeott.app.presentation.player.PrimePlayerEngine
 import java.util.Locale
 
 /**
- * Flagship 5-Tab Player Drawer Sheet (Subtitles | Style | Audio | Picture | Playback).
- * Docks smoothly on the right edge in fullscreen landscape (matching Netflix/Apple/TryBox),
- * and as a bottom obsidian sheet in portrait.
+ * Luxury Obsidian-Platinum 5-Tab Player Control Sheet (Subtitles | Style | Audio | Picture | Playback).
+ * Features a segmented white-pill tab bar, luminous slate-sky selection tiles, live real-time Server &
+ * CinemaScope-accurate Quality telemetry, and tactile controls across portrait & landscape fullscreen.
  */
 @OptIn(UnstableApi::class)
 object ReyzoPlayerSideSheet {
@@ -92,6 +90,38 @@ object ReyzoPlayerSideSheet {
             if (stroke != null) setStroke(dp(ctx, 1), stroke)
         }
 
+    private fun optionCardBg(ctx: Context, active: Boolean, radiusDp: Float = 15f): GradientDrawable =
+        GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            if (active) intArrayOf("#1E2C42".toColorInt(), "#131D2E".toColorInt())
+            else intArrayOf("#141824".toColorInt(), "#10131D".toColorInt())
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpF(ctx, radiusDp)
+            setStroke(
+                dp(ctx, 1),
+                if (active) "#8C38BDF8".toColorInt() else "#1E2534".toColorInt()
+            )
+        }
+
+    private fun buildCheckBadge(ctx: Context, fontBold: Typeface): View = FrameLayout(ctx).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(ctx, 24), dp(ctx, 24)).apply {
+            marginStart = dp(ctx, 8)
+        }
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor("#38BDF8".toColorInt())
+        }
+        addView(TextView(ctx).apply {
+            text = "✓"
+            setTextColor("#0B0D12".toColorInt())
+            textSize = 13f
+            typeface = fontBold
+            gravity = Gravity.CENTER
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        })
+    }
+
     private fun languageFlagDrawable(langCode: String): Int {
         val code = langCode.lowercase(Locale.ROOT)
         return when {
@@ -122,7 +152,7 @@ object ReyzoPlayerSideSheet {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(0.45f)
+            setDimAmount(0.56f)
             if (snapshot.isFullscreen) {
                 setFlags(
                     WindowManager.LayoutParams.FLAG_FULLSCREEN,
@@ -133,61 +163,80 @@ object ReyzoPlayerSideSheet {
 
         val dm = ctx.resources.displayMetrics
         val sheetW = if (snapshot.isFullscreen) {
-            minOf((dm.widthPixels * 0.46f).toInt().coerceAtLeast(dp(ctx, 320)), dp(ctx, 430))
+            minOf((dm.widthPixels * 0.46f).toInt().coerceAtLeast(dp(ctx, 330)), dp(ctx, 440))
         } else {
             ViewGroup.LayoutParams.MATCH_PARENT
         }
         val sheetH = if (snapshot.isFullscreen) {
             ViewGroup.LayoutParams.MATCH_PARENT
         } else {
-            (dm.heightPixels * 0.70f).toInt()
+            (dm.heightPixels * 0.72f).toInt()
         }
 
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            background = GradientDrawable().apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf("#FA0D1119".toColorInt(), "#FC080A0F".toColorInt())
+            ).apply {
                 shape = GradientDrawable.RECTANGLE
-                setColor("#F40D0E12".toColorInt())
                 cornerRadii = if (snapshot.isFullscreen) {
-                    val r = dpF(ctx, 20f)
+                    val r = dpF(ctx, 24f)
                     floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
                 } else {
-                    val r = dpF(ctx, 22f)
+                    val r = dpF(ctx, 26f)
                     floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
                 }
-                setStroke(dp(ctx, 1), "#22FFFFFF".toColorInt())
+                setStroke(dp(ctx, 1), "#28FFFFFF".toColorInt())
             }
             layoutParams = ViewGroup.LayoutParams(sheetW, sheetH)
         }
 
-        // Top Header: Title + Close (×)
+        // Sleek drag pill in portrait
+        if (!snapshot.isFullscreen) {
+            panel.addView(View(ctx).apply {
+                background = pillBg(ctx, "#44FFFFFF".toColorInt(), 99f)
+                layoutParams = LinearLayout.LayoutParams(dp(ctx, 42), dp(ctx, 4)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    topMargin = dp(ctx, 10)
+                    bottomMargin = dp(ctx, 4)
+                }
+            })
+        }
+
+        // Top Header: Title + Circular Close Button
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(ctx, 20), dp(ctx, 16), dp(ctx, 14), dp(ctx, 8))
+            setPadding(dp(ctx, 20), dp(ctx, 14), dp(ctx, 16), dp(ctx, 10))
         }
         val tvHeaderTitle = TextView(ctx).apply {
-            text = tr(ctx, "الصوت والترجمة والإعدادات", "Audio & Sous-titres", "Audio & Subtitles")
+            text = tr(ctx, "إعدادات المشغّل", "Contrôles du lecteur", "Player Controls")
             setTextColor(Color.WHITE)
-            textSize = 18f
+            textSize = 18.5f
             typeface = fontBold
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val btnClose = TextView(ctx).apply {
             text = "✕"
-            setTextColor("#CBD5E1".toColorInt())
-            textSize = 17f
+            setTextColor("#E2E8F0".toColorInt())
+            textSize = 14f
             typeface = fontBold
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 36), dp(ctx, 36))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor("#1C2230".toColorInt())
+                setStroke(dp(ctx, 1), "#2A3346".toColorInt())
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 34), dp(ctx, 34))
             setOnClickListener { dialog.dismiss() }
         }
         header.addView(tvHeaderTitle)
         header.addView(btnClose)
         panel.addView(header)
 
-        // 5-Tab Strip (Subtitles | Style | Audio | Picture | Playback) with crimson active underline
+        // Luxury Segmented Pill Tab Bar (White Active Pill — Apple TV+ Aesthetic)
         var activeTab = initialTab
         val tabDefs = listOf(
             InitialTab.SUBTITLES to tr(ctx, "الترجمة", "Sous-titres", "Subtitles"),
@@ -196,21 +245,24 @@ object ReyzoPlayerSideSheet {
             InitialTab.PICTURE to tr(ctx, "الصورة", "Image", "Picture"),
             InitialTab.PLAYBACK to tr(ctx, "التشغيل", "Lecture", "Playback")
         )
-        val tabViews = LinkedHashMap<InitialTab, Pair<TextView, View>>()
+        val tabViews = LinkedHashMap<InitialTab, TextView>()
         val tabScroll = HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
+            setPadding(dp(ctx, 16), dp(ctx, 2), dp(ctx, 16), dp(ctx, 12))
+            clipToPadding = false
         }
-        val tabRow = LinearLayout(ctx).apply {
+        val tabContainer = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(ctx, 14), 0, dp(ctx, 14), 0)
+            background = pillBg(ctx, "#121621".toColorInt(), 99f, "#1E2534".toColorInt())
+            setPadding(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4))
         }
-        tabScroll.addView(tabRow)
+        tabScroll.addView(tabContainer)
         panel.addView(tabScroll)
 
         // Subtle divider below tabs
         panel.addView(View(ctx).apply {
-            setBackgroundColor("#1AFFFFFF".toColorInt())
+            setBackgroundColor("#16FFFFFF".toColorInt())
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 1))
         })
 
@@ -222,7 +274,7 @@ object ReyzoPlayerSideSheet {
         }
         val bodyHost = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(ctx, 18), dp(ctx, 14), dp(ctx, 18), dp(ctx, 20))
+            setPadding(dp(ctx, 18), dp(ctx, 14), dp(ctx, 18), dp(ctx, 24))
         }
         bodyScroll.addView(bodyHost)
         panel.addView(bodyScroll)
@@ -242,11 +294,15 @@ object ReyzoPlayerSideSheet {
         var expandedLangGroup: String? = null
 
         fun renderActiveTab() {
-            tabViews.forEach { (tabKey, pair) ->
+            tabViews.forEach { (tabKey, tv) ->
                 val isSel = tabKey == activeTab
-                pair.first.setTextColor(if (isSel) Color.WHITE else "#8A92A6".toColorInt())
-                pair.first.typeface = if (isSel) fontBold else fontReg
-                pair.second.visibility = if (isSel) View.VISIBLE else View.INVISIBLE
+                tv.setTextColor(if (isSel) "#0B0D12".toColorInt() else "#94A3B8".toColorInt())
+                tv.typeface = if (isSel) fontBold else fontReg
+                tv.background = if (isSel) {
+                    pillBg(ctx, Color.WHITE, 99f)
+                } else {
+                    null
+                }
             }
             bodyHost.removeAllViews()
             when (activeTab) {
@@ -344,32 +400,19 @@ object ReyzoPlayerSideSheet {
         }
 
         tabDefs.forEach { (tabKey, label) ->
-            val col = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), 0)
+            val pill = TextView(ctx).apply {
+                text = label
+                textSize = 12.5f
+                gravity = Gravity.CENTER
+                setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8))
                 setOnClickListener {
                     activeTab = tabKey
                     renderActiveTab()
                 }
             }
-            val tv = TextView(ctx).apply {
-                text = label
-                textSize = 13.5f
-                setPadding(0, dp(ctx, 2), 0, dp(ctx, 8))
-            }
-            val underline = View(ctx).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = dpF(ctx, 2f)
-                    setColor("#E50914".toColorInt())
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(ctx, 26), dp(ctx, 3))
-            }
-            col.addView(tv)
-            col.addView(underline)
-            DeviceDisplayUtils.attachTvFocusEffect(col, 1.04f, 8f, true)
-            tabRow.addView(col)
-            tabViews[tabKey] = tv to underline
+            DeviceDisplayUtils.attachTvFocusEffect(pill, 1.04f, 99f, true)
+            tabContainer.addView(pill)
+            tabViews[tabKey] = pill
         }
 
         renderActiveTab()
@@ -434,118 +477,119 @@ object ReyzoPlayerSideSheet {
         val activeTitle = if (activeTrack != null) {
             tr(ctx, "مفعّل: ${activeTrack.languageLabel}", "Actif : ${activeTrack.languageLabel}", "Active: ${activeTrack.languageLabel}")
         } else {
-            tr(ctx, "الترجمة متوقفة", "Sous-titres désactivés", "Active: Off")
+            tr(ctx, "الترجمة متوقفة", "Sous-titres désactivés", "Subtitles Off")
         }
 
-        // Active status + Offset subtitle (matching Screenshot 5)
-        host.addView(TextView(ctx).apply {
+        // Compact Status + Timing Sync Card
+        val syncCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = optionCardBg(ctx, active = false, radiusDp = 16f)
+            setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(ctx, 14)
+            }
+        }
+        val statusHeader = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(ctx, 10)
+            }
+        }
+        statusHeader.addView(TextView(ctx).apply {
             text = activeTitle
             setTextColor(Color.WHITE)
             textSize = 13.5f
             typeface = fontBold
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        host.addView(TextView(ctx).apply {
-            text = "${tr(ctx, "الإزاحة", "Décalage", "Offset")} ${formatOffsetSec(offsetMs)}"
-            setTextColor("#94A3B8".toColorInt())
+        statusHeader.addView(TextView(ctx).apply {
+            text = "${tr(ctx, "الإزاحة", "Décalage", "Sync")} ${formatOffsetSec(offsetMs)}"
+            setTextColor("#38BDF8".toColorInt())
             textSize = 11.5f
-            typeface = fontReg
-            setPadding(0, dp(ctx, 2), 0, dp(ctx, 10))
+            typeface = fontBold
+            background = pillBg(ctx, "#1E38BDF8".toColorInt(), 99f, "#4438BDF8".toColorInt())
+            setPadding(dp(ctx, 9), dp(ctx, 3), dp(ctx, 9), dp(ctx, 3))
         })
+        syncCard.addView(statusHeader)
 
-        // Sync Controls Row: [Auto Sync]   [-0.5s] [Manual +0.0s] [+0.5s]
         val syncRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(ctx, 12)
-            }
         }
         val btnAutoSync = TextView(ctx).apply {
             text = tr(ctx, "مزامنة تلقائية", "Sync Auto", "Auto Sync")
-            setTextColor(Color.WHITE)
-            textSize = 12f
+            setTextColor("#0B0D12".toColorInt())
+            textSize = 11.5f
             typeface = fontBold
-            background = pillBg(ctx, "#262933".toColorInt(), 18f, "#33FFFFFF".toColorInt())
-            setPadding(dp(ctx, 14), dp(ctx, 7), dp(ctx, 14), dp(ctx, 7))
+            background = pillBg(ctx, Color.WHITE, 99f)
+            setPadding(dp(ctx, 12), dp(ctx, 7), dp(ctx, 12), dp(ctx, 7))
             setOnClickListener { onAutoSync() }
         }
         syncRow.addView(btnAutoSync)
-        syncRow.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
-        })
+        syncRow.addView(View(ctx).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         val btnMinus = TextView(ctx).apply {
             text = "-0.5s"
             setTextColor("#E2E8F0".toColorInt())
             textSize = 11.5f
             typeface = fontBold
-            background = pillBg(ctx, "#1E2028".toColorInt(), 14f, "#26FFFFFF".toColorInt())
-            setPadding(dp(ctx, 9), dp(ctx, 6), dp(ctx, 9), dp(ctx, 6))
+            background = pillBg(ctx, "#1C2230".toColorInt(), 12f, "#2B3448".toColorInt())
+            setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginEnd = dp(ctx, 5)
             }
             setOnClickListener { onAdjustOffset(-500L) }
         }
         val tvManual = TextView(ctx).apply {
-            text = "${tr(ctx, "يدوي", "Manuel", "Manual")} ${formatOffsetSec(offsetMs)}"
+            text = formatOffsetSec(offsetMs)
             setTextColor(Color.WHITE)
             textSize = 11.5f
             typeface = fontBold
-            background = pillBg(ctx, "#262933".toColorInt(), 18f, "#33FFFFFF".toColorInt())
-            setPadding(dp(ctx, 11), dp(ctx, 6), dp(ctx, 11), dp(ctx, 6))
+            background = pillBg(ctx, "#182132".toColorInt(), 12f, "#4038BDF8".toColorInt())
+            setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginEnd = dp(ctx, 5)
             }
-            setOnClickListener { onAdjustOffset(-offsetMs) } // tap to reset 0.0s
+            setOnClickListener { onAdjustOffset(-offsetMs) }
         }
         val btnPlus = TextView(ctx).apply {
             text = "+0.5s"
             setTextColor("#E2E8F0".toColorInt())
             textSize = 11.5f
             typeface = fontBold
-            background = pillBg(ctx, "#1E2028".toColorInt(), 14f, "#26FFFFFF".toColorInt())
-            setPadding(dp(ctx, 9), dp(ctx, 6), dp(ctx, 9), dp(ctx, 6))
+            background = pillBg(ctx, "#1C2230".toColorInt(), 12f, "#2B3448".toColorInt())
+            setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
             setOnClickListener { onAdjustOffset(500L) }
         }
         syncRow.addView(btnMinus)
         syncRow.addView(tvManual)
         syncRow.addView(btnPlus)
-        host.addView(syncRow)
+        syncCard.addView(syncRow)
+        host.addView(syncCard)
 
-        host.addView(View(ctx).apply {
-            setBackgroundColor("#16FFFFFF".toColorInt())
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 1))
-        })
-
-        // Off row
+        // Off Card
+        val isOff = selectedId == "NONE" || selectedId.isBlank()
         val offRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(ctx, 4), dp(ctx, 13), dp(ctx, 4), dp(ctx, 13))
+            background = optionCardBg(ctx, isOff, 14f)
+            setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(ctx, 8)
+            }
             setOnClickListener { onOff() }
         }
         offRow.addView(TextView(ctx).apply {
             text = tr(ctx, "إيقاف الترجمة", "Désactivé", "Off")
             setTextColor(Color.WHITE)
-            textSize = 15f
-            typeface = if (selectedId == "NONE" || selectedId.isBlank()) fontBold else fontReg
+            textSize = 14f
+            typeface = if (isOff) fontBold else fontReg
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        if (selectedId == "NONE" || selectedId.isBlank()) {
-            offRow.addView(TextView(ctx).apply {
-                text = "✓"
-                setTextColor("#E50914".toColorInt())
-                textSize = 16f
-                typeface = fontBold
-            })
-        }
+        if (isOff) offRow.addView(buildCheckBadge(ctx, fontBold))
         host.addView(offRow)
 
-        host.addView(View(ctx).apply {
-            setBackgroundColor("#14FFFFFF".toColorInt())
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 1))
-        })
-
-        // Group subtitles by language code (primary: ar, en, fr; rest inside "More Languages")
+        // Group subtitles by language code
         val grouped = LinkedHashMap<String, MutableList<SubtitleTrack>>()
         subtitles.forEach { t ->
             val key = t.languageCode.lowercase(Locale.ROOT).take(2).ifBlank { "un" }
@@ -573,7 +617,11 @@ object ReyzoPlayerSideSheet {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(ctx, 4), dp(ctx, 12), dp(ctx, 4), dp(ctx, 12))
+                background = optionCardBg(ctx, isGroupActive, 14f)
+                setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(ctx, 8)
+                }
                 setOnClickListener {
                     if (tracks.size == 1) {
                         onSelectTrack(tracks.first())
@@ -589,7 +637,7 @@ object ReyzoPlayerSideSheet {
                 row.addView(ImageView(ctx).apply {
                     setImageResource(flagRes)
                     scaleType = ImageView.ScaleType.CENTER_CROP
-                    layoutParams = LinearLayout.LayoutParams(dp(ctx, 26), dp(ctx, 19)).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 20)).apply {
                         marginEnd = dp(ctx, 12)
                     }
                 })
@@ -600,8 +648,8 @@ object ReyzoPlayerSideSheet {
                     textSize = 10f
                     typeface = fontBold
                     gravity = Gravity.CENTER
-                    background = pillBg(ctx, "#22FFFFFF".toColorInt(), 5f)
-                    layoutParams = LinearLayout.LayoutParams(dp(ctx, 26), dp(ctx, 19)).apply {
+                    background = pillBg(ctx, "#202736".toColorInt(), 6f, "#2E3950".toColorInt())
+                    layoutParams = LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 20)).apply {
                         marginEnd = dp(ctx, 12)
                     }
                 })
@@ -614,7 +662,7 @@ object ReyzoPlayerSideSheet {
             textCol.addView(TextView(ctx).apply {
                 text = displayName
                 setTextColor(Color.WHITE)
-                textSize = 15f
+                textSize = 14.5f
                 typeface = if (isGroupActive) fontBold else fontReg
             })
             textCol.addView(TextView(ctx).apply {
@@ -625,45 +673,31 @@ object ReyzoPlayerSideSheet {
             })
             row.addView(textCol)
 
-            if (isGroupActive) {
-                row.addView(TextView(ctx).apply {
-                    text = "✓"
-                    setTextColor("#E50914".toColorInt())
-                    textSize = 16f
-                    typeface = fontBold
-                    setPadding(dp(ctx, 8), 0, dp(ctx, 8), 0)
-                })
-            }
+            if (isGroupActive) row.addView(buildCheckBadge(ctx, fontBold))
             if (tracks.size > 1) {
                 val chevron = TextView(ctx).apply {
                     text = if (expandedGroup == langCode) "⌄" else "›"
                     setTextColor("#94A3B8".toColorInt())
-                    textSize = 18f
+                    textSize = 19f
                     typeface = fontBold
-                    setPadding(dp(ctx, 6), dp(ctx, 2), dp(ctx, 4), dp(ctx, 2))
+                    setPadding(dp(ctx, 8), dp(ctx, 2), dp(ctx, 4), dp(ctx, 2))
                     setOnClickListener { onExpandGroup(langCode) }
                 }
                 row.addView(chevron)
             }
             host.addView(row)
 
-            // Expanded sub-files list for switching between alternative subtitle files
             if (expandedGroup == langCode && tracks.size > 1) {
                 tracks.take(12).forEachIndexed { idx, track ->
                     val subActive = track.id == selectedId
                     val subRow = LinearLayout(ctx).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        background = pillBg(
-                            ctx,
-                            if (subActive) "#2CE50914".toColorInt() else "#12FFFFFF".toColorInt(),
-                            10f,
-                            if (subActive) "#99E50914".toColorInt() else null
-                        )
+                        background = optionCardBg(ctx, subActive, 12f)
                         setPadding(dp(ctx, 12), dp(ctx, 9), dp(ctx, 12), dp(ctx, 9))
                         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                            marginStart = dp(ctx, 16)
-                            bottomMargin = dp(ctx, 5)
+                            marginStart = dp(ctx, 14)
+                            bottomMargin = dp(ctx, 6)
                         }
                         setOnClickListener { onSelectTrack(track) }
                     }
@@ -676,22 +710,10 @@ object ReyzoPlayerSideSheet {
                         ellipsize = TextUtils.TruncateAt.END
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     })
-                    if (subActive) {
-                        subRow.addView(TextView(ctx).apply {
-                            text = "✓"
-                            setTextColor("#E50914".toColorInt())
-                            textSize = 14f
-                            typeface = fontBold
-                        })
-                    }
+                    if (subActive) subRow.addView(buildCheckBadge(ctx, fontBold))
                     host.addView(subRow)
                 }
             }
-
-            host.addView(View(ctx).apply {
-                setBackgroundColor("#12FFFFFF".toColorInt())
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 1))
-            })
         }
 
         primaryGroups.forEach { (code, list) -> addLanguageGroupRow(code, list) }
@@ -703,10 +725,16 @@ object ReyzoPlayerSideSheet {
                 } else {
                     tr(ctx, "لغات أخرى (${otherGroups.size}) ▼", "Plus de langues (${otherGroups.size}) ▼", "More Languages (${otherGroups.size}) ▼")
                 }
-                setTextColor("#CBD5E1".toColorInt())
-                textSize = 13f
+                setTextColor("#7DD3FC".toColorInt())
+                textSize = 12.5f
                 typeface = fontBold
-                setPadding(dp(ctx, 4), dp(ctx, 13), dp(ctx, 4), dp(ctx, 10))
+                gravity = Gravity.CENTER
+                background = pillBg(ctx, "#141925".toColorInt(), 12f, "#243047".toColorInt())
+                setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(ctx, 4)
+                    bottomMargin = dp(ctx, 8)
+                }
                 setOnClickListener { onToggleMore() }
             }
             host.addView(btnMore)
@@ -719,28 +747,28 @@ object ReyzoPlayerSideSheet {
         val utilRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(ctx, 12)
+                topMargin = dp(ctx, 8)
             }
         }
         val btnRefresh = TextView(ctx).apply {
             text = tr(ctx, "تحديث الترجمة", "Actualiser", "Refresh")
             setTextColor(Color.WHITE)
-            textSize = 12f
+            textSize = 12.5f
             typeface = fontBold
             gravity = Gravity.CENTER
-            background = pillBg(ctx, "#20232D".toColorInt(), 12f, "#28FFFFFF".toColorInt())
-            setPadding(dp(ctx, 12), dp(ctx, 9), dp(ctx, 12), dp(ctx, 9))
+            background = pillBg(ctx, "#181D2B".toColorInt(), 14f, "#2A3347".toColorInt())
+            setPadding(dp(ctx, 12), dp(ctx, 11), dp(ctx, 12), dp(ctx, 11))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(ctx, 6) }
             setOnClickListener { onRefresh() }
         }
         val btnLocal = TextView(ctx).apply {
             text = tr(ctx, "ملف .SRT محلي", "Fichier .SRT", "Local .SRT")
-            setTextColor(Color.WHITE)
-            textSize = 12f
+            setTextColor("#0B0D12".toColorInt())
+            textSize = 12.5f
             typeface = fontBold
             gravity = Gravity.CENTER
-            background = pillBg(ctx, "#20232D".toColorInt(), 12f, "#28FFFFFF".toColorInt())
-            setPadding(dp(ctx, 12), dp(ctx, 9), dp(ctx, 12), dp(ctx, 9))
+            background = pillBg(ctx, Color.WHITE, 14f)
+            setPadding(dp(ctx, 12), dp(ctx, 11), dp(ctx, 12), dp(ctx, 11))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(ctx, 6) }
             setOnClickListener { onPickLocal() }
         }
@@ -760,10 +788,16 @@ object ReyzoPlayerSideSheet {
         liftDp: Int,
         onUpdate: (Float, Int, Int, Int) -> Unit
     ) {
-        // Preview banner
+        // Cinema Preview Stage
         val previewBox = FrameLayout(ctx).apply {
-            background = pillBg(ctx, "#050608".toColorInt(), 14f, "#22FFFFFF".toColorInt())
-            setPadding(dp(ctx, 16), dp(ctx, 18), dp(ctx, 16), dp(ctx, 18))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf("#0E131F".toColorInt(), "#06080D".toColorInt())
+            ).apply {
+                cornerRadius = dpF(ctx, 16f)
+                setStroke(dp(ctx, 1), "#26FFFFFF".toColorInt())
+            }
+            setPadding(dp(ctx, 16), dp(ctx, 20), dp(ctx, 16), dp(ctx, 20))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = dp(ctx, 16)
             }
@@ -784,9 +818,9 @@ object ReyzoPlayerSideSheet {
             host.addView(TextView(ctx).apply {
                 text = title
                 setTextColor("#94A3B8".toColorInt())
-                textSize = 12f
+                textSize = 11.5f
                 typeface = fontBold
-                setPadding(0, dp(ctx, 4), 0, dp(ctx, 8))
+                setPadding(dp(ctx, 2), dp(ctx, 4), 0, dp(ctx, 8))
             })
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -797,19 +831,15 @@ object ReyzoPlayerSideSheet {
             items.forEachIndexed { idx, (label, active) ->
                 val chip = TextView(ctx).apply {
                     text = label
-                    setTextColor(if (active) Color.WHITE else "#CBD5E1".toColorInt())
+                    setTextColor(if (active) "#0B0D12".toColorInt() else "#CBD5E1".toColorInt())
                     textSize = 12.5f
                     typeface = if (active) fontBold else fontReg
                     gravity = Gravity.CENTER
-                    background = pillBg(
-                        ctx,
-                        if (active) "#E50914".toColorInt() else "#1C1E26".toColorInt(),
-                        12f,
-                        if (active) "#FF4D57".toColorInt() else "#26FFFFFF".toColorInt()
-                    )
-                    setPadding(dp(ctx, 10), dp(ctx, 9), dp(ctx, 10), dp(ctx, 9))
+                    background = if (active) pillBg(ctx, Color.WHITE, 12f)
+                    else pillBg(ctx, "#141824".toColorInt(), 12f, "#222A3B".toColorInt())
+                    setPadding(dp(ctx, 10), dp(ctx, 10), dp(ctx, 10), dp(ctx, 10))
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        if (idx > 0) marginStart = dp(ctx, 6)
+                        if (idx > 0) marginStart = dp(ctx, 7)
                     }
                     setOnClickListener { onPick(idx) }
                 }
@@ -870,19 +900,25 @@ object ReyzoPlayerSideSheet {
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = pillBg(ctx, "#181C26".toColorInt(), 14f, "#2EFFFFFF".toColorInt())
-            setPadding(dp(ctx, 14), dp(ctx, 11), dp(ctx, 14), dp(ctx, 11))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf("#162033".toColorInt(), "#111622".toColorInt())
+            ).apply {
+                cornerRadius = dpF(ctx, 16f)
+                setStroke(dp(ctx, 1), "#4438BDF8".toColorInt())
+            }
+            setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(ctx, 14) }
+            ).apply { bottomMargin = dp(ctx, 16) }
         }
         val leftCol = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         leftCol.addView(TextView(ctx).apply {
-            text = tr(ctx, "السيرفر الفعلي", "Serveur actif", "Active Server")
+            text = tr(ctx, "السيرفر الفعلي الآن", "Serveur actif", "Active Server")
             setTextColor("#94A3B8".toColorInt())
             textSize = 10.5f
             typeface = fontReg
@@ -890,18 +926,18 @@ object ReyzoPlayerSideSheet {
         leftCol.addView(TextView(ctx).apply {
             text = liveServer.ifBlank { "REYZO Multi" }
             setTextColor(Color.WHITE)
-            textSize = 13.5f
+            textSize = 14f
             typeface = fontBold
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         })
         val qualPill = TextView(ctx).apply {
             text = liveQuality
-            setTextColor(Color.WHITE)
+            setTextColor("#0B0D12".toColorInt())
             textSize = 11.5f
             typeface = fontBold
-            background = pillBg(ctx, "#2CE50914".toColorInt(), 99f, "#99E50914".toColorInt())
-            setPadding(dp(ctx, 10), dp(ctx, 5), dp(ctx, 10), dp(ctx, 5))
+            background = pillBg(ctx, "#38BDF8".toColorInt(), 99f)
+            setPadding(dp(ctx, 11), dp(ctx, 5), dp(ctx, 11), dp(ctx, 5))
         }
         card.addView(leftCol)
         card.addView(qualPill)
@@ -935,14 +971,14 @@ object ReyzoPlayerSideSheet {
             setTextColor("#94A3B8".toColorInt())
             textSize = 12f
             typeface = fontBold
-            setPadding(0, 0, 0, dp(ctx, 10))
+            setPadding(dp(ctx, 2), 0, 0, dp(ctx, 10))
         })
 
         if (tracks.isEmpty()) {
             val singleCard = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = pillBg(ctx, "#20E50914".toColorInt(), 13f, "#66E50914".toColorInt())
+                background = optionCardBg(ctx, active = true, radiusDp = 15f)
                 setPadding(dp(ctx, 14), dp(ctx, 13), dp(ctx, 14), dp(ctx, 13))
             }
             singleCard.addView(TextView(ctx).apply {
@@ -952,12 +988,7 @@ object ReyzoPlayerSideSheet {
                 typeface = fontBold
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            singleCard.addView(TextView(ctx).apply {
-                text = "✓"
-                setTextColor("#E50914".toColorInt())
-                textSize = 15f
-                typeface = fontBold
-            })
+            singleCard.addView(buildCheckBadge(ctx, fontBold))
             host.addView(singleCard)
             return
         }
@@ -966,12 +997,7 @@ object ReyzoPlayerSideSheet {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = pillBg(
-                    ctx,
-                    if (t.isSelected) "#26E50914".toColorInt() else "#14FFFFFF".toColorInt(),
-                    13f,
-                    if (t.isSelected) "#99E50914".toColorInt() else "#1AFFFFFF".toColorInt()
-                )
+                background = optionCardBg(ctx, t.isSelected, 15f)
                 setPadding(dp(ctx, 14), dp(ctx, 13), dp(ctx, 14), dp(ctx, 13))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     bottomMargin = dp(ctx, 8)
@@ -990,14 +1016,7 @@ object ReyzoPlayerSideSheet {
                 typeface = if (t.isSelected) fontBold else fontReg
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            if (t.isSelected) {
-                row.addView(TextView(ctx).apply {
-                    text = "✓"
-                    setTextColor("#E50914".toColorInt())
-                    textSize = 16f
-                    typeface = fontBold
-                })
-            }
+            if (t.isSelected) row.addView(buildCheckBadge(ctx, fontBold))
             host.addView(row)
         }
     }
@@ -1019,9 +1038,9 @@ object ReyzoPlayerSideSheet {
         host.addView(TextView(ctx).apply {
             text = tr(ctx, "مقياس العرض", "Format d'image", "Aspect Ratio")
             setTextColor("#94A3B8".toColorInt())
-            textSize = 12f
+            textSize = 11.5f
             typeface = fontBold
-            setPadding(0, 0, 0, dp(ctx, 8))
+            setPadding(dp(ctx, 2), 0, 0, dp(ctx, 8))
         })
         val modes = listOf(
             tr(ctx, "مناسب", "Ajuster", "Fit"),
@@ -1038,16 +1057,12 @@ object ReyzoPlayerSideSheet {
             val active = idx == resizeIdx
             modeRow.addView(TextView(ctx).apply {
                 text = label
-                setTextColor(Color.WHITE)
+                setTextColor(if (active) "#0B0D12".toColorInt() else Color.WHITE)
                 textSize = 13f
                 typeface = if (active) fontBold else fontReg
                 gravity = Gravity.CENTER
-                background = pillBg(
-                    ctx,
-                    if (active) "#E50914".toColorInt() else "#1C1E26".toColorInt(),
-                    12f,
-                    if (active) "#FF4D57".toColorInt() else "#26FFFFFF".toColorInt()
-                )
+                background = if (active) pillBg(ctx, Color.WHITE, 12f)
+                else pillBg(ctx, "#141824".toColorInt(), 12f, "#222A3B".toColorInt())
                 setPadding(dp(ctx, 10), dp(ctx, 10), dp(ctx, 10), dp(ctx, 10))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (idx > 0) marginStart = dp(ctx, 8)
@@ -1061,13 +1076,15 @@ object ReyzoPlayerSideSheet {
         host.addView(TextView(ctx).apply {
             text = tr(ctx, "السطوع", "Luminosité", "Brightness")
             setTextColor("#94A3B8".toColorInt())
-            textSize = 12f
+            textSize = 11.5f
             typeface = fontBold
-            setPadding(0, 0, 0, dp(ctx, 6))
+            setPadding(dp(ctx, 2), 0, 0, dp(ctx, 6))
         })
         val sb = SeekBar(ctx).apply {
             max = 100
             progress = 70
+            progressTintList = android.content.res.ColorStateList.valueOf("#38BDF8".toColorInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = dp(ctx, 16)
             }
@@ -1081,43 +1098,40 @@ object ReyzoPlayerSideSheet {
         }
         host.addView(sb)
 
-        // Quick Video Quality Selector
+        // Quick Video Quality Selector (CinemaScope width+height accurate!)
         host.addView(TextView(ctx).apply {
             text = tr(ctx, "جودة الفيديو", "Qualité vidéo", "Video Quality")
             setTextColor("#94A3B8".toColorInt())
-            textSize = 12f
+            textSize = 11.5f
             typeface = fontBold
-            setPadding(0, 0, 0, dp(ctx, 8))
+            setPadding(dp(ctx, 2), 0, 0, dp(ctx, 8))
         })
         val qualities = engine?.getAvailableQualityTracks().orEmpty()
         val liveAutoDisplay = engine?.getLiveActualQualityDisplay()?.takeIf { it.isNotBlank() && it != "Auto" }
         val autoLabel = if (liveAutoDisplay != null) "Auto ($liveAutoDisplay)" else "Auto (Smart)"
-        val options = mutableListOf<Pair<String, Int?>>(autoLabel to null)
+        val options = mutableListOf<Triple<String, String, Int?>>(Triple(autoLabel, "AUTO", null))
         qualities.forEach { q ->
-            if (q.height > 0 && options.none { it.second == q.height }) {
-                val tier = when {
-                    q.height >= 2160 -> "4K"
-                    q.height >= 1080 -> "FHD"
-                    q.height >= 720 -> "HD"
+            val (effH, tier) = engine?.classifyResolution(q.width, q.height) ?: (q.height to "FHD")
+            if (effH > 0 && options.none { it.third == effH }) {
+                val shortTier = when {
+                    effH >= 2160 -> "4K"
+                    effH >= 1440 -> "2K"
+                    effH >= 1080 -> "FHD"
+                    effH >= 720 -> "HD"
                     else -> "SD"
                 }
-                options.add("${q.height}p ($tier)" to q.height)
+                options.add(Triple("${effH}p ($tier)", shortTier, effH))
             }
         }
-        options.forEach { (label, h) ->
+        options.forEach { (label, badge, h) ->
             val active = selectedQualityH == h
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = pillBg(
-                    ctx,
-                    if (active) "#26E50914".toColorInt() else "#14FFFFFF".toColorInt(),
-                    12f,
-                    if (active) "#99E50914".toColorInt() else "#1AFFFFFF".toColorInt()
-                )
-                setPadding(dp(ctx, 14), dp(ctx, 11), dp(ctx, 14), dp(ctx, 11))
+                background = optionCardBg(ctx, active, 14f)
+                setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(ctx, 6)
+                    bottomMargin = dp(ctx, 7)
                 }
                 setOnClickListener { onQuality(h) }
             }
@@ -1128,14 +1142,19 @@ object ReyzoPlayerSideSheet {
                 typeface = if (active) fontBold else fontReg
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            if (active) {
-                row.addView(TextView(ctx).apply {
-                    text = "✓"
-                    setTextColor("#E50914".toColorInt())
-                    textSize = 15f
-                    typeface = fontBold
-                })
-            }
+            row.addView(TextView(ctx).apply {
+                text = badge
+                setTextColor(if (active) "#0B0D12".toColorInt() else "#CBD5E1".toColorInt())
+                textSize = 10f
+                typeface = fontBold
+                background = pillBg(
+                    ctx,
+                    if (active) "#38BDF8".toColorInt() else "#1C2230".toColorInt(),
+                    99f
+                )
+                setPadding(dp(ctx, 8), dp(ctx, 3), dp(ctx, 8), dp(ctx, 3))
+            })
+            if (active) row.addView(buildCheckBadge(ctx, fontBold))
             host.addView(row)
         }
     }
@@ -1158,9 +1177,9 @@ object ReyzoPlayerSideSheet {
         host.addView(TextView(ctx).apply {
             text = tr(ctx, "سرعة التشغيل", "Vitesse de lecture", "Playback Speed")
             setTextColor("#94A3B8".toColorInt())
-            textSize = 12f
+            textSize = 11.5f
             typeface = fontBold
-            setPadding(0, 0, 0, dp(ctx, 8))
+            setPadding(dp(ctx, 2), 0, 0, dp(ctx, 8))
         })
         val speeds = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
         val speedRow = LinearLayout(ctx).apply {
@@ -1174,16 +1193,12 @@ object ReyzoPlayerSideSheet {
             val lbl = if (sp == 1.0f) "1x" else if (sp == 2.0f) "2x" else "${sp}x"
             speedRow.addView(TextView(ctx).apply {
                 text = lbl
-                setTextColor(Color.WHITE)
+                setTextColor(if (active) "#0B0D12".toColorInt() else Color.WHITE)
                 textSize = 12f
                 typeface = if (active) fontBold else fontReg
                 gravity = Gravity.CENTER
-                background = pillBg(
-                    ctx,
-                    if (active) "#E50914".toColorInt() else "#1C1E26".toColorInt(),
-                    10f,
-                    if (active) "#FF4D57".toColorInt() else "#26FFFFFF".toColorInt()
-                )
+                background = if (active) pillBg(ctx, Color.WHITE, 11f)
+                else pillBg(ctx, "#141824".toColorInt(), 11f, "#222A3B".toColorInt())
                 setPadding(dp(ctx, 6), dp(ctx, 9), dp(ctx, 6), dp(ctx, 9))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (idx > 0) marginStart = dp(ctx, 5)
@@ -1202,31 +1217,26 @@ object ReyzoPlayerSideSheet {
                 "Supported Servers (${servers.size})"
             )
             setTextColor("#94A3B8".toColorInt())
-            textSize = 12f
+            textSize = 11.5f
             typeface = fontBold
-            setPadding(0, 0, 0, dp(ctx, 8))
+            setPadding(dp(ctx, 2), 0, 0, dp(ctx, 8))
         })
         servers.forEachIndexed { idx, srv ->
             val active = idx == currentServerIdx
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = pillBg(
-                    ctx,
-                    if (active) "#2AE50914".toColorInt() else "#14FFFFFF".toColorInt(),
-                    13f,
-                    if (active) "#B3E50914".toColorInt() else "#1CFFFFFF".toColorInt()
-                )
-                setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+                background = optionCardBg(ctx, active, 15f)
+                setPadding(dp(ctx, 14), dp(ctx, 13), dp(ctx, 14), dp(ctx, 13))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(ctx, 7)
+                    bottomMargin = dp(ctx, 8)
                 }
                 setOnClickListener { onServer(idx, srv) }
             }
             val dot = View(ctx).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(if (active || srv.isDirectStream) "#22C55E".toColorInt() else "#94A3B8".toColorInt())
+                    setColor(if (active || srv.isDirectStream) "#22C55E".toColorInt() else "#64748B".toColorInt())
                 }
                 layoutParams = LinearLayout.LayoutParams(dp(ctx, 8), dp(ctx, 8)).apply { marginEnd = dp(ctx, 10) }
             }
@@ -1238,14 +1248,7 @@ object ReyzoPlayerSideSheet {
                 typeface = if (active) fontBold else fontReg
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            if (active) {
-                row.addView(TextView(ctx).apply {
-                    text = "✓"
-                    setTextColor("#E50914".toColorInt())
-                    textSize = 15f
-                    typeface = fontBold
-                })
-            }
+            if (active) row.addView(buildCheckBadge(ctx, fontBold))
             host.addView(row)
         }
     }

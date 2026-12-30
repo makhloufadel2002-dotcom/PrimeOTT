@@ -166,21 +166,32 @@ object ProfileSettingsBinder {
 
     private fun createStyledSheet(context: Context): Pair<BottomSheetDialog, LinearLayout> {
         fun dp(v: Int) = WatchRoomUtils.dp(context, v)
+        val d = context.resources.displayMetrics.density
         val screenW = context.resources.displayMetrics.widthPixels
         val sheet = BottomSheetDialog(context)
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(context)
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(22), dp(14), dp(22), dp(26))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#FA0D1119"), Color.parseColor("#FC07090F"))
+            ).apply {
+                val r = 26f * d
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                setStroke(dp(1), Color.parseColor("#28FFFFFF"))
+            }
+            setPadding(dp(20), dp(12), dp(20), dp(26))
             minimumWidth = screenW
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         root.addView(View(context).apply {
-            setBackgroundResource(R.drawable.wt_bg_chat_system)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 99f * d
+                setColor(Color.parseColor("#44FFFFFF"))
+            }
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(4)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(18)
+                bottomMargin = dp(16)
             }
         })
         sheet.setContentView(root)
@@ -190,6 +201,7 @@ object ProfileSettingsBinder {
             state = BottomSheetBehavior.STATE_EXPANDED
         }
         sheet.setOnShowListener {
+            com.primeott.app.presentation.common.AppFontManager.applyToDialog(sheet, context)
             val bs = sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
             if (bs != null) {
                 bs.setBackgroundColor(Color.TRANSPARENT)
@@ -302,43 +314,140 @@ object ProfileSettingsBinder {
         val tvSubLang = rootView.findViewById<TextView>(R.id.tvSubLang)
         val tvSubSupport = rootView.findViewById<TextView>(R.id.tvSubSupport)
 
+        fun makeLuxuryRowBg(isActive: Boolean = false, radiusDp: Float = 16f): android.graphics.drawable.GradientDrawable {
+            val d = hostContext.resources.displayMetrics.density
+            return android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                if (isActive) intArrayOf(Color.parseColor("#1D2C42"), Color.parseColor("#131D2E"))
+                else intArrayOf(Color.parseColor("#141824"), Color.parseColor("#10131D"))
+            ).apply {
+                cornerRadius = radiusDp * d
+                setStroke(dp(1), Color.parseColor(if (isActive) "#8C38BDF8" else "#1E2534"))
+            }
+        }
+
+        fun styleLuxurySwitch(sw: Switch) {
+            val thumbStates = android.content.res.ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(Color.WHITE, Color.parseColor("#CBD5E1"))
+            )
+            val trackStates = android.content.res.ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#2A3244"))
+            )
+            sw.thumbTintList = thumbStates
+            sw.trackTintList = trackStates
+        }
+
         fun addSheetHeader(root: LinearLayout, title: String, subtitle: String = "") {
             root.addView(TextView(hostContext).apply {
                 text = title
                 setTextColor(Color.WHITE)
-                textSize = 18f
+                textSize = 19f
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
             })
             if (subtitle.isNotEmpty()) {
                 root.addView(TextView(hostContext).apply {
                     text = subtitle
-                    setTextColor(Color.parseColor("#8D99AE"))
-                    textSize = 12f
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    textSize = 12.2f
                     typeface = fontRegular ?: Typeface.DEFAULT
-                    setPadding(0, dp(3), 0, dp(14))
+                    setPadding(0, dp(4), 0, dp(16))
                 })
             } else {
-                root.addView(View(hostContext).apply { layoutParams = LinearLayout.LayoutParams(1, dp(12)) })
+                root.addView(View(hostContext).apply { layoutParams = LinearLayout.LayoutParams(1, dp(14)) })
             }
         }
 
-        fun makeSheetOption(label: String, isActive: Boolean = false, textColor: Int = Color.WHITE, onClick: () -> Unit): TextView {
-            return TextView(hostContext).apply {
-                text = label
-                setTextColor(textColor)
-                textSize = 13.5f
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                setBackgroundResource(if (isActive) R.drawable.wt_bg_feature_crimson else R.drawable.wt_bg_glass_card)
-                setPadding(dp(16), dp(14), dp(16), dp(14))
+        fun makeSheetOption(
+            label: String,
+            isActive: Boolean = false,
+            textColor: Int = Color.WHITE,
+            subtitle: String = "",
+            badgeText: String = "",
+            onClick: () -> Unit
+        ): View {
+            val row = LinearLayout(hostContext).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = makeLuxuryRowBg(isActive, 16f)
+                setPadding(dp(16), dp(13), dp(15), dp(13))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(8)
+                    bottomMargin = dp(9)
                 }
+                isClickable = true
+                isFocusable = true
                 setOnClickListener { onClick() }
             }
+            val textCol = LinearLayout(hostContext).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            textCol.addView(TextView(hostContext).apply {
+                text = label
+                setTextColor(textColor)
+                textSize = 14f
+                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            })
+            if (subtitle.isNotBlank()) {
+                textCol.addView(TextView(hostContext).apply {
+                    text = subtitle
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    textSize = 11.5f
+                    typeface = fontRegular ?: Typeface.DEFAULT
+                    setPadding(0, dp(2), 0, 0)
+                })
+            }
+            row.addView(textCol)
+            if (badgeText.isNotBlank()) {
+                row.addView(TextView(hostContext).apply {
+                    text = badgeText
+                    setTextColor(Color.parseColor(if (isActive) "#0B0D12" else "#CBD5E1"))
+                    textSize = 10f
+                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = 999f
+                        setColor(Color.parseColor(if (isActive) "#38BDF8" else "#1E2534"))
+                    }
+                    setPadding(dp(9), dp(3), dp(9), dp(3))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        marginStart = dp(8)
+                    }
+                })
+            }
+            if (isActive) {
+                row.addView(FrameLayout(hostContext).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(8) }
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(Color.parseColor("#38BDF8"))
+                    }
+                    addView(TextView(hostContext).apply {
+                        text = "✓"
+                        setTextColor(Color.parseColor("#0B0D12"))
+                        textSize = 12.5f
+                        typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                        gravity = Gravity.CENTER
+                        layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    })
+                })
+            } else {
+                row.addView(TextView(hostContext).apply {
+                    text = "›"
+                    setTextColor(Color.parseColor("#64748B"))
+                    textSize = 18f
+                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        marginStart = dp(8)
+                    }
+                })
+            }
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(row)
+            return row
         }
 
         fun makeSheetInput(hintText: String, initial: String = "", isPassword: Boolean = false, enabled: Boolean = true): EditText {
+            val d = hostContext.resources.displayMetrics.density
             return EditText(hostContext).apply {
                 hint = hintText
                 setText(initial)
@@ -346,13 +455,17 @@ object ProfileSettingsBinder {
                 isFocusable = enabled
                 setTextColor(if (enabled) Color.WHITE else Color.parseColor("#64748B"))
                 setHintTextColor(Color.parseColor("#6E7B91"))
-                textSize = 13.5f
+                textSize = 14f
                 typeface = fontRegular ?: Typeface.DEFAULT
                 setSingleLine(true)
-                setBackgroundResource(R.drawable.wt_bg_pill_input)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 14f * d
+                    setColor(Color.parseColor("#131722"))
+                    setStroke(dp(1), Color.parseColor("#2A3448"))
+                }
+                setPadding(dp(15), dp(13), dp(15), dp(13))
                 if (isPassword) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
                     bottomMargin = dp(10)
                 }
             }
@@ -361,12 +474,16 @@ object ProfileSettingsBinder {
         fun makeSheetPrimaryBtn(label: String, onClick: () -> Unit): TextView {
             return TextView(hostContext).apply {
                 text = label
-                setTextColor(Color.WHITE)
-                textSize = 14f
+                setTextColor(Color.parseColor("#0B0D12"))
+                textSize = 14.5f
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { topMargin = dp(6) }
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 999f
+                    setColor(Color.WHITE)
+                }
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) }
+                com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
                 setOnClickListener { onClick() }
             }
         }
@@ -629,30 +746,34 @@ object ProfileSettingsBinder {
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.02f, 12f, true)
             setOnClickListener {
                 val (sheet, body) = createStyledSheet(hostContext)
-                body.addView(TextView(hostContext).apply {
-                    text = pTr("تخصيص تجربة التطبيق", "Personnalisation de l'app", "App Personalization")
-                    setTextColor(Color.WHITE)
-                    textSize = 18f
-                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                })
-                body.addView(TextView(hostContext).apply {
-                    text = pTr(
-                        "تحكم بسلوك الواجهة والتشغيل التلقائي بما يناسبك",
-                        "Personnalisez la navigation et la lecture automatique",
-                        "Tailor navigation, AI assistant & playback behavior to your style"
+                addSheetHeader(
+                    body,
+                    pTr("تخصيص تجربة التطبيق", "Personnalisation de l'app", "App Personalization"),
+                    pTr(
+                        "تحكم بسلوك الواجهة والذكاء الاصطناعي واهتماماتك السينمائية",
+                        "Personnalisez l'interface, la lecture et vos goûts REYZO AI",
+                        "Tailor navigation, playback & your REYZO AI recommendations"
                     )
-                    setTextColor(Color.parseColor("#94A3B8"))
-                    textSize = 12f
-                    typeface = fontRegular ?: Typeface.DEFAULT
-                    setPadding(0, dp(3), 0, dp(14))
-                })
+                )
+
+                val scroll = android.widget.ScrollView(hostContext).apply {
+                    isVerticalScrollBarEnabled = false
+                    overScrollMode = View.OVER_SCROLL_NEVER
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        minOf((hostContext.resources.displayMetrics.heightPixels * 0.62f).toInt(), dp(520))
+                    )
+                }
+                val content = LinearLayout(hostContext).apply { orientation = LinearLayout.VERTICAL }
+                scroll.addView(content)
+                body.addView(scroll)
 
                 fun addSwitchOption(title: String, desc: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
                     val row = LinearLayout(hostContext).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        setBackgroundResource(R.drawable.wt_bg_glass_card)
-                        setPadding(dp(14), dp(12), dp(14), dp(12))
+                        background = makeLuxuryRowBg(isActive = false, radiusDp = 16f)
+                        setPadding(dp(15), dp(13), dp(14), dp(13))
                         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                             bottomMargin = dp(10)
                         }
@@ -662,7 +783,7 @@ object ProfileSettingsBinder {
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(10) }
                     }
                     col.addView(TextView(hostContext).apply {
-                        text = title; setTextColor(Color.WHITE); textSize = 13.5f; typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                        text = title; setTextColor(Color.WHITE); textSize = 14f; typeface = fontBold ?: Typeface.DEFAULT_BOLD
                     })
                     col.addView(TextView(hostContext).apply {
                         text = desc; setTextColor(Color.parseColor("#94A3B8")); textSize = 11.5f; typeface = fontRegular ?: Typeface.DEFAULT
@@ -670,11 +791,12 @@ object ProfileSettingsBinder {
                     })
                     val sw = Switch(hostContext).apply {
                         isChecked = checked
+                        styleLuxurySwitch(this)
                         setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked); refreshPersonalizationSub() }
                     }
                     row.addView(col)
                     row.addView(sw)
-                    body.addView(row)
+                    content.addView(row)
                 }
 
                 addSwitchOption(
@@ -694,18 +816,24 @@ object ProfileSettingsBinder {
                     com.primeott.app.data.local.UserPreferencesManager.setAutoPlayNextEpisode(hostContext, enabled)
                 }
 
-                // Start Page Selector
-                body.addView(TextView(hostContext).apply {
+                // Start Page Segmented White-Pill Selector
+                content.addView(TextView(hostContext).apply {
                     text = pTr("صفحة البداية الافتراضية", "Page de démarrage", "Default Start Page")
                     setTextColor(Color.parseColor("#94A3B8"))
-                    textSize = 12f
+                    textSize = 11.5f
                     typeface = fontBold ?: Typeface.DEFAULT_BOLD
                     setPadding(dp(2), dp(6), dp(2), dp(8))
                 })
                 val startRow = LinearLayout(hostContext).apply {
                     orientation = LinearLayout.HORIZONTAL
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = 999f
+                        setColor(Color.parseColor("#121621"))
+                        setStroke(dp(1), Color.parseColor("#1E2534"))
+                    }
+                    setPadding(dp(4), dp(4), dp(4), dp(4))
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        bottomMargin = dp(12)
+                        bottomMargin = dp(16)
                     }
                 }
                 val startChoices = listOf(
@@ -720,18 +848,19 @@ object ProfileSettingsBinder {
                         val active = curStart == code
                         startRow.addView(TextView(hostContext).apply {
                             text = label
-                            setTextColor(if (active) Color.WHITE else Color.parseColor("#CBD5E1"))
+                            setTextColor(if (active) Color.parseColor("#0B0D12") else Color.parseColor("#94A3B8"))
                             textSize = 12.5f
                             typeface = if (active) (fontBold ?: Typeface.DEFAULT_BOLD) else (fontRegular ?: Typeface.DEFAULT)
                             gravity = Gravity.CENTER
-                            background = android.graphics.drawable.GradientDrawable().apply {
-                                cornerRadius = dp(12).toFloat()
-                                setColor(if (active) Color.parseColor("#E50914") else Color.parseColor("#18FFFFFF"))
-                                setStroke(dp(1), if (active) Color.parseColor("#FF4D57") else Color.parseColor("#24FFFFFF"))
-                            }
+                            background = if (active) {
+                                android.graphics.drawable.GradientDrawable().apply {
+                                    cornerRadius = 999f
+                                    setColor(Color.WHITE)
+                                }
+                            } else null
                             setPadding(dp(10), dp(10), dp(10), dp(10))
                             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                                if (idx > 0) marginStart = dp(8)
+                                if (idx > 0) marginStart = dp(4)
                             }
                             setOnClickListener {
                                 curStart = code
@@ -743,9 +872,78 @@ object ProfileSettingsBinder {
                     }
                 }
                 rebuildStartRow()
-                body.addView(startRow)
+                content.addView(startRow)
 
-                com.primeott.app.presentation.common.AppFontManager.applyToDialog(sheet, hostContext)
+                // Editable AI Favorite Genres (directly powers Home "AI Picked For You")
+                content.addView(TextView(hostContext).apply {
+                    text = pTr("✦ اهتماماتك لـ AI Picked For You", "✦ Vos genres pour AI Picked For You", "✦ Your AI Picked For You Interests")
+                    setTextColor(Color.parseColor("#7DD3FC"))
+                    textSize = 12f
+                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                    setPadding(dp(2), dp(2), dp(2), dp(8))
+                })
+                val genreDefs = listOf(
+                    "action" to pTr("أكشن", "Action", "Action"),
+                    "scifi" to pTr("خيال علمي", "Sci-Fi", "Sci-Fi"),
+                    "thriller" to pTr("إثارة وغموض", "Thriller", "Thriller"),
+                    "comedy" to pTr("كوميديا", "Comédie", "Comedy"),
+                    "drama" to pTr("دراما", "Drame", "Drama"),
+                    "horror" to pTr("رعب", "Horreur", "Horror"),
+                    "romance" to pTr("رومانسي", "Romance", "Romance"),
+                    "anime" to pTr("أنمي", "Anime", "Anime"),
+                    "family" to pTr("عائلي", "Famille", "Family"),
+                    "documentary" to pTr("وثائقي", "Documentaire", "Docs")
+                )
+                val selectedGenres = com.primeott.app.data.local.UserPreferencesManager.getFavoriteGenres(hostContext).toMutableSet()
+                val genresHost = LinearLayout(hostContext).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        bottomMargin = dp(8)
+                    }
+                }
+                fun rebuildGenresGrid() {
+                    genresHost.removeAllViews()
+                    genreDefs.chunked(3).forEach { chunk ->
+                        val r = LinearLayout(hostContext).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                                bottomMargin = dp(7)
+                            }
+                        }
+                        chunk.forEachIndexed { idx, (key, lbl) ->
+                            val isSel = selectedGenres.contains(key)
+                            r.addView(TextView(hostContext).apply {
+                                text = lbl
+                                setTextColor(if (isSel) Color.parseColor("#0B0D12") else Color.parseColor("#CBD5E1"))
+                                textSize = 12f
+                                typeface = if (isSel) (fontBold ?: Typeface.DEFAULT_BOLD) else (fontRegular ?: Typeface.DEFAULT)
+                                gravity = Gravity.CENTER
+                                background = android.graphics.drawable.GradientDrawable().apply {
+                                    cornerRadius = 999f
+                                    setColor(Color.parseColor(if (isSel) "#38BDF8" else "#141824"))
+                                    setStroke(dp(1), Color.parseColor(if (isSel) "#7DD3FC" else "#232B3D"))
+                                }
+                                setPadding(dp(8), dp(9), dp(8), dp(9))
+                                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                    if (idx > 0) marginStart = dp(7)
+                                }
+                                setOnClickListener {
+                                    if (selectedGenres.contains(key)) selectedGenres.remove(key) else selectedGenres.add(key)
+                                    com.primeott.app.data.local.UserPreferencesManager.setFavoriteGenres(hostContext, selectedGenres)
+                                    com.primeott.app.data.repository.ReyzoAiRepository.invalidateForYouCache(hostContext)
+                                    rebuildGenresGrid()
+                                }
+                            })
+                        }
+                        genresHost.addView(r)
+                    }
+                }
+                rebuildGenresGrid()
+                content.addView(genresHost)
+
+                body.addView(makeSheetPrimaryBtn(pTr("حفظ وإغلاق", "Enregistrer", "Done")) {
+                    sheet.dismiss()
+                })
                 sheet.show()
             }
         }
@@ -1176,20 +1374,36 @@ object ProfileSettingsBinder {
             sheet.show()
         }
 
-        // 2. Playback Quality Sheet
+        // 2. Playback Quality Sheet (Luxury Option Cards with Resolution Badges)
         val openQualitySheet = View.OnClickListener {
             val acc = getCurrentAccountObject(prefs)
             val savedQ = acc?.optInt("prefQualityIdx", 0) ?: 0
             val qualities = listOf(
-                hostContext.getString(R.string.profile_q_auto),
-                hostContext.getString(R.string.profile_q_1080),
-                hostContext.getString(R.string.profile_q_720),
-                hostContext.getString(R.string.profile_q_480)
+                Triple(
+                    hostContext.getString(R.string.profile_q_auto),
+                    pTr("اختيار تلقائي ذكي حسب سرعة الإنترنت", "Qualité adaptative intelligente", "Smart adaptive bitrate for zero buffering"),
+                    "AUTO"
+                ),
+                Triple(
+                    hostContext.getString(R.string.profile_q_1080),
+                    pTr("دقة سينمائية عالية Full HD", "Haute définition cinématique", "Crisp cinema Full HD playback"),
+                    "FHD"
+                ),
+                Triple(
+                    hostContext.getString(R.string.profile_q_720),
+                    pTr("توازن ممتاز بين الجودة وتوفير البيانات", "Équilibre qualité & données", "Balanced HD clarity & data usage"),
+                    "HD"
+                ),
+                Triple(
+                    hostContext.getString(R.string.profile_q_480),
+                    pTr("توفير أقصى لبيانات الإنترنت البطيء", "Économie maximale de données", "Data-saver mode for slower networks"),
+                    "SD"
+                )
             )
             val (sheet, root) = createStyledSheet(hostContext)
             addSheetHeader(root, hostContext.getString(R.string.profile_quality_title), hostContext.getString(R.string.profile_quality_sub))
-            qualities.forEachIndexed { idx, label ->
-                root.addView(makeSheetOption(label, isActive = idx == savedQ) {
+            qualities.forEachIndexed { idx, (label, sub, badge) ->
+                root.addView(makeSheetOption(label, isActive = idx == savedQ, subtitle = sub, badgeText = badge) {
                     updateCurrentAccountInStorage(hostContext) { it.put("prefQualityIdx", idx) }
                     sheet.dismiss()
                     refreshProfileHeader()
@@ -1220,20 +1434,21 @@ object ProfileSettingsBinder {
                 val row = LinearLayout(hostContext).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setBackgroundResource(R.drawable.wt_bg_glass_card)
-                    setPadding(dp(16), dp(12), dp(16), dp(12))
+                    background = makeLuxuryRowBg(isActive = false, radiusDp = 16f)
+                    setPadding(dp(16), dp(13), dp(14), dp(13))
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        bottomMargin = dp(8)
+                        bottomMargin = dp(9)
                     }
                     addView(TextView(hostContext).apply {
                         text = title
                         setTextColor(Color.WHITE)
-                        textSize = 13.5f
-                        typeface = fontRegular ?: Typeface.DEFAULT
+                        textSize = 13.8f
+                        typeface = fontBold ?: Typeface.DEFAULT_BOLD
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     })
                     addView(Switch(hostContext).apply {
                         isChecked = initial
+                        styleLuxurySwitch(this)
                         setOnCheckedChangeListener { _, isChecked -> onChange(isChecked) }
                     })
                 }

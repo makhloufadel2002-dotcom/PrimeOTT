@@ -88,6 +88,11 @@ class SplashActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setupCinemaDrawables()
+        val brandDisplayTf = com.primeott.app.presentation.common.AppFontManager.getTypefaceByRes(this, com.primeott.app.R.font.reyzo_brand_display)
+        binding.tvSplashBrandRey.tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
+        binding.tvSplashBrandZo.tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
+        binding.tvSplashBrandRey.typeface = brandDisplayTf
+        binding.tvSplashBrandZo.typeface = brandDisplayTf
         binding.tvSplashVersion.text = "REYZO  •  v${BuildConfig.VERSION_NAME}"
         playStartupChimeOnce()
 

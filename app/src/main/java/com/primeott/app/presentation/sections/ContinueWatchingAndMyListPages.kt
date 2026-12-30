@@ -694,7 +694,7 @@ object ContinueWatchingAndMyListPages {
                             id = 1006
                             background = GradientDrawable(
                                 GradientDrawable.Orientation.LEFT_RIGHT,
-                                intArrayOf(Color.parseColor("#E50914"), Color.parseColor("#FF525D"))
+                                intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#0284C7"))
                             )
                             layoutParams = FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START)
                         })
