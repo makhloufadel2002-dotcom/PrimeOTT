@@ -188,17 +188,18 @@ async function callGeminiJson(env, systemPrompt, userPrompt, overrideApiKey = ""
   const apiKey = (env.GEMINI_API_KEY || overrideApiKey || "").toString().trim();
   if (!apiKey) return null;
 
-  // Ultra-fast zero/minimal-thinking cascade: ~0.8s latency on gemini-3.5-flash-lite with instant fallback
+  // Benchmarked ultra-fast cascade: gemini-3.1-flash-lite (~1.5s) -> gemini-3-flash-preview (~1.8s) -> 3.5 fallbacks
   const models = [
+    "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview",
     "gemini-3.5-flash-lite",
-    "gemini-3.5-flash",
-    "gemini-3-flash-preview"
+    "gemini-3.5-flash"
   ];
 
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7500);
+    const timer = setTimeout(() => controller.abort(), 5500);
     try {
       const genCfg = {
         temperature: 0.55,
@@ -1037,7 +1038,7 @@ export async function handleAiRoutes(request, env, url, path, helpers) {
     return jsonResp({
       status: "success",
       enabled: !!cfg.ai_enabled,
-      engine: hasGemini ? "gemini-3.5-flash" : (env.GROQ_API_KEY ? "groq-llama-3.3" : "reyzo-hybrid-ai"),
+      engine: hasGemini ? "gemini-3.1-flash-lite" : (env.GROQ_API_KEY ? "groq-llama-3.3" : "reyzo-hybrid-ai"),
       used,
       limit,
       remaining: Math.max(0, limit - used)
