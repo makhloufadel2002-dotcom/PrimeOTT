@@ -43,8 +43,8 @@ class RegisterActivity : AppCompatActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val workerUrl = com.primeott.app.core.AppConfig.REYZO_API_URL
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(7, TimeUnit.SECONDS)
-        .readTimeout(7, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
     private val galleryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -213,6 +213,19 @@ class RegisterActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            if (password.length < 6) {
+                val lang = com.primeott.app.data.remote.SessionManager.getLanguage(this)
+                showSystemMessage(
+                    when (lang) {
+                        "fr" -> "Le mot de passe doit contenir au moins 6 caractères"
+                        "en" -> "Password must be at least 6 characters"
+                        else -> "كلمة المرور يجب أن تكون 6 أحرف على الأقل"
+                    },
+                    isError = true
+                )
+                return@setOnClickListener
+            }
+
             if (password != confirmPassword) {
                 showSystemMessage(getString(R.string.auth_forgot_pass_mismatch), isError = true)
                 return@setOnClickListener
@@ -226,20 +239,13 @@ class RegisterActivity : AppCompatActivity() {
             val prefs = getSharedPreferences("royal_auth_prefs", Context.MODE_PRIVATE)
             val usersArr = JSONArray(prefs.getString("registered_users", "[]"))
 
-            for (i in 0 until usersArr.length()) {
-                val u = usersArr.getJSONObject(i)
-                if (u.optString("username").equals(username, ignoreCase = true)) {
-                    showSystemMessage(getString(R.string.auth_reg_user_exists), isError = true)
-                    return@setOnClickListener
-                }
-                if (u.optString("email").equals(email, ignoreCase = true)) {
-                    showSystemMessage(getString(R.string.auth_reg_email_exists), isError = true)
-                    return@setOnClickListener
-                }
-            }
-
             btnCreateAccountSubmit.isEnabled = false
-            btnCreateAccountSubmit.text = getString(R.string.auth_reg_creating)
+            val curAppLang = com.primeott.app.data.remote.SessionManager.getLanguage(this)
+            btnCreateAccountSubmit.text = when (curAppLang) {
+                "fr" -> "Envoi du code..."
+                "en" -> "Sending code..."
+                else -> "جارٍ إرسال رمز التوثيق..."
+            }
 
             val avatarVal = selectedDefaultAvatar ?: "👑"
             val photoUriVal = selectedImageUri?.toString() ?: ""
@@ -260,41 +266,57 @@ class RegisterActivity : AppCompatActivity() {
                 put("notifEnabled", true)
                 put("voiceClear", true)
                 put("autoAudio", true)
-                put("appLang", com.primeott.app.data.remote.SessionManager.getLanguage(this@RegisterActivity))
+                put("appLang", curAppLang)
                 if (refCodeInput.isNotBlank()) put("referralCode", refCodeInput)
                 if (androidDeviceId.isNotBlank()) put("deviceId", androidDeviceId)
             }
 
             Thread {
+                var ok = false
+                var maskedEmail = email
+                var errMsg = ""
+                var errType = ""
                 try {
                     val req = Request.Builder()
-                        .url("$workerUrl/auth/register")
+                        .url("$workerUrl/auth/register/send-code")
                         .post(newUser.toString().toRequestBody("application/json".toMediaTypeOrNull()))
                         .build()
                     httpClient.newCall(req).execute().use { resp ->
                         val bodyStr = resp.body?.string() ?: ""
-                        if (resp.isSuccessful && bodyStr.contains("\"success\":true")) {
-                            val jwt = runCatching { JSONObject(bodyStr).optString("token", "") }.getOrDefault("")
-                            if (jwt.isNotEmpty()) {
-                                prefs.edit().putString("auth_jwt_token", jwt).apply()
-                            }
+                        val j = runCatching { JSONObject(bodyStr) }.getOrNull()
+                        if (resp.isSuccessful && j?.optBoolean("success", false) == true) {
+                            ok = true
+                            maskedEmail = j.optString("maskedEmail", email)
+                        } else {
+                            errType = j?.optString("errorType", "") ?: ""
+                            errMsg = j?.optString("message", "") ?: ""
                         }
                     }
-                } catch (_: Exception) {}
+                } catch (_: Exception) {
+                    errMsg = getString(R.string.common_no_internet)
+                }
 
                 mainHandler.post {
+                    if (isFinishing || isDestroyed) return@post
                     btnCreateAccountSubmit.isEnabled = true
                     btnCreateAccountSubmit.text = getString(R.string.auth_register_cta)
 
-                    usersArr.put(newUser)
-                    prefs.edit().apply {
-                        putString("registered_users", usersArr.toString())
-                        putString("saved_username", username)
-                        putString("saved_password", password)
-                        apply()
+                    if (ok) {
+                        showEmailVerificationBottomSheet(newUser, maskedEmail, prefs, usersArr)
+                    } else {
+                        val localizedErr = when (errType) {
+                            "EMAIL_EXISTS" -> getString(R.string.auth_reg_email_exists)
+                            "USERNAME_EXISTS" -> getString(R.string.auth_reg_user_exists)
+                            else -> errMsg.ifBlank {
+                                when (curAppLang) {
+                                    "fr" -> "Impossible d'envoyer le code de vérification"
+                                    "en" -> "Could not send verification code"
+                                    else -> "تعذّر إرسال رمز التوثيق، حاول مجدداً"
+                                }
+                            }
+                        }
+                        showSystemMessage(localizedErr, isError = true)
                     }
-
-                    finish()
                 }
             }.start()
         }
@@ -348,6 +370,323 @@ class RegisterActivity : AppCompatActivity() {
             scrollContent = findViewById(R.id.registerScrollContent),
             cardView = findViewById(R.id.registerMainCard)
         )
+    }
+
+    private fun showEmailVerificationBottomSheet(
+        newUser: JSONObject,
+        maskedEmail: String,
+        prefs: android.content.SharedPreferences,
+        usersArr: JSONArray
+    ) {
+        val lang = com.primeott.app.data.remote.SessionManager.getLanguage(this)
+        fun tr(ar: String, fr: String, en: String) = when (lang) { "fr" -> fr; "en" -> en; else -> ar }
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val fontBold = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
+            ?: android.graphics.Typeface.DEFAULT_BOLD
+        val fontReg = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
+            ?: android.graphics.Typeface.DEFAULT
+
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        sheet.setCancelable(true)
+        sheet.setOnShowListener {
+            sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundColor(Color.TRANSPARENT)
+        }
+        sheet.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this@RegisterActivity)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#131A2B"), Color.parseColor("#080B14"))
+            ).apply {
+                cornerRadii = floatArrayOf(dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), 0f, 0f, 0f, 0f)
+                setStroke(dp(1), Color.parseColor("#26FFFFFF"))
+            }
+            setPadding(dp(22), dp(14), dp(22), dp(28))
+        }
+
+        // Handle bar
+        root.addView(View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 999f
+                setColor(Color.parseColor("#38FFFFFF"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply { bottomMargin = dp(18) }
+        })
+
+        // Mail shield badge
+        root.addView(TextView(this).apply {
+            text = "✉️"
+            textSize = 30f
+            gravity = android.view.Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.parseColor("#24E50914"))
+                setStroke(dp(1), Color.parseColor("#66E50914"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(64), dp(64)).apply { bottomMargin = dp(14) }
+        })
+
+        root.addView(TextView(this).apply {
+            text = tr("توثيق البريد الإلكتروني", "Vérification de l'e-mail", "Verify Your Email")
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            typeface = fontBold
+            gravity = android.view.Gravity.CENTER
+        })
+
+        root.addView(TextView(this).apply {
+            text = tr(
+                "أرسلنا رمز تحقق من 6 أرقام إلى $maskedEmail\nأدخل الرمز لفتح حسابك الجديد.",
+                "Un code à 6 chiffres a été envoyé à $maskedEmail\nEntrez-le pour activer votre compte.",
+                "We sent a 6-digit verification code to $maskedEmail\nEnter it below to open your account."
+            )
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13f
+            typeface = fontReg
+            gravity = android.view.Gravity.CENTER
+            setLineSpacing(dp(3).toFloat(), 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(18)
+            }
+        })
+
+        val etCode = EditText(this).apply {
+            hint = "000000"
+            setHintTextColor(Color.parseColor("#475569"))
+            setTextColor(Color.WHITE)
+            textSize = 26f
+            typeface = fontBold
+            letterSpacing = 0.35f
+            gravity = android.view.Gravity.CENTER
+            inputType = InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+            isSingleLine = true
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.parseColor("#111827"))
+                setStroke(dp(1), Color.parseColor("#44E50914"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        root.addView(etCode)
+
+        val tvOtpStatus = TextView(this).apply {
+            textSize = 12.5f
+            typeface = fontReg
+            gravity = android.view.Gravity.CENTER
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        root.addView(tvOtpStatus)
+
+        val btnVerify = Button(this).apply {
+            text = tr("تأكيد وفتح الحساب", "Vérifier et créer le compte", "Verify & Create Account")
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            typeface = fontBold
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#E50914"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(50)
+            ).apply { bottomMargin = dp(10) }
+        }
+        root.addView(btnVerify)
+
+        val btnResend = TextView(this).apply {
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13f
+            typeface = fontBold
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(12), dp(10), dp(12), dp(6))
+            isEnabled = false
+        }
+        root.addView(btnResend)
+
+        var resendTimer: android.os.CountDownTimer? = null
+        fun startResendCooldown(sec: Long = 30L) {
+            resendTimer?.cancel()
+            btnResend.isEnabled = false
+            btnResend.setTextColor(Color.parseColor("#64748B"))
+            resendTimer = object : android.os.CountDownTimer(sec * 1000L, 1000L) {
+                override fun onTick(ms: Long) {
+                    val s = (ms / 1000L).coerceAtLeast(1)
+                    btnResend.text = tr("إعادة إرسال الرمز بعد ${s}ث", "Renvoyer le code dans ${s}s", "Resend code in ${s}s")
+                }
+                override fun onFinish() {
+                    btnResend.isEnabled = true
+                    btnResend.setTextColor(Color.parseColor("#38BDF8"))
+                    btnResend.text = tr("إعادة إرسال الرمز ↻", "Renvoyer le code ↻", "Resend Code ↻")
+                }
+            }.start()
+        }
+        startResendCooldown(30L)
+
+        btnResend.setOnClickListener {
+            if (!isInternetAvailable()) {
+                tvOtpStatus.visibility = View.VISIBLE
+                tvOtpStatus.setTextColor(Color.parseColor("#FF8A80"))
+                tvOtpStatus.text = getString(R.string.common_no_internet)
+                return@setOnClickListener
+            }
+            btnResend.isEnabled = false
+            btnResend.text = tr("جارٍ الإرسال...", "Envoi...", "Sending...")
+            Thread {
+                var resentOk = false
+                var err = ""
+                var waitS = 30L
+                try {
+                    val req = Request.Builder()
+                        .url("$workerUrl/auth/register/send-code")
+                        .post(newUser.toString().toRequestBody("application/json".toMediaTypeOrNull()))
+                        .build()
+                    httpClient.newCall(req).execute().use { resp ->
+                        val j = runCatching { JSONObject(resp.body?.string() ?: "") }.getOrNull()
+                        if (resp.isSuccessful && j?.optBoolean("success", false) == true) {
+                            resentOk = true
+                        } else {
+                            err = j?.optString("message", "") ?: ""
+                            waitS = j?.optLong("retryAfterSeconds", 30L) ?: 30L
+                        }
+                    }
+                } catch (_: Exception) {
+                    err = getString(R.string.common_no_internet)
+                }
+                mainHandler.post {
+                    if (!sheet.isShowing || isFinishing || isDestroyed) return@post
+                    tvOtpStatus.visibility = View.VISIBLE
+                    if (resentOk) {
+                        tvOtpStatus.setTextColor(Color.parseColor("#34D399"))
+                        tvOtpStatus.text = tr("تم إرسال رمز جديد إلى بريدك ✓", "Nouveau code envoyé ✓", "New verification code sent ✓")
+                        startResendCooldown(30L)
+                    } else {
+                        tvOtpStatus.setTextColor(Color.parseColor("#FF8A80"))
+                        tvOtpStatus.text = err.ifBlank { tr("تعذّر إعادة الإرسال", "Échec de l'envoi", "Could not resend code") }
+                        startResendCooldown(waitS.coerceIn(5L, 60L))
+                    }
+                }
+            }.start()
+        }
+
+        btnVerify.setOnClickListener {
+            val code = etCode.text.toString().trim()
+            if (code.length != 6 || !code.all { it.isDigit() }) {
+                tvOtpStatus.visibility = View.VISIBLE
+                tvOtpStatus.setTextColor(Color.parseColor("#FF8A80"))
+                tvOtpStatus.text = tr("يرجى إدخال الرمز المكوّن من 6 أرقام", "Veuillez entrer le code à 6 chiffres", "Please enter the 6-digit code")
+                return@setOnClickListener
+            }
+            if (!isInternetAvailable()) {
+                tvOtpStatus.visibility = View.VISIBLE
+                tvOtpStatus.setTextColor(Color.parseColor("#FF8A80"))
+                tvOtpStatus.text = getString(R.string.common_no_internet)
+                return@setOnClickListener
+            }
+
+            btnVerify.isEnabled = false
+            btnVerify.text = getString(R.string.auth_reg_creating)
+            tvOtpStatus.visibility = View.GONE
+
+            val verifyPayload = JSONObject(newUser.toString()).apply {
+                put("verificationCode", code)
+            }
+
+            Thread {
+                var regOk = false
+                var jwt = ""
+                var errType = ""
+                var errMsg = ""
+                try {
+                    val req = Request.Builder()
+                        .url("$workerUrl/auth/register")
+                        .post(verifyPayload.toString().toRequestBody("application/json".toMediaTypeOrNull()))
+                        .build()
+                    httpClient.newCall(req).execute().use { resp ->
+                        val bodyStr = resp.body?.string() ?: ""
+                        val j = runCatching { JSONObject(bodyStr) }.getOrNull()
+                        if (resp.isSuccessful && j?.optBoolean("success", false) == true) {
+                            regOk = true
+                            jwt = j.optString("token", "")
+                        } else {
+                            errType = j?.optString("errorType", "") ?: ""
+                            errMsg = j?.optString("message", "") ?: ""
+                        }
+                    }
+                } catch (_: Exception) {
+                    errMsg = getString(R.string.common_no_internet)
+                }
+
+                mainHandler.post {
+                    if (isFinishing || isDestroyed) return@post
+                    btnVerify.isEnabled = true
+                    btnVerify.text = tr("تأكيد وفتح الحساب", "Vérifier et créer le compte", "Verify & Create Account")
+
+                    if (regOk) {
+                        resendTimer?.cancel()
+                        if (jwt.isNotEmpty()) {
+                            prefs.edit().putString("auth_jwt_token", jwt).apply()
+                        }
+                        usersArr.put(newUser)
+                        prefs.edit().apply {
+                            putString("registered_users", usersArr.toString())
+                            putString("saved_username", newUser.optString("username"))
+                            putString("saved_password", newUser.optString("password"))
+                            apply()
+                        }
+                        sheet.dismiss()
+                        Toast.makeText(
+                            this@RegisterActivity,
+                            tr("تم توثيق بريدك وإنشاء الحساب بنجاح ✓", "E-mail vérifié ! Compte créé avec succès ✓", "Email verified! Account created successfully ✓"),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        finish()
+                    } else {
+                        tvOtpStatus.visibility = View.VISIBLE
+                        tvOtpStatus.setTextColor(Color.parseColor("#FF8A80"))
+                        tvOtpStatus.text = when (errType) {
+                            "INVALID_OTP" -> tr("رمز التوثيق غير صحيح، تحقق من بريدك", "Code incorrect, vérifiez votre e-mail", "Incorrect code, please check your email")
+                            "OTP_EXPIRED" -> tr("انتهت صلاحية الرمز، اضغط إعادة الإرسال", "Code expiré, cliquez sur Renvoyer", "Code expired, tap Resend Code")
+                            "OTP_MAX_ATTEMPTS" -> tr("تجاوزت المحاولات، اطلب رمزاً جديداً", "Trop d'essais, demandez un nouveau code", "Too many attempts, request a new code")
+                            else -> errMsg.ifBlank { tr("تعذّر التحقق من الرمز", "Échec de la vérification", "Verification failed") }
+                        }
+                    }
+                }
+            }.start()
+        }
+
+        scroll.addView(root)
+        com.primeott.app.presentation.common.KeyboardInsetsHelper.attachScrollableImeSupport(
+            scrollContainer = scroll,
+            scrollContent = root
+        )
+        sheet.setContentView(scroll)
+        sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        sheet.behavior.skipCollapsed = true
+        sheet.setOnDismissListener { resendTimer?.cancel() }
+        sheet.show()
     }
 
     private fun showDefaultAvatarPicker() {

@@ -544,6 +544,16 @@ export function buildStructuredConfig(cfgMap, updatedAt = 0, updatedBy = "", mas
     catalog_version: String(cfgMap.catalog_version || "1"),
     ai_enabled: cfgMap.ai_enabled !== "false",
     ai_daily_limit: Math.max(1, Math.min(200, parseInt(cfgMap.ai_daily_limit || "20", 10) || 20)),
+    gemini_api_key: maskSecrets ? "" : (cfgMap.gemini_api_key || "").trim(),
+    has_gemini_api_key: !!(cfgMap.gemini_api_key && cfgMap.gemini_api_key.trim().length > 0),
+    referral_badge_goal: Math.max(1, Math.min(50, parseInt(cfgMap.referral_badge_goal || "5", 10) || 5)),
+    referral_badge_duration_days: (() => {
+      const raw = cfgMap.referral_badge_duration_days;
+      if (raw === undefined || raw === null || raw === "") return 30;
+      const parsed = parseInt(raw, 10);
+      if (Number.isNaN(parsed)) return 30;
+      return Math.max(0, Math.min(365, parsed));
+    })(),
     feature_flags: featureFlags,
     updated_at: updatedAt,
     updated_by: updatedBy
@@ -1833,9 +1843,11 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
     const auth = await requireAdmin(request, env, "MODERATOR", helpers);
     if (auth.error) return auth.error;
     const { map, latestUpdatedAt, latestUpdatedBy } = await loadAppConfigMap(env.DB);
+    const structured = buildStructuredConfig(map, latestUpdatedAt, latestUpdatedBy, true);
+    structured.has_gemini_env_secret = !!(env.GEMINI_API_KEY && String(env.GEMINI_API_KEY).trim().length > 0);
     return jsonResp({
       success: true,
-      config: buildStructuredConfig(map, latestUpdatedAt, latestUpdatedBy, true)
+      config: structured
     });
   }
 
@@ -1952,6 +1964,18 @@ export async function handleAdminRoutes(request, env, url, path, helpers) {
       if (body.support_email !== undefined) setKey("support_email", body.support_email.toString().trim().slice(0, 160));
       if (body.ai_enabled !== undefined) setKey("ai_enabled", body.ai_enabled ? "true" : "false");
       if (body.ai_daily_limit !== undefined) setKey("ai_daily_limit", Math.max(1, Math.min(200, parseInt(body.ai_daily_limit, 10) || 20)));
+      if (body.clear_gemini_api_key === true) {
+        setKey("gemini_api_key", "");
+      } else if (body.gemini_api_key && body.gemini_api_key.toString().trim()) {
+        setKey("gemini_api_key", body.gemini_api_key.toString().trim().slice(0, 200));
+      }
+      if (body.referral_badge_goal !== undefined) {
+        setKey("referral_badge_goal", Math.max(1, Math.min(50, parseInt(body.referral_badge_goal, 10) || 5)));
+      }
+      if (body.referral_badge_duration_days !== undefined) {
+        const parsedDays = parseInt(body.referral_badge_duration_days, 10);
+        setKey("referral_badge_duration_days", Number.isNaN(parsedDays) ? 30 : Math.max(0, Math.min(365, parsedDays)));
+      }
 
       if (body.feature_flags && typeof body.feature_flags === "object") {
         const cleanFlags = {

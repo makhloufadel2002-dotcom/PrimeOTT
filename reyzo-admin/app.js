@@ -1047,6 +1047,10 @@ function populateConfigForm(c) {
   if ($("cfgSupportEmail")) $("cfgSupportEmail").value = c.support_email || "reyzonsupport@gmail.com";
   if ($("cfgAiEnabled")) $("cfgAiEnabled").checked = c.ai_enabled !== false;
   if ($("cfgAiDailyLimit")) $("cfgAiDailyLimit").value = String(c.ai_daily_limit ?? 20);
+  if ($("cfgGeminiApiKey")) $("cfgGeminiApiKey").value = "";
+  $("geminiSavedNotice")?.classList.toggle("hidden", !(c.has_gemini_api_key || c.has_gemini_env_secret));
+  if ($("cfgReferralBadgeGoal")) $("cfgReferralBadgeGoal").value = String(c.referral_badge_goal ?? 5);
+  if ($("cfgReferralBadgeDays")) $("cfgReferralBadgeDays").value = String(c.referral_badge_duration_days ?? 30);
 
   $("cfgXtreamHost").value = c.xtream_host || "";
   // Credentials are write-only for security (never expose raw username/password in UI)
@@ -1139,6 +1143,11 @@ async function saveConfig(e) {
       support_email: $("cfgSupportEmail")?.value.trim() || "",
       ai_enabled: $("cfgAiEnabled") ? $("cfgAiEnabled").checked : true,
       ai_daily_limit: Math.max(1, Math.min(200, parseInt($("cfgAiDailyLimit")?.value || "20", 10) || 20)),
+      referral_badge_goal: Math.max(1, Math.min(50, parseInt($("cfgReferralBadgeGoal")?.value || "5", 10) || 5)),
+      referral_badge_duration_days: (() => {
+        const parsed = parseInt($("cfgReferralBadgeDays")?.value ?? "30", 10);
+        return Number.isNaN(parsed) ? 30 : Math.max(0, Math.min(365, parsed));
+      })(),
       xtream_host: $("cfgXtreamHost").value.trim(),
       feature_flags: {
         watch_together_enabled: $("flagWatchTogether").checked,
@@ -1149,8 +1158,10 @@ async function saveConfig(e) {
     };
     const xu = $("cfgXtreamUser").value.trim();
     const xp = $("cfgXtreamPass").value.trim();
+    const gKey = $("cfgGeminiApiKey")?.value.trim() || "";
     if (xu) payload.xtream_username = xu;
     if (xp) payload.xtream_password = xp;
+    if (gKey) payload.gemini_api_key = gKey;
 
     const res = await AdminApi.saveConfig(payload);
     populateConfigForm(res.config || {});

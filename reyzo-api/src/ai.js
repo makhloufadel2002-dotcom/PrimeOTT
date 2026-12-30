@@ -184,36 +184,58 @@ function extractJsonObject(rawText) {
   return null;
 }
 
-async function callGeminiJson(env, systemPrompt, userPrompt) {
-  if (!env.GEMINI_API_KEY) return null;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14000);
-  try {
-    const resp = await fetch(url, {
-      method: "POST",
-      signal: controller.signal,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.65,
-          maxOutputTokens: 1200,
-          responseMimeType: "application/json"
-        }
-      })
-    });
-    clearTimeout(timer);
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    const parsed = extractJsonObject(text);
-    return parsed ? { engine: "gemini-2.5-flash", data: parsed } : null;
-  } catch (_) {
-    clearTimeout(timer);
-    return null;
+async function callGeminiJson(env, systemPrompt, userPrompt, overrideApiKey = "") {
+  const apiKey = (env.GEMINI_API_KEY || overrideApiKey || "").toString().trim();
+  if (!apiKey) return null;
+
+  const models = [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-2.5-flash-lite"
+  ];
+
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 14000);
+    try {
+      const genCfg = {
+        temperature: 0.65,
+        maxOutputTokens: 2048,
+        responseMimeType: "application/json"
+      };
+      // Disable hidden thinking tokens on 2.5 models so all output tokens go to fast, sharp JSON answers
+      if (model.startsWith("gemini-2.5")) {
+        genCfg.thinkingConfig = { thinkingBudget: 0 };
+      }
+      const resp = await fetch(url, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: genCfg
+        })
+      });
+      clearTimeout(timer);
+      if (!resp.ok) {
+        // 400/401/403 invalid key -> stop trying other models immediately
+        if (resp.status === 401 || resp.status === 403) return null;
+        continue;
+      }
+      const data = await resp.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const text = parts.map(p => p?.text || "").join("\n").trim();
+      const parsed = extractJsonObject(text);
+      if (parsed) {
+        return { engine: model, data: parsed };
+      }
+    } catch (_) {
+      clearTimeout(timer);
+    }
   }
+  return null;
 }
 
 async function callGroqJson(env, systemPrompt, userPrompt) {
@@ -292,9 +314,10 @@ async function callWorkersAiJson(env, systemPrompt, userPrompt) {
   return null;
 }
 
-async function runStructuredAi(env, systemPrompt, userPrompt) {
-  if (env.GEMINI_API_KEY) {
-    const gem = await callGeminiJson(env, systemPrompt, userPrompt);
+async function runStructuredAi(env, systemPrompt, userPrompt, overrideGeminiKey = "") {
+  const effectiveGeminiKey = (env.GEMINI_API_KEY || overrideGeminiKey || "").toString().trim();
+  if (effectiveGeminiKey) {
+    const gem = await callGeminiJson(env, systemPrompt, userPrompt, effectiveGeminiKey);
     if (gem) return gem;
   }
   if (env.GROQ_API_KEY) {
@@ -1010,10 +1033,11 @@ export async function handleAiRoutes(request, env, url, path, helpers) {
     const used = await getDailyUsage(env.DB, userKey, dayKey);
     const isAdmin = role === "ADMIN" || role === "SUPER_ADMIN";
     const limit = isAdmin ? Math.max(cfg.ai_daily_limit, 100) : cfg.ai_daily_limit;
+    const hasGemini = !!(env.GEMINI_API_KEY || (cfg.gemini_api_key && cfg.gemini_api_key.trim()));
     return jsonResp({
       status: "success",
       enabled: !!cfg.ai_enabled,
-      engine: env.GEMINI_API_KEY ? "gemini-2.5-flash" : (env.GROQ_API_KEY ? "groq-llama-3.3" : "reyzo-hybrid-ai"),
+      engine: hasGemini ? "gemini-2.5-flash" : (env.GROQ_API_KEY ? "groq-llama-3.3" : "reyzo-hybrid-ai"),
       used,
       limit,
       remaining: Math.max(0, limit - used)
@@ -1154,7 +1178,7 @@ Rules:
         userPrompt = `${histText}Mode: ${mode.toUpperCase()}\nUser message: ${message}`;
       }
 
-      const aiRes = await runStructuredAi(env, systemPrompt, userPrompt);
+      const aiRes = await runStructuredAi(env, systemPrompt, userPrompt, cfg.gemini_api_key);
 
       let engineName = "";
       let replyText = "";
@@ -1292,7 +1316,7 @@ Return exactly 3 real, well-known similar titles released <= 2025.`;
 
       const userPrompt = `Title: ${title} (${year || "N/A"})\nType: ${mediaType}\nGenres: ${genres || "N/A"}\nOverview: ${overview || "N/A"}`;
 
-      const aiRes = await runStructuredAi(env, systemPrompt, userPrompt);
+      const aiRes = await runStructuredAi(env, systemPrompt, userPrompt, cfg.gemini_api_key);
       let payloadToCache = null;
 
       if (aiRes && aiRes.data) {

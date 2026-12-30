@@ -306,14 +306,33 @@ class ContentDetailActivity : AppCompatActivity() {
             ResourcesCompat.getFont(this, R.font.product_sans_egular)
         }.getOrNull() ?: Typeface.create("sans-serif", Typeface.NORMAL)
 
-        val item = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val item = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(EXTRA_VOD, VodItem::class.java)
         } else {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(EXTRA_VOD)
-        } ?: run {
-            finish()
-            return
+        }) ?: run {
+            val fallbackId = intent.getStringExtra("VOD_ID")?.trim().orEmpty()
+            val fallbackTitle = intent.getStringExtra("VOD_TITLE")?.trim().orEmpty()
+            if (fallbackId.isNotEmpty() || fallbackTitle.isNotEmpty()) {
+                val isSeriesFallback = intent.getBooleanExtra("VOD_IS_SERIES", false)
+                val posterFallback = intent.getStringExtra("VOD_POSTER")?.trim().orEmpty()
+                VodItem(
+                    id = fallbackId,
+                    title = fallbackTitle.ifEmpty { fallbackId },
+                    category = if (isSeriesFallback) "Series" else "Movies",
+                    rating = "7.5",
+                    year = "",
+                    posterUrl = posterFallback,
+                    streamUrls = emptyList(),
+                    isSeries = isSeriesFallback,
+                    description = "",
+                    backdropUrl = posterFallback
+                )
+            } else {
+                finish()
+                return
+            }
         }
         currentVod = item
 

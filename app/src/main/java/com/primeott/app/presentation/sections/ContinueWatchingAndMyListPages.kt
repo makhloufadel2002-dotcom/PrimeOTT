@@ -806,7 +806,7 @@ object ContinueWatchingAndMyListPages {
                             .load(thumbUrl)
                             .placeholder(ph)
                             .diskCacheStrategy(DiskCacheStrategy.ALL)
-                            .transition(DrawableTransitionOptions.withCrossFade(180))
+                            .dontAnimate()
                             .centerCrop()
                             .into(iv)
 
@@ -1399,7 +1399,7 @@ object ContinueWatchingAndMyListPages {
                             .load(vod.posterUrl.ifBlank { vod.backdropUrl })
                             .placeholder(ph)
                             .diskCacheStrategy(DiskCacheStrategy.ALL)
-                            .transition(DrawableTransitionOptions.withCrossFade(180))
+                            .dontAnimate()
                             .centerCrop()
                             .into(iv)
 

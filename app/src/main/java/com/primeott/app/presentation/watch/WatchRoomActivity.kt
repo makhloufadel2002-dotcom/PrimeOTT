@@ -1114,6 +1114,8 @@ class WatchTogetherController(
             participantsMap[localUserId] = ParticipantModel(localUserId, localUserName, "PARTICIPANT", isMuted = true, userHandle = myHandle, isVerified = meVerified, verifiedBadge = meBadge)
         }
 
+        room.roomName = WatchRoomUtils.localizeRoomName(hostContext, room.roomName, room.hostName)
+        room.streamTitle = WatchRoomUtils.localizeContentTitle(hostContext, room.streamTitle)
         appendSystemChat(hostContext.getString(R.string.wt_welcome_msg, room.roomName, room.roomCode))
         updateRoomHeaderAndPermissionsUI()
         playerUI.updatePlayerTitleText(room.streamTitle)
@@ -2049,6 +2051,7 @@ class WatchTogetherController(
             pollId = pollId,
             options = options,
             isHost = isHost,
+            localVoterId = localUserId.ifBlank { localUserName },
             onLocalVote = { idx ->
                 syncClient.broadcastRoomEvent(
                     room.roomCode,

@@ -393,6 +393,10 @@ export const TRANSLATIONS = {
     cfg_ai_enable: "تفعيل REYZO AI في التطبيق",
     cfg_ai_enable_desc: "يستخدم Cloudflare Workers AI المجاني ويتحوّل تلقائياً إلى Gemini عند إضافة GEMINI_API_KEY",
     cfg_ai_daily_limit: "الحد اليومي للرسائل لكل مستخدم",
+    cfg_referral_badge_title: "🏅 التحكم في شارة التوثيق بالدعوات (Referral Badge)",
+    cfg_referral_badge_desc: "تحكّم في عدد الأصدقاء المسجّلين المطلوب للحصول على شارة التوثيق الزرقاء ومدة صلاحيتها بالأيام (ضع 0 لجعل الشارة دائمة)",
+    cfg_referral_badge_goal: "عدد المدعوين المطلوب للبادج (1 - 50)",
+    cfg_referral_badge_days: "مدة صلاحية البادج بالأيام (0 = دائم، 1 - 365)",
     // v4.0 Broadcast Studio Navigation & UX
     nav_grp_overview: "القيادة والمراقبة",
     nav_grp_media: "البث والمحتوى",
@@ -830,6 +834,10 @@ export const TRANSLATIONS = {
     cfg_ai_enable: "Enable REYZO AI in App",
     cfg_ai_enable_desc: "Uses free Cloudflare Workers AI by default, auto-upgrades to Gemini when GEMINI_API_KEY is set",
     cfg_ai_daily_limit: "Daily Messages Limit per User",
+    cfg_referral_badge_title: "🏅 Referral Verified Badge Control",
+    cfg_referral_badge_desc: "Set how many registered invited friends unlock the Blue Verified Badge and how many days it lasts (0 = permanent)",
+    cfg_referral_badge_goal: "Required Invited Friends (1 - 50)",
+    cfg_referral_badge_days: "Badge Duration in Days (0 = Permanent, 1 - 365)",
     // v4.0 Broadcast Studio Navigation & UX
     nav_grp_overview: "Overview",
     nav_grp_media: "Broadcast & Media",
@@ -1267,6 +1275,10 @@ export const TRANSLATIONS = {
     cfg_ai_enable: "Activer REYZO AI dans l'application",
     cfg_ai_enable_desc: "Utilise Cloudflare Workers AI gratuit par défaut, bascule sur Gemini si GEMINI_API_KEY est défini",
     cfg_ai_daily_limit: "Limite quotidienne de messages / utilisateur",
+    cfg_referral_badge_title: "🏅 Contrôle du Badge Vérifié (Parrainage)",
+    cfg_referral_badge_desc: "Définissez le nombre d'amis inscrits requis pour débloquer le Badge Bleu et sa durée en jours (0 = permanent)",
+    cfg_referral_badge_goal: "Nombre d'invités requis (1 - 50)",
+    cfg_referral_badge_days: "Durée du badge en jours (0 = permanent, 1 - 365)",
     // v4.0 Broadcast Studio Navigation & UX
     nav_grp_overview: "Vue d'ensemble",
     nav_grp_media: "Diffusion & Contenu",

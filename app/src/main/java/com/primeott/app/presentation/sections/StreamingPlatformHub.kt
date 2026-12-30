@@ -611,7 +611,7 @@ private class PlatformPosterGridAdapter(
             .diskCacheStrategy(DiskCacheStrategy.ALL)
             .placeholder(placeholder)
             .error(placeholder)
-            .transition(DrawableTransitionOptions.withCrossFade(160))
+            .dontAnimate()
             .centerCrop()
             .into(holder.ivPoster)
 

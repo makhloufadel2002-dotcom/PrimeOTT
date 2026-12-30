@@ -81,6 +81,26 @@ export async function recordReferralDownload(env, refCodeRaw, ipHash, now) {
  * - Device fingerprint (device_id) & IP deduplication prevent multi-account farming
  * - At 5 real signups, grants a 30-day Temporary Blue Verified Badge (never Gold VIP, never downgrades permanent badges)
  */
+async function loadReferralRewardPolicy(db) {
+  let goal = 5;
+  let rewardDays = 30;
+  try {
+    const rows = await db.prepare(
+      "SELECT key, value FROM app_config WHERE key IN ('referral_badge_goal', 'referral_badge_duration_days')"
+    ).all();
+    for (const r of (rows.results || [])) {
+      if (r.key === "referral_badge_goal") {
+        const g = parseInt(r.value, 10);
+        if (!Number.isNaN(g)) goal = Math.max(1, Math.min(50, g));
+      } else if (r.key === "referral_badge_duration_days") {
+        const d = parseInt(r.value, 10);
+        if (!Number.isNaN(d)) rewardDays = Math.max(0, Math.min(365, d));
+      }
+    }
+  } catch (_) {}
+  return { goal, rewardDays };
+}
+
 export async function creditVerifiedReferralSignup(env, inviterCodeRaw, inviteeRow, deviceIdRaw, ipHash, now = Date.now()) {
   if (!env.DB || !inviterCodeRaw || !inviteeRow || !inviteeRow.id) {
     return { ok: false, code: "INVALID_INPUT" };
@@ -131,9 +151,8 @@ export async function creditVerifiedReferralSignup(env, inviterCodeRaw, inviteeR
     if (dupIp && dupIp.id) return { ok: false, code: "DUPLICATE_IP" };
   }
 
+  const { goal: REFERRAL_GOAL, rewardDays: REWARD_DAYS } = await loadReferralRewardPolicy(env.DB);
   const newCount = Number(inviter.referral_count || 0) + 1;
-  const REFERRAL_GOAL = 5;
-  const REWARD_DAYS = 30;
 
   const stmts = [
     env.DB.prepare(
@@ -147,30 +166,34 @@ export async function creditVerifiedReferralSignup(env, inviterCodeRaw, inviteeR
     ).bind(newCount, now, inviter.id)
   ];
 
-  // Auto-grant 30-day Temporary Blue Verified Badge every 5 real signups (never overwrites permanent staff/gold/blue!)
+  // Auto-grant Blue Verified Badge every REFERRAL_GOAL real signups (never overwrites permanent staff/gold/blue!)
   const hasPermanentBadge = !!inviter.is_verified && Number(inviter.verified_expires_at || 0) === 0;
   let grantedTempBadge = false;
   if (newCount >= REFERRAL_GOAL && newCount % REFERRAL_GOAL === 0 && !hasPermanentBadge) {
+    const isPermanentReward = REWARD_DAYS === 0;
     const baseTime = Math.max(now, Number(inviter.verified_expires_at || 0));
-    const expiresAt = baseTime + REWARD_DAYS * 86400 * 1000;
+    const expiresAt = isPermanentReward ? 0 : (baseTime + REWARD_DAYS * 86400 * 1000);
     grantedTempBadge = true;
     stmts.push(
       env.DB.prepare(
         "UPDATE users SET is_verified = 1, verified_badge = 'blue', verified_at = ?, verified_expires_at = ?, updated_at = ? WHERE id = ?"
       ).bind(now, expiresAt, now, inviter.id)
     );
+    const arDuration = isPermanentReward ? "بشكل دائم" : `لمدة ${REWARD_DAYS} يوماً`;
+    const enDuration = isPermanentReward ? "permanently" : `for ${REWARD_DAYS} days`;
+    const frDuration = isPermanentReward ? "de façon permanente" : `pendant ${REWARD_DAYS} jours`;
     const i18nPayload = JSON.stringify({
       ar: {
         title: "مبروك! حصلت على شارة التوثيق الزرقاء ✓",
-        body: `أكملت دعوة ${newCount} أصدقاء سجّلوا حساباتهم في REYZO TV! تم تفعيل شارة التوثيق الزرقاء المؤقتة لمدة ${REWARD_DAYS} يوماً.`
+        body: `أكملت دعوة ${newCount} أصدقاء سجّلوا حساباتهم في REYZO TV! تم تفعيل شارة التوثيق الزرقاء ${arDuration}.`
       },
       en: {
         title: "Blue Verified Badge Unlocked ✓",
-        body: `You invited ${newCount} friends who registered on REYZO TV! Your temporary Blue Verified Badge is now active for ${REWARD_DAYS} days.`
+        body: `You invited ${newCount} friends who registered on REYZO TV! Your Blue Verified Badge is now active ${enDuration}.`
       },
       fr: {
         title: "Badge Vérifié Bleu débloqué ✓",
-        body: `Vous avez invité ${newCount} amis inscrits sur REYZO TV ! Votre badge vérifié bleu temporaire est actif pendant ${REWARD_DAYS} jours.`
+        body: `Vous avez invité ${newCount} amis inscrits sur REYZO TV ! Votre badge vérifié bleu est actif ${frDuration}.`
       }
     });
     stmts.push(
@@ -179,7 +202,7 @@ export async function creditVerifiedReferralSignup(env, inviterCodeRaw, inviteeR
          VALUES (?, ?, 'SUCCESS', ?, '', ?, 1, ?, ?, 'system')`
       ).bind(
         "مبروك! حصلت على شارة التوثيق الزرقاء ✓",
-        `تم تفعيل شارة التوثيق الزرقاء المؤقتة لمدة ${REWARD_DAYS} يوماً.`,
+        `تم تفعيل شارة التوثيق الزرقاء ${arDuration}.`,
         canonInviter,
         i18nPayload,
         now + 14 * 86400 * 1000,
@@ -672,19 +695,20 @@ export async function handleV4PublicRoutes(request, env, url, path, helpers) {
     const { userKey, userRow } = await resolveUserKeyFromRequest(request, env, url, null, helpers);
     if (!userKey || !userRow) return jsonResp({ success: false, message: "Sign in required" }, 401);
 
-    const [uFull, evRows] = await Promise.all([
+    const [uFull, evRows, policy] = await Promise.all([
       env.DB.prepare(
         "SELECT username, full_name, is_verified, verified_badge, verified_expires_at, invited_by, created_at, referral_count FROM users WHERE id = ?"
       ).bind(userRow.id).first(),
       env.DB.prepare(
         "SELECT event_type, target_user_key, created_at FROM referral_events WHERE referrer_key = ? AND event_type = 'signup' ORDER BY created_at DESC LIMIT 20"
-      ).bind(userKey).all()
+      ).bind(userKey).all(),
+      loadReferralRewardPolicy(env.DB)
     ]);
 
     const now = Date.now();
     const refCount = Number(uFull?.referral_count || 0);
-    const goal = 5;
-    const rewardDays = 30;
+    const goal = policy.goal;
+    const rewardDays = policy.rewardDays;
     const activeVerified = isVerificationActive(uFull, now);
     const expiresAt = Number(uFull?.verified_expires_at || 0);
     const isTemporaryBadge = activeVerified && expiresAt > now;

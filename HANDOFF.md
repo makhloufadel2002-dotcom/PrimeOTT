@@ -1060,6 +1060,25 @@
 
 ---
 
+## REYZO v4.0.4 (`versionCode = 68`) — Email OTP Verification, Configurable Referral Badge, Gemini 2.5 Flash Upgrade, Crash & Stability Fixes COMPLETED ✅
+- [x] **1. توثيق البريد الإلكتروني برمز OTP قبل فتح الحساب (`POST /auth/register/send-code` + `POST /auth/register` + `RegisterActivity.kt`):**
+  - عند التسجيل بالبريد الإلكتروني يُرسل رمز تحقق من 6 أرقام عبر Brevo بقالب REYZO المترجم (AR/FR/EN، بدون `List-Unsubscribe`) مع مهلة 10 دقائق وعداد 30 ثانية لإعادة الإرسال، ولا يُفتح الحساب إلا بعد التحقق الصحيح من الرمز.
+- [x] **2. التحكم الكامل من لوحة التحكم في شارة الدعوات (`referral_badge_goal` & `referral_badge_duration_days`):**
+  - أُضيف قسم **«التحكم في شارة التوثيق بالدعوات»** في `reyzo-admin` لتحديد عدد المدعوين المطلوب (`1–50`) ومدة صلاحية الشارة بالأيام (`0 = دائم` أو `1–365`) مع تطبيق فوري في `reyzo-api/src/v4-features.js` و`ReyzoWrappedAndReferralSheet.kt`.
+- [x] **3. ترقية REYZO AI إلى Google Gemini 2.5 Flash (`reyzo-api/src/ai.js` + `reyzo-admin`):**
+  - تفعيل سلسلة نماذج `gemini-2.5-flash` (مع `thinkingBudget: 0` لسرعة فائقة وإخراج JSON كامل) ← `gemini-2.0-flash` ← `gemini-2.5-flash-lite`، ودعم حفظ مفتاح `GEMINI_API_KEY` عبر أسرار Cloudflare Workers أو من لوحة التحكم (`Write-only`).
+- [x] **4. إصلاح كراش `Canvas: trying to use a recycled bitmap` من سجل الخطأ المرفق:**
+  - إزالة تمرير `ivHeroPoster.drawable` المملوك لـ Glide كـ `placeholder` واستبدال `DrawableTransitionOptions.withCrossFade(...)` بـ `.dontAnimate()` في كل محولات RecyclerView (`AppSectionsFragments`, `ContinueWatchingAndMyListPages`, `StreamingPlatformHub`, `WatchRoomAdapters`).
+- [x] **5. إصلاح إغلاق التطبيق عند الضغط على فيلم من مفضلة ملف شخصي آخر (`PublicProfileSheet.kt` + `ContentDetailActivity.kt`):**
+  - تمرير `VodItem` الكامل عبر `ContentDetailActivity.EXTRA_VOD` مع إضافة fallback دفاعي داخل `ContentDetailActivity`.
+- [x] **6. إصلاح إعادة تشغيل التطبيق تلقائياً عند الخروج والعودة (`AndroidManifest.xml`, `SplashActivity.kt`, `MainActivity.kt`):**
+  - تحويل `MainActivity` إلى `singleTop` وإزالة `FLAG_ACTIVITY_CLEAR_TASK` من انتقال `SplashActivity → MainActivity` مع حارس `MainActivity.isAlive` لاستئناف نفس الجلسة فوراً دون إعادة التشغيل.
+- [x] **7. توحيد لغة غرف Watch Together وتحديث السونداج (`WatchRoomUtils.kt`, `WatchRoomAdapters.kt`, `WatchLobbyManager.kt`, `WatchRoomActivity.kt`, `RoomPollAndCelebrationHelper.kt`):**
+  - تعريب/ترجمة أسماء الغرف التلقائية (`غرفة X` / `Salon de X` / `X's Room`) وعبارات المحتوى الافتراضية تلقائياً حسب لغة المستخدم الحالي.
+  - إخفاء النسب المئوية (`%`) من تصويت الفيلم وعرض **عدد المصوتين لكل فيلم + إجمالي عدد المصوتين (`👥`)** مع منع تكرار عدّ صوت المستخدم المحلي.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

@@ -125,7 +125,7 @@ object ReyzoWrappedAndReferralSheet {
             gravity = Gravity.CENTER
         })
 
-        root.addView(TextView(context).apply {
+        val tvReferralDesc = TextView(context).apply {
             text = tr(
                 "تُحتسب النقطة فقط عند تسجيل صديقك حساباً جديداً داخل التطبيق باستخدام كودك. عند 5 حسابات مسجّلة تحصل على شارة التوثيق الزرقاء المؤقتة لمدة 30 يوماً.",
                 "Un point est validé uniquement lorsqu'un ami crée un compte dans l'app avec votre code. À 5 inscriptions, recevez le badge vérifié bleu temporaire (30 jours).",
@@ -136,7 +136,8 @@ object ReyzoWrappedAndReferralSheet {
             typeface = fontReg
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(6), dp(4), dp(14))
-        })
+        }
+        root.addView(tvReferralDesc)
 
         // Compact 3-Step Visual Pill Strip
         val stepsRow = LinearLayout(context).apply {
@@ -146,12 +147,13 @@ object ReyzoWrappedAndReferralSheet {
                 bottomMargin = dp(14)
             }
         }
+        var tvStep3RewardPill: TextView? = null
         listOf(
             tr("1. شارك الكود", "1. Partagez", "1. Share Code"),
             tr("2. يسجّل حساباً", "2. Inscription", "2. Real Signup"),
             tr("3. أزرق 30 يوم", "3. Bleu 30j", "3. Blue 30d")
         ).forEachIndexed { i, stepLabel ->
-            stepsRow.addView(TextView(context).apply {
+            val pillTv = TextView(context).apply {
                 text = stepLabel
                 setTextColor(Color.parseColor(if (i == 2) "#7DD3FC" else "#CBD5E1"))
                 textSize = 10.5f
@@ -167,7 +169,9 @@ object ReyzoWrappedAndReferralSheet {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (i < 2) marginEnd = dp(6)
                 }
-            })
+            }
+            if (i == 2) tvStep3RewardPill = pillTv
+            stepsRow.addView(pillTv)
         }
         root.addView(stepsRow)
 
@@ -434,9 +438,29 @@ object ReyzoWrappedAndReferralSheet {
                 activeInviteUrl = status.shareUrl
             }
             val goal = status.vipGoal.coerceAtLeast(1)
+            val rewardDays = status.rewardDays.coerceAtLeast(0)
             val count = status.referralCount.coerceAtLeast(0)
             val pct = if (count == 0) 0.04f else (count.toFloat() / goal.toFloat()).coerceIn(0.06f, 1f)
             tvCountBadge.text = "$count / $goal"
+
+            tvReferralDesc.text = if (rewardDays == 0) {
+                tr(
+                    "تُحتسب النقطة فقط عند تسجيل صديقك حساباً جديداً داخل التطبيق باستخدام كودك. عند $goal حسابات مسجّلة تحصل على شارة التوثيق الزرقاء الدائمة.",
+                    "Un point est validé uniquement lorsqu'un ami crée un compte dans l'app avec votre code. À $goal inscriptions, recevez le badge vérifié bleu permanent.",
+                    "Points count only when a friend creates a real account in the app with your code. Reach $goal signups to unlock a permanent Blue Verified Badge."
+                )
+            } else {
+                tr(
+                    "تُحتسب النقطة فقط عند تسجيل صديقك حساباً جديداً داخل التطبيق باستخدام كودك. عند $goal حسابات مسجّلة تحصل على شارة التوثيق الزرقاء المؤقتة لمدة $rewardDays يوماً.",
+                    "Un point est validé uniquement lorsqu'un ami crée un compte dans l'app avec votre code. À $goal inscriptions, recevez le badge vérifié bleu temporaire ($rewardDays jours).",
+                    "Points count only when a friend creates a real account in the app with your code. Reach $goal signups to unlock a temporary $rewardDays-day Blue Verified Badge."
+                )
+            }
+            tvStep3RewardPill?.text = if (rewardDays == 0) {
+                tr("3. أزرق دائم", "3. Bleu ∞", "3. Blue ∞")
+            } else {
+                tr("3. أزرق $rewardDays يوم", "3. Bleu ${rewardDays}j", "3. Blue ${rewardDays}d")
+            }
 
             tvCountLabel.text = if (count >= goal) {
                 tr(
@@ -446,11 +470,19 @@ object ReyzoWrappedAndReferralSheet {
                 )
             } else {
                 val rem = (goal - count).coerceAtLeast(1)
-                tr(
-                    "متبقي $rem تسجيلات للتوثيق الأزرق (${status.rewardDays} يوم)",
-                    "Plus que $rem inscriptions pour le Badge Bleu (${status.rewardDays}j)",
-                    "$rem more signups for Blue Verified (${status.rewardDays}d)"
-                )
+                if (rewardDays == 0) {
+                    tr(
+                        "متبقي $rem تسجيلات للتوثيق الأزرق الدائم",
+                        "Plus que $rem inscriptions pour le Badge Bleu permanent",
+                        "$rem more signups for permanent Blue Verified"
+                    )
+                } else {
+                    tr(
+                        "متبقي $rem تسجيلات للتوثيق الأزرق ($rewardDays يوم)",
+                        "Plus que $rem inscriptions pour le Badge Bleu (${rewardDays}j)",
+                        "$rem more signups for Blue Verified (${rewardDays}d)"
+                    )
+                }
             }
 
             if (status.isTemporaryBadge && status.daysRemaining > 0) {

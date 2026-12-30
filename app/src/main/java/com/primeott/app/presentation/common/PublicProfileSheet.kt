@@ -318,12 +318,29 @@ object PublicProfileSheet {
                         }
                         setOnClickListener {
                             sheet.dismiss()
-                            context.startActivity(Intent(context, ContentDetailActivity::class.java).apply {
+                            val vodItem = com.primeott.app.domain.model.VodItem(
+                                id = pick.id,
+                                title = pick.title,
+                                category = if (pick.isSeries) "Series" else "Movies",
+                                rating = pick.rating.ifBlank { "7.5" },
+                                year = "",
+                                posterUrl = pick.poster,
+                                streamUrls = emptyList(),
+                                isSeries = pick.isSeries,
+                                description = "",
+                                backdropUrl = pick.poster
+                            )
+                            val detailIntent = Intent(context, ContentDetailActivity::class.java).apply {
+                                putExtra(ContentDetailActivity.EXTRA_VOD, vodItem)
                                 putExtra("VOD_ID", pick.id)
                                 putExtra("VOD_TITLE", pick.title)
                                 putExtra("VOD_POSTER", pick.poster)
                                 putExtra("VOD_IS_SERIES", pick.isSeries)
-                            })
+                                if (context !is android.app.Activity) {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                            }
+                            runCatching { context.startActivity(detailIntent) }
                         }
                     }
                     val iv = ImageView(context).apply {

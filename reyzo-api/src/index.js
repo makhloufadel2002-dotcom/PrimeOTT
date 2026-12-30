@@ -384,6 +384,79 @@ function buildPasswordResetEmail({ lang, displayName, otpCode, resetLink, logoUr
   return { subject: copy.subject, html, lang: l };
 }
 
+function buildRegisterVerificationEmail({ lang, displayName, otpCode, logoUrl, supportUrl, supportEmail }) {
+  const l = normalizeEmailLang(lang);
+  const safeName = escapeHtml(displayName || "REYZO");
+  const safeSupportUrl = escapeHtml(supportUrl || "https://t.me/REYZO_Support");
+  const tgHandle = (supportUrl || "").includes("t.me/")
+    ? "@" + (supportUrl.split("t.me/")[1] || "REYZO_Support").split(/[/?#]/)[0]
+    : "@REYZO_Support";
+  const safeEmail = escapeHtml(supportEmail || "reyzonsupport@gmail.com");
+
+  const copy = l === "fr" ? {
+    dir: "ltr",
+    align: "left",
+    subject: "REYZO — Code de vérification de votre compte",
+    title: "Vérification de votre e-mail",
+    greeting: `Bienvenue <b>${safeName}</b>,`,
+    intro: "Entrez le code de vérification ci-dessous dans l'application REYZO pour activer votre nouveau compte :",
+    expiry: "Ce code est valable pendant 10 minutes uniquement.",
+    ignore: "Si vous n'avez pas tenté de créer un compte REYZO, vous pouvez ignorer cet e-mail en toute sécurité.",
+    helpLabel: "Besoin d'aide ? Contactez notre support :"
+  } : l === "en" ? {
+    dir: "ltr",
+    align: "left",
+    subject: "REYZO — Verify Your Email Address",
+    title: "Email Verification",
+    greeting: `Welcome <b>${safeName}</b>,`,
+    intro: "Enter the verification code below inside the REYZO app to confirm your email and open your new account:",
+    expiry: "This code expires in 10 minutes.",
+    ignore: "If you did not request a REYZO account, you can safely ignore this email.",
+    helpLabel: "Need help? Contact our support team:"
+  } : {
+    dir: "rtl",
+    align: "right",
+    subject: "REYZO — رمز توثيق حسابك الجديد",
+    title: "توثيق البريد الإلكتروني",
+    greeting: `مرحباً <b>${safeName}</b>،`,
+    intro: "أدخل رمز التوثيق التالي داخل تطبيق REYZO لتأكيد بريدك الإلكتروني وفتح حسابك الجديد:",
+    expiry: "الرمز صالح لمدة 10 دقائق فقط.",
+    ignore: "إذا لم تقم بإنشاء حساب على REYZO، يمكنك تجاهل هذه الرسالة بأمان.",
+    helpLabel: "هل تحتاج مساعدة؟ تواصل مع فريق الدعم:"
+  };
+
+  const html = `<!doctype html>
+<html lang="${l}" dir="${copy.dir}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:24px 12px;background:#070A12;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#FFFFFF;">
+  <div style="max-width:480px;margin:0 auto;background:#0E1320;border:1px solid #1E293B;border-radius:20px;padding:30px 26px;direction:${copy.dir};text-align:${copy.align};">
+    <div style="text-align:center;margin-bottom:20px;">
+      <img src="${escapeHtml(logoUrl)}" width="78" height="78" alt="REYZO" style="display:block;margin:0 auto 12px;border-radius:18px;border:1px solid #262F45;" />
+      <h2 style="margin:0;color:#FFFFFF;font-size:20px;font-weight:800;letter-spacing:0.3px;">${copy.title}</h2>
+    </div>
+    <p style="margin:0 0 10px;color:#E2E8F0;font-size:15px;line-height:1.6;">${copy.greeting}</p>
+    <p style="margin:0 0 18px;color:#CBD5E1;font-size:14px;line-height:1.6;">${copy.intro}</p>
+    <div style="background:#080B14;border:1.5px solid #E50914;border-radius:14px;padding:18px 12px;text-align:center;margin:18px 0;">
+      <span style="font-size:34px;letter-spacing:9px;font-weight:800;color:#FFFFFF;font-family:'Courier New',monospace;">${escapeHtml(otpCode)}</span>
+    </div>
+    <p style="margin:0 0 18px;text-align:center;color:#94A3B8;font-size:12.5px;">${copy.expiry}</p>
+    <p style="margin:14px 0 0;color:#64748B;font-size:12px;line-height:1.6;">${copy.ignore}</p>
+    <hr style="border:none;border-top:1px solid #1E293B;margin:22px 0 16px;" />
+    <div style="text-align:center;color:#94A3B8;font-size:12px;line-height:1.8;">
+      <div>${copy.helpLabel}</div>
+      <div style="margin-top:4px;">
+        <a href="${safeSupportUrl}" style="color:#38BDF8;text-decoration:none;font-weight:700;">Telegram: ${escapeHtml(tgHandle)}</a>
+        &nbsp;•&nbsp;
+        <a href="mailto:${safeEmail}" style="color:#60A5FA;text-decoration:none;font-weight:700;">${safeEmail}</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  return { subject: copy.subject, html, lang: l };
+}
+
 // ==================== D1 HELPERS ====================
 async function findUserByIdentifier(db, identifier) {
   const key = cleanKey(identifier);
@@ -1779,6 +1852,113 @@ export default {
     }
 
     // ==================== 1. AUTHENTICATION (PBKDF2 + JWT + GOOGLE + BREVO OTP) ====================
+    if (path === "/auth/register/send-code" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const email = cleanEmail(body.email);
+        const username = cleanKey(body.username);
+        const fullName = (body.fullName || body.username || "").toString().trim();
+        const password = (body.password || "").toString();
+        const mailLang = normalizeEmailLang(body.appLang || body.lang || url.searchParams.get("lang") || "ar");
+
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+          return jsonResp({ success: false, errorType: "INVALID_EMAIL", message: "يرجى إدخال بريد إلكتروني صحيح" }, 400);
+        }
+        if (!username || username.length < 3) {
+          return jsonResp({ success: false, errorType: "INVALID_USERNAME", message: "اسم المستخدم يجب أن يكون 3 أحرف على الأقل" }, 400);
+        }
+        if (password && password.length < 6) {
+          return jsonResp({ success: false, errorType: "WEAK_PASSWORD", message: "كلمة المرور يجب أن تكون 6 أحرف على الأقل" }, 400);
+        }
+
+        const ownerEmail = getSuperAdminEmail(env);
+        const existingEmail = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+
+        if (email === ownerEmail && !existingEmail) {
+          return jsonResp({
+            success: false,
+            errorType: "OWNER_USE_ACTIVATION",
+            message: "حساب المالك محمي — استخدم تسجيل الدخول عبر Google أو فعّله برمز البريد من لوحة التحكم"
+          }, 403);
+        }
+
+        const { map: cfgMap } = await loadAppConfigMap(env.DB);
+        const cfg = buildStructuredConfig(cfgMap);
+        if (email !== ownerEmail && cfg.feature_flags && cfg.feature_flags.registration_enabled === false) {
+          return jsonResp({
+            success: false,
+            errorType: "REGISTRATION_DISABLED",
+            message: "التسجيل الجديد متوقف مؤقتاً من قِبل الإدارة"
+          }, 403);
+        }
+
+        if (existingEmail && existingEmail.is_banned) {
+          return bannedResponse(existingEmail, jsonResp);
+        }
+        if (existingEmail && existingEmail.has_password) {
+          return jsonResp({ success: false, errorType: "EMAIL_EXISTS", message: "Email Already Registered" }, 409);
+        }
+        const existingUser = await env.DB.prepare("SELECT id, email FROM users WHERE username = ?").bind(username).first();
+        if (existingUser && existingUser.email !== email) {
+          return jsonResp({ success: false, errorType: "USERNAME_EXISTS", message: "Username Already Exists" }, 409);
+        }
+
+        const otpKey = `reg_otp:${email}`;
+        const now = Date.now();
+        const prevOtp = await env.DB.prepare("SELECT created_at FROM password_resets WHERE email = ?").bind(otpKey).first();
+        if (prevOtp && prevOtp.created_at && (now - Number(prevOtp.created_at)) < 30_000) {
+          const waitSec = Math.ceil((30_000 - (now - Number(prevOtp.created_at))) / 1000);
+          return jsonResp({
+            success: false,
+            errorType: "COOLDOWN",
+            retryAfterSeconds: waitSec,
+            message: `يرجى الانتظار ${waitSec} ثانية قبل إعادة إرسال الرمز`
+          }, 429);
+        }
+
+        const bytes = new Uint32Array(1);
+        crypto.getRandomValues(bytes);
+        const otpCode = String(100000 + (bytes[0] % 900000));
+        const codeHash = await sha256Hex("reg:" + otpCode + ":" + email);
+        const expiresAt = now + 10 * 60 * 1000;
+
+        await env.DB.prepare(
+          `INSERT INTO password_resets (email, code_hash, attempts, expires_at, created_at)
+           VALUES (?, ?, 0, ?, ?)
+           ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, attempts = 0, expires_at = excluded.expires_at, created_at = excluded.created_at`
+        ).bind(otpKey, codeHash, expiresAt, now).run();
+
+        let supportUrl = "https://t.me/REYZO_Support";
+        const cfgSup = (cfg.support_url || "").toString().trim();
+        if (cfgSup.startsWith("http://") || cfgSup.startsWith("https://")) {
+          supportUrl = cfgSup;
+        }
+        const logoUrl = `${url.origin}/assets/reyzo-logo.png`;
+        const emailDoc = buildRegisterVerificationEmail({
+          lang: mailLang,
+          displayName: fullName || username,
+          otpCode,
+          logoUrl,
+          supportUrl,
+          supportEmail: cfg.support_email || env.EMAIL_FROM || "reyzonsupport@gmail.com"
+        });
+
+        const mailRes = await sendEmail(env, email, fullName || username, emailDoc.subject, emailDoc.html);
+        if (!mailRes.ok) {
+          if (mailRes.error === "EMAIL_NOT_CONFIGURED") {
+            return jsonResp({ success: false, errorType: "EMAIL_NOT_CONFIGURED", message: "خدمة إرسال البريد غير مفعّلة حالياً" }, 503);
+          }
+          return jsonResp({ success: false, errorType: "MAIL_FAILED", message: "تعذّر إرسال رمز التوثيق إلى بريدك، تحقق من صحة الإيميل وحاول مجدداً", detail: mailRes.error }, 502);
+        }
+
+        const [lp, dp] = email.split("@");
+        const maskedEmail = lp.slice(0, 2) + "***@" + (dp || "");
+        return jsonResp({ success: true, maskedEmail, expiresInSeconds: 600, lang: mailLang });
+      } catch (e) {
+        return jsonResp({ success: false, message: e.message }, 400);
+      }
+    }
+
     if (path === "/auth/register" && request.method === "POST") {
       try {
         const body = await request.json();
@@ -1786,12 +1966,20 @@ export default {
         const username = cleanKey(body.username);
         const fullName = (body.fullName || body.username || "").toString().trim();
         const password = (body.password || "").toString();
+        const verificationCode = (body.verificationCode || body.otpCode || body.code || "").toString().trim();
 
         if (!email || !username || !password) {
           return jsonResp({ success: false, message: "يرجى ملء جميع الحقول المطلوبة" }, 400);
         }
         if (password.length < 6) {
           return jsonResp({ success: false, message: "كلمة المرور يجب أن تكون 6 أحرف على الأقل" }, 400);
+        }
+        if (!/^\d{6}$/.test(verificationCode)) {
+          return jsonResp({
+            success: false,
+            errorType: "EMAIL_VERIFICATION_REQUIRED",
+            message: "يجب توثيق البريد الإلكتروني برمز التحقق (6 أرقام) أولاً قبل فتح الحساب"
+          }, 403);
         }
 
         const ownerEmail = getSuperAdminEmail(env);
@@ -1823,14 +2011,51 @@ export default {
           return bannedResponse(existingEmail, jsonResp);
         }
         if (existingEmail && existingEmail.has_password) {
-          return jsonResp({ success: false, message: "Email Already Registered" }, 409);
+          return jsonResp({ success: false, errorType: "EMAIL_EXISTS", message: "Email Already Registered" }, 409);
         }
         const existingUser = await env.DB.prepare("SELECT id, email FROM users WHERE username = ?").bind(username).first();
         if (existingUser && existingUser.email !== email) {
-          return jsonResp({ success: false, message: "Username Already Exists" }, 409);
+          return jsonResp({ success: false, errorType: "USERNAME_EXISTS", message: "Username Already Exists" }, 409);
         }
 
+        // Verify 6-digit email OTP before creating the account
         const now = Date.now();
+        const otpKey = `reg_otp:${email}`;
+        const otpRow = await env.DB.prepare("SELECT * FROM password_resets WHERE email = ?").bind(otpKey).first();
+        if (!otpRow || !otpRow.code_hash) {
+          return jsonResp({
+            success: false,
+            errorType: "OTP_EXPIRED",
+            message: "انتهت صلاحية رمز التوثيق أو لم يُطلب بعد، يرجى طلب رمز جديد"
+          }, 400);
+        }
+        if (Number(otpRow.expires_at || 0) < now) {
+          await env.DB.prepare("DELETE FROM password_resets WHERE email = ?").bind(otpKey).run();
+          return jsonResp({
+            success: false,
+            errorType: "OTP_EXPIRED",
+            message: "انتهت صلاحية رمز التوثيق، يرجى طلب رمز جديد"
+          }, 400);
+        }
+        if (Number(otpRow.attempts || 0) >= 5) {
+          await env.DB.prepare("DELETE FROM password_resets WHERE email = ?").bind(otpKey).run();
+          return jsonResp({
+            success: false,
+            errorType: "OTP_MAX_ATTEMPTS",
+            message: "تجاوزت الحد المسموح للمحاولات، يرجى طلب رمز جديد"
+          }, 429);
+        }
+        const expectedHash = await sha256Hex("reg:" + verificationCode + ":" + email);
+        if (!timingSafeEqual(expectedHash, String(otpRow.code_hash))) {
+          await env.DB.prepare("UPDATE password_resets SET attempts = attempts + 1 WHERE email = ?").bind(otpKey).run();
+          return jsonResp({
+            success: false,
+            errorType: "INVALID_OTP",
+            message: "رمز التوثيق غير صحيح، يرجى التأكد من البريد الإلكتروني"
+          }, 400);
+        }
+        await env.DB.prepare("DELETE FROM password_resets WHERE email = ?").bind(otpKey).run();
+
         const passHash = await hashPassword(password);
 
         if (existingEmail) {

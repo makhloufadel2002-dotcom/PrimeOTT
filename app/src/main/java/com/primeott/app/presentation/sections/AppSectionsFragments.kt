@@ -2362,7 +2362,7 @@ class RecentLandscapeAdapter(
             Glide.with(ctx)
                 .load(thumbUrl)
                 .placeholder(placeholder)
-                .transition(DrawableTransitionOptions.withCrossFade(220))
+                .dontAnimate()
                 .centerCrop()
                 .into(holder.ivThumb)
         } else {
@@ -2483,9 +2483,9 @@ class HeroBannerAdapter(
                 Glide.with(ctx)
                     .load(posterToShow)
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .placeholder(holder.binding.ivHeroPoster.drawable ?: placeholder)
+                    .placeholder(placeholder)
                     .error(placeholder)
-                    .transition(DrawableTransitionOptions.withCrossFade(220))
+                    .dontAnimate()
                     .centerCrop()
                     .into(holder.binding.ivHeroPoster)
             }
@@ -2495,7 +2495,7 @@ class HeroBannerAdapter(
                 Glide.with(ctx)
                     .load(art.logoUrl)
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .transition(DrawableTransitionOptions.withCrossFade(200))
+                    .dontAnimate()
                     .listener(object : com.bumptech.glide.request.RequestListener<Drawable> {
                         override fun onLoadFailed(
                             e: com.bumptech.glide.load.engine.GlideException?,
@@ -2539,7 +2539,7 @@ class HeroBannerAdapter(
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
                     .placeholder(placeholder)
                     .error(placeholder)
-                    .transition(DrawableTransitionOptions.withCrossFade(200))
+                    .dontAnimate()
                     .centerCrop()
                     .into(holder.binding.ivHeroPoster)
             } else {
@@ -3135,7 +3135,7 @@ class VodGridAdapter(
                 .diskCacheStrategy(DiskCacheStrategy.ALL)
                 .placeholder(skeletonDrawable)
                 .error(skeletonDrawable)
-                .transition(DrawableTransitionOptions.withCrossFade(250))
+                .dontAnimate()
                 .centerCrop()
                 .into(holder.binding.ivPoster)
         } else {

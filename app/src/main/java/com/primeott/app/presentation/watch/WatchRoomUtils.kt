@@ -122,4 +122,77 @@ object WatchRoomUtils {
             .replace("\\n", "\n")
             .trim()
     }
+
+    /**
+     * Translates auto-generated default Watch Together room names (e.g. "غرفة عادل", "Salon de Adel", "Adel's Room")
+     * into the current viewer's selected app language (AR / FR / EN) so Arabic host rooms never appear in Arabic
+     * to French/English users (and vice-versa).
+     */
+    fun localizeRoomName(context: Context, rawName: String?, fallbackHostName: String = ""): String {
+        val clean = rawName?.trim().orEmpty()
+        val host = fallbackHostName.trim()
+        if (clean.isBlank()) {
+            return if (host.isNotBlank()) {
+                context.getString(com.primeott.app.R.string.wt_default_room_name, host)
+            } else {
+                ""
+            }
+        }
+        val patterns = listOf(
+            Regex("""^غرفة\s+مشاهدة\s+(.+)$"""),
+            Regex("""^غرفة\s+(.+)$"""),
+            Regex("""^Salon\s+de\s+(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^Salle\s+de\s+(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)'s\s+Room$""", RegexOption.IGNORE_CASE),
+            Regex("""^(.+?)’s\s+Room$""", RegexOption.IGNORE_CASE),
+            Regex("""^Watch\s+Room\s*[-–:]\s*(.+)$""", RegexOption.IGNORE_CASE)
+        )
+        for (regex in patterns) {
+            val m = regex.matchEntire(clean)
+            if (m != null) {
+                val owner = m.groupValues[1].trim().ifBlank { host }
+                if (owner.isNotBlank()) {
+                    return context.getString(com.primeott.app.R.string.wt_default_room_name, owner)
+                }
+            }
+        }
+        // If room name is still pure Arabic generic text and viewer is non-Arabic, gracefully localize using host name
+        val appLang = com.primeott.app.data.remote.SessionManager.getLanguage(context)
+        if (appLang != "ar" && clean.any { it in '\u0600'..'\u06FF' } && host.isNotBlank() && !host.any { it in '\u0600'..'\u06FF' }) {
+            if (clean.contains("غرفة") || clean.contains("مشاهدة") || clean.contains("سهرة")) {
+                return context.getString(com.primeott.app.R.string.wt_default_room_name, host)
+            }
+        }
+        return clean
+    }
+
+    /**
+     * Translates default placeholder media titles (e.g. "اختر فيلماً أو قناة...", "Choisissez un film...",
+     * "Choose a movie or channel...") into the viewer's current app language.
+     */
+    fun localizeContentTitle(context: Context, rawTitle: String?): String {
+        val clean = rawTitle?.trim().orEmpty()
+        if (clean.isBlank()) {
+            return context.getString(com.primeott.app.R.string.wt_choose_media_prompt)
+        }
+        val lower = clean.lowercase(Locale.US)
+        val isPlaceholder =
+            clean.startsWith("اختر فيلم") ||
+                clean.startsWith("اختر قناة") ||
+                clean.startsWith("في انتظار اختيار") ||
+                clean.startsWith("لا يوجد محتوى") ||
+                lower.startsWith("choisissez un film") ||
+                lower.startsWith("en attente de") ||
+                lower.startsWith("aucun contenu") ||
+                lower.startsWith("choose a movie") ||
+                lower.startsWith("waiting for") ||
+                lower.startsWith("select a movie") ||
+                lower == "watch room" ||
+                lower == "live"
+        return if (isPlaceholder) {
+            context.getString(com.primeott.app.R.string.wt_choose_media_prompt)
+        } else {
+            clean
+        }
+    }
 }

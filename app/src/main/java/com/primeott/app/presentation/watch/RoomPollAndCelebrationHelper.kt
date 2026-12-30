@@ -116,6 +116,7 @@ object RoomPollAndCelebrationHelper {
         val pollId: String,
         val options: List<PollOption>,
         private val isHost: Boolean,
+        private val localVoterId: String = "__me__",
         private val onLocalVote: (Int) -> Unit,
         private val onWinnerSelected: (PollOption) -> Unit
     ) {
@@ -125,7 +126,26 @@ object RoomPollAndCelebrationHelper {
         private val barViews = ArrayList<TextView>()
         private val countViews = ArrayList<TextView>()
         private var tvCountdown: TextView? = null
+        private var tvTotalVoters: TextView? = null
         private var myVotedIdx: Int = -1
+
+        private fun formatOptionVotes(count: Int, lang: String): String = when (lang) {
+            "ar" -> when (count) {
+                0 -> "0 صوت"
+                1 -> "صوت واحد (1)"
+                2 -> "صوتان (2)"
+                in 3..10 -> "$count أصوات"
+                else -> "$count صوت"
+            }
+            "fr" -> if (count <= 1) "$count vote" else "$count votes"
+            else -> if (count == 1) "1 vote" else "$count votes"
+        }
+
+        private fun formatTotalVoters(total: Int, lang: String): String = when (lang) {
+            "ar" -> "👥 $total مصوّت"
+            "fr" -> if (total <= 1) "👥 $total votant" else "👥 $total votants"
+            else -> if (total == 1) "👥 1 voter" else "👥 $total voters"
+        }
 
         fun show() {
             val lang = SessionManager.getLanguage(context)
@@ -161,6 +181,21 @@ object RoomPollAndCelebrationHelper {
                 typeface = Typeface.DEFAULT_BOLD
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
+            tvTotalVoters = TextView(context).apply {
+                text = formatTotalVoters(0, lang)
+                setTextColor(Color.parseColor("#7DD3FC"))
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                background = GradientDrawable().apply {
+                    cornerRadius = 999f
+                    setColor(Color.parseColor("#1F38BDF8"))
+                }
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = dp(6)
+                }
+            }
+            head.addView(tvTotalVoters)
             tvCountdown = TextView(context).apply {
                 text = "20s"
                 setTextColor(Color.parseColor("#FCD34D"))
@@ -193,7 +228,7 @@ object RoomPollAndCelebrationHelper {
                     setOnClickListener {
                         myVotedIdx = idx
                         onLocalVote(idx)
-                        registerVote("__me__", idx)
+                        registerVote(localVoterId.ifBlank { "__me__" }, idx)
                     }
                 }
                 val tvTitle = TextView(context).apply {
@@ -206,7 +241,7 @@ object RoomPollAndCelebrationHelper {
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
                 }
                 val tvCnt = TextView(context).apply {
-                    text = "0%"
+                    text = formatOptionVotes(0, lang)
                     setTextColor(Color.parseColor("#7DD3FC"))
                     textSize = 12.5f
                     typeface = Typeface.DEFAULT_BOLD
@@ -248,13 +283,15 @@ object RoomPollAndCelebrationHelper {
 
         fun registerVote(voterId: String, optionIndex: Int) {
             if (optionIndex !in options.indices) return
-            votesByUser[voterId] = optionIndex
-            val total = votesByUser.size.coerceAtLeast(1)
+            val cleanVoter = voterId.trim().lowercase(java.util.Locale.US).ifBlank { "__me__" }
+            votesByUser[cleanVoter] = optionIndex
+            val lang = SessionManager.getLanguage(context)
+            val totalVoters = votesByUser.size
             val counts = IntArray(options.size)
             votesByUser.values.forEach { if (it in options.indices) counts[it]++ }
+            tvTotalVoters?.text = formatTotalVoters(totalVoters, lang)
             for (i in options.indices) {
-                val pct = (counts[i] * 100) / total
-                countViews.getOrNull(i)?.text = "$pct% (${counts[i]})"
+                countViews.getOrNull(i)?.text = formatOptionVotes(counts[i], lang)
                 val parent = countViews.getOrNull(i)?.parent as? View
                 val isSelected = (i == myVotedIdx)
                 parent?.background = GradientDrawable().apply {

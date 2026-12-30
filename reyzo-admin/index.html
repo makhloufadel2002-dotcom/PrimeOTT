@@ -984,19 +984,45 @@
 
               <div class="panel panel-span-full">
                 <div class="panel-header">
-                  <h2 data-i18n="cfg_ai_title">✦ إعدادات REYZO AI (الذكاء الاصطناعي)</h2>
+                  <h2 data-i18n="cfg_ai_title">✦ إعدادات REYZO AI (Google Gemini)</h2>
                   <label class="switch">
                     <input type="checkbox" id="cfgAiEnabled" checked />
                     <span class="slider"></span>
                   </label>
                 </div>
                 <p class="helper-note" data-i18n="cfg_ai_enable_desc">
-                  يستخدم Cloudflare Workers AI المجاني ويتحوّل تلقائياً إلى Gemini عند إضافة GEMINI_API_KEY
+                  يستخدم Google Gemini 2.5 Flash تلقائياً عند حفظ مفتاح Gemini API (ويعود تلقائياً إلى Cloudflare AI كاحتياط)
                 </p>
+                <div id="geminiSavedNotice" class="clean-report-banner hidden">
+                  ✓ Google Gemini 2.5 Flash مفعّل وجاهز (المفتاح محفوظ ومشفّر — اترك الحقل فارغاً للإبقاء عليه)
+                </div>
                 <div class="field-row">
                   <div class="field">
                     <label for="cfgAiDailyLimit" data-i18n="cfg_ai_daily_limit">الحد اليومي للرسائل لكل مستخدم</label>
                     <input id="cfgAiDailyLimit" type="number" min="1" max="200" value="20" dir="ltr" class="mono-input" />
+                  </div>
+                  <div class="field">
+                    <label for="cfgGeminiApiKey">Gemini API Key (Write-only)</label>
+                    <input id="cfgGeminiApiKey" type="password" autocomplete="off" dir="ltr" class="mono-input" placeholder="AIzaSy..." />
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel panel-span-full">
+                <div class="panel-header">
+                  <h2 data-i18n="cfg_referral_badge_title">🏅 التحكم في شارة التوثيق بالدعوات (Referral Badge)</h2>
+                </div>
+                <p class="helper-note" data-i18n="cfg_referral_badge_desc">
+                  تحكّم في عدد الأصدقاء المسجّلين المطلوب للحصول على شارة التوثيق الزرقاء ومدة صلاحيتها بالأيام (ضع 0 لجعل الشارة دائمة)
+                </p>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="cfgReferralBadgeGoal" data-i18n="cfg_referral_badge_goal">عدد المدعوين المطلوب للبادج (1 - 50)</label>
+                    <input id="cfgReferralBadgeGoal" type="number" min="1" max="50" value="5" dir="ltr" class="mono-input" />
+                  </div>
+                  <div class="field">
+                    <label for="cfgReferralBadgeDays" data-i18n="cfg_referral_badge_days">مدة صلاحية البادج بالأيام (0 = دائم، 1 - 365)</label>
+                    <input id="cfgReferralBadgeDays" type="number" min="0" max="365" value="30" dir="ltr" class="mono-input" />
                   </div>
                 </div>
               </div>

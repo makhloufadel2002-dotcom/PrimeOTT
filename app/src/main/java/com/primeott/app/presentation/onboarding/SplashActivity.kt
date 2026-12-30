@@ -49,11 +49,20 @@ class SplashActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Prevent restarting the app when returning from Home/Launcher while an existing task is alive
-        if (!isTaskRoot &&
-            intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true &&
-            intent?.action == Intent.ACTION_MAIN
-        ) {
+        // Prevent restarting the app when returning from Home/Launcher while an existing task or MainActivity is alive
+        val isLauncherIntent = intent?.action == Intent.ACTION_MAIN &&
+            (intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true ||
+                intent?.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER) == true)
+        if (!isTaskRoot && isLauncherIntent) {
+            finish()
+            return
+        }
+        if (MainActivity.isAlive && isLauncherIntent) {
+            startActivity(Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            })
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
             finish()
             return
         }
@@ -311,8 +320,10 @@ class SplashActivity : AppCompatActivity() {
             if (hasSession) {
                 putExtra("logged_username", prefs.getString("current_user", "") ?: "")
                 putExtra("is_guest", prefs.getBoolean("is_guest", false))
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            } else {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             }
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
 
         // Smooth cinema zoom-fade exit transition

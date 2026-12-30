@@ -86,8 +86,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    companion object {
+        @Volatile
+        var isAlive: Boolean = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isAlive = true
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -926,6 +932,7 @@ class MainActivity : AppCompatActivity() {
     private val expandBottomBarRunnable = Runnable { setBottomBarCompact(false) }
 
     override fun onDestroy() {
+        isAlive = false
         bottomBarScrollHandler.removeCallbacks(expandBottomBarRunnable)
         fabAiAnimators.forEach { runCatching { it.cancel() } }
         fabAiAnimators.clear()

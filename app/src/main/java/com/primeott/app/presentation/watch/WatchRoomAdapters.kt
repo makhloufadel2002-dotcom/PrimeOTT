@@ -292,7 +292,8 @@ class ActiveRoomsAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val r = items[position]
-        holder.tvTitle.text = r.roomName
+        val localizedTitle = WatchRoomUtils.localizeRoomName(context, r.roomName, r.hostName)
+        holder.tvTitle.text = localizedTitle.ifBlank { r.roomName }
         holder.tvCode.text = "#${r.roomCode}"
         holder.ivPrivacy.setImageResource(if (r.isPrivate) R.drawable.ic_wt_lock else R.drawable.ic_wt_globe)
         holder.ivPrivacy.setColorFilter(Color.parseColor(if (r.isPrivate) "#FBBF24" else "#93C5FD"))
@@ -302,7 +303,7 @@ class ActiveRoomsAdapter(
             Glide.with(context)
                 .load(r.posterUrl)
                 .centerCrop()
-                .transition(DrawableTransitionOptions.withCrossFade(220))
+                .dontAnimate()
                 .into(holder.ivBackdrop)
         } else {
             holder.ivBackdrop.visibility = View.GONE
@@ -319,7 +320,7 @@ class ActiveRoomsAdapter(
             holder.tvBadgeMedia.background = makePillBg("#2810B981", "#5510B981")
         }
 
-        val streamLabel = r.streamTitle.ifBlank { context.getString(R.string.wt_choose_media_prompt) }
+        val streamLabel = WatchRoomUtils.localizeContentTitle(context, r.streamTitle)
         holder.tvStream.text = "▶  $streamLabel"
 
         val initChar = r.hostName.trim().take(1).uppercase(Locale.getDefault()).ifEmpty { "R" }
@@ -493,7 +494,7 @@ class QuickPartyPicksAdapter(
             Glide.with(context)
                 .load(m.posterUrl)
                 .centerCrop()
-                .transition(DrawableTransitionOptions.withCrossFade(200))
+                .dontAnimate()
                 .into(holder.ivPoster)
         } else {
             holder.ivPoster.setImageResource(R.drawable.ic_wt_movie)
@@ -655,7 +656,7 @@ class QuickLiveChannelsAdapter(
             Glide.with(context)
                 .load(logoUrl)
                 .fitCenter()
-                .transition(DrawableTransitionOptions.withCrossFade(180))
+                .dontAnimate()
                 .into(holder.ivLogo)
         } else {
             holder.ivLogo.visibility = View.GONE
@@ -1576,7 +1577,7 @@ class MediaPickerAdapter(
             Glide.with(context)
                 .load(item.posterUrl)
                 .centerCrop()
-                .transition(DrawableTransitionOptions.withCrossFade(180))
+                .dontAnimate()
                 .into(holder.ivPoster)
             holder.cardRoot.setOnClickListener { onSelect(item) }
         } else if (holder is ChannelRowVH) {
