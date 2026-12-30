@@ -501,4 +501,212 @@ object StreamingProFilters {
         dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
         ReyzoPremiumPopups.animatePopupEntrance(card)
     }
+
+    /**
+     * Netflix / HBO Unified Obsidian Filters Modal (v4.0.5 — Item 19).
+     * Holds Sort (Popular/Trending/Top Rated/Latest/Upcoming), Genre, Release Year & Language
+     * inside a clean popup triggered from the top Filters button next to Search.
+     */
+    fun showUnifiedFiltersModal(
+        ctx: Context,
+        isSeries: Boolean,
+        currentState: FilterState,
+        extraSortOptions: List<Pair<String, String>>? = null,
+        accentColor: Int = Color.parseColor("#E50914"),
+        onApply: (FilterState) -> Unit
+    ) {
+        val dialog = Dialog(ctx)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setDimAmount(0.68f)
+
+        val fontBold = AppFontManager.getBold(ctx)
+        val fontReg = AppFontManager.getRegular(ctx)
+        val d = ctx.resources.displayMetrics.density
+
+        var draft = currentState
+
+        val widthPx = minOf((ctx.resources.displayMetrics.widthPixels * 0.94f).toInt(), dp(ctx, 480))
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = LocaleHelper.layoutDirection(ctx)
+            background = ReyzoPremiumPopups.makeObsidianCardBg(d, 24f, "#2EFFFFFF")
+            setPadding(dp(ctx, 18), dp(ctx, 16), dp(ctx, 18), dp(ctx, 18))
+            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        // Top Accent Bar
+        card.addView(View(ctx).apply {
+            background = ReyzoPremiumPopups.makeAccentBar(d, accentColor)
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 56), dp(ctx, 3)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(ctx, 12)
+            }
+        })
+
+        // Header Row: Title + Close
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(ctx, 12)
+            }
+        }
+        header.addView(TextView(ctx).apply {
+            text = tr(ctx, "تصفية المكتبة", "Filtrer la bibliothèque", "Filters")
+            setTextColor(Color.WHITE)
+            textSize = 17.5f
+            typeface = fontBold
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(TextView(ctx).apply {
+            text = "✕"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 16f
+            typeface = fontBold
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 34), dp(ctx, 34))
+            setOnClickListener { dialog.dismiss() }
+        })
+        card.addView(header)
+
+        val scroll = ScrollView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                minOf((ctx.resources.displayMetrics.heightPixels * 0.56f).toInt(), dp(ctx, 430))
+            )
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
+        }
+        val body = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        scroll.addView(body)
+        card.addView(scroll)
+
+        fun chipBg(selected: Boolean): GradientDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f
+            if (selected) {
+                setColor(accentColor)
+                setStroke(dp(ctx, 1), ColorUtils.setAlphaComponent(Color.WHITE, 95))
+            } else {
+                setColor(Color.parseColor("#16FFFFFF"))
+                setStroke(dp(ctx, 1), Color.parseColor("#24FFFFFF"))
+            }
+        }
+
+        fun rebuildBody() {
+            body.removeAllViews()
+
+            fun addSection(title: String, items: List<Pair<String, String>>, activeCode: String, onPick: (String) -> Unit) {
+                body.addView(TextView(ctx).apply {
+                    text = title
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    textSize = 11.5f
+                    typeface = fontBold
+                    letterSpacing = 0.04f
+                    setPadding(dp(ctx, 2), dp(ctx, 4), dp(ctx, 2), dp(ctx, 8))
+                })
+                val rowScroll = HorizontalScrollView(ctx).apply {
+                    isHorizontalScrollBarEnabled = false
+                    overScrollMode = View.OVER_SCROLL_NEVER
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(ctx, 14) }
+                }
+                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                items.forEach { (code, label) ->
+                    val sel = code == activeCode
+                    val chip = TextView(ctx).apply {
+                        text = label
+                        setTextColor(if (sel) Color.WHITE else Color.parseColor("#D4D8E2"))
+                        textSize = 12.5f
+                        typeface = if (sel) fontBold else fontReg
+                        background = chipBg(sel)
+                        setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8))
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { marginEnd = dp(ctx, 8) }
+                        setOnClickListener {
+                            onPick(code)
+                            rebuildBody()
+                        }
+                    }
+                    AnimUtils.attachPressBounce(chip)
+                    DeviceDisplayUtils.attachTvFocusEffect(chip, 1.04f, 18f, true)
+                    row.addView(chip)
+                }
+                rowScroll.addView(row)
+                body.addView(rowScroll)
+            }
+
+            val sorts = extraSortOptions ?: getSortOptions(ctx)
+            addSection(tr(ctx, "الترتيب حسب", "Trier par", "Sort By"), sorts, draft.sortMode) {
+                draft = draft.copy(sortMode = it)
+            }
+            addSection(tr(ctx, "التصنيف", "Genre", "Genre"), getGenreOptions(ctx, isSeries), draft.genreId) {
+                draft = draft.copy(genreId = it)
+            }
+            addSection(tr(ctx, "سنة الإصدار", "Année de sortie", "Release Year"), getYearOptions(ctx), draft.yearCode) {
+                draft = draft.copy(yearCode = it)
+            }
+            addSection(tr(ctx, "اللغة", "Langue", "Language"), getLanguageOptions(ctx), draft.languageCode) {
+                draft = draft.copy(languageCode = it)
+            }
+        }
+
+        rebuildBody()
+
+        // Bottom Actions Row: Reset + Apply
+        val btnRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 46)).apply {
+                topMargin = dp(ctx, 12)
+            }
+        }
+        val btnReset = TextView(ctx).apply {
+            text = tr(ctx, "إعادة ضبط", "Réinitialiser", "Reset")
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 13.5f
+            typeface = fontBold
+            gravity = Gravity.CENTER
+            background = ReyzoPremiumPopups.makeSecondaryBtnBg(d, 14f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.9f).apply {
+                marginEnd = dp(ctx, 10)
+            }
+            setOnClickListener {
+                draft = FilterState()
+                rebuildBody()
+            }
+        }
+        val btnApply = TextView(ctx).apply {
+            text = tr(ctx, "تطبيق الفلاتر", "Appliquer", "Apply Filters")
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = fontBold
+            gravity = Gravity.CENTER
+            background = ReyzoPremiumPopups.makePrimaryBtnBg(d, accentColor, 14f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.4f)
+            setOnClickListener {
+                dialog.dismiss()
+                onApply(draft)
+            }
+        }
+        AnimUtils.attachPressBounce(btnReset)
+        AnimUtils.attachPressBounce(btnApply)
+        DeviceDisplayUtils.attachTvFocusEffect(btnReset, 1.03f, 14f, true)
+        DeviceDisplayUtils.attachTvFocusEffect(btnApply, 1.03f, 14f, true)
+        btnRow.addView(btnReset)
+        btnRow.addView(btnApply)
+        card.addView(btnRow)
+
+        dialog.setContentView(card)
+        AppFontManager.applyToDialog(dialog, dialog.context)
+        dialog.show()
+        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        ReyzoPremiumPopups.animatePopupEntrance(card)
+    }
 }

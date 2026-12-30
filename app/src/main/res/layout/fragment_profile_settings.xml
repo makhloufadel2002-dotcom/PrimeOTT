@@ -661,6 +661,156 @@
         </LinearLayout>
 
         <!-- ============================================================ -->
+        <!-- CARD 0: Appearance & Personalization (Bottom Bar 5 Styles + UI) -->
+        <!-- ============================================================ -->
+        <TextView
+            android:id="@+id/tvSettingsCatAppearance"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:fontFamily="@font/product_sans_bold"
+            android:letterSpacing="0.04"
+            android:paddingHorizontal="4dp"
+            android:text="APPEARANCE &amp; NAVIGATION"
+            android:textColor="#7D899C"
+            android:textSize="11sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/wt_bg_glass_card"
+            android:orientation="vertical"
+            android:paddingVertical="2dp">
+
+            <!-- 0.1 Bottom Navigation Bar Style (5 Distinct Designs + Live Preview) -->
+            <LinearLayout
+                android:id="@+id/cardSectionBottomBarStyle"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="13dp">
+
+                <FrameLayout
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/wt_bg_circle_glass">
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_nav_home"
+                        app:tint="#FF4D57" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvTitleBottomBarStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:text="Bottom Navigation Bar"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13.5sp" />
+
+                    <TextView
+                        android:id="@+id/tvSubBottomBarStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/product_sans_egular"
+                        android:maxLines="1"
+                        android:text="Obsidian Floating Dock"
+                        android:textColor="#94A3B8"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:rotation="180"
+                    android:src="@drawable/ic_back_chevron"
+                    app:tint="#64748B" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginStart="58dp"
+                android:background="#12FFFFFF" />
+
+            <!-- 0.2 App Personalization (Floating AI, Start Tab, Auto-Next, Subtitles) -->
+            <LinearLayout
+                android:id="@+id/cardSectionPersonalization"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="13dp">
+
+                <FrameLayout
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/wt_bg_circle_glass">
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_wt_settings"
+                        app:tint="#C084FC" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvTitlePersonalization"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:text="App Personalization"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13.5sp" />
+
+                    <TextView
+                        android:id="@+id/tvSubPersonalization"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/product_sans_egular"
+                        android:maxLines="1"
+                        android:text="Floating AI, Start Page &amp; Auto-Next"
+                        android:textColor="#94A3B8"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:rotation="180"
+                    android:src="@drawable/ic_back_chevron"
+                    app:tint="#64748B" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ============================================================ -->
         <!-- CARD 1: Préférences (Playback, Audio, Downloads, Notif, Lang) -->
         <!-- ============================================================ -->
         <TextView

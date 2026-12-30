@@ -2362,6 +2362,22 @@ class MovieInlinePlayerController(
         }
     }
 
+    private var savedResizeModeBeforePip: Int = AspectRatioFrameLayout.RESIZE_MODE_FIT
+
+    private fun computeSafePipAspectRatio(): Rational {
+        val vs = attachedPlayer?.videoSize
+        val w = vs?.width ?: 0
+        val h = vs?.height ?: 0
+        if (w > 0 && h > 0) {
+            val ratio = w.toFloat() / h.toFloat()
+            // Android requires PiP aspect ratio strictly within [0.4184, 2.39]
+            if (ratio in 0.42f..2.38f) {
+                return Rational(w, h)
+            }
+        }
+        return Rational(16, 9)
+    }
+
     fun enterMiniPipMode() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
@@ -2377,6 +2393,7 @@ class MovieInlinePlayerController(
                 } else true
 
                 if (allowed) {
+                    savedResizeModeBeforePip = playerView.resizeMode
                     isInPipMode = true
                     controlsOverlay.visibility = View.GONE
                     unobtrusiveBufferingPill.visibility = View.GONE
@@ -2384,9 +2401,15 @@ class MovieInlinePlayerController(
                     btnFloatingNextEpisode.visibility = View.GONE
                     holdSpeed2xPill.visibility = View.GONE
                     gestureIndicatorCard.visibility = View.GONE
+                    playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    playerContainer.layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    playerContainer.requestLayout()
                     animateSubtitlePositionForControls(controlsVisible = false, animate = false)
                     val params = PictureInPictureParams.Builder()
-                        .setAspectRatio(Rational(16, 9))
+                        .setAspectRatio(computeSafePipAspectRatio())
                         .build()
                     val entered = activity.enterPictureInPictureMode(params)
                     if (entered) return
@@ -2402,12 +2425,21 @@ class MovieInlinePlayerController(
     fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
         isInPipMode = isInPictureInPictureMode
         if (isInPictureInPictureMode) {
+            savedResizeModeBeforePip = playerView.resizeMode
             controlsOverlay.visibility = View.GONE
             unobtrusiveBufferingPill.visibility = View.GONE
             btnSkipIntro.visibility = View.GONE
             btnFloatingNextEpisode.visibility = View.GONE
             holdSpeed2xPill.visibility = View.GONE
             gestureIndicatorCard.visibility = View.GONE
+            vBottomPlayerSeparator.visibility = View.GONE
+            // Guarantee crisp un-cropped aspect ratio inside PiP window
+            playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            playerContainer.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            playerContainer.requestLayout()
             tvSubtitleOverlay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
             tvSubtitleOverlay.setPadding(dp(6), dp(1), dp(6), dp(1))
             (tvSubtitleOverlay.layoutParams as? FrameLayout.LayoutParams)?.apply {
@@ -2416,6 +2448,14 @@ class MovieInlinePlayerController(
             }
             animateSubtitlePositionForControls(controlsVisible = false, animate = false)
         } else {
+            // Restore exact Mini Player (16:9 fit) or Fullscreen dimensions cleanly
+            playerView.resizeMode = if (isFullscreen) savedResizeModeBeforePip else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            playerContainer.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                if (isFullscreen) ViewGroup.LayoutParams.MATCH_PARENT else computeInline16By9HeightPx()
+            )
+            vBottomPlayerSeparator.visibility = if (isFullscreen) View.GONE else View.VISIBLE
+            playerContainer.requestLayout()
             tvSubtitleOverlay.setTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleTextSizeSp)
             tvSubtitleOverlay.setPadding(dp(12), dp(5), dp(12), dp(5))
             (tvSubtitleOverlay.layoutParams as? FrameLayout.LayoutParams)?.apply {

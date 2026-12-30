@@ -69,7 +69,8 @@ data class VodItem(
     val description: String = "",
     val backdropUrl: String = "",
     val savedPositionMs: Long = 0L,
-    val totalDurationMs: Long = 0L
+    val totalDurationMs: Long = 0L,
+    val releaseDateIso: String = ""
 ) : Parcelable
 
 data class WatchHistoryEntry(
@@ -124,7 +125,12 @@ data class MovieFullDetails(
     val providerEmbedUrls: List<StreamSource>,
     val numberOfSeasons: Int = 1,
     val releaseDateIso: String = "",
-    val tmdbStatus: String = ""
+    val tmdbStatus: String = "",
+    val originalTitle: String = "",
+    val lastAirDateIso: String = "",
+    val latestSeasonAirDateIso: String = "",
+    val directorNames: String = "",
+    val writerNames: String = ""
 )
 
 @Parcelize

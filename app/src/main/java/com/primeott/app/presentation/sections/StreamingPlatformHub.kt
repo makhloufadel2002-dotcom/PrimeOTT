@@ -731,9 +731,12 @@ class StreamingPlatformActivity : AppCompatActivity() {
         binding.rvPlatformGrid.layoutManager = gridLm
         posterAdapter = PlatformPosterGridAdapter(displayedItems, spanCount) { vod ->
             PrimeVodExtractor.prefetchForVod(vod)
-            startActivity(Intent(this, ContentDetailActivity::class.java).apply {
-                putExtra(ContentDetailActivity.EXTRA_VOD, vod)
-            })
+            com.primeott.app.presentation.common.NavTransitions.startActivitySlideForward(
+                this,
+                Intent(this, ContentDetailActivity::class.java).apply {
+                    putExtra(ContentDetailActivity.EXTRA_VOD, vod)
+                }
+            )
         }
 
         binding.btnTabPlatformSeries.setOnClickListener {

@@ -205,6 +205,8 @@ class PrimePlayerEngine(
                     if (!isLocalOfflineUri(url) && p.duration > 0L) {
                         onDurationValidated(p.duration)
                     }
+                    // Immediately push actual playing resolution on STATE_READY so UI never shows stale SD
+                    refreshLiveQualityFromPlayer(p)
                 }
                 Player.STATE_ENDED -> {
                     cancelStallTimer()
@@ -222,6 +224,7 @@ class PrimePlayerEngine(
             cancelStallTimer()
             retryCount = 0
             onReconnectStateChanged(0, MAX_RETRIES, false)
+            player?.let { refreshLiveQualityFromPlayer(it) }
             onFirstFrameRendered()
         }
 
@@ -237,20 +240,22 @@ class PrimePlayerEngine(
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
-            if (videoSize.height > 0) {
-                currentDetectedQualityLabel = formatHeightToQualityLabel(videoSize.height)
+            val h = videoSize.height.takeIf { it > 0 } ?: (player?.videoFormat?.height ?: 0)
+            if (h > 0) {
+                currentDetectedQualityLabel = formatHeightToQualityLabel(h)
                 onRealQualityDetected(currentDetectedQualityLabel, availableQualityTracks)
                 if (!hasReportedQualityAnalysisForLink && availableQualityTracks.isEmpty()) {
                     hasReportedQualityAnalysisForLink = true
-                    onStreamQualityAnalyzed(videoSize.height, 1)
+                    onStreamQualityAnalyzed(h, 1)
                 }
             }
         }
 
         override fun onTracksChanged(tracks: Tracks) {
             val parsedVideo = ArrayList<VideoQualityTrack>()
-            val parsedAudio = ArrayList<AudioTrackOption>()
+            val parsedAudio = extractAudioTracksFrom(tracks, player)
             val groups = tracks.groups
+            var selectedVideoHeight = 0
             for (gIdx in 0 until groups.size) {
                 val group = groups[gIdx]
                 if (group.type == C.TRACK_TYPE_VIDEO) {
@@ -261,6 +266,9 @@ class PrimePlayerEngine(
                         val w = format.width
                         val br = format.bitrate
                         if (h > 0) {
+                            if (group.isTrackSelected(tIdx)) {
+                                selectedVideoHeight = h
+                            }
                             val mbps = if (br > 0) String.format(Locale.US, " • %.1f Mbps", br / 1_000_000f) else ""
                             val label = "${h}p (${formatHeightBadge(h)})$mbps"
                             if (parsedVideo.none { it.height == h }) {
@@ -277,39 +285,6 @@ class PrimePlayerEngine(
                             }
                         }
                     }
-                } else if (group.type == C.TRACK_TYPE_AUDIO) {
-                    for (tIdx in 0 until group.length) {
-                        if (!group.isTrackSupported(tIdx)) continue
-                        val format = group.getTrackFormat(tIdx)
-                        val lang = format.language.orEmpty()
-                        val channelsTag = when {
-                            format.channelCount >= 6 -> " • 5.1"
-                            format.channelCount == 2 -> " • Stereo"
-                            else -> ""
-                        }
-                        val baseName = format.label?.takeIf { it.isNotBlank() }
-                            ?: when {
-                                lang.startsWith("ar", true) -> "العربية (Arabic)"
-                                lang.startsWith("en", true) -> "English"
-                                lang.startsWith("fr", true) -> "Français"
-                                lang.startsWith("es", true) -> "Español"
-                                lang.startsWith("tr", true) -> "Türkçe"
-                                lang.startsWith("de", true) -> "Deutsch"
-                                lang.startsWith("ko", true) -> "한국어 (Korean)"
-                                lang.startsWith("ja", true) -> "日本語 (Japanese)"
-                                lang.isNotBlank() -> Locale(lang).displayLanguage
-                                else -> "Audio Track ${parsedAudio.size + 1}"
-                            }
-                        parsedAudio.add(
-                            AudioTrackOption(
-                                label = "$baseName$channelsTag",
-                                language = lang.ifBlank { "und" },
-                                groupIndex = gIdx,
-                                trackIndex = tIdx,
-                                isSelected = group.isTrackSelected(tIdx)
-                            )
-                        )
-                    }
                 }
             }
             availableQualityTracks = parsedVideo.sortedWith(
@@ -317,21 +292,21 @@ class PrimePlayerEngine(
             )
             availableAudioTracks = parsedAudio
 
-            val activeHeight = player?.videoSize?.height ?: availableQualityTracks.firstOrNull()?.height ?: 0
             val settingsMaxH = readPreferredMaxVideoHeight(context)
             if (userLockedQualityHeight == null && settingsMaxH != null && availableQualityTracks.isNotEmpty()) {
                 applySavedQualityPreferenceToSelector(settingsMaxH)
             }
-            if (activeHeight > 0 && userLockedQualityHeight == null) {
-                currentDetectedQualityLabel = if (settingsMaxH != null) {
-                    formatHeightToQualityLabel(settingsMaxH)
-                } else {
-                    formatHeightToQualityLabel(activeHeight)
-                }
+            val liveHeight = player?.videoFormat?.height?.takeIf { it > 0 }
+                ?: player?.videoSize?.height?.takeIf { it > 0 }
+                ?: selectedVideoHeight.takeIf { it > 0 }
+                ?: availableQualityTracks.firstOrNull()?.height
+                ?: 0
+            if (liveHeight > 0) {
+                currentDetectedQualityLabel = formatHeightToQualityLabel(liveHeight)
             }
-            onRealQualityDetected(currentDetectedQualityLabel, availableQualityTracks)
+            onRealQualityDetected(currentDetectedQualityLabel.ifBlank { "Auto" }, availableQualityTracks)
 
-            val maxAvailableHeight = availableQualityTracks.firstOrNull()?.height ?: activeHeight
+            val maxAvailableHeight = availableQualityTracks.firstOrNull()?.height ?: liveHeight
             if (!hasReportedQualityAnalysisForLink && maxAvailableHeight > 0) {
                 hasReportedQualityAnalysisForLink = true
                 onStreamQualityAnalyzed(maxAvailableHeight, availableQualityTracks.size.coerceAtLeast(1))
@@ -353,6 +328,90 @@ class PrimePlayerEngine(
             val skipSame = httpCode != null && (httpCode in listOf(401, 403, 404, 410, 451))
             handleFailure(skipSameLinkRetry = skipSame)
         }
+    }
+
+    private fun refreshLiveQualityFromPlayer(p: ExoPlayer) {
+        val liveH = p.videoFormat?.height?.takeIf { it > 0 }
+            ?: p.videoSize.height.takeIf { it > 0 }
+            ?: 0
+        if (liveH > 0) {
+            currentDetectedQualityLabel = formatHeightToQualityLabel(liveH)
+            onRealQualityDetected(currentDetectedQualityLabel, availableQualityTracks)
+        }
+    }
+
+    private fun extractAudioTracksFrom(tracks: Tracks?, p: ExoPlayer?): List<AudioTrackOption> {
+        val result = ArrayList<AudioTrackOption>()
+        val groups = tracks?.groups
+        if (groups != null) {
+            for (gIdx in 0 until groups.size) {
+                val group = groups[gIdx]
+                if (group.type != C.TRACK_TYPE_AUDIO) continue
+                for (tIdx in 0 until group.length) {
+                    val format = group.getTrackFormat(tIdx)
+                    val lang = format.language?.takeIf { it.isNotBlank() && !it.equals("und", true) }.orEmpty()
+                    val channelsTag = when {
+                        format.channelCount >= 6 -> " • 5.1"
+                        format.channelCount == 2 -> " • Stereo"
+                        format.channelCount == 1 -> " • Mono"
+                        else -> ""
+                    }
+                    val baseName = format.label?.takeIf { it.isNotBlank() }
+                        ?: resolveAudioLanguageName(lang, result.size + 1)
+                    result.add(
+                        AudioTrackOption(
+                            label = "$baseName$channelsTag",
+                            language = lang.ifBlank { "und" },
+                            groupIndex = gIdx,
+                            trackIndex = tIdx,
+                            isSelected = group.isTrackSelected(tIdx)
+                        )
+                    )
+                }
+            }
+        }
+        // Fallback when player is active with a single muxed audio track before TrackGroups enumerate
+        if (result.isEmpty()) {
+            val af = p?.audioFormat
+            if (af != null) {
+                val lang = af.language?.takeIf { it.isNotBlank() && !it.equals("und", true) }.orEmpty()
+                val ch = when {
+                    af.channelCount >= 6 -> " • 5.1"
+                    af.channelCount == 2 -> " • Stereo"
+                    else -> ""
+                }
+                val baseName = af.label?.takeIf { it.isNotBlank() }
+                    ?: if (lang.isNotBlank()) resolveAudioLanguageName(lang, 1) else "Original Audio"
+                result.add(
+                    AudioTrackOption(
+                        label = "$baseName$ch",
+                        language = lang.ifBlank { "und" },
+                        groupIndex = -1,
+                        trackIndex = -1,
+                        isSelected = true
+                    )
+                )
+            }
+        }
+        return result
+    }
+
+    private fun resolveAudioLanguageName(lang: String, index: Int): String = when {
+        lang.startsWith("ar", true) -> "العربية (Arabic)"
+        lang.startsWith("en", true) -> "English"
+        lang.startsWith("fr", true) -> "Français"
+        lang.startsWith("es", true) -> "Español"
+        lang.startsWith("tr", true) -> "Türkçe"
+        lang.startsWith("de", true) -> "Deutsch"
+        lang.startsWith("it", true) -> "Italiano"
+        lang.startsWith("pt", true) -> "Português"
+        lang.startsWith("ru", true) -> "Русский"
+        lang.startsWith("hi", true) -> "हिन्दी (Hindi)"
+        lang.startsWith("ko", true) -> "한국어 (Korean)"
+        lang.startsWith("ja", true) -> "日本語 (Japanese)"
+        lang.isNotBlank() -> Locale(lang).displayLanguage.replaceFirstChar { it.uppercase() }
+        index == 1 -> "Original Audio"
+        else -> "Audio Track $index"
     }
 
     private fun applySavedQualityPreferenceToSelector(preferredMaxHeight: Int?) {
@@ -387,7 +446,7 @@ class PrimePlayerEngine(
             height >= 720 -> "720p"
             height >= 480 -> "480p"
             height > 0 -> "${height}p"
-            else -> "FHD"
+            else -> "Auto"
         }
     }
 
@@ -400,6 +459,24 @@ class PrimePlayerEngine(
         }
     }
 
+    fun getLiveActualQualityDisplay(): String {
+        val p = player
+        val liveH = p?.videoFormat?.height?.takeIf { it > 0 }
+            ?: p?.videoSize?.height?.takeIf { it > 0 }
+            ?: 0
+        if (liveH > 0) {
+            val tier = formatHeightBadge(liveH)
+            return "${liveH}p $tier"
+        }
+        val locked = userLockedQualityHeight
+        if (locked != null && locked > 0) {
+            return "${locked}p ${formatHeightBadge(locked)}"
+        }
+        return currentDetectedQualityLabel.ifBlank { "Auto" }
+    }
+
+    fun getLiveActualServerName(): String = currentLink?.label?.takeIf { it.isNotBlank() }.orEmpty()
+
     fun selectVideoQualityHeight(maxHeight: Int?) {
         userLockedQualityHeight = maxHeight
         val selector = trackSelector ?: return
@@ -409,10 +486,9 @@ class PrimePlayerEngine(
         if (maxHeight == null || maxHeight <= 0) {
             paramsBuilder.clearVideoSizeConstraints()
             paramsBuilder.clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-            val liveHeight = p?.videoSize?.height ?: 0
+            val liveHeight = p?.videoFormat?.height?.takeIf { it > 0 } ?: (p?.videoSize?.height ?: 0)
             currentDetectedQualityLabel = if (liveHeight > 0) formatHeightToQualityLabel(liveHeight) else "Auto"
         } else {
-            // لا نضع setMinVideoSize لأنه قد يعطّل الفيديو عند اختلاف الأبعاد (مثل 1072 مقابل 1080)
             paramsBuilder.clearVideoSizeConstraints()
             paramsBuilder.setMaxVideoSize(Int.MAX_VALUE, maxHeight)
             if (p != null) {
@@ -441,18 +517,35 @@ class PrimePlayerEngine(
     fun selectAudioTrack(option: AudioTrackOption) {
         val p = player ?: return
         val selector = trackSelector ?: return
-        if (option.groupIndex < p.currentTracks.groups.size) {
+        if (option.groupIndex >= 0 && option.groupIndex < p.currentTracks.groups.size) {
             val mediaTrackGroup = p.currentTracks.groups[option.groupIndex].mediaTrackGroup
             val params = selector.buildUponParameters()
                 .setOverrideForType(TrackSelectionOverride(mediaTrackGroup, listOf(option.trackIndex)))
                 .build()
             selector.setParameters(params)
+            availableAudioTracks = availableAudioTracks.map {
+                it.copy(isSelected = it.groupIndex == option.groupIndex && it.trackIndex == option.trackIndex)
+            }
         }
     }
 
     fun getAvailableQualityTracks(): List<VideoQualityTrack> = availableQualityTracks
-    fun getAvailableAudioTracks(): List<AudioTrackOption> = availableAudioTracks
-    fun getCurrentDetectedQualityLabel(): String = currentDetectedQualityLabel
+    fun getAvailableAudioTracks(): List<AudioTrackOption> {
+        val p = player
+        val live = if (p != null) extractAudioTracksFrom(p.currentTracks, p) else emptyList()
+        if (live.isNotEmpty()) {
+            availableAudioTracks = live
+        }
+        return availableAudioTracks
+    }
+    fun getCurrentDetectedQualityLabel(): String {
+        val p = player
+        val liveH = p?.videoFormat?.height?.takeIf { it > 0 } ?: (p?.videoSize?.height ?: 0)
+        if (liveH > 0) {
+            currentDetectedQualityLabel = formatHeightToQualityLabel(liveH)
+        }
+        return currentDetectedQualityLabel.ifBlank { "Auto" }
+    }
     fun getActiveStreamHeaders(): Map<String, String> = activeRequestHeaders
 
     /**
@@ -591,6 +684,11 @@ class PrimePlayerEngine(
         cancelStallTimer()
         hasRenderedFirstFrameForLink = false
         hasReportedQualityAnalysisForLink = false
+        // Eliminate stale cached Server/Quality/Audio metadata from previous stream (Item 14 & 15)
+        availableQualityTracks = emptyList()
+        availableAudioTracks = emptyList()
+        currentDetectedQualityLabel = ""
+        currentLink = link
 
         val appCtx = context.applicationContext
         val rawUrl = link.url.trim()

@@ -610,4 +610,53 @@ object ReyzoPremiumPopups {
         animatePopupEntrance(card)
         return dialog
     }
+
+    /**
+     * Premium Obsidian Exit Confirmation Popup (v4.0.5 — Item 1).
+     * Shown when pressing Back on the root screen instead of closing abruptly.
+     */
+    fun showExitConfirmDialog(activity: Activity, onExitConfirmed: () -> Unit): Dialog {
+        val lang = SessionManager.getLanguage(activity)
+        val title = when (lang) {
+            "fr" -> "Quitter REYZO TV ?"
+            "en" -> "Exit REYZO TV?"
+            else -> "هل تريد الخروج من التطبيق؟"
+        }
+        val subtitle = when (lang) {
+            "fr" -> "Voulez-vous vraiment fermer l'application maintenant ?"
+            "en" -> "Are you sure you want to leave REYZO TV?"
+            else -> "هل أنت متأكد أنك تريد إغلاق REYZO TV الآن؟"
+        }
+        val exitLabel = when (lang) {
+            "fr" -> "Quitter"
+            "en" -> "Exit"
+            else -> "خروج"
+        }
+        val cancelLabel = when (lang) {
+            "fr" -> "Annuler"
+            "en" -> "Cancel"
+            else -> "إلغاء"
+        }
+        val dialog = createPremiumModalDialog(
+            activity = activity,
+            iconRes = R.drawable.ic_auth_shield,
+            accentColor = Color.parseColor("#E50914"),
+            badgeLabel = "REYZO TV",
+            title = title,
+            subtitleMessage = subtitle,
+            changelogText = "",
+            primaryLabel = exitLabel,
+            secondaryLabel = cancelLabel,
+            cancelable = true,
+            onPrimary = { dlg ->
+                runCatching { dlg.dismiss() }
+                onExitConfirmed()
+            },
+            onSecondary = { dlg ->
+                runCatching { dlg.dismiss() }
+            }
+        )
+        dialog.show()
+        return dialog
+    }
 }

@@ -1241,9 +1241,12 @@ class HomeFragment : Fragment() {
 
     private fun openVodDetail(vod: VodItem) {
         com.primeott.app.data.repository.PrimeVodExtractor.prefetchForVod(vod)
-        startActivity(Intent(requireContext(), ContentDetailActivity::class.java).apply {
-            putExtra(ContentDetailActivity.EXTRA_VOD, vod)
-        })
+        com.primeott.app.presentation.common.NavTransitions.startActivitySlideForward(
+            requireContext(),
+            Intent(requireContext(), ContentDetailActivity::class.java).apply {
+                putExtra(ContentDetailActivity.EXTRA_VOD, vod)
+            }
+        )
     }
 
     private fun openHistoryEntryDetail(entry: WatchHistoryEntry) {
@@ -1261,9 +1264,12 @@ class HomeFragment : Fragment() {
             totalDurationMs = entry.durationMs
         )
         com.primeott.app.data.repository.PrimeVodExtractor.prefetchForVod(vod)
-        startActivity(Intent(requireContext(), ContentDetailActivity::class.java).apply {
-            putExtra(ContentDetailActivity.EXTRA_VOD, vod)
-        })
+        com.primeott.app.presentation.common.NavTransitions.startActivitySlideForward(
+            requireContext(),
+            Intent(requireContext(), ContentDetailActivity::class.java).apply {
+                putExtra(ContentDetailActivity.EXTRA_VOD, vod)
+            }
+        )
     }
 
     private fun loadRecentHistorySection(binding: FragmentHomeBinding) {
@@ -2629,9 +2635,12 @@ class VodFragment : Fragment() {
 
         val gridAdapter = VodGridAdapter(catalogList, isGrid = true) { vod ->
             com.primeott.app.data.repository.PrimeVodExtractor.prefetchForVod(vod)
-            startActivity(Intent(ctx, ContentDetailActivity::class.java).apply {
-                putExtra(ContentDetailActivity.EXTRA_VOD, vod)
-            })
+            com.primeott.app.presentation.common.NavTransitions.startActivitySlideForward(
+                ctx,
+                Intent(ctx, ContentDetailActivity::class.java).apply {
+                    putExtra(ContentDetailActivity.EXTRA_VOD, vod)
+                }
+            )
         }
         binding.rvVodGrid.adapter = gridAdapter
         (activity as? MainActivity)?.attachBottomBarScrollBehavior(binding.rvVodGrid)
@@ -2819,45 +2828,24 @@ class VodFragment : Fragment() {
         }
 
         fun syncSortLabel() {
-            binding.tvOrderFilterLabel.text = sortOptions.firstOrNull { it.first == selectedSortMode }?.second
-                ?: sortOptions.first().second
+            val fState = StreamingProFilters.FilterState(
+                sortMode = selectedSortMode,
+                genreId = if (selectedGenreCode == "FAVORITES") "ALL" else selectedGenreCode,
+                yearCode = selectedYearCode,
+                languageCode = selectedLanguageCode
+            )
+            var activeCount = fState.refinementCount()
+            if (selectedSortMode != "POPULAR") activeCount++
+            val baseLabel = vodTr("الفلاتر", "Filtres", "Filters")
+            binding.tvOrderFilterLabel.text = if (activeCount > 0) "$baseLabel • $activeCount" else baseLabel
         }
 
+        // Item 19: Keep Library clean (Netflix/HBO style) — hide exposed filter strips;
+        // Popular / Trending / Top Rated / Latest / Genre / Year / Language live inside the top Filters modal next to Search.
         fun renderVodProFilters() {
-            if (selectedGenreCode == "FAVORITES") {
-                binding.vodProFiltersContainer.visibility = View.GONE
-                return
-            }
-            binding.vodProFiltersContainer.visibility = View.VISIBLE
-            StreamingProFilters.renderFilterBar(
-                ctx = ctx,
-                container = binding.vodProFiltersContainer,
-                isSeries = isSeries,
-                state = StreamingProFilters.FilterState(
-                    sortMode = selectedSortMode,
-                    genreId = selectedGenreCode,
-                    yearCode = selectedYearCode,
-                    languageCode = selectedLanguageCode
-                ),
-                accentColor = Color.parseColor("#E50914"),
-                activeTextColor = Color.WHITE,
-                showGenreChip = false
-            ) { newState ->
-                selectedSortMode = newState.sortMode
-                selectedYearCode = newState.yearCode
-                selectedLanguageCode = newState.languageCode
-                if (!newState.hasActiveFilters() && selectedGenreCode != "ALL") {
-                    selectedGenreCode = "ALL"
-                    binding.rvGenreChips.adapter = GenreChipsAdapter(genres, selectedGenreCode) { code ->
-                        selectedGenreCode = code
-                        renderVodProFilters()
-                        reloadCatalogFromFirstPage()
-                    }
-                }
-                syncSortLabel()
-                renderVodProFilters()
-                reloadCatalogFromFirstPage()
-            }
+            binding.vodProFiltersContainer.visibility = View.GONE
+            binding.vodProFiltersContainer.removeAllViews()
+            syncSortLabel()
         }
 
         binding.rvGenreChips.layoutManager =
@@ -2871,10 +2859,30 @@ class VodFragment : Fragment() {
         syncSortLabel()
         renderVodProFilters()
 
-        binding.btnOrderFilter.setOnClickListener { anchor ->
-            showOrderFilterPopupWindow(anchor, sortOptions, selectedSortMode) { chosenCode, chosenLabel ->
-                selectedSortMode = chosenCode
-                binding.tvOrderFilterLabel.text = chosenLabel
+        binding.btnOrderFilter.setOnClickListener {
+            val curState = StreamingProFilters.FilterState(
+                sortMode = selectedSortMode,
+                genreId = if (selectedGenreCode == "FAVORITES") "ALL" else selectedGenreCode,
+                yearCode = selectedYearCode,
+                languageCode = selectedLanguageCode
+            )
+            StreamingProFilters.showUnifiedFiltersModal(
+                ctx = ctx,
+                isSeries = isSeries,
+                currentState = curState,
+                extraSortOptions = sortOptions,
+                accentColor = Color.parseColor("#E50914")
+            ) { newState ->
+                selectedSortMode = newState.sortMode
+                selectedGenreCode = newState.genreId
+                selectedYearCode = newState.yearCode
+                selectedLanguageCode = newState.languageCode
+                binding.rvGenreChips.adapter = GenreChipsAdapter(genres, selectedGenreCode) { code ->
+                    selectedGenreCode = code
+                    renderVodProFilters()
+                    reloadCatalogFromFirstPage()
+                }
+                syncSortLabel()
                 renderVodProFilters()
                 reloadCatalogFromFirstPage()
             }
@@ -2887,9 +2895,12 @@ class VodFragment : Fragment() {
                 filterType = if (isSeries) "SERIES" else "MOVIES"
             ) { vod ->
                 com.primeott.app.data.repository.PrimeVodExtractor.prefetchForVod(vod)
-                startActivity(Intent(ctx, ContentDetailActivity::class.java).apply {
-                    putExtra(ContentDetailActivity.EXTRA_VOD, vod)
-                })
+                com.primeott.app.presentation.common.NavTransitions.startActivitySlideForward(
+                    ctx,
+                    Intent(ctx, ContentDetailActivity::class.java).apply {
+                        putExtra(ContentDetailActivity.EXTRA_VOD, vod)
+                    }
+                )
             }
         }
 
@@ -3121,6 +3132,22 @@ class VodGridAdapter(
         holder.binding.tvVodTitle.text = item.title
         holder.binding.tvVodMeta.text = item.rating.ifEmpty { "7.5" }
         holder.binding.tvVodYear.text = item.year.ifEmpty { "2026" }
+
+        // Item 30: Small TV Show indicator on all TV series cards
+        holder.binding.llTvShowIndicator.visibility = if (item.isSeries) View.VISIBLE else View.GONE
+
+        // Item 32: Deterministic New Movie / New Series pure-white pill badge
+        val newLabel = com.primeott.app.presentation.common.ContentBadgeHelper.resolveCardNewBadge(ctx, item)
+        if (newLabel != null) {
+            holder.binding.tvVodNewBadge.text = newLabel
+            holder.binding.tvVodNewBadge.visibility = View.VISIBLE
+        } else {
+            holder.binding.tvVodNewBadge.visibility = View.GONE
+        }
+
+        // Item 8: Subtle Watched check dot on previously watched titles
+        val isWatched = SessionManager.isContentWatched(ctx, item.id)
+        holder.binding.vodWatchedIndicator.visibility = if (isWatched) View.VISIBLE else View.GONE
 
         val skeletonDrawable = PrimeSkeletonHelper.createCardPlaceholderDrawable(
             ctx,

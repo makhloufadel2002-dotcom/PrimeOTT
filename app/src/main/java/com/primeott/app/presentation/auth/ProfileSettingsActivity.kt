@@ -582,8 +582,179 @@ object ProfileSettingsBinder {
         }
         refreshProfileHeader()
 
+        // v4.0.5 Items 22-25: Appearance & Navigation (5 Bottom Bar Designs + App Personalization)
+        val appUiLang = SessionManager.getLanguage(hostContext)
+        fun pTr(ar: String, fr: String, en: String) = when (appUiLang) {
+            "ar" -> ar; "fr" -> fr; else -> en
+        }
+        rootView.findViewById<TextView>(R.id.tvSettingsCatAppearance)?.text =
+            pTr("التخصيص والمظهر", "APPARENCE & NAVIGATION", "APPEARANCE & NAVIGATION")
+        rootView.findViewById<TextView>(R.id.tvTitleBottomBarStyle)?.text =
+            pTr("تصميم شريط التنقل السفلي", "Barre de navigation", "Bottom Navigation Bar")
+        val tvSubBottomBar = rootView.findViewById<TextView>(R.id.tvSubBottomBarStyle)
+        tvSubBottomBar?.text = com.primeott.app.presentation.common.BottomBarStyleManager.getDisplayName(hostContext)
+
+        rootView.findViewById<TextView>(R.id.tvTitlePersonalization)?.text =
+            pTr("تخصيص تجربة التطبيق", "Personnalisation de l'app", "App Personalization")
+        val tvSubPersonalization = rootView.findViewById<TextView>(R.id.tvSubPersonalization)
+        fun refreshPersonalizationSub() {
+            val aiOn = com.primeott.app.data.local.UserPreferencesManager.isShowFloatingAiOrb(hostContext)
+            val autoNext = com.primeott.app.data.local.UserPreferencesManager.isAutoPlayNextEpisode(hostContext)
+            val startTab = com.primeott.app.data.local.UserPreferencesManager.getPreferredStartTab(hostContext)
+            val startLbl = when (startTab) {
+                "LIBRARY" -> pTr("المكتبة", "Bibliothèque", "Library")
+                "LIVE" -> pTr("مباشر", "Live TV", "Live TV")
+                else -> pTr("الرئيسية", "Accueil", "Home")
+            }
+            tvSubPersonalization?.text = pTr(
+                "البداية: $startLbl • AI ${if (aiOn) "مفعّل" else "مخفي"} • التالي تلقائياً ${if (autoNext) "✓" else "✕"}",
+                "Départ : $startLbl • AI ${if (aiOn) "Actif" else "Masqué"} • Auto-Next ${if (autoNext) "✓" else "✕"}",
+                "Start: $startLbl • Floating AI ${if (aiOn) "On" else "Off"} • Auto-Next ${if (autoNext) "On" else "Off"}"
+            )
+        }
+        refreshPersonalizationSub()
+
+        rootView.findViewById<View>(R.id.cardSectionBottomBarStyle)?.apply {
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.02f, 12f, true)
+            setOnClickListener {
+                com.primeott.app.presentation.common.BottomBarStyleManager.showBottomBarPickerSheet(hostContext) { chosenId ->
+                    tvSubBottomBar?.text = com.primeott.app.presentation.common.BottomBarStyleManager.getDisplayName(hostContext, chosenId)
+                }
+            }
+        }
+
+        rootView.findViewById<View>(R.id.cardSectionPersonalization)?.apply {
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.02f, 12f, true)
+            setOnClickListener {
+                val (sheet, body) = createStyledSheet(hostContext)
+                body.addView(TextView(hostContext).apply {
+                    text = pTr("تخصيص تجربة التطبيق", "Personnalisation de l'app", "App Personalization")
+                    setTextColor(Color.WHITE)
+                    textSize = 18f
+                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                })
+                body.addView(TextView(hostContext).apply {
+                    text = pTr(
+                        "تحكم بسلوك الواجهة والتشغيل التلقائي بما يناسبك",
+                        "Personnalisez la navigation et la lecture automatique",
+                        "Tailor navigation, AI assistant & playback behavior to your style"
+                    )
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    textSize = 12f
+                    typeface = fontRegular ?: Typeface.DEFAULT
+                    setPadding(0, dp(3), 0, dp(14))
+                })
+
+                fun addSwitchOption(title: String, desc: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+                    val row = LinearLayout(hostContext).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setBackgroundResource(R.drawable.wt_bg_glass_card)
+                        setPadding(dp(14), dp(12), dp(14), dp(12))
+                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                            bottomMargin = dp(10)
+                        }
+                    }
+                    val col = LinearLayout(hostContext).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(10) }
+                    }
+                    col.addView(TextView(hostContext).apply {
+                        text = title; setTextColor(Color.WHITE); textSize = 13.5f; typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                    })
+                    col.addView(TextView(hostContext).apply {
+                        text = desc; setTextColor(Color.parseColor("#94A3B8")); textSize = 11.5f; typeface = fontRegular ?: Typeface.DEFAULT
+                        setPadding(0, dp(2), 0, 0)
+                    })
+                    val sw = Switch(hostContext).apply {
+                        isChecked = checked
+                        setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked); refreshPersonalizationSub() }
+                    }
+                    row.addView(col)
+                    row.addView(sw)
+                    body.addView(row)
+                }
+
+                addSwitchOption(
+                    title = pTr("زر REYZO AI العائم", "Bouton flottant REYZO AI", "Floating REYZO AI Orb"),
+                    desc = pTr("إظهار أو إخفاء الكرة العائمة للمساعد الذكي", "Afficher l'assistant IA flottant sur l'écran", "Show or hide the quick-access floating AI orb"),
+                    checked = com.primeott.app.data.local.UserPreferencesManager.isShowFloatingAiOrb(hostContext)
+                ) { enabled ->
+                    com.primeott.app.data.local.UserPreferencesManager.setShowFloatingAiOrb(hostContext, enabled)
+                    (hostActivity as? com.primeott.app.MainActivity)?.ensureBottomNavState()
+                }
+
+                addSwitchOption(
+                    title = pTr("التشغيل التلقائي للحلقة التالية", "Lecture auto de l'épisode suivant", "Auto-Play Next Episode"),
+                    desc = pTr("الانتقال السلس للحلقة التالية في المسلسلات", "Enchaîner automatiquement l'épisode suivant", "Automatically queue and transition to the next episode"),
+                    checked = com.primeott.app.data.local.UserPreferencesManager.isAutoPlayNextEpisode(hostContext)
+                ) { enabled ->
+                    com.primeott.app.data.local.UserPreferencesManager.setAutoPlayNextEpisode(hostContext, enabled)
+                }
+
+                // Start Page Selector
+                body.addView(TextView(hostContext).apply {
+                    text = pTr("صفحة البداية الافتراضية", "Page de démarrage", "Default Start Page")
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    textSize = 12f
+                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                    setPadding(dp(2), dp(6), dp(2), dp(8))
+                })
+                val startRow = LinearLayout(hostContext).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        bottomMargin = dp(12)
+                    }
+                }
+                val startChoices = listOf(
+                    "HOME" to pTr("الرئيسية", "Accueil", "Home"),
+                    "LIBRARY" to pTr("المكتبة", "Bibliothèque", "Library"),
+                    "LIVE" to pTr("مباشر", "Live TV", "Live TV")
+                )
+                var curStart = com.primeott.app.data.local.UserPreferencesManager.getPreferredStartTab(hostContext)
+                fun rebuildStartRow() {
+                    startRow.removeAllViews()
+                    startChoices.forEachIndexed { idx, (code, label) ->
+                        val active = curStart == code
+                        startRow.addView(TextView(hostContext).apply {
+                            text = label
+                            setTextColor(if (active) Color.WHITE else Color.parseColor("#CBD5E1"))
+                            textSize = 12.5f
+                            typeface = if (active) (fontBold ?: Typeface.DEFAULT_BOLD) else (fontRegular ?: Typeface.DEFAULT)
+                            gravity = Gravity.CENTER
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                cornerRadius = dp(12).toFloat()
+                                setColor(if (active) Color.parseColor("#E50914") else Color.parseColor("#18FFFFFF"))
+                                setStroke(dp(1), if (active) Color.parseColor("#FF4D57") else Color.parseColor("#24FFFFFF"))
+                            }
+                            setPadding(dp(10), dp(10), dp(10), dp(10))
+                            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                if (idx > 0) marginStart = dp(8)
+                            }
+                            setOnClickListener {
+                                curStart = code
+                                com.primeott.app.data.local.UserPreferencesManager.setPreferredStartTab(hostContext, code)
+                                refreshPersonalizationSub()
+                                rebuildStartRow()
+                            }
+                        })
+                    }
+                }
+                rebuildStartRow()
+                body.addView(startRow)
+
+                com.primeott.app.presentation.common.AppFontManager.applyToDialog(sheet, hostContext)
+                sheet.show()
+            }
+        }
+
         cardSectionReyzoAi?.setOnClickListener {
-            hostContext.startActivity(com.primeott.app.presentation.ai.ReyzoAiActivity.createIntent(hostContext))
+            com.primeott.app.presentation.common.NavTransitions.startActivitySlideForward(
+                hostContext,
+                com.primeott.app.presentation.ai.ReyzoAiActivity.createIntent(hostContext)
+            )
         }
 
         // Tapping Cinephile Header previews your own Public Cinematic Profile

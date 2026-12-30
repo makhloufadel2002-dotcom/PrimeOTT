@@ -48,20 +48,20 @@
             android:textColor="#FFC107"
             android:textSize="13sp" />
 
-        <!-- شارة السنة أعلى اليمين -->
+        <!-- شارة السنة الفخمة أعلى اليمين -->
         <TextView
             android:id="@+id/tvHeroYear"
             android:layout_width="wrap_content"
             android:layout_height="30dp"
             android:layout_gravity="top|end"
             android:layout_margin="12dp"
-            android:background="@drawable/bg_year_pill_dark"
+            android:background="@drawable/bg_year_badge_luxury"
             android:fontFamily="@font/product_sans_bold"
             android:gravity="center"
             android:paddingHorizontal="12dp"
             android:text="2026"
             android:textColor="#FFFFFF"
-            android:textSize="13sp" />
+            android:textSize="12.5sp" />
 
         <!-- الشعار الأصلي الرسمي للفيلم/المسلسل من TMDB (يُعرض تلقائياً مكان النص العادي) -->
         <ImageView

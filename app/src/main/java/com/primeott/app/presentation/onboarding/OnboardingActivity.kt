@@ -651,12 +651,12 @@ class OnboardingActivity : AppCompatActivity() {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = if (isSel) makeSelectedCardBg() else makeNormalCardBg()
-                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = if (isSel) makeSelectedCardBg(15f) else makeNormalCardBg(15f)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(10) }
+                ).apply { bottomMargin = dp(7) }
                 setOnClickListener {
                     if (selectedFocus.contains(item.key)) {
                         if (selectedFocus.size > 1) selectedFocus.remove(item.key)
@@ -667,8 +667,8 @@ class OnboardingActivity : AppCompatActivity() {
                 }
             }
 
-            // Real 3D icon nested inside luminous Liquid-Glass pod
-            val iconPod = make3dIconPod(item.iconRes, isSel, sizeDp = 48, padDp = 7)
+            // Compact 3D icon pod so all 5 options + start screen fit cleanly on screen
+            val iconPod = make3dIconPod(item.iconRes, isSel, sizeDp = 36, padDp = 5)
 
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -676,35 +676,37 @@ class OnboardingActivity : AppCompatActivity() {
             }
             col.addView(TextView(this).apply {
                 text = item.title
-                textSize = 14.5f
+                textSize = 13.5f
                 setTextColor(Color.WHITE)
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
             })
             col.addView(TextView(this).apply {
                 text = item.sub
-                textSize = 11.5f
-                setTextColor(if (isSel) Color.parseColor("#FFE4E6") else Color.parseColor("#DCE3F0"))
+                textSize = 10.5f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(if (isSel) Color.parseColor("#FFE4E6") else Color.parseColor("#CBD5E1"))
                 typeface = fontReg ?: Typeface.DEFAULT
-                setPadding(0, dp(2), 0, 0)
+                setPadding(0, dp(1), 0, 0)
             })
 
             card.addView(iconPod)
             card.addView(col)
             card.addView(makeCheckCircle(isSel))
             AnimUtils.attachPressBounce(card)
-            DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 20f, true)
+            DeviceDisplayUtils.attachTvFocusEffect(card, 1.03f, 15f, true)
             stepContentHost.addView(card)
         }
 
-        // Default Launch Screen (Home / Library / Live TV) — actually opens user's preferred tab!
+        // Default Launch Screen (Home / Library / Live TV) — compact row
         stepContentHost.addView(TextView(this).apply {
             text = tr("الشاشة الافتراضية عند فتح التطبيق", "Écran d'ouverture par défaut", "Default Opening Screen")
-            textSize = 13f
-            setTextColor(Color.WHITE)
+            textSize = 12f
+            setTextColor(Color.parseColor("#CBD5E1"))
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(10)
-                bottomMargin = dp(8)
+                topMargin = dp(6)
+                bottomMargin = dp(6)
             }
         })
         val tabRow = LinearLayout(this).apply {
@@ -719,12 +721,12 @@ class OnboardingActivity : AppCompatActivity() {
             val isSel = preferredStartTab == key
             val pill = TextView(this).apply {
                 text = title
-                textSize = 12.5f
+                textSize = 12f
                 setTextColor(Color.WHITE)
                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                background = if (isSel) makeSelectedCardBg(14f) else makeNormalCardBg(14f)
-                setPadding(dp(8), dp(10), dp(8), dp(10))
+                background = if (isSel) makeSelectedCardBg(12f) else makeNormalCardBg(12f)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (i < 2) marginEnd = dp(8)
                 }
@@ -1439,7 +1441,7 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun makeStepBadge(label: String): TextView = TextView(this).apply {
         text = label
-        textSize = 10.5f
+        textSize = 10f
         setTextColor(Color.parseColor("#FFD2D6"))
         typeface = fontBold ?: Typeface.DEFAULT_BOLD
         letterSpacing = 0.08f
@@ -1448,37 +1450,37 @@ class OnboardingActivity : AppCompatActivity() {
             style = LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
             strokeWidthPx = dpF(1f)
         )
-        setPadding(dp(15), dp(5), dp(15), dp(5))
+        setPadding(dp(12), dp(4), dp(12), dp(4))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(12) }
+        ).apply { bottomMargin = dp(8) }
     }
 
     private fun makeHeadline(label: String): TextView = TextView(this).apply {
         text = label
-        textSize = 22f
+        textSize = 19.5f
         setTextColor(Color.WHITE)
         typeface = fontBold ?: Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setLineSpacing(dpF(1f), 1f)
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(4) }
+    }
+
+    private fun makeSubtitle(label: String): TextView = TextView(this).apply {
+        text = label
+        textSize = 12f
+        setTextColor(Color.parseColor("#CBD5E1"))
+        typeface = fontReg ?: Typeface.DEFAULT
         gravity = Gravity.CENTER
         setLineSpacing(dpF(2f), 1f)
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) }
-    }
-
-    private fun makeSubtitle(label: String): TextView = TextView(this).apply {
-        text = label
-        textSize = 13f
-        setTextColor(Color.parseColor("#CBD5E1"))
-        typeface = fontReg ?: Typeface.DEFAULT
-        gravity = Gravity.CENTER
-        setLineSpacing(dpF(3f), 1f)
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(20) }
+        ).apply { bottomMargin = dp(12) }
     }
 
     private fun makeCheckCircle(selected: Boolean): TextView = TextView(this).apply {

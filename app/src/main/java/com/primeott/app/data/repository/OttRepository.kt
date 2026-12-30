@@ -96,8 +96,13 @@ object OttRepository {
      * Coming Soon, REYZO AI picks, Continue Watching, My List, and warms Glide's image cache before
      * HomeFragment opens so the user lands directly on a populated screen with zero empty flash.
      */
-    suspend fun preloadHomeExperience(context: Context, lang: String) = coroutineScope {
+    suspend fun preloadHomeExperience(
+        context: Context,
+        lang: String,
+        onProgress: (Float) -> Unit = {}
+    ) = coroutineScope {
         val appCtx = context.applicationContext
+        runCatching { onProgress(0.14f) }
         val syncJob = async(Dispatchers.IO) {
             runCatching { syncWithCloudflare(lang) }
         }
@@ -128,6 +133,7 @@ object OttRepository {
         }
 
         val sections = sectionsJob.await()
+        runCatching { onProgress(0.56f) }
         if (sections != null) {
             val heroSlice = (sections.heroItems + sections.trendingToday.take(6))
                 .distinctBy { it.id }
@@ -139,6 +145,7 @@ object OttRepository {
                 async(Dispatchers.IO) { vod to runCatching { fetchHeroArtwork(vod) }.getOrNull() }
             }
             val heroArtPairs = artDeferreds.map { it.await() }
+            runCatching { onProgress(0.80f) }
 
             // Warm Glide image cache on main thread for Hero Banners, Logos, Top 10, Trending & Popular
             withContext(Dispatchers.Main) {
@@ -173,6 +180,7 @@ object OttRepository {
         runCatching { historyJob.await() }
         runCatching { comingSoonJob.await() }
         runCatching { syncJob.await() }
+        runCatching { onProgress(1.0f) }
         runCatching { aiJob.await() }
     }
 
@@ -406,7 +414,8 @@ object OttRepository {
                     streamUrls = emptyList(),
                     isSeries = isTv,
                     description = overview,
-                    backdropUrl = backdropUrl
+                    backdropUrl = backdropUrl,
+                    releaseDateIso = rawDate
                 )
             )
         }
@@ -976,6 +985,12 @@ object OttRepository {
                 root.optString("title", "").ifBlank { root.optString("original_title", vod.title) }
             }.ifBlank { vod.title }
 
+            val originalTitle = if (vod.isSeries) {
+                root.optString("original_name", "").ifBlank { localizedTitle }
+            } else {
+                root.optString("original_title", "").ifBlank { localizedTitle }
+            }.trim()
+
             val imdbId = root.optString("imdb_id").ifEmpty {
                 root.optJSONObject("external_ids")?.optString("imdb_id", "") ?: ""
             }
@@ -983,6 +998,51 @@ object OttRepository {
             val numSeasons = if (vod.isSeries) {
                 root.optInt("number_of_seasons", 1).coerceAtLeast(1)
             } else 1
+
+            val lastAirDateIso = if (vod.isSeries) {
+                root.optString("last_air_date", "").trim().takeIf { it != "null" }.orEmpty()
+            } else ""
+
+            var latestSeasonAirDateIso = ""
+            if (vod.isSeries) {
+                val seasonsArr = root.optJSONArray("seasons")
+                if (seasonsArr != null) {
+                    var maxSeasonNum = 0
+                    for (si in 0 until seasonsArr.length()) {
+                        val sObj = seasonsArr.optJSONObject(si) ?: continue
+                        val sNum = sObj.optInt("season_number", 0)
+                        val sAir = sObj.optString("air_date", "").trim().takeIf { it != "null" }.orEmpty()
+                        if (sNum > maxSeasonNum && sAir.length >= 10) {
+                            maxSeasonNum = sNum
+                            latestSeasonAirDateIso = sAir
+                        }
+                    }
+                }
+            }
+
+            val crewArr = root.optJSONObject("credits")?.optJSONArray("crew") ?: JSONArray()
+            val directors = LinkedHashSet<String>()
+            val writers = LinkedHashSet<String>()
+            for (ci in 0 until crewArr.length()) {
+                val cm = crewArr.optJSONObject(ci) ?: continue
+                val job = cm.optString("job", "")
+                val name = cm.optString("name", "").trim()
+                if (name.isEmpty()) continue
+                if (job.equals("Director", true) && directors.size < 3) {
+                    directors.add(name)
+                } else if ((job.equals("Writer", true) || job.equals("Screenplay", true) || job.equals("Story", true)) && writers.size < 3) {
+                    writers.add(name)
+                }
+            }
+            if (vod.isSeries && directors.isEmpty()) {
+                val createdBy = root.optJSONArray("created_by")
+                if (createdBy != null) {
+                    for (ci in 0 until minOf(createdBy.length(), 3)) {
+                        val nm = createdBy.optJSONObject(ci)?.optString("name", "")?.trim().orEmpty()
+                        if (nm.isNotEmpty()) directors.add(nm)
+                    }
+                }
+            }
 
             val runtimeMins = if (vod.isSeries) {
                 root.optJSONArray("episode_run_time")?.optInt(0, 45) ?: 45
@@ -1064,7 +1124,12 @@ object OttRepository {
                 providerEmbedUrls = emptyList(),
                 numberOfSeasons = numSeasons,
                 releaseDateIso = releaseDateIso,
-                tmdbStatus = tmdbStatus
+                tmdbStatus = tmdbStatus,
+                originalTitle = originalTitle,
+                lastAirDateIso = lastAirDateIso,
+                latestSeasonAirDateIso = latestSeasonAirDateIso,
+                directorNames = directors.joinToString(", "),
+                writerNames = writers.joinToString(", ")
             )
         } catch (_: Exception) {
             return@withContext MovieFullDetails(

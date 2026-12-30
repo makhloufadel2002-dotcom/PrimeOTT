@@ -30,8 +30,23 @@ data class SeriesEpisode(
     val name: String,
     val overview: String,
     val stillUrl: String,
-    val runtime: Int
-)
+    val runtime: Int,
+    val airDateIso: String = ""
+) {
+    fun isReleased(): Boolean {
+        val iso = airDateIso.trim()
+        if (iso.length < 10) return false
+        return iso <= com.primeott.app.core.AppConfig.todayIso()
+    }
+
+    fun isUpcomingDated(): Boolean {
+        val iso = airDateIso.trim()
+        if (iso.length < 10) return false
+        return iso > com.primeott.app.core.AppConfig.todayIso()
+    }
+
+    fun isUnknownRelease(): Boolean = airDateIso.trim().length < 10
+}
 
 object PrimeVodExtractor {
 
@@ -661,8 +676,9 @@ object PrimeVodExtractor {
                 val overview = e.optString("overview", "")
                 val stillPath = e.optString("still_path", "")
                 val stillUrl = if (stillPath.isNotEmpty() && stillPath != "null") "$TMDB_STILL_BASE$stillPath" else ""
-                val runtime = e.optInt("runtime", 45)
-                list.add(SeriesEpisode(epNum, name, overview, stillUrl, runtime))
+                val runtime = e.optInt("runtime", 0)
+                val airDate = e.optString("air_date", "").trim().takeIf { it != "null" }.orEmpty()
+                list.add(SeriesEpisode(epNum, name, overview, stillUrl, runtime, airDate))
             }
         } catch (_: Exception) {}
         return@withContext list

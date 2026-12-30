@@ -93,6 +93,11 @@ class LibraryFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         showingSeries = savedInstanceState?.getBoolean("showing_series", false) ?: false
         selectTab(showingSeries)
+        val topSwitcher = (view as? ViewGroup)?.getChildAt(0)
+        com.primeott.app.presentation.common.NavTransitions.animateTopBarEntrance(
+            topSwitcher,
+            com.primeott.app.presentation.common.NavTransitions.TopBarStyle.LIBRARY_SWEEP
+        )
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

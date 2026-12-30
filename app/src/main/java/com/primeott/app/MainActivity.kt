@@ -143,6 +143,7 @@ class MainActivity : AppCompatActivity() {
         com.primeott.app.data.remote.SessionManager.CURRENT_USER_ROLE =
             royalAuthPrefs.getString("current_role", "USER") ?: "USER"
         com.primeott.app.data.remote.SessionManager.addLiveConfigListener(liveConfigListener)
+        com.primeott.app.presentation.common.BottomBarStyleManager.addStyleChangeListener(bottomBarStyleListener)
 
         lifecycleScope.launch {
             runCatching {
@@ -209,7 +210,14 @@ class MainActivity : AppCompatActivity() {
                 if (activeTag != "HOME") {
                     switchToTab("HOME", animate = true)
                 } else {
-                    finish()
+                    if (exitConfirmDialog?.isShowing == true) {
+                        runCatching { exitConfirmDialog?.dismiss() }
+                        return
+                    }
+                    exitConfirmDialog = com.primeott.app.presentation.common.ReyzoPremiumPopups
+                        .showExitConfirmDialog(this@MainActivity) {
+                            finishAffinity()
+                        }
                 }
             }
         })
@@ -225,6 +233,8 @@ class MainActivity : AppCompatActivity() {
         }, 3000L)
     }
 
+    private var exitConfirmDialog: android.app.Dialog? = null
+
     private fun setupFloatingAiOrb() {
         val d = resources.displayMetrics.density
         com.primeott.app.presentation.common.AnimUtils.attachPressBounce(binding.btnFloatingAi)
@@ -235,7 +245,10 @@ class MainActivity : AppCompatActivity() {
             makeFocusable = true
         )
         binding.btnFloatingAi.setOnClickListener {
-            startActivity(com.primeott.app.presentation.ai.ReyzoAiActivity.createIntent(this))
+            com.primeott.app.presentation.common.NavTransitions.startActivitySlideForward(
+                this,
+                com.primeott.app.presentation.ai.ReyzoAiActivity.createIntent(this)
+            )
         }
 
         // Lively breathing neon halo aura
@@ -363,24 +376,39 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private val bottomBarStyleListener: () -> Unit = {
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                applyResponsiveBottomNavLayout()
+                if (activeTag.isNotBlank()) {
+                    updateBottomBarIcons(activeTag, animate = false, tabDistance = 0)
+                }
+            }
+        }
+    }
+
     private fun applyResponsiveBottomNavLayout() {
         val d = resources.displayMetrics.density
         binding.floatingBottomBar.post {
-            val lp = binding.floatingBottomBar.layoutParams as? android.widget.FrameLayout.LayoutParams ?: return@post
-            if (com.primeott.app.presentation.common.DeviceDisplayUtils.isLargeScreen(this)) {
-                lp.width = com.primeott.app.presentation.common.DeviceDisplayUtils.dp(this, 560)
-                lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
-                lp.leftMargin = 0
-                lp.rightMargin = 0
-            } else {
-                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-                lp.gravity = android.view.Gravity.BOTTOM
-                lp.leftMargin = (16 * d).toInt()
-                lp.rightMargin = (16 * d).toInt()
-            }
-            lp.bottomMargin = (12 * d).toInt()
-            binding.floatingBottomBar.layoutParams = lp
+            val labels = listOf(
+                binding.tvNavHome,
+                binding.tvNavLibrary,
+                binding.tvNavLive,
+                binding.tvNavMatches,
+                binding.tvNavProfile
+            )
+            val activeIdx = tabOrder.indexOf(activeTag).coerceAtLeast(0)
+            com.primeott.app.presentation.common.BottomBarStyleManager.applyToMainBar(
+                context = this,
+                floatingBottomBar = binding.floatingBottomBar,
+                activeIndicatorView = binding.liveTvCircleBg,
+                tabLabels = labels,
+                activeIndex = activeIdx
+            )
             binding.floatingBottomBar.elevation = 22f * d
+            if (activeTag.isNotBlank()) {
+                updateBottomBarIcons(activeTag, animate = false, tabDistance = 0)
+            }
             ensureBottomNavState()
         }
     }
@@ -937,6 +965,7 @@ class MainActivity : AppCompatActivity() {
         fabAiAnimators.forEach { runCatching { it.cancel() } }
         fabAiAnimators.clear()
         com.primeott.app.data.remote.SessionManager.removeLiveConfigListener(liveConfigListener)
+        com.primeott.app.presentation.common.BottomBarStyleManager.removeStyleChangeListener(bottomBarStyleListener)
         stopFriendsPresenceLoop()
         dismissActiveGateDialog()
         super.onDestroy()
@@ -1317,10 +1346,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateBottomBarIcons(tag: String, animate: Boolean, tabDistance: Int) {
-        val activeColor = Color.parseColor("#FF1E27")
-        val inactiveColor = Color.parseColor("#D0D7E2")
+        val barStyleId = com.primeott.app.data.local.UserPreferencesManager.getBottomBarStyle(this)
+        val activeColor = Color.parseColor(com.primeott.app.presentation.common.BottomBarStyleManager.activeIconTintHex(barStyleId))
+        val inactiveColor = Color.parseColor(com.primeott.app.presentation.common.BottomBarStyleManager.inactiveIconTintHex(barStyleId))
         val activeTint = ColorStateList.valueOf(activeColor)
         val inactiveTint = ColorStateList.valueOf(inactiveColor)
+        val minimalIslandMode = barStyleId == com.primeott.app.presentation.common.BottomBarStyleManager.STYLE_MINIMAL_ISLAND
 
         data class NavTabItem(val tag: String, val container: View, val icon: android.widget.ImageView, val label: android.widget.TextView)
 
@@ -1339,6 +1370,11 @@ class MainActivity : AppCompatActivity() {
             item.icon.isSelected = isSelected
             ImageViewCompat.setImageTintList(item.icon, if (isSelected) activeTint else inactiveTint)
             item.label.setTextColor(if (isSelected) activeColor else inactiveColor)
+            item.label.visibility = if (minimalIslandMode) {
+                if (isSelected) View.VISIBLE else View.GONE
+            } else {
+                View.VISIBLE
+            }
 
             item.icon.animate().cancel()
             item.icon.rotation = 0f

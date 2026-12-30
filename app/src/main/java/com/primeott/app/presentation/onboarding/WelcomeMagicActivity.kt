@@ -112,16 +112,17 @@ class WelcomeMagicActivity : AppCompatActivity() {
         setContentView(rootCanvas)
         playMagicChoreography()
 
-        mainHandler.postDelayed({ canEarlySkip = true }, 750L)
-        mainHandler.postDelayed({ enterHomeWithZoom() }, 2750L)
+        mainHandler.postDelayed({ canEarlySkip = true }, 950L)
+        mainHandler.postDelayed({ enterHomeWithZoom() }, 3450L)
     }
 
     private fun buildUi() {
         val fontBold = runCatching { ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
         val fontReg = runCatching { ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
+        val fontDisplay = runCatching { ResourcesCompat.getFont(this, R.font.reyzo_brand_display) }.getOrNull()
 
         rootCanvas = FrameLayout(this).apply {
-            setBackgroundResource(R.drawable.wt_bg_screen)
+            setBackgroundColor(Color.parseColor("#05060A"))
             layoutDirection = if (lang == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -153,11 +154,11 @@ class WelcomeMagicActivity : AppCompatActivity() {
             )
         }
 
-        // Logo Stage Frame (Spotlight + 2 Expanding Magic Rings + Liquid Glass Logo Medallion + Specular Sweep)
+        // Logo Stage Frame (Spotlight + 2 Expanding Magic Rings + Obsidian Velvet Medallion + Specular Sweep)
         val logoHeroStage = FrameLayout(this).apply {
             clipChildren = false
             clipToPadding = false
-            layoutParams = LinearLayout.LayoutParams(dp(240), dp(240)).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(236), dp(236)).apply {
                 bottomMargin = dp(18)
             }
         }
@@ -169,8 +170,8 @@ class WelcomeMagicActivity : AppCompatActivity() {
                 gradientType = GradientDrawable.RADIAL_GRADIENT
                 gradientRadius = dpF(118f)
                 colors = intArrayOf(
-                    Color.parseColor("#88E50914"),
-                    Color.parseColor("#30FF4D6D"),
+                    Color.parseColor("#99E50914"),
+                    Color.parseColor("#30FF3B47"),
                     Color.TRANSPARENT
                 )
             }
@@ -185,29 +186,31 @@ class WelcomeMagicActivity : AppCompatActivity() {
                 setColor(Color.TRANSPARENT)
                 setStroke(dpF(strokeDp).toInt().coerceAtLeast(2), Color.parseColor(colorHex))
             }
-            layoutParams = FrameLayout.LayoutParams(dp(140), dp(140), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(138), dp(138), Gravity.CENTER)
         }
-        pulseRingOuter = makeMagicRing(1.8f, "#9CE50914")
-        pulseRingInner = makeMagicRing(1.5f, "#CCFFFFFF")
+        pulseRingOuter = makeMagicRing(1.8f, "#A6E50914")
+        pulseRingInner = makeMagicRing(1.4f, "#B8FFFFFF")
         logoHeroStage.addView(pulseRingOuter)
         logoHeroStage.addView(pulseRingInner)
 
         logoGlassCard = FrameLayout(this).apply {
             alpha = 0f
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = dpF(34f),
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1.6f)
-            )
-            elevation = dpF(18f)
-            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#1E1F28"), Color.parseColor("#0D0E14"))
+            ).apply {
+                cornerRadius = dpF(32f)
+                setStroke(dp(1), Color.parseColor("#44FFFFFF"))
+            }
+            elevation = dpF(20f)
+            setPadding(dp(7), dp(7), dp(7), dp(7))
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dpF(34f))
+                    outline.setRoundRect(0, 0, view.width, view.height, dpF(32f))
                 }
             }
             clipToOutline = true
-            layoutParams = FrameLayout.LayoutParams(dp(132), dp(132), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(130), dp(130), Gravity.CENTER)
         }
 
         val ivLogo = ImageView(this).apply {
@@ -215,7 +218,7 @@ class WelcomeMagicActivity : AppCompatActivity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dpF(28f))
+                    outline.setRoundRect(0, 0, view.width, view.height, dpF(26f))
                 }
             }
             clipToOutline = true
@@ -246,17 +249,17 @@ class WelcomeMagicActivity : AppCompatActivity() {
         logoHeroStage.addView(logoGlassCard)
         magicStage.addView(logoHeroStage)
 
-        // Luminous Liquid Glass VIP Pill with real 3D Magic Wand icon
+        // Sleek Obsidian VIP Pill with exclusive display font
         vipPill = LinearLayout(this).apply {
             alpha = 0f
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = 999f,
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1.1f)
-            )
-            setPadding(dp(14), dp(6), dp(16), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = 999f
+                setColor(Color.parseColor("#1CE50914"))
+                setStroke(dp(1), Color.parseColor("#59FF4D57"))
+            }
+            setPadding(dp(16), dp(6), dp(16), dp(6))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -265,16 +268,16 @@ class WelcomeMagicActivity : AppCompatActivity() {
         vipPill.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_onb_3d_magic)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply {
-                marginEnd = dp(7)
+            layoutParams = LinearLayout.LayoutParams(dp(17), dp(17)).apply {
+                marginEnd = dp(8)
             }
         })
         vipPill.addView(TextView(this).apply {
-            text = "REYZO VIP EXPERIENCE"
+            text = "REYZO VIP"
             textSize = 11f
-            setTextColor(Color.WHITE)
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            letterSpacing = 0.14f
+            setTextColor(Color.parseColor("#FFE4E6"))
+            typeface = fontDisplay ?: fontBold ?: Typeface.DEFAULT_BOLD
+            letterSpacing = 0.18f
         })
         magicStage.addView(vipPill)
 

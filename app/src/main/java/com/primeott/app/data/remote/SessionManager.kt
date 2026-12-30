@@ -808,6 +808,41 @@ object SessionManager {
         return getWatchHistoryList(context).firstOrNull { it.id == vodId }?.positionMs ?: 0L
     }
 
+    fun getWatchHistoryEntryForVod(context: Context, vodId: String): WatchHistoryEntry? {
+        return getWatchHistoryList(context).firstOrNull { it.id == vodId }
+    }
+
+    // ── Mark as Watched (Movies, Series & Episodes) — persisted per account ──
+    private const val KEY_WATCHED_CONTENT_SET = "reyzo_watched_content_keys_v1"
+
+    fun buildEpisodeWatchedKey(seriesId: String, season: Int, episode: Int): String =
+        "${seriesId}_s${season}_e${episode}"
+
+    fun getWatchedContentKeys(context: Context): Set<String> {
+        val user = getUserName(context).trim().lowercase(java.util.Locale.US).ifBlank { "guest" }
+        return prefs(context).getStringSet("${KEY_WATCHED_CONTENT_SET}_$user", emptySet())
+            ?.toSet() ?: emptySet()
+    }
+
+    fun isContentWatched(context: Context, contentKey: String): Boolean {
+        if (contentKey.isBlank()) return false
+        return getWatchedContentKeys(context).contains(contentKey)
+    }
+
+    fun markContentWatched(context: Context, contentKey: String, watched: Boolean) {
+        if (contentKey.isBlank()) return
+        val user = getUserName(context).trim().lowercase(java.util.Locale.US).ifBlank { "guest" }
+        val updated = getWatchedContentKeys(context).toMutableSet()
+        if (watched) updated.add(contentKey) else updated.remove(contentKey)
+        prefs(context).edit().putStringSet("${KEY_WATCHED_CONTENT_SET}_$user", updated).apply()
+    }
+
+    fun toggleContentWatched(context: Context, contentKey: String): Boolean {
+        val next = !isContentWatched(context, contentKey)
+        markContentWatched(context, contentKey, next)
+        return next
+    }
+
     fun deleteWatchHistoryItems(context: Context, idsToRemove: Set<String>) {
         val remaining = getWatchHistoryList(context).filterNot { idsToRemove.contains(it.id) }
         persistWatchHistoryList(context, remaining)

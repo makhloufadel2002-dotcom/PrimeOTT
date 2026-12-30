@@ -214,7 +214,10 @@ class ContentDetailActivity : AppCompatActivity() {
     private lateinit var rootVerticalLayout: LinearLayout
     private lateinit var heroTopActionsRow: FrameLayout
     private lateinit var btnTopBackHero: ImageView
+    private lateinit var btnTopCastHero: ImageView
     private lateinit var btnFavBox: ImageView
+    private lateinit var btnTopSettingsHero: ImageView
+    private lateinit var btnTopSearchHero: ImageView
     private lateinit var headlessSnifferWebView: WebView
     private var parallelBackupSnifferWebView: WebView? = null
     private var parallelSnifferProviderIndex: Int = -1
@@ -224,12 +227,23 @@ class ContentDetailActivity : AppCompatActivity() {
     private lateinit var vHeroTopSpacer: View
     private lateinit var contentSheetColumn: LinearLayout
 
+    private lateinit var newBadgeRow: LinearLayout
+    private lateinit var tvNewContentBadge: TextView
+    private lateinit var watchedStatusPill: LinearLayout
+    private lateinit var tvWatchedStatusLabel: TextView
+    private lateinit var ivMovieTitleLogo: ImageView
     private lateinit var tvMovieTitle: TextView
+    private lateinit var tvMovieOriginalSubtitle: TextView
     private lateinit var tvMovieGenresLine: TextView
     private lateinit var metaPillsRow: LinearLayout
+    private lateinit var watchProgressContainer: LinearLayout
+    private lateinit var pbDetailWatchProgress: ProgressBar
+    private lateinit var tvDetailRemainingTime: TextView
     private lateinit var primaryActionsRow: LinearLayout
     private lateinit var upcomingReleaseBannerContainer: LinearLayout
     private var isCurrentVodUpcoming: Boolean = false
+    private var titleLogoJob: Job? = null
+    private var totalSeriesSeasonsCount: Int = 1
     private data class UpcomingReleaseInfo(
         val isUpcoming: Boolean,
         val formattedDate: String,
@@ -240,9 +254,12 @@ class ContentDetailActivity : AppCompatActivity() {
     private lateinit var tvPlayNowBtnLabel: TextView
     private lateinit var btnWatchPartyBox: LinearLayout
     private lateinit var btnTrailerBox: LinearLayout
-    private lateinit var btnDownloadBox: FrameLayout
+    private lateinit var btnDownloadBox: LinearLayout
     private lateinit var ivDownloadIcon: ImageView
+    private lateinit var tvDownloadExpandedLabel: TextView
     private lateinit var tvDownloadProgressPct: TextView
+    private lateinit var btnMarkWatchedBox: FrameLayout
+    private lateinit var ivMarkWatchedIcon: ImageView
     private lateinit var btnAiDetailSummary: LinearLayout
     private lateinit var tvAiPeekLabel: TextView
     private var aiPeekAnimator: ValueAnimator? = null
@@ -250,6 +267,10 @@ class ContentDetailActivity : AppCompatActivity() {
     private var aiPeekCollapseRunnable: Runnable? = null
 
     private lateinit var seriesContainer: LinearLayout
+    private lateinit var btnSeasonDropdown: LinearLayout
+    private lateinit var tvSelectedSeasonLabel: TextView
+    private lateinit var tvSeasonEpisodeCount: TextView
+    private lateinit var seasonTabsScroll: android.widget.HorizontalScrollView
     private lateinit var seasonTabsRow: LinearLayout
     private lateinit var rvEpisodes: RecyclerView
 
@@ -640,6 +661,24 @@ class ContentDetailActivity : AppCompatActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode)
+        if (isInPictureInPictureMode) {
+            heroBackdropFixedContainer.visibility = View.GONE
+            heroTopActionsRow.visibility = View.GONE
+            vHeroTopSpacer.visibility = View.GONE
+            detailsScrollView.visibility = View.GONE
+            vFullDynamicAmbientBg.visibility = View.GONE
+            rootFrameWrapper.setBackgroundColor(Color.BLACK)
+        } else {
+            vFullDynamicAmbientBg.visibility = View.VISIBLE
+            if (!moviePlayerController.isFullscreen) {
+                detailsScrollView.visibility = View.VISIBLE
+                if (!isPlayerModeActive) {
+                    heroBackdropFixedContainer.visibility = View.VISIBLE
+                    heroTopActionsRow.visibility = View.VISIBLE
+                    vHeroTopSpacer.visibility = View.VISIBLE
+                }
+            }
+        }
         moviePlayerController.onPictureInPictureModeChanged(isInPictureInPictureMode)
     }
 
@@ -692,13 +731,14 @@ class ContentDetailActivity : AppCompatActivity() {
                             vod = prev.vod,
                             resetScroll = false,
                             targetScrollY = prev.scrollY,
-                            animatePageEntry = true
+                            animatePageEntry = true,
+                            slideDirection = -1
                         )
                     }
                 }
             }
             else -> {
-                finish()
+                com.primeott.app.presentation.common.NavTransitions.finishWithSlideBack(this)
             }
         }
     }
@@ -747,9 +787,18 @@ class ContentDetailActivity : AppCompatActivity() {
         vHeroTopSpacer = findViewById(R.id.vHeroTopSpacer)
         contentSheetColumn = findViewById(R.id.contentSheetColumn)
 
+        newBadgeRow = findViewById(R.id.newBadgeRow)
+        tvNewContentBadge = findViewById(R.id.tvNewContentBadge)
+        watchedStatusPill = findViewById(R.id.watchedStatusPill)
+        tvWatchedStatusLabel = findViewById(R.id.tvWatchedStatusLabel)
+        ivMovieTitleLogo = findViewById(R.id.ivMovieTitleLogo)
         tvMovieTitle = findViewById(R.id.tvMovieTitle)
+        tvMovieOriginalSubtitle = findViewById(R.id.tvMovieOriginalSubtitle)
         tvMovieGenresLine = findViewById(R.id.tvMovieGenresLine)
         metaPillsRow = findViewById(R.id.metaPillsRow)
+        watchProgressContainer = findViewById(R.id.watchProgressContainer)
+        pbDetailWatchProgress = findViewById(R.id.pbDetailWatchProgress)
+        tvDetailRemainingTime = findViewById(R.id.tvDetailRemainingTime)
         primaryActionsRow = findViewById(R.id.primaryActionsRow)
         upcomingReleaseBannerContainer = findViewById(R.id.upcomingReleaseBannerContainer)
 
@@ -759,7 +808,10 @@ class ContentDetailActivity : AppCompatActivity() {
         btnTrailerBox = findViewById(R.id.btnTrailerBox)
         btnDownloadBox = findViewById(R.id.btnDownloadBox)
         ivDownloadIcon = findViewById(R.id.ivDownloadIcon)
+        tvDownloadExpandedLabel = findViewById(R.id.tvDownloadExpandedLabel)
         tvDownloadProgressPct = findViewById(R.id.tvDownloadProgressPct)
+        btnMarkWatchedBox = findViewById(R.id.btnMarkWatchedBox)
+        ivMarkWatchedIcon = findViewById(R.id.ivMarkWatchedIcon)
         btnAiDetailSummary = findViewById(R.id.btnAiDetailSummary)
         tvAiPeekLabel = findViewById(R.id.tvAiPeekLabel)
         btnAiDetailSummary.visibility = if (SessionManager.AI_ENABLED) View.VISIBLE else View.GONE
@@ -775,10 +827,42 @@ class ContentDetailActivity : AppCompatActivity() {
             scheduleAiButtonAutoPeek()
         }
 
+        // Localize action button labels cleanly
+        val appLang = SessionManager.getLanguage(this)
+        findViewById<TextView>(R.id.tvTrailerBtnLabel)?.text = when (appLang) {
+            "ar" -> "إعلان"
+            "fr" -> "Bande"
+            else -> "Trailer"
+        }
+        findViewById<TextView>(R.id.tvPartyBtnLabel)?.text = when (appLang) {
+            "ar" -> "مشاهدة معاً"
+            "fr" -> "Party"
+            else -> "Party"
+        }
+        tvDownloadExpandedLabel.text = when (appLang) {
+            "ar" -> "تحميل"
+            "fr" -> "Télécharger"
+            else -> "Download"
+        }
+        tvWatchedStatusLabel.text = when (appLang) {
+            "ar" -> "تمت المشاهدة"
+            "fr" -> "Vu"
+            else -> "Watched"
+        }
+
         seriesContainer = findViewById(R.id.seriesContainer)
+        btnSeasonDropdown = findViewById(R.id.btnSeasonDropdown)
+        tvSelectedSeasonLabel = findViewById(R.id.tvSelectedSeasonLabel)
+        tvSeasonEpisodeCount = findViewById(R.id.tvSeasonEpisodeCount)
+        seasonTabsScroll = findViewById(R.id.seasonTabsScroll)
         seasonTabsRow = findViewById(R.id.seasonTabsRow)
         rvEpisodes = findViewById(R.id.rvEpisodes)
-        rvEpisodes.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        rvEpisodes.layoutManager = LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false)
+        rvEpisodes.isNestedScrollingEnabled = false
+
+        btnSeasonDropdown.background = makeRoundedBg("#24191D28".toColorInt(), 14f, "#38FFFFFF".toColorInt(), 1f)
+        AnimUtils.attachPressBounce(btnSeasonDropdown)
+        com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(btnSeasonDropdown, 1.04f, 14f, true)
 
         tvOverviewText = findViewById(R.id.tvOverviewText)
         crewMetadataContainer = findViewById(R.id.crewMetadataContainer)
@@ -804,12 +888,60 @@ class ContentDetailActivity : AppCompatActivity() {
 
         heroTopActionsRow = findViewById(R.id.heroTopActionsRow)
         btnTopBackHero = findViewById(R.id.btnTopBackHero)
+        btnTopCastHero = findViewById(R.id.btnTopCastHero)
         btnFavBox = findViewById(R.id.btnFavBox)
+        btnTopSettingsHero = findViewById(R.id.btnTopSettingsHero)
+        btnTopSearchHero = findViewById(R.id.btnTopSearchHero)
 
-        btnTopBackHero.background = makeRoundedBg("#4D080A10".toColorInt(), 21f, "#36FFFFFF".toColorInt(), 1f)
-        btnFavBox.background = makeRoundedBg("#4D080A10".toColorInt(), 21f, "#36FFFFFF".toColorInt(), 1f)
+        val topCircleBg = { makeRoundedBg("#660A0C12".toColorInt(), 21f, "#32FFFFFF".toColorInt(), 0.9f) }
+        btnTopBackHero.background = topCircleBg()
+        btnTopCastHero.background = topCircleBg()
+        btnFavBox.background = topCircleBg()
+        btnTopSettingsHero.background = topCircleBg()
+        btnTopSearchHero.background = topCircleBg()
+        btnMarkWatchedBox.background = makeRoundedBg("#5C141720".toColorInt(), 22f, "#38FFFFFF".toColorInt(), 1f)
+
+        listOf(btnTopBackHero, btnTopCastHero, btnFavBox, btnTopSettingsHero, btnTopSearchHero, btnMarkWatchedBox).forEach { v ->
+            AnimUtils.attachPressBounce(v)
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(v, 1.09f, 21f, true)
+        }
+
+        com.primeott.app.presentation.common.NavTransitions.animateTopBarEntrance(
+            heroTopActionsRow,
+            com.primeott.app.presentation.common.NavTransitions.TopBarStyle.DETAIL_CINEMA
+        )
 
         btnTopBackHero.setOnClickListener { handleSmartBackNavigation() }
+        btnTopCastHero.setOnClickListener {
+            val activeSrc = resolvedDirectStreams.firstOrNull()
+            val title = fullDetails?.originalTitle?.ifBlank { currentVod?.title } ?: currentVod?.title.orEmpty()
+            com.primeott.app.presentation.player.ReyzoCastManager.showCastBottomSheet(
+                context = this,
+                media = com.primeott.app.presentation.player.ReyzoCastManager.CastMediaRequest(
+                    title = title,
+                    streamUrl = activeSrc?.url.orEmpty(),
+                    isLive = false
+                )
+            )
+        }
+        btnTopSettingsHero.setOnClickListener {
+            com.primeott.app.presentation.common.NavTransitions.startActivitySlideForward(
+                this,
+                Intent(this, com.primeott.app.presentation.auth.ProfileSettingsActivity::class.java)
+            )
+        }
+        btnTopSearchHero.setOnClickListener {
+            com.primeott.app.presentation.sections.ReyzoSearchPage.show(
+                ctx = this,
+                scope = lifecycleScope,
+                filterType = "ALL"
+            ) { clickedVod ->
+                currentVod?.let { cur ->
+                    navigationBackStack.addLast(NavHistoryEntry.MovieState(cur, detailsScrollView.scrollY))
+                }
+                loadVodItemIntoScreen(clickedVod, resetScroll = true, animatePageEntry = true, slideDirection = 1)
+            }
+        }
         btnFavBox.setOnClickListener {
             val vod = currentVod ?: return@setOnClickListener
             val enrichedVod = fullDetails?.let { d ->
@@ -828,6 +960,21 @@ class ContentDetailActivity : AppCompatActivity() {
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
 
+        btnMarkWatchedBox.setOnClickListener {
+            val vod = currentVod ?: return@setOnClickListener
+            val nowWatched = SessionManager.toggleContentWatched(this, vod.id)
+            updateWatchedVisualState(vod.id)
+            btnMarkWatchedBox.animate().scaleX(1.18f).scaleY(1.18f).setDuration(110L).withEndAction {
+                btnMarkWatchedBox.animate().scaleX(1f).scaleY(1f).setDuration(110L).start()
+            }.start()
+            val toastMsg = when (SessionManager.getLanguage(this)) {
+                "ar" -> if (nowWatched) "تم التحديد كمشاهَد" else "تم إلغاء تحديد المشاهدة"
+                "fr" -> if (nowWatched) "Marqué comme vu" else "Retiré des vus"
+                else -> if (nowWatched) "Marked as watched" else "Unmarked as watched"
+            }
+            Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show()
+        }
+
         btnPlayNowMain.setOnClickListener { activateInlinePlayerSmoothly() }
         btnWatchPartyBox.setOnClickListener { createWatchTogetherRoom() }
         btnTrailerBox.setOnClickListener {
@@ -840,7 +987,8 @@ class ContentDetailActivity : AppCompatActivity() {
                     backdropUrl = d.backdropUrl.ifEmpty { vod.backdropUrl }
                 )
             } ?: vod
-            startActivity(
+            com.primeott.app.presentation.common.NavTransitions.startActivitySlideForward(
+                this,
                 com.primeott.app.presentation.reels.TrailersReelsActivity.createIntent(
                     context = this,
                     startVod = enrichedVod
@@ -850,8 +998,6 @@ class ContentDetailActivity : AppCompatActivity() {
         btnDownloadBox.setOnClickListener { handleDirectMovieDownload() }
         tvOverviewText.setOnClickListener { toggleOverviewExpansion() }
 
-        AnimUtils.attachPressBounce(btnTopBackHero)
-        AnimUtils.attachPressBounce(btnFavBox)
         AnimUtils.attachPressBounce(btnPlayNowMain)
         AnimUtils.attachPressBounce(btnWatchPartyBox)
         AnimUtils.attachPressBounce(btnTrailerBox)
@@ -1252,16 +1398,27 @@ class ContentDetailActivity : AppCompatActivity() {
             tvOverviewText.text = fullOverviewRawText
             return
         }
+        val lang = SessionManager.getLanguage(this)
+        val moreWord = when (lang) {
+            "ar" -> "المزيد"
+            "fr" -> "Plus"
+            else -> "More"
+        }
+        val lessWord = when (lang) {
+            "ar" -> "أقل"
+            "fr" -> "Moins"
+            else -> "Less"
+        }
 
         if (!expanded) {
             val cutIndex = fullOverviewRawText.lastIndexOf(' ', limit).takeIf { it > 60 } ?: limit
             val shortText = fullOverviewRawText.substring(0, cutIndex).trimEnd('.', ',', ' ')
             val ssb = SpannableStringBuilder(shortText)
-            val moreTag = "... More"
+            val moreTag = "... $moreWord"
             val start = ssb.length
             ssb.append(moreTag)
             ssb.setSpan(
-                ForegroundColorSpan("#01A3F8".toColorInt()),
+                ForegroundColorSpan("#FF4D57".toColorInt()),
                 start + 3,
                 ssb.length,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -1275,11 +1432,11 @@ class ContentDetailActivity : AppCompatActivity() {
             tvOverviewText.text = ssb
         } else {
             val ssb = SpannableStringBuilder(fullOverviewRawText)
-            val lessTag = "  Less"
+            val lessTag = "  $lessWord"
             val start = ssb.length
             ssb.append(lessTag)
             ssb.setSpan(
-                ForegroundColorSpan("#01A3F8".toColorInt()),
+                ForegroundColorSpan("#FF4D57".toColorInt()),
                 start,
                 ssb.length,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -1301,11 +1458,80 @@ class ContentDetailActivity : AppCompatActivity() {
             ordering = TransitionSet.ORDERING_TOGETHER
             addTransition(ChangeBounds())
             addTransition(Fade())
-            duration = 240L
-            interpolator = DecelerateInterpolator()
+            duration = 260L
+            interpolator = DecelerateInterpolator(1.5f)
         }
-        TransitionManager.beginDelayedTransition(detailsMasterColumn, transition)
+        TransitionManager.beginDelayedTransition(contentSheetColumn, transition)
         renderOverviewWithInlineMore(fullOverviewRawText, isOverviewExpanded)
+    }
+
+    /**
+     * Item 13: Reorganizes action buttons smoothly between Showcase mode and Playback mode:
+     * - Showcase mode: Play/Continue + Trailer + Party + Compact Download + Mark Watched
+     * - Playback mode: Hides Play & Trailer, expands Download with text label, keeps Party + Mark Watched
+     */
+    private fun applyActionButtonsLayoutForPlaybackMode(inPlayback: Boolean, animate: Boolean) {
+        if (isCurrentVodUpcoming) return
+        if (animate) {
+            runCatching {
+                val tr = TransitionSet().apply {
+                    ordering = TransitionSet.ORDERING_TOGETHER
+                    addTransition(ChangeBounds())
+                    addTransition(Fade())
+                    duration = 230L
+                    interpolator = DecelerateInterpolator(1.4f)
+                }
+                TransitionManager.beginDelayedTransition(primaryActionsRow, tr)
+            }
+        }
+        if (inPlayback) {
+            btnPlayNowMain.visibility = View.GONE
+            btnTrailerBox.visibility = View.GONE
+            btnWatchPartyBox.visibility = View.VISIBLE
+            (btnWatchPartyBox.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                width = 0
+                weight = 1.0f
+                btnWatchPartyBox.layoutParams = this
+            }
+            (btnDownloadBox.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                width = 0
+                weight = 1.15f
+                btnDownloadBox.layoutParams = this
+            }
+            tvDownloadExpandedLabel.visibility = if (tvDownloadProgressPct.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        } else {
+            btnPlayNowMain.visibility = View.VISIBLE
+            btnTrailerBox.visibility = View.VISIBLE
+            btnWatchPartyBox.visibility = View.VISIBLE
+            (btnWatchPartyBox.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                width = 0
+                weight = 0.95f
+                btnWatchPartyBox.layoutParams = this
+            }
+            (btnDownloadBox.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                width = dp(44)
+                weight = 0f
+                btnDownloadBox.layoutParams = this
+            }
+            tvDownloadExpandedLabel.visibility = View.GONE
+        }
+    }
+
+    private fun localizedPlayOrContinueLabel(hasProgress: Boolean): String {
+        val lang = SessionManager.getLanguage(this)
+        return if (hasProgress) {
+            when (lang) {
+                "ar" -> "متابعة"
+                "fr" -> "CONTINUER"
+                else -> "CONTINUE"
+            }
+        } else {
+            when (lang) {
+                "ar" -> "تشغيل"
+                "fr" -> "LIRE"
+                else -> "PLAY"
+            }
+        }
     }
 
     private fun activateInlinePlayerSmoothly() {
@@ -1313,7 +1539,7 @@ class ContentDetailActivity : AppCompatActivity() {
         isPlayerModeActive = true
         fullScreenAmbientDrawable.setPlayerModeActive(true)
 
-        btnPlayNowMain.visibility = View.GONE
+        applyActionButtonsLayoutForPlaybackMode(inPlayback = true, animate = true)
         vHeroTopSpacer.visibility = View.GONE
         heroTopActionsRow.visibility = View.GONE
         heroBackdropFixedContainer.visibility = View.GONE
@@ -1396,9 +1622,10 @@ class ContentDetailActivity : AppCompatActivity() {
             btnPlayNowMain.visibility = View.GONE
         } else {
             primaryActionsRow.visibility = View.VISIBLE
-            btnPlayNowMain.visibility = View.VISIBLE
-            tvPlayNowBtnLabel.text = if (pendingResumePositionMs > 15_000L) "RESUME" else "PLAY"
+            applyActionButtonsLayoutForPlaybackMode(inPlayback = false, animate = animateTransition)
+            tvPlayNowBtnLabel.text = localizedPlayOrContinueLabel(pendingResumePositionMs > 15_000L)
         }
+        currentVod?.let { updateWatchProgressUi(it) }
 
         heroBackdropFixedContainer.animate().cancel()
         heroTopActionsRow.animate().cancel()
@@ -3415,7 +3642,14 @@ class ContentDetailActivity : AppCompatActivity() {
             .into(object : CustomTarget<Bitmap>() {
                 override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
                     if (currentVod?.id != vodId || isDestroyed || isFinishing) return
+                    ivHeroBackdrop.animate().cancel()
+                    ivHeroBackdrop.alpha = 0f
                     ivHeroBackdrop.setImageBitmap(resource)
+                    ivHeroBackdrop.animate()
+                        .alpha(1f)
+                        .setDuration(360L)
+                        .setInterpolator(DecelerateInterpolator(1.4f))
+                        .start()
                     val extracted = cachedPalette ?: extractFlixVisionPalette(resource).also {
                         paletteCache[cacheKey] = it
                     }
@@ -3871,7 +4105,7 @@ class ContentDetailActivity : AppCompatActivity() {
         fun renderMyListBtn(inList: Boolean) {
             if (inList) {
                 btnMyList.background = makeRoundedBg("#24FFFFFF".toColorInt(), 13f, "#66FFFFFF".toColorInt(), 1f)
-                ivMyList.setImageResource(R.drawable.ic_mylist_check)
+                ivMyList.setImageResource(R.drawable.ic_mylist_bookmark_filled)
                 ivMyList.setColorFilter(Color.parseColor("#FF3B47"))
                 tvMyList.setTextColor(Color.WHITE)
                 tvMyList.text = when (lang) {
@@ -3881,7 +4115,7 @@ class ContentDetailActivity : AppCompatActivity() {
                 }
             } else {
                 btnMyList.background = makeRoundedBg("#16FFFFFF".toColorInt(), 13f, "#2EFFFFFF".toColorInt(), 1f)
-                ivMyList.setImageResource(R.drawable.ic_mylist_add)
+                ivMyList.setImageResource(R.drawable.ic_mylist_bookmark_outline)
                 ivMyList.setColorFilter(Color.WHITE)
                 tvMyList.setTextColor(Color.WHITE)
                 tvMyList.text = when (lang) {
@@ -3923,9 +4157,11 @@ class ContentDetailActivity : AppCompatActivity() {
         vod: VodItem,
         resetScroll: Boolean = true,
         targetScrollY: Int = 0,
-        animatePageEntry: Boolean = false
+        animatePageEntry: Boolean = false,
+        slideDirection: Int = 1
     ) {
         detailsFetchJob?.cancel()
+        titleLogoJob?.cancel()
 
         val previousVod = currentVod
         if (previousVod != null && previousVod.id != vod.id && isPlayerModeActive) {
@@ -3952,23 +4188,24 @@ class ContentDetailActivity : AppCompatActivity() {
         isOverviewExpanded = false
         moviePlayerController.updateAvailableSubtitles(emptyList(), emptyList(), "")
 
+        // Reset TMDB Title Logo smoothly on black canvas before resolving
+        ivMovieTitleLogo.animate().cancel()
+        ivMovieTitleLogo.alpha = 0f
+        ivMovieTitleLogo.visibility = View.GONE
+        ivMovieTitleLogo.setImageDrawable(null)
+        tvMovieTitle.visibility = View.VISIBLE
+        tvMovieOriginalSubtitle.visibility = View.GONE
+
         if (initialUpcoming.isUpcoming) {
             applyUpcomingShowcaseUi(vod, initialUpcoming)
+            watchProgressContainer.visibility = View.GONE
         } else {
             clearUpcomingShowcaseUi()
-            pendingResumePositionMs = if (vod.savedPositionMs > 15_000L) vod.savedPositionMs else 0L
-            tvPlayNowBtnLabel.text = if (pendingResumePositionMs > 15_000L) "RESUME" else "PLAY"
-
-            lifecycleScope.launch(Dispatchers.IO) {
-                val savedPos = SessionManager.getSavedPositionForVod(this@ContentDetailActivity, vod.id)
-                    .coerceAtLeast(vod.savedPositionMs)
-                if (savedPos > 15_000L && currentVod?.id == vod.id && !isCurrentVodUpcoming) {
-                    pendingResumePositionMs = savedPos
-                    withContext(Dispatchers.Main) {
-                        tvPlayNowBtnLabel.text = "RESUME"
-                    }
-                }
-            }
+            val histEntry = SessionManager.getWatchHistoryEntryForVod(this, vod.id)
+            val savedPos = (histEntry?.positionMs ?: 0L).coerceAtLeast(vod.savedPositionMs)
+            pendingResumePositionMs = if (savedPos > 15_000L) savedPos else 0L
+            tvPlayNowBtnLabel.text = localizedPlayOrContinueLabel(pendingResumePositionMs > 15_000L)
+            updateWatchProgressUi(vod)
         }
 
         moviePlayerController.setTitle(vod.title)
@@ -3977,17 +4214,20 @@ class ContentDetailActivity : AppCompatActivity() {
         val initialGenres = vod.category.ifEmpty { if (vod.isSeries) "TV Series • Drama" else "Movie • Action" }
         tvMovieGenresLine.text = initialGenres
 
-        val initialPlot = vod.description.ifEmpty { "Loading synopsis..." }
+        val initialPlot = vod.description.ifEmpty { "" }
         renderOverviewWithInlineMore(initialPlot, expanded = false)
 
         updateFavoriteIcon(vod.id)
+        updateWatchedVisualState(vod.id)
+        updateNewContentBadgeUi(vod, cachedDetails)
         refreshDownloadButtonVisualState()
         loadPosterAndExtractPalette(vod)
+        loadOfficialTitleLogoSmoothly(vod)
 
         renderSmallLuxuryInfoCards(
             rating = if (initialUpcoming.isUpcoming) "" else vod.rating,
             year = if (initialUpcoming.isUpcoming) initialUpcoming.formattedDate else vod.year,
-            runtime = if (initialUpcoming.isUpcoming) "" else if (vod.isSeries) "1 Season" else "1h 54m",
+            runtime = if (initialUpcoming.isUpcoming) "" else if (vod.isSeries) "1 Season" else "",
             ageBadge = if (vod.isSeries) "Series" else "Film",
             qualityBadge = if (initialUpcoming.isUpcoming) "" else "FHD",
             isUpcomingBadge = initialUpcoming.isUpcoming
@@ -4025,23 +4265,33 @@ class ContentDetailActivity : AppCompatActivity() {
             }
         }
 
+        // Choreographed Details Entrance (Item 3 & Item 4)
+        contentSheetColumn.animate().cancel()
         if (animatePageEntry) {
-            ivHeroBackdrop.alpha = 0f
-            ivHeroBackdrop.animate().alpha(1f).setDuration(280L).start()
-
+            val slidePx = dpF(56f) * if (slideDirection >= 0) 1f else -1f
             contentSheetColumn.alpha = 0f
-            contentSheetColumn.translationY = dpF(22f)
+            contentSheetColumn.translationX = slidePx
+            contentSheetColumn.translationY = 0f
+            contentSheetColumn.animate()
+                .alpha(1f)
+                .translationX(0f)
+                .setDuration(290L)
+                .setInterpolator(DecelerateInterpolator(1.6f))
+                .start()
+        } else {
+            contentSheetColumn.alpha = 0f
+            contentSheetColumn.translationX = 0f
+            contentSheetColumn.translationY = dpF(14f)
             contentSheetColumn.animate()
                 .alpha(1f)
                 .translationY(0f)
-                .setDuration(280L)
+                .setDuration(300L)
                 .setInterpolator(DecelerateInterpolator(1.5f))
                 .start()
         }
 
         // Skip stream extraction & subtitle fetching completely for Upcoming unreleased titles
         if (!initialUpcoming.isUpcoming) {
-            // بدء استخراج البث وجلب الترجمات فوراً بالتوازي بدون انتظار تفاصيل TMDB
             startStreamExtractionForEpisodeOrMovie(vod, 1, 1, runWebViewNow = true)
 
             subtitlePrefetchJob?.cancel()
@@ -4071,9 +4321,8 @@ class ContentDetailActivity : AppCompatActivity() {
             }
             detailsCache[vod.id] = details
             fullDetails = details
-            if (cachedDetails == null) {
+            if (cachedDetails == null && currentVod?.id == vod.id) {
                 bindMovieFullDetailsToUi(vod, details)
-                // إذا توفّر IMDb ID ولم يتم تفعيل ترجمة عربية بعد، نُعزّز الترجمات فوراً من OpenSubtitles/Wyzie
                 if (!isCurrentVodUpcoming && details.imdbId.isNotBlank() && currentVod?.id == vod.id) {
                     val hasArabicNow = moviePlayerController.getAvailableSubtitles()
                         .any { it.languageCode.startsWith("ar", ignoreCase = true) }
@@ -4103,12 +4352,125 @@ class ContentDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun loadOfficialTitleLogoSmoothly(vod: VodItem) {
+        titleLogoJob?.cancel()
+        val cachedArt = OttRepository.getCachedHeroArtwork(vod.id)
+        if (!cachedArt?.logoUrl.isNullOrBlank()) {
+            displayOfficialTitleLogo(vod.id, cachedArt!!.logoUrl)
+            return
+        }
+        titleLogoJob = lifecycleScope.launch {
+            val art = withContext(Dispatchers.IO) {
+                runCatching { OttRepository.fetchHeroArtwork(vod) }.getOrNull()
+            }
+            if (currentVod?.id == vod.id && !art?.logoUrl.isNullOrBlank()) {
+                displayOfficialTitleLogo(vod.id, art!!.logoUrl)
+            }
+        }
+    }
+
+    private fun displayOfficialTitleLogo(vodId: String, logoUrl: String) {
+        Glide.with(this)
+            .load(logoUrl)
+            .diskCacheStrategy(DiskCacheStrategy.ALL)
+            .into(object : CustomTarget<Drawable>() {
+                override fun onResourceReady(resource: Drawable, transition: Transition<in Drawable>?) {
+                    if (currentVod?.id != vodId || isDestroyed || isFinishing) return
+                    ivMovieTitleLogo.setImageDrawable(resource)
+                    ivMovieTitleLogo.alpha = 0f
+                    ivMovieTitleLogo.visibility = View.VISIBLE
+                    ivMovieTitleLogo.animate()
+                        .alpha(1f)
+                        .setDuration(360L)
+                        .setInterpolator(DecelerateInterpolator(1.4f))
+                        .start()
+                    // Keep original/localized title subtly underneath when logo renders
+                    tvMovieTitle.textSize = 15.5f
+                    tvMovieTitle.setTextColor("#E2E8F0".toColorInt())
+                }
+
+                override fun onLoadCleared(placeholder: Drawable?) {}
+            })
+    }
+
+    private fun updateWatchProgressUi(vod: VodItem) {
+        if (isCurrentVodUpcoming) {
+            watchProgressContainer.visibility = View.GONE
+            return
+        }
+        val entry = SessionManager.getWatchHistoryEntryForVod(this, vod.id)
+        val pos = (entry?.positionMs ?: 0L).coerceAtLeast(pendingResumePositionMs)
+        val dur = (entry?.durationMs ?: 0L).coerceAtLeast(vod.totalDurationMs)
+        if (pos > 15_000L && dur > 30_000L) {
+            val pct = ((pos * 100L) / dur).toInt().coerceIn(2, 99)
+            pbDetailWatchProgress.progress = pct
+            tvDetailRemainingTime.text = com.primeott.app.presentation.common.ContentBadgeHelper
+                .formatRemainingTime(this, pos, dur)
+            watchProgressContainer.visibility = View.VISIBLE
+        } else {
+            watchProgressContainer.visibility = View.GONE
+        }
+    }
+
+    private fun updateWatchedVisualState(vodId: String) {
+        val watched = SessionManager.isContentWatched(this, vodId)
+        if (watched) {
+            btnMarkWatchedBox.background = makeRoundedBg("#2E22C55E".toColorInt(), 22f, "#A622C55E".toColorInt(), 1.2f)
+            ivMarkWatchedIcon.setColorFilter("#4ADE80".toColorInt())
+            watchedStatusPill.visibility = View.VISIBLE
+        } else {
+            btnMarkWatchedBox.background = makeRoundedBg("#5C141720".toColorInt(), 22f, "#38FFFFFF".toColorInt(), 1f)
+            ivMarkWatchedIcon.setColorFilter(Color.WHITE)
+            watchedStatusPill.visibility = View.GONE
+        }
+        refreshNewBadgeRowVisibility()
+    }
+
+    private fun updateNewContentBadgeUi(vod: VodItem, details: MovieFullDetails?) {
+        val badge = com.primeott.app.presentation.common.ContentBadgeHelper.resolveDetailNewBadge(this, vod, details)
+        if (badge != null && !isCurrentVodUpcoming) {
+            tvNewContentBadge.text = badge.label
+            if (badge.isAccentRed) {
+                tvNewContentBadge.background = makeRoundedBg("#E50914".toColorInt(), 99f, "#44FFFFFF".toColorInt(), 0.7f)
+                tvNewContentBadge.setTextColor(Color.WHITE)
+            } else {
+                tvNewContentBadge.setBackgroundResource(R.drawable.bg_new_content_badge_white)
+                tvNewContentBadge.setTextColor("#0B0D12".toColorInt())
+            }
+            tvNewContentBadge.visibility = View.VISIBLE
+        } else {
+            tvNewContentBadge.visibility = View.GONE
+        }
+        refreshNewBadgeRowVisibility()
+    }
+
+    private fun refreshNewBadgeRowVisibility() {
+        newBadgeRow.visibility = if (tvNewContentBadge.visibility == View.VISIBLE || watchedStatusPill.visibility == View.VISIBLE) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+    }
+
     private fun bindMovieFullDetailsToUi(vod: VodItem, details: MovieFullDetails) {
         fullDetails = details
-        if (details.title.isNotBlank()) {
-            tvMovieTitle.text = details.title
-            moviePlayerController.setTitle(details.title)
+        // Item 2: Display true TMDB Original Title prominently + localized translation when different
+        val orig = details.originalTitle.trim()
+        val loc = details.title.trim()
+        val primaryDisplayTitle = orig.ifBlank { loc.ifBlank { vod.title } }
+        if (ivMovieTitleLogo.visibility != View.VISIBLE) {
+            tvMovieTitle.textSize = 26f
+            tvMovieTitle.setTextColor(Color.WHITE)
         }
+        tvMovieTitle.text = primaryDisplayTitle
+        moviePlayerController.setTitle(primaryDisplayTitle)
+        if (loc.isNotBlank() && !loc.equals(primaryDisplayTitle, ignoreCase = true)) {
+            tvMovieOriginalSubtitle.text = loc
+            tvMovieOriginalSubtitle.visibility = View.VISIBLE
+        } else {
+            tvMovieOriginalSubtitle.visibility = View.GONE
+        }
+
         val plot = details.overview.ifEmpty { vod.description }
         renderOverviewWithInlineMore(plot, isOverviewExpanded)
 
@@ -4119,11 +4481,13 @@ class ContentDetailActivity : AppCompatActivity() {
         }
         tvMovieGenresLine.text = genresFormatted
 
-        if (details.cast.isNotEmpty()) {
-            val directorName = details.cast.firstOrNull()?.name ?: "N/A"
-            val writersNames = details.cast.drop(1).take(3).joinToString(", ") { it.name }.ifEmpty { directorName }
-            tvDirectorValue.text = directorName
-            tvWritersValue.text = writersNames
+        val realDirector = details.directorNames.ifBlank { details.cast.firstOrNull()?.name.orEmpty() }
+        val realWriters = details.writerNames.ifBlank { details.cast.drop(1).take(3).joinToString(", ") { it.name } }
+        if (realDirector.isNotBlank() || realWriters.isNotBlank()) {
+            rowDirector.visibility = if (realDirector.isNotBlank()) View.VISIBLE else View.GONE
+            rowWriters.visibility = if (realWriters.isNotBlank()) View.VISIBLE else View.GONE
+            tvDirectorValue.text = realDirector
+            tvWritersValue.text = realWriters
             crewMetadataContainer.visibility = View.VISIBLE
         } else {
             crewMetadataContainer.visibility = View.GONE
@@ -4132,9 +4496,12 @@ class ContentDetailActivity : AppCompatActivity() {
         val resolvedUpcoming = resolveUpcomingReleaseInfo(vod, details)
         if (resolvedUpcoming.isUpcoming) {
             applyUpcomingShowcaseUi(vod, resolvedUpcoming)
+            watchProgressContainer.visibility = View.GONE
         } else {
             clearUpcomingShowcaseUi()
+            updateWatchProgressUi(vod)
         }
+        updateNewContentBadgeUi(vod, details)
 
         renderSmallLuxuryInfoCards(
             rating = if (resolvedUpcoming.isUpcoming) "" else details.rating.ifEmpty { vod.rating },
@@ -4171,13 +4538,13 @@ class ContentDetailActivity : AppCompatActivity() {
             currentVod?.let { cur ->
                 navigationBackStack.addLast(NavHistoryEntry.MovieState(cur, detailsScrollView.scrollY))
             }
-            loadVodItemIntoScreen(clickedVod, resetScroll = true, animatePageEntry = true)
+            loadVodItemIntoScreen(clickedVod, resetScroll = true, animatePageEntry = true, slideDirection = 1)
         }
         rvMoreLike.adapter = VodGridAdapter(details.similar, isGrid = false) { clickedVod ->
             currentVod?.let { cur ->
                 navigationBackStack.addLast(NavHistoryEntry.MovieState(cur, detailsScrollView.scrollY))
             }
-            loadVodItemIntoScreen(clickedVod, resetScroll = true, animatePageEntry = true)
+            loadVodItemIntoScreen(clickedVod, resetScroll = true, animatePageEntry = true, slideDirection = 1)
         }
     }
 
@@ -4273,17 +4640,38 @@ class ContentDetailActivity : AppCompatActivity() {
 
     private fun playSeriesEpisode(seasonNum: Int, ep: SeriesEpisode) {
         val vod = currentVod ?: return
+        // Item 20: NEVER generate playback URLs or play unreleased/TBA episodes!
+        if (!ep.isReleased()) {
+            val lang = SessionManager.getLanguage(this)
+            val msg = if (ep.isUpcomingDated()) {
+                val niceDate = com.primeott.app.presentation.common.ContentBadgeHelper.formatAirDateReadable(ep.airDateIso)
+                when (lang) {
+                    "ar" -> "الحلقة لم تصدر بعد • موعد العرض: $niceDate"
+                    "fr" -> "Épisode non sorti • Sortie le $niceDate"
+                    else -> "Not released yet • Airs $niceDate"
+                }
+            } else {
+                when (lang) {
+                    "ar" -> "الحلقة قادمة قريباً ولم يتم تأكيد موعد عرضها"
+                    "fr" -> "Bientôt disponible • Date non confirmée"
+                    else -> "Coming Soon • Not Released Yet"
+                }
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            return
+        }
+
         selectedSeason = seasonNum
         selectedEpisode = ep.episodeNumber
         pendingResumePositionMs = 0L
-        val epTitle = "${vod.title}  •  S${seasonNum}:E${ep.episodeNumber}"
+        val epTitle = "${fullDetails?.originalTitle?.ifBlank { vod.title } ?: vod.title}  •  S${seasonNum}:E${ep.episodeNumber}"
         moviePlayerController.setTitle(epTitle)
         updateNextEpisodeAvailability()
         startStreamExtractionForEpisodeOrMovie(vod, seasonNum, ep.episodeNumber, runWebViewNow = true)
         activateInlinePlayerSmoothly()
 
-        // تسخين مسبق للحلقة التالية في الخلفية لفتحها فوراً
-        val nextEp = currentSeasonEpisodes.firstOrNull { it.episodeNumber == ep.episodeNumber + 1 }
+        // Prefetch ONLY the next episode if it is actually released!
+        val nextEp = currentSeasonEpisodes.firstOrNull { it.episodeNumber == ep.episodeNumber + 1 && it.isReleased() }
         if (nextEp != null) {
             PrimeVodExtractor.prefetchForVod(vod, seasonNum, nextEp.episodeNumber)
         }
@@ -4306,73 +4694,177 @@ class ContentDetailActivity : AppCompatActivity() {
 
     private fun updateNextEpisodeAvailability() {
         val hasNext = currentVod?.isSeries == true &&
-                currentSeasonEpisodes.any { it.episodeNumber > selectedEpisode }
+                currentSeasonEpisodes.any { it.episodeNumber > selectedEpisode && it.isReleased() }
         moviePlayerController.setHasNextEpisode(hasNext)
     }
 
     private fun playNextEpisodeIfAvailable() {
-        val nextEp = currentSeasonEpisodes.firstOrNull { it.episodeNumber > selectedEpisode } ?: return
+        val nextEp = currentSeasonEpisodes.firstOrNull { it.episodeNumber > selectedEpisode && it.isReleased() } ?: return
         playSeriesEpisode(selectedSeason, nextEp)
-        (rvEpisodes.adapter as? EpisodesHorizontalAdapter)?.let {
-            rvEpisodes.adapter = EpisodesHorizontalAdapter(
-                items = currentSeasonEpisodes,
-                selectedEpNum = selectedEpisode,
-                boldFont = fontProductBold
-            ) { clicked -> playSeriesEpisode(selectedSeason, clicked) }
+        bindSeriesEpisodesAdapter(currentVod?.id.orEmpty(), selectedSeason, currentSeasonEpisodes)
+    }
+
+    private fun bindSeriesEpisodesAdapter(seriesId: String, seasonNum: Int, episodes: List<SeriesEpisode>) {
+        val releasedCount = episodes.count { it.isReleased() }
+        val lang = SessionManager.getLanguage(this)
+        tvSeasonEpisodeCount.text = when (lang) {
+            "ar" -> "$releasedCount من ${episodes.size} متاح"
+            "fr" -> "$releasedCount / ${episodes.size} dispos"
+            else -> "$releasedCount / ${episodes.size} available"
         }
+        rvEpisodes.adapter = EpisodesHorizontalAdapter(
+            seriesId = seriesId,
+            seasonNumber = seasonNum,
+            items = episodes,
+            selectedEpNum = selectedEpisode,
+            boldFont = fontProductBold,
+            regularFont = fontProductRegular,
+            onEpisodeClick = { ep -> playSeriesEpisode(seasonNum, ep) },
+            onToggleEpisodeWatched = { ep ->
+                val epKey = SessionManager.buildEpisodeWatchedKey(seriesId, seasonNum, ep.episodeNumber)
+                val nowWatched = SessionManager.toggleContentWatched(this, epKey)
+                val msg = when (lang) {
+                    "ar" -> if (nowWatched) "تم تحديد الحلقة ${ep.episodeNumber} كمشاهَدة" else "تم إلغاء تحديد الحلقة"
+                    "fr" -> if (nowWatched) "Épisode ${ep.episodeNumber} marqué vu" else "Épisode retiré des vus"
+                    else -> if (nowWatched) "Episode ${ep.episodeNumber} marked watched" else "Episode unmarked"
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 
     private fun renderSeasonsAndEpisodes(seriesId: String, totalSeasons: Int) {
-        seasonTabsRow.removeAllViews()
-        val maxSeasons = totalSeasons.coerceIn(1, 15)
+        val maxSeasons = totalSeasons.coerceIn(1, 25)
+        totalSeriesSeasonsCount = maxSeasons
+        val lang = SessionManager.getLanguage(this)
+        fun seasonLabel(s: Int) = when (lang) {
+            "ar" -> "الموسم $s"
+            "fr" -> "Saison $s"
+            else -> "Season $s"
+        }
 
         fun loadSeason(seasonNum: Int) {
             selectedSeason = seasonNum
-            for (i in 0 until seasonTabsRow.childCount) {
-                val child = seasonTabsRow.getChildAt(i) as? TextView ?: continue
-                child.background = makeRoundedBg(
-                    if (i + 1 == seasonNum) "#E50914".toColorInt() else "#22FFFFFF".toColorInt(),
-                    16f,
-                    if (i + 1 == seasonNum) "#FF6B72".toColorInt() else "#38FFFFFF".toColorInt()
-                )
+            tvSelectedSeasonLabel.text = seasonLabel(seasonNum)
+            tvSeasonEpisodeCount.text = when (lang) {
+                "ar" -> "جاري التحميل..."
+                "fr" -> "Chargement..."
+                else -> "Loading..."
             }
             lifecycleScope.launch {
                 val episodes = withContext(Dispatchers.IO) {
                     PrimeVodExtractor.fetchSeasonEpisodes(seriesId, seasonNum)
                 }
+                if (currentVod?.id != seriesId || isDestroyed || isFinishing) return@launch
                 currentSeasonEpisodes = episodes
                 updateNextEpisodeAvailability()
-                rvEpisodes.adapter = EpisodesHorizontalAdapter(
-                    items = episodes,
-                    selectedEpNum = selectedEpisode,
-                    boldFont = fontProductBold
-                ) { ep ->
-                    playSeriesEpisode(seasonNum, ep)
+                rvEpisodes.alpha = 0f
+                bindSeriesEpisodesAdapter(seriesId, seasonNum, episodes)
+                rvEpisodes.animate().alpha(1f).setDuration(220L).start()
+            }
+        }
+
+        btnSeasonDropdown.setOnClickListener {
+            showSeasonPickerBottomSheet(maxSeasons, selectedSeason) { chosen ->
+                if (chosen != selectedSeason) {
+                    selectedEpisode = 1
+                    loadSeason(chosen)
                 }
             }
         }
 
-        for (s in 1..maxSeasons) {
-            val tab = TextView(this).apply {
-                text = "Season $s"
-                textSize = 12f
-                typeface = fontProductBold
-                setTextColor(Color.WHITE)
-                background = makeRoundedBg(
-                    if (s == selectedSeason) "#E50914".toColorInt() else "#22FFFFFF".toColorInt(),
-                    16f,
-                    if (s == selectedSeason) "#FF6B72".toColorInt() else "#38FFFFFF".toColorInt()
-                )
-                setPadding(dp(14), dp(6), dp(14), dp(6))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = dp(8) }
-                setOnClickListener { loadSeason(s) }
-            }
-            seasonTabsRow.addView(tab)
+        loadSeason(selectedSeason.coerceIn(1, maxSeasons))
+    }
+
+    private fun showSeasonPickerBottomSheet(
+        totalSeasons: Int,
+        currentSeason: Int,
+        onPicked: (Int) -> Unit
+    ) {
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val lang = SessionManager.getLanguage(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.wt_bg_sheet)
+            setPadding(dp(18), dp(12), dp(18), dp(24))
         }
-        loadSeason(1)
+        root.addView(View(this).apply {
+            setBackgroundResource(R.drawable.wt_bg_chat_system)
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(14)
+            }
+        })
+        root.addView(TextView(this).apply {
+            text = when (lang) {
+                "ar" -> "اختر الموسم"
+                "fr" -> "Choisir la saison"
+                else -> "Select Season"
+            }
+            setTextColor(Color.WHITE)
+            textSize = 16.5f
+            typeface = fontProductBold
+            setPadding(dp(4), 0, dp(4), dp(12))
+        })
+
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                minOf(dp(340), dp(totalSeasons * 54 + 16))
+            )
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val listCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (s in 1..totalSeasons) {
+            val isSel = s == currentSeason
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = makeRoundedBg(
+                    if (isSel) "#2AE50914".toColorInt() else "#12FFFFFF".toColorInt(),
+                    14f,
+                    if (isSel) "#88E50914".toColorInt() else "#1EFFFFFF".toColorInt(),
+                    1f
+                )
+                setPadding(dp(16), dp(13), dp(16), dp(13))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+                setOnClickListener {
+                    sheet.dismiss()
+                    onPicked(s)
+                }
+            }
+            row.addView(TextView(this).apply {
+                text = when (lang) {
+                    "ar" -> "الموسم $s"
+                    "fr" -> "Saison $s"
+                    else -> "Season $s"
+                }
+                setTextColor(if (isSel) Color.WHITE else "#CBD5E1".toColorInt())
+                textSize = 14.5f
+                typeface = fontProductBold
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            if (isSel) {
+                row.addView(ImageView(this).apply {
+                    setImageResource(R.drawable.ic_watched_check)
+                    setColorFilter("#FF3B47".toColorInt())
+                    layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+                })
+            }
+            listCol.addView(row)
+        }
+        scroll.addView(listCol)
+        root.addView(scroll)
+        sheet.setContentView(root)
+        sheet.setOnShowListener {
+            sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundColor(Color.TRANSPARENT)
+        }
+        com.primeott.app.presentation.common.AppFontManager.applyToDialog(sheet, this)
+        sheet.show()
     }
 
     private suspend fun autoSelectPreferredSubtitle(subs: List<SubtitleTrack>) {
@@ -4409,7 +4901,7 @@ class ContentDetailActivity : AppCompatActivity() {
     private fun updateFavoriteIcon(id: String) {
         OttRepository.initFavorites(this)
         val isFav = OttRepository.isChannelFavorite(id) || SessionManager.getFavoriteIds(this).contains(id)
-        val resId = if (isFav) R.drawable.ic_mylist_check else R.drawable.ic_mylist_add
+        val resId = if (isFav) R.drawable.ic_mylist_bookmark_filled else R.drawable.ic_mylist_bookmark_outline
         btnFavBox.setImageResource(resId)
         btnFavBox.setColorFilter(if (isFav) "#FF2E3B".toColorInt() else Color.WHITE)
     }
@@ -5696,75 +6188,276 @@ object VectorIcons {
 }
 
 class EpisodesHorizontalAdapter(
+    private val seriesId: String,
+    private val seasonNumber: Int,
     private val items: List<SeriesEpisode>,
     private var selectedEpNum: Int,
     private val boldFont: Typeface,
-    private val onEpisodeClick: (SeriesEpisode) -> Unit
+    private val regularFont: Typeface,
+    private val onEpisodeClick: (SeriesEpisode) -> Unit,
+    private val onToggleEpisodeWatched: (SeriesEpisode) -> Unit
 ) : RecyclerView.Adapter<EpisodesHorizontalAdapter.VH>() {
 
     class VH(
         val root: LinearLayout,
         val cardWrap: FrameLayout,
         val ivStill: ImageView,
-        val tvEpTitle: TextView
+        val playOverlay: FrameLayout,
+        val upcomingBadgeOverlay: TextView,
+        val tvEpTitle: TextView,
+        val tvEpMeta: TextView,
+        val tvEpOverview: TextView,
+        val btnEpWatched: FrameLayout,
+        val ivEpWatched: ImageView
     ) : RecyclerView.ViewHolder(root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val ctx = parent.context
         val d = ctx.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = ViewGroup.MarginLayoutParams((148 * d).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = (10 * d).toInt()
+            layoutParams = ViewGroup.MarginLayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(10)
             }
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            isFocusable = true
+            isClickable = true
         }
+
+        val topRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
         val cardWrap = FrameLayout(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (82 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(dp(128), dp(74)).apply {
+                marginEnd = dp(12)
+            }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f * d
-                setColor("#161822".toColorInt())
+                cornerRadius = 11f * d
+                setColor("#141720".toColorInt())
             }
             clipToOutline = true
         }
         val iv = ImageView(ctx).apply {
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
-        cardWrap.addView(iv)
-        val tv = TextView(ctx).apply {
-            setTextColor(Color.WHITE)
-            textSize = 11.5f
+        val playOverlay = FrameLayout(ctx).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor("#B30B0D12".toColorInt())
+                setStroke(dp(1), "#80FFFFFF".toColorInt())
+            }
+            addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_play_watch_now)
+                setColorFilter(Color.WHITE)
+                layoutParams = FrameLayout.LayoutParams(dp(13), dp(13), Gravity.CENTER)
+            })
+        }
+        val upcomingBadgeOverlay = TextView(ctx).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+            setTextColor("#FDE68A".toColorInt())
+            textSize = 9.5f
             typeface = boldFont
+            setPadding(dp(7), dp(3), dp(7), dp(3))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 99f * d
+                setColor("#CC0A0C12".toColorInt())
+                setStroke(dp(1), "#80F59E0B".toColorInt())
+            }
+            visibility = View.GONE
+        }
+        cardWrap.addView(iv)
+        cardWrap.addView(playOverlay)
+        cardWrap.addView(upcomingBadgeOverlay)
+
+        val textCol = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val tvTitle = TextView(ctx).apply {
+            setTextColor(Color.WHITE)
+            textSize = 13.5f
+            typeface = boldFont
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val tvMeta = TextView(ctx).apply {
+            setTextColor("#94A3B8".toColorInt())
+            textSize = 11f
+            typeface = regularFont
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setPadding((4 * d).toInt(), (5 * d).toInt(), (4 * d).toInt(), 0)
+            setPadding(0, dp(3), 0, 0)
         }
-        root.addView(cardWrap)
-        root.addView(tv)
-        return VH(root, cardWrap, iv, tv)
+        textCol.addView(tvTitle)
+        textCol.addView(tvMeta)
+
+        val btnWatched = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                marginStart = dp(8)
+            }
+            isClickable = true
+            isFocusable = true
+        }
+        val ivWatched = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_watched_check)
+            layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+        }
+        btnWatched.addView(ivWatched)
+
+        topRow.addView(cardWrap)
+        topRow.addView(textCol)
+        topRow.addView(btnWatched)
+
+        val tvOverview = TextView(ctx).apply {
+            setTextColor("#CBD5E1".toColorInt())
+            textSize = 11.8f
+            typeface = regularFont
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setLineSpacing(2f * d, 1f)
+            setPadding(0, dp(8), 0, 0)
+        }
+
+        root.addView(topRow)
+        root.addView(tvOverview)
+        return VH(root, cardWrap, iv, playOverlay, upcomingBadgeOverlay, tvTitle, tvMeta, tvOverview, btnWatched, ivWatched)
     }
 
     override fun getItemCount(): Int = items.size
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val ep = items[position]
-        val isSel = ep.episodeNumber == selectedEpNum
-        val d = holder.itemView.context.resources.displayMetrics.density
-        holder.tvEpTitle.text = "E${ep.episodeNumber}: ${ep.name}"
-        holder.tvEpTitle.setTextColor(if (isSel) "#FF1E27".toColorInt() else Color.WHITE)
-        holder.cardWrap.background = GradientDrawable().apply {
+        val ctx = holder.itemView.context
+        val d = ctx.resources.displayMetrics.density
+        val lang = SessionManager.getLanguage(ctx)
+        val released = ep.isReleased()
+        val isSel = released && ep.episodeNumber == selectedEpNum
+        val epWatchKey = SessionManager.buildEpisodeWatchedKey(seriesId, seasonNumber, ep.episodeNumber)
+        val isWatched = released && SessionManager.isContentWatched(ctx, epWatchKey)
+
+        holder.root.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 12f * d
-            setColor("#161822".toColorInt())
-            if (isSel) setStroke((1.5f * d).toInt(), "#E50914".toColorInt())
+            cornerRadius = 14f * d
+            setColor(
+                when {
+                    isSel -> "#24E50914".toColorInt()
+                    !released -> "#0E1017".toColorInt()
+                    else -> "#141722".toColorInt()
+                }
+            )
+            setStroke(
+                (1f * d).toInt().coerceAtLeast(1),
+                when {
+                    isSel -> "#99E50914".toColorInt()
+                    !released -> "#16FFFFFF".toColorInt()
+                    else -> "#22FFFFFF".toColorInt()
+                }
+            )
         }
+
+        holder.tvEpTitle.text = "${ep.episodeNumber}. ${ep.name.ifBlank { "Episode ${ep.episodeNumber}" }}"
+        holder.tvEpTitle.setTextColor(
+            when {
+                isSel -> "#FF4D57".toColorInt()
+                !released -> "#8B95A5".toColorInt()
+                else -> Color.WHITE
+            }
+        )
+
+        val prettyDate = com.primeott.app.presentation.common.ContentBadgeHelper.formatAirDateReadable(ep.airDateIso)
+        if (released) {
+            val parts = ArrayList<String>(2)
+            if (ep.runtime > 0) parts.add("${ep.runtime}m")
+            if (prettyDate.isNotBlank()) parts.add(prettyDate)
+            holder.tvEpMeta.text = parts.joinToString("  •  ").ifBlank { "Available" }
+            holder.tvEpMeta.setTextColor("#94A3B8".toColorInt())
+            holder.playOverlay.visibility = View.VISIBLE
+            holder.upcomingBadgeOverlay.visibility = View.GONE
+            holder.ivStill.alpha = 1f
+            holder.btnEpWatched.visibility = View.VISIBLE
+
+            holder.btnEpWatched.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (isWatched) "#2E22C55E".toColorInt() else "#1AFFFFFF".toColorInt())
+                setStroke((1f * d).toInt().coerceAtLeast(1), if (isWatched) "#9922C55E".toColorInt() else "#2CFFFFFF".toColorInt())
+            }
+            holder.ivEpWatched.setColorFilter(if (isWatched) "#4ADE80".toColorInt() else "#94A3B8".toColorInt())
+            holder.btnEpWatched.setOnClickListener {
+                onToggleEpisodeWatched(ep)
+                notifyItemChanged(holder.bindingAdapterPosition)
+            }
+        } else {
+            holder.playOverlay.visibility = View.GONE
+            holder.btnEpWatched.visibility = View.GONE
+            holder.ivStill.alpha = 0.36f
+            holder.upcomingBadgeOverlay.visibility = View.VISIBLE
+            if (ep.isUpcomingDated() && prettyDate.isNotBlank()) {
+                holder.upcomingBadgeOverlay.text = when (lang) {
+                    "ar" -> "قادم"
+                    "fr" -> "Bientôt"
+                    else -> "Upcoming"
+                }
+                holder.tvEpMeta.text = when (lang) {
+                    "ar" -> "يصدر في $prettyDate"
+                    "fr" -> "Sortie le $prettyDate"
+                    else -> "Releases $prettyDate"
+                }
+            } else {
+                holder.upcomingBadgeOverlay.text = when (lang) {
+                    "ar" -> "غير متوفر"
+                    "fr" -> "Non sorti"
+                    else -> "Not Released"
+                }
+                holder.tvEpMeta.text = when (lang) {
+                    "ar" -> "قادم قريباً • لم يصدر بعد"
+                    "fr" -> "Bientôt disponible • Non sorti"
+                    else -> "Coming Soon • Not Released"
+                }
+            }
+            holder.tvEpMeta.setTextColor("#FBBF24".toColorInt())
+        }
+
+        if (ep.overview.isNotBlank()) {
+            holder.tvEpOverview.visibility = View.VISIBLE
+            holder.tvEpOverview.text = ep.overview
+            holder.tvEpOverview.alpha = if (released) 0.88f else 0.55f
+        } else {
+            holder.tvEpOverview.visibility = View.GONE
+        }
+
         if (ep.stillUrl.isNotEmpty()) {
-            Glide.with(holder.itemView.context).load(ep.stillUrl).centerCrop().into(holder.ivStill)
+            Glide.with(ctx).load(ep.stillUrl).centerCrop().into(holder.ivStill)
+        } else {
+            holder.ivStill.setImageDrawable(null)
         }
+
         holder.root.setOnClickListener {
-            selectedEpNum = ep.episodeNumber
-            notifyDataSetChanged()
+            if (released) {
+                selectedEpNum = ep.episodeNumber
+                notifyDataSetChanged()
+            }
             onEpisodeClick(ep)
         }
     }

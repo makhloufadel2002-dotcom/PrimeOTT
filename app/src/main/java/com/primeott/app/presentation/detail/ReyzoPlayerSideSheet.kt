@@ -326,7 +326,7 @@ object ReyzoPlayerSideSheet {
                     }
                 )
                 InitialTab.PLAYBACK -> buildPlaybackTab(
-                    ctx, fontBold, fontReg, bodyHost,
+                    ctx, fontBold, fontReg, bodyHost, engine,
                     currentSpeed = curSpeed,
                     servers = snapshot.servers,
                     currentServerIdx = snapshot.currentServerIdx,
@@ -373,6 +373,29 @@ object ReyzoPlayerSideSheet {
         }
 
         renderActiveTab()
+
+        // Live real-time listener: refreshes Audio/Picture/Playback immediately when ExoPlayer updates tracks/resolution
+        val liveListener = object : androidx.media3.common.Player.Listener {
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                panel.post {
+                    if (dialog.isShowing && (activeTab == InitialTab.AUDIO || activeTab == InitialTab.PICTURE || activeTab == InitialTab.PLAYBACK)) {
+                        renderActiveTab()
+                    }
+                }
+            }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                panel.post {
+                    if (dialog.isShowing && (activeTab == InitialTab.PICTURE || activeTab == InitialTab.PLAYBACK)) {
+                        renderActiveTab()
+                    }
+                }
+            }
+        }
+        val boundExo = engine?.player
+        boundExo?.addListener(liveListener)
+        dialog.setOnDismissListener {
+            runCatching { boundExo?.removeListener(liveListener) }
+        }
 
         dialog.setContentView(panel)
         AppFontManager.applyToDialog(dialog, dialog.context)
@@ -833,6 +856,58 @@ object ReyzoPlayerSideSheet {
         ) { idx -> onUpdate(sizeSp, color, bgAlpha, lifts[idx]) }
     }
 
+    private fun addLiveStreamInfoBanner(
+        ctx: Context,
+        fontBold: Typeface,
+        fontReg: Typeface,
+        host: LinearLayout,
+        engine: PrimePlayerEngine?,
+        fallbackServerName: String
+    ) {
+        val liveServer = engine?.getLiveActualServerName()?.ifBlank { fallbackServerName } ?: fallbackServerName
+        val liveQuality = engine?.getLiveActualQualityDisplay()?.ifBlank { "Auto" } ?: "Auto"
+
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = pillBg(ctx, "#181C26".toColorInt(), 14f, "#2EFFFFFF".toColorInt())
+            setPadding(dp(ctx, 14), dp(ctx, 11), dp(ctx, 14), dp(ctx, 11))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(ctx, 14) }
+        }
+        val leftCol = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        leftCol.addView(TextView(ctx).apply {
+            text = tr(ctx, "السيرفر الفعلي", "Serveur actif", "Active Server")
+            setTextColor("#94A3B8".toColorInt())
+            textSize = 10.5f
+            typeface = fontReg
+        })
+        leftCol.addView(TextView(ctx).apply {
+            text = liveServer.ifBlank { "REYZO Multi" }
+            setTextColor(Color.WHITE)
+            textSize = 13.5f
+            typeface = fontBold
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        val qualPill = TextView(ctx).apply {
+            text = liveQuality
+            setTextColor(Color.WHITE)
+            textSize = 11.5f
+            typeface = fontBold
+            background = pillBg(ctx, "#2CE50914".toColorInt(), 99f, "#99E50914".toColorInt())
+            setPadding(dp(ctx, 10), dp(ctx, 5), dp(ctx, 10), dp(ctx, 5))
+        }
+        card.addView(leftCol)
+        card.addView(qualPill)
+        host.addView(card)
+    }
+
     private fun buildAudioTab(
         ctx: Context,
         fontBold: Typeface,
@@ -842,16 +917,51 @@ object ReyzoPlayerSideSheet {
         onPicked: () -> Unit
     ) {
         val tracks = engine?.getAvailableAudioTracks().orEmpty()
+        host.addView(TextView(ctx).apply {
+            text = when {
+                tracks.size <= 1 -> tr(
+                    ctx,
+                    "مسار صوتي واحد متوفر في هذا المصدر",
+                    "1 seule piste audio disponible dans cette source",
+                    "1 audio track available in this source"
+                )
+                else -> tr(
+                    ctx,
+                    "المسارات الصوتية المتوفرة (${tracks.size})",
+                    "Pistes audio disponibles (${tracks.size})",
+                    "Available Audio Tracks (${tracks.size})"
+                )
+            }
+            setTextColor("#94A3B8".toColorInt())
+            textSize = 12f
+            typeface = fontBold
+            setPadding(0, 0, 0, dp(ctx, 10))
+        })
+
         if (tracks.isEmpty()) {
-            host.addView(TextView(ctx).apply {
-                text = tr(ctx, "مسار الصوت الافتراضي (مفعّل)", "Piste audio par défaut (Active)", "Default Audio Track (Active)")
-                setTextColor("#CBD5E1".toColorInt())
+            val singleCard = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = pillBg(ctx, "#20E50914".toColorInt(), 13f, "#66E50914".toColorInt())
+                setPadding(dp(ctx, 14), dp(ctx, 13), dp(ctx, 14), dp(ctx, 13))
+            }
+            singleCard.addView(TextView(ctx).apply {
+                text = tr(ctx, "الصوت الأصلي (مفعّل)", "Audio original (Actif)", "Original Audio (Active)")
+                setTextColor(Color.WHITE)
                 textSize = 14f
                 typeface = fontBold
-                setPadding(dp(ctx, 4), dp(ctx, 12), dp(ctx, 4), dp(ctx, 12))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
+            singleCard.addView(TextView(ctx).apply {
+                text = "✓"
+                setTextColor("#E50914".toColorInt())
+                textSize = 15f
+                typeface = fontBold
+            })
+            host.addView(singleCard)
             return
         }
+
         tracks.forEach { t ->
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -867,8 +977,10 @@ object ReyzoPlayerSideSheet {
                     bottomMargin = dp(ctx, 8)
                 }
                 setOnClickListener {
-                    engine?.selectAudioTrack(t)
-                    onPicked()
+                    if (t.groupIndex >= 0) {
+                        engine?.selectAudioTrack(t)
+                        onPicked()
+                    }
                 }
             }
             row.addView(TextView(ctx).apply {
@@ -902,6 +1014,8 @@ object ReyzoPlayerSideSheet {
         onBrightness: (Float) -> Unit,
         onQuality: (Int?) -> Unit
     ) {
+        addLiveStreamInfoBanner(ctx, fontBold, fontReg, host, engine, "")
+
         host.addView(TextView(ctx).apply {
             text = tr(ctx, "مقياس العرض", "Format d'image", "Aspect Ratio")
             setTextColor("#94A3B8".toColorInt())
@@ -976,10 +1090,18 @@ object ReyzoPlayerSideSheet {
             setPadding(0, 0, 0, dp(ctx, 8))
         })
         val qualities = engine?.getAvailableQualityTracks().orEmpty()
-        val options = mutableListOf<Pair<String, Int?>>("Auto (Smart)" to null)
+        val liveAutoDisplay = engine?.getLiveActualQualityDisplay()?.takeIf { it.isNotBlank() && it != "Auto" }
+        val autoLabel = if (liveAutoDisplay != null) "Auto ($liveAutoDisplay)" else "Auto (Smart)"
+        val options = mutableListOf<Pair<String, Int?>>(autoLabel to null)
         qualities.forEach { q ->
             if (q.height > 0 && options.none { it.second == q.height }) {
-                options.add("${q.height}p" to q.height)
+                val tier = when {
+                    q.height >= 2160 -> "4K"
+                    q.height >= 1080 -> "FHD"
+                    q.height >= 720 -> "HD"
+                    else -> "SD"
+                }
+                options.add("${q.height}p ($tier)" to q.height)
             }
         }
         options.forEach { (label, h) ->
@@ -1023,12 +1145,16 @@ object ReyzoPlayerSideSheet {
         fontBold: Typeface,
         fontReg: Typeface,
         host: LinearLayout,
+        engine: PrimePlayerEngine?,
         currentSpeed: Float,
         servers: List<StreamSource>,
         currentServerIdx: Int,
         onSpeed: (Float) -> Unit,
         onServer: (Int, StreamSource) -> Unit
     ) {
+        val fallbackName = servers.getOrNull(currentServerIdx)?.label.orEmpty()
+        addLiveStreamInfoBanner(ctx, fontBold, fontReg, host, engine, fallbackName)
+
         host.addView(TextView(ctx).apply {
             text = tr(ctx, "سرعة التشغيل", "Vitesse de lecture", "Playback Speed")
             setTextColor("#94A3B8".toColorInt())

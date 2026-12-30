@@ -146,16 +146,48 @@
             android:textSize="10.5sp" />
     </LinearLayout>
 
-    <!-- Minimal Bottom Version Watermark -->
-    <TextView
-        android:id="@+id/tvSplashVersion"
-        android:layout_width="wrap_content"
+    <!-- Bottom Luxury Crimson Progress Loader + Version Watermark -->
+    <LinearLayout
+        android:id="@+id/splashBottomLoaderGroup"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="28dp"
-        android:alpha="0"
-        android:fontFamily="@font/product_sans_egular"
-        android:letterSpacing="0.12"
-        android:textColor="#475569"
-        android:textSize="11sp" />
+        android:layout_marginBottom="34dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="44dp">
+
+        <!-- Sleek Red Cinema Progress Track -->
+        <FrameLayout
+            android:id="@+id/splashRedProgressTrack"
+            android:layout_width="188dp"
+            android:layout_height="4dp"
+            android:alpha="0"
+            android:clipToOutline="true">
+
+            <View
+                android:id="@+id/splashRedProgressFill"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_gravity="start|center_vertical" />
+
+            <View
+                android:id="@+id/splashRedProgressShimmer"
+                android:layout_width="52dp"
+                android:layout_height="match_parent"
+                android:layout_gravity="start|center_vertical"
+                android:translationX="-60dp" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tvSplashVersion"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:alpha="0"
+            android:fontFamily="@font/product_sans_egular"
+            android:letterSpacing="0.14"
+            android:textColor="#64748B"
+            android:textSize="10.5sp" />
+    </LinearLayout>
 </FrameLayout>

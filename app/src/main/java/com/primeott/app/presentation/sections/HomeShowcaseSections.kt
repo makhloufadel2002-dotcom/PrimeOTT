@@ -244,17 +244,7 @@ object HomeShowcaseSections {
         }
         header.addView(badge)
         header.addView(tvTitle)
-        if (onSeeAllClick != null) {
-            val btnSeeAll = TextView(context).apply {
-                text = tr(context, "عرض الكل ›", "Voir tout ›", "View All ›")
-                setTextColor(Color.parseColor("#CBD5E1"))
-                textSize = 12.5f
-                typeface = fontBold
-                setPadding(dp(context, 8), dp(context, 4), dp(context, 2), dp(context, 4))
-                setOnClickListener { onSeeAllClick() }
-            }
-            header.addView(btnSeeAll)
-        }
+        // Item 29: Top 10 Today intentionally hides View All button
         root.addView(header)
 
         val rv = RecyclerView(context).apply {

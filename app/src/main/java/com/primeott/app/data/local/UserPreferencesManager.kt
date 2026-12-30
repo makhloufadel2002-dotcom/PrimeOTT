@@ -20,6 +20,7 @@ object UserPreferencesManager {
     private const val KEY_SHOW_FLOATING_AI = "pref_show_floating_ai"
     private const val KEY_HOME_BACKDROP = "pref_home_backdrop"
     private const val KEY_START_TAB = "pref_start_tab"
+    private const val KEY_BOTTOM_BAR_STYLE = "pref_bottom_bar_style_v1"
 
     fun isOnboardingCompleted(context: Context): Boolean {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -68,6 +69,10 @@ object UserPreferencesManager {
     fun isAutoPlayNextEpisode(context: Context): Boolean =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getBoolean(KEY_AUTO_NEXT_EP, true)
 
+    fun setAutoPlayNextEpisode(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTO_NEXT_EP, enabled).apply()
+    }
+
     fun isShowFloatingAiOrb(context: Context): Boolean =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getBoolean(KEY_SHOW_FLOATING_AI, true)
 
@@ -78,8 +83,30 @@ object UserPreferencesManager {
     fun getHomeBackdropPref(context: Context): String =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_HOME_BACKDROP, "dynamic") ?: "dynamic"
 
+    fun setHomeBackdropPref(context: Context, mode: String) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_HOME_BACKDROP, if (mode == "static") "static" else "dynamic")
+            .apply()
+    }
+
     fun getPreferredStartTab(context: Context): String =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_START_TAB, "HOME") ?: "HOME"
+
+    fun setPreferredStartTab(context: Context, tab: String) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_START_TAB, tab.uppercase())
+            .apply()
+    }
+
+    fun getBottomBarStyle(context: Context): String =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_BOTTOM_BAR_STYLE, "obsidian_dock") ?: "obsidian_dock"
+
+    fun setBottomBarStyle(context: Context, styleId: String) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_BOTTOM_BAR_STYLE, styleId)
+            .apply()
+    }
 
     fun getContentFocus(context: Context): Set<String> {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)

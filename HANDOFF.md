@@ -1,3 +1,14 @@
+# REYZO v4.0.5 — Advanced UI/UX Redesign, 5 Bottom Bars, Player/PiP Fixes & Series Overhaul (versionCode 69)
+
+- **Splash & Global Animations**: Genuine Product Sans fonts extracted from user assets, Splash red bottom loader synced to real Home preload stages + one-time subtle cinema startup chime (`reyzo_splash_chime.wav`), unified right-to-left / left-to-right slide transitions (`NavTransitions`), distinct Top Bar entrance choreography, and premium obsidian Exit Confirmation Popup.
+- **Movie & Series Details Overhaul**: Choreographed pure-black canvas loading with smooth backdrop + official TMDB title logo fade-in, TMDB `original_title`/`original_name` with localized subtitle, smooth `More/Less` overview animation, Continue Watching progress bar + remaining time, persistent per-account **Mark as Watched** (movies, series, episodes) + subtle watched indicator, sleek Bookmark My List icon, redesigned Top Cover actions (`Back`, `Cast`, `My List`, `AI`, `Settings`, `Search`), white pill `Play/Continue` & `Trailer` buttons that smoothly hide `Trailer` and expand `Download` during playback mode.
+- **Deterministic TMDB Badges & Home Cards**: `New Movie`, `New Series`, `New Season Available`, and `New Episode` badges strictly computed from real TMDB dates, TV Show mini icon indicator on series cards, redesigned dark-obsidian Year badge, pure-white `Watch` pill, and removed `View All` from `Top 10 Today` only.
+- **Player, Audio, Subtitles & PiP Fixes**: Eliminated stale/cached SD quality info with real-time live ExoPlayer resolution/server display and live-refreshing `ReyzoPlayerSideSheet`, live Audio Track discovery (including single-track fallback), and fixed PiP/Mini Player `RESIZE_MODE_FIT` + true clamped video aspect ratio (`Rational`) with zero cropping/zooming.
+- **Library & Series Redesign**: Cleaned Library by moving Popular/Trending/Top Rated/Latest/Genre/Year/Language into a unified obsidian `Filters` modal next to `Search`; redesigned Series with a sleek Season Selector bottom sheet and vertical Netflix/HBO episode cards strictly hiding Play & blocking playback for unreleased/TBA episodes.
+- **5 Distinct Bottom Bar Designs + Settings & Onboarding**: Built `BottomBarStyleManager` with 5 genuinely distinct bars (`Obsidian Floating Dock`, `Liquid Glass Blur`, `Crimson Edge Dock`, `Minimal Icon Island`, `Royal Neon Halo`) + real live preview picker in Settings, organized Appearance & Personalization card, compact zero-scroll Onboarding cards, and obsidian luxury `Welcome to Magic` reveal.
+
+---
+
 # REYZO v4.0.3 — Cinema HUD, Panel VOD Servers, Full-Screen Search/SeeAll, Home Spotlight & Onboarding Pro (versionCode 67)
 
 - **Admin Panel + API (`reyzo-api` & `reyzo-admin`)**: Global VOD Servers Manager (add/edit/delete/toggle/reorder/set Default #1) synced live via `/api/app/config` and `/api/v2/vod-stream`.

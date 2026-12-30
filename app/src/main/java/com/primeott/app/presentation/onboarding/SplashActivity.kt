@@ -41,6 +41,13 @@ class SplashActivity : AppCompatActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var navigated = false
     private val animators = mutableListOf<android.animation.Animator>()
+    private var splashMediaPlayer: android.media.MediaPlayer? = null
+    private var loaderProgressAnimator: ValueAnimator? = null
+    private var currentLoaderFraction: Float = 0f
+
+    companion object {
+        private val startupSoundPlayedOnce = java.util.concurrent.atomic.AtomicBoolean(false)
+    }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.applyLocale(newBase))
@@ -81,7 +88,8 @@ class SplashActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setupCinemaDrawables()
-        binding.tvSplashVersion.text = "v${BuildConfig.VERSION_NAME}"
+        binding.tvSplashVersion.text = "REYZO  •  v${BuildConfig.VERSION_NAME}"
+        playStartupChimeOnce()
 
         // Preload Home banners, TMDB title logos, sections, AI picks, and config during Splash
         OttRepository.initFavorites(this)
@@ -91,14 +99,26 @@ class SplashActivity : AppCompatActivity() {
 
         fun maybeProceed() {
             if (introMinimumReached && preloadCompleted) {
-                launchNextScreen()
+                animateRedLoaderTo(1.0f, 180L)
+                mainHandler.postDelayed({ launchNextScreen() }, 190L)
             }
         }
 
+        animateRedLoaderTo(0.18f, 380L)
+
         lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { OttRepository.preloadHomeExperience(applicationContext, lang) }
+            runCatching {
+                OttRepository.preloadHomeExperience(applicationContext, lang) { stage ->
+                    mainHandler.post {
+                        if (!isFinishing && !isDestroyed) {
+                            animateRedLoaderTo(stage.coerceIn(0.18f, 0.96f), 320L)
+                        }
+                    }
+                }
+            }
             mainHandler.post {
                 preloadCompleted = true
+                animateRedLoaderTo(0.96f, 220L)
                 maybeProceed()
             }
         }
@@ -107,11 +127,65 @@ class SplashActivity : AppCompatActivity() {
 
         mainHandler.postDelayed({
             introMinimumReached = true
+            if (!preloadCompleted) {
+                animateRedLoaderTo(0.84f, 450L)
+            }
             maybeProceed()
         }, 1650L)
 
         // Hard safety ceiling so slow/offline networks never stall Splash
-        mainHandler.postDelayed({ launchNextScreen() }, 3000L)
+        mainHandler.postDelayed({
+            animateRedLoaderTo(1.0f, 150L)
+            launchNextScreen()
+        }, 3300L)
+    }
+
+    private fun playStartupChimeOnce() {
+        if (!startupSoundPlayedOnce.compareAndSet(false, true)) return
+        runCatching {
+            val mp = android.media.MediaPlayer.create(applicationContext, com.primeott.app.R.raw.reyzo_splash_chime)
+                ?: return
+            splashMediaPlayer = mp
+            mp.setVolume(0.55f, 0.55f)
+            mp.setOnCompletionListener { player ->
+                runCatching { player.release() }
+                if (splashMediaPlayer === player) splashMediaPlayer = null
+            }
+            mp.setOnErrorListener { player, _, _ ->
+                runCatching { player.release() }
+                if (splashMediaPlayer === player) splashMediaPlayer = null
+                true
+            }
+            mp.start()
+        }
+    }
+
+    private fun animateRedLoaderTo(targetFraction: Float, durationMs: Long) {
+        val clamped = targetFraction.coerceIn(currentLoaderFraction, 1f)
+        val track = binding.splashRedProgressTrack
+        val fill = binding.splashRedProgressFill
+        val runAnim = {
+            val trackW = track.width.takeIf { it > 0 } ?: (188 * resources.displayMetrics.density).toInt()
+            val startF = currentLoaderFraction
+            loaderProgressAnimator?.cancel()
+            loaderProgressAnimator = ValueAnimator.ofFloat(startF, clamped).apply {
+                duration = durationMs
+                interpolator = FastOutSlowInInterpolator()
+                addUpdateListener { va ->
+                    val f = va.animatedValue as Float
+                    currentLoaderFraction = f
+                    val lp = fill.layoutParams
+                    lp.width = (trackW * f).toInt().coerceAtLeast((6 * resources.displayMetrics.density).toInt())
+                    fill.layoutParams = lp
+                }
+                start()
+            }
+        }
+        if (track.width == 0) {
+            track.post { if (!isFinishing && !isDestroyed) runAnim() }
+        } else {
+            runAnim()
+        }
     }
 
     private fun setupCinemaDrawables() {
@@ -170,6 +244,35 @@ class SplashActivity : AppCompatActivity() {
         ).apply {
             cornerRadius = dp(4).toFloat()
         }
+
+        // 6. Luxury Red Bottom Loader Track, Fill & Sweeping Shimmer
+        binding.splashRedProgressTrack.background = GradientDrawable().apply {
+            setColor(Color.parseColor("#24FFFFFF"))
+            cornerRadius = dp(99).toFloat()
+        }
+        binding.splashRedProgressTrack.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, dp(99).toFloat())
+            }
+        }
+        binding.splashRedProgressFill.background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.parseColor("#B91C1C"),
+                Color.parseColor("#E50914"),
+                Color.parseColor("#FF4D57")
+            )
+        ).apply {
+            cornerRadius = dp(99).toFloat()
+        }
+        binding.splashRedProgressShimmer.background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.TRANSPARENT,
+                Color.parseColor("#88FFFFFF"),
+                Color.TRANSPARENT
+            )
+        )
     }
 
     private fun playCinemaIntroChoreography() {
@@ -287,20 +390,36 @@ class SplashActivity : AppCompatActivity() {
         }
         animators.add(beamAnim)
 
-        // Stage 7: Tagline & subtle version watermark fade in (880ms -> 1320ms)
+        // Stage 7: Tagline, Red Bottom Loader & version watermark fade in (820ms -> 1320ms)
         binding.tvSplashTagline.translationY = 10f * d
         val taglineAnim = AnimatorSet().apply {
             playTogether(
                 ObjectAnimator.ofFloat(binding.tvSplashTagline, View.ALPHA, 0f, 0.92f),
                 ObjectAnimator.ofFloat(binding.tvSplashTagline, View.TRANSLATION_Y, 10f * d, 0f),
-                ObjectAnimator.ofFloat(binding.tvSplashVersion, View.ALPHA, 0f, 0.7f)
+                ObjectAnimator.ofFloat(binding.splashRedProgressTrack, View.ALPHA, 0f, 1f),
+                ObjectAnimator.ofFloat(binding.tvSplashVersion, View.ALPHA, 0f, 0.72f)
             )
             duration = 440L
-            startDelay = 880L
+            startDelay = 820L
             interpolator = fastOutSlowIn
             start()
         }
         animators.add(taglineAnim)
+
+        // Stage 8: Continuous glossy crimson sheen traveling across bottom red loader
+        val shimmerAnim = ObjectAnimator.ofFloat(
+            binding.splashRedProgressShimmer,
+            View.TRANSLATION_X,
+            -60f * d,
+            210f * d
+        ).apply {
+            duration = 1050L
+            startDelay = 850L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = fastOutSlowIn
+            start()
+        }
+        animators.add(shimmerAnim)
     }
 
     private fun launchNextScreen() {
@@ -327,6 +446,7 @@ class SplashActivity : AppCompatActivity() {
         }
 
         // Smooth cinema zoom-fade exit transition
+        binding.splashBottomLoaderGroup.animate().alpha(0f).setDuration(180L).start()
         binding.splashBrandContainer.animate()
             .alpha(0f)
             .scaleX(1.06f)
@@ -345,8 +465,17 @@ class SplashActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        runCatching { loaderProgressAnimator?.cancel() }
+        loaderProgressAnimator = null
         animators.forEach { runCatching { it.cancel() } }
         animators.clear()
+        runCatching {
+            splashMediaPlayer?.let { mp ->
+                if (mp.isPlaying) mp.stop()
+                mp.release()
+            }
+        }
+        splashMediaPlayer = null
         super.onDestroy()
     }
 }
