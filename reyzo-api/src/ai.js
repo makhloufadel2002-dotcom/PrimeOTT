@@ -277,12 +277,11 @@ async function callWorkersAiJson(env, systemPrompt, userPrompt) {
   if (!env.AI || typeof env.AI.run !== "function") return null;
   if (Date.now() < cfAiExhaustedUntilMs) return null;
 
-  // Neuron-efficient model order: ~15x more daily requests inside the 10,000 free neurons/day quota!
+  // Smartest accuracy-first fallback order when GEMINI_API_KEY is not configured yet (never use tiny 3B!)
   const models = [
-    "@cf/meta/llama-3.2-3b-instruct",
-    "@cf/meta/llama-3.1-8b-instruct-fast",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "@cf/qwen/qwen2.5-7b-instruct-fast",
-    "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    "@cf/meta/llama-3.1-8b-instruct-fast"
   ];
   for (const model of models) {
     try {
@@ -1113,11 +1112,13 @@ export async function handleAiRoutes(request, env, url, path, helpers) {
         });
       }
 
-      // Check cache for common single-turn queries
+      // Check cache for common single-turn queries (scoped by engine tier so Gemini never serves stale fallback answers!)
+      const hasGeminiKey = !!((env.GEMINI_API_KEY || cfg.gemini_api_key || "").toString().trim());
+      const engineTier = hasGeminiKey ? "gemini_v2" : "cf70b_v2";
       const isCacheable = history.length === 0 && message.length <= 160;
       let cacheKey = "";
       if (isCacheable) {
-        const normKey = `${mode}|${lang}|${message.toLowerCase().replace(/\s+/g, " ")}`;
+        const normKey = `${engineTier}|${mode}|${lang}|${message.toLowerCase().replace(/\s+/g, " ")}`;
         cacheKey = "chat_" + (await sha256Hex(normKey)).slice(0, 32);
         const cached = await readAiCache(env.DB, cacheKey);
         if (cached) {
@@ -1144,16 +1145,16 @@ export async function handleAiRoutes(request, env, url, path, helpers) {
         ? `CRITICAL MULTILINGUAL RULE: Automatically detect the EXACT language and dialect of the user's message (Arabic, Algerian Darija, Arabizi, French, English, Spanish, etc.). ALWAYS write "reply" and every "reason" in the EXACT same language/dialect the user wrote — fall back to ${langName(detectedLang)} if ambiguous.`
         : `Language for "reply" and "reason": ${langName(detectedLang)}.`;
 
-      const systemPrompt = `You are REYZO AI, the smart multilingual cinema & live TV assistant inside the REYZO streaming app.
+      const systemPrompt = `You are REYZO AI, an expert multilingual cinema, TV series & live TV assistant inside the REYZO streaming app.
 ALWAYS respond with STRICT valid JSON ONLY (no markdown outside JSON).
 ${languageRule}
 
 Required JSON schema:
 {
-  "reply": "Short, warm 1-2 sentence response in the user's detected language/dialect.",
+  "reply": "Clear, accurate 1-2 sentence response in the user's detected language/dialect.",
   "recommendations": [
     {
-      "title": "Exact official English or original title for TMDB search (e.g. Inception, Breaking Bad)",
+      "title": "Exact official English or original title for TMDB search (e.g. The Vampire Diaries, Inception, Breaking Bad)",
       "media_type": "movie" or "tv",
       "year": "YYYY",
       "reason": "One punchy line in the user's detected language explaining why it matches"
@@ -1163,9 +1164,9 @@ Required JSON schema:
 }
 
 Rules:
-- Recommend ONLY real, well-known, already-released movies or TV series (released <= 2025).
-- Return up to ${recCount} strong, diverse recommendations.
-- If the user describes a movie whose name they forgot ("describe-to-find"), identify the exact movie(s) first.
+- Recommend ONLY real, well-known, already-released movies or TV series (released <= 2026).
+- CRITICAL: If the user asks to identify a SPECIFIC movie or TV series by character name, actor, or plot (e.g. "Elena vampire" -> "The Vampire Diaries"), identify the EXACT real title first with its exact official TMDB English title, correct media_type ("tv" vs "movie"), and release year — do NOT guess random unrelated shows!
+- For general recommendation requests, return up to ${recCount} strong, diverse recommendations.
 - Never include spoilers.`;
 
       let userPrompt = "";
