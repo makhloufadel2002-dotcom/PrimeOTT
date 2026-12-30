@@ -188,26 +188,24 @@ async function callGeminiJson(env, systemPrompt, userPrompt, overrideApiKey = ""
   const apiKey = (env.GEMINI_API_KEY || overrideApiKey || "").toString().trim();
   if (!apiKey) return null;
 
+  // Ultra-fast zero/minimal-thinking cascade: ~0.8s latency on gemini-3.5-flash-lite with instant fallback
   const models = [
-    "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash"
+    "gemini-3.5-flash",
+    "gemini-3-flash-preview"
   ];
 
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 16000);
+    const timer = setTimeout(() => controller.abort(), 7500);
     try {
       const genCfg = {
-        temperature: 0.6,
-        maxOutputTokens: 2048,
-        responseMimeType: "application/json"
+        temperature: 0.55,
+        maxOutputTokens: 1024,
+        responseMimeType: "application/json",
+        thinkingConfig: { thinkingLevel: "MINIMAL" }
       };
-      if (model.startsWith("gemini-2.5")) {
-        genCfg.thinkingConfig = { thinkingBudget: 0 };
-      }
       const resp = await fetch(url, {
         method: "POST",
         signal: controller.signal,
