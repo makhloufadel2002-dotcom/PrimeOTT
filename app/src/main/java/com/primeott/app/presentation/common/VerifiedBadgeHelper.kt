@@ -147,6 +147,15 @@ object VerifiedBadgeHelper {
         }
     }
 
+    /**
+     * Returns a clean first name for compact spaces like Watch Room avatar circles.
+     */
+    fun extractFirstName(fullName: CharSequence?): String {
+        val trimmed = fullName?.toString()?.trim().orEmpty()
+        if (trimmed.isEmpty()) return ""
+        return trimmed.split(Regex("\\s+")).firstOrNull()?.takeIf { it.isNotBlank() } ?: trimmed
+    }
+
     fun buildNameWithBadge(
         context: Context,
         name: CharSequence,
@@ -175,7 +184,28 @@ object VerifiedBadgeHelper {
         sizeDp: Int = 16
     ) {
         if (textView == null) return
-        textView.text = buildNameWithBadge(textView.context, name, isVerified, badgeType, sizeDp)
+        if (!isVerified) {
+            textView.setCompoundDrawablesRelative(null, null, null, null)
+            textView.text = name
+            return
+        }
+        val lpWidth = textView.layoutParams?.width
+        val isWrapWidth = lpWidth == null || lpWidth == ViewGroup.LayoutParams.WRAP_CONTENT
+        val isSingleLineEllipsized = textView.maxLines == 1 && textView.ellipsize != null
+        if (isWrapWidth && isSingleLineEllipsized) {
+            val drawable = ContextCompat.getDrawable(textView.context, badgeDrawableRes(badgeType))?.mutate()
+            if (drawable != null) {
+                val density = textView.context.resources.displayMetrics.density
+                val px = (sizeDp * density).toInt().coerceAtLeast(12)
+                drawable.setBounds(0, 0, px, px)
+                textView.text = name
+                textView.compoundDrawablePadding = (4 * density).toInt().coerceAtLeast(3)
+                textView.setCompoundDrawablesRelative(null, null, drawable, null)
+                return
+            }
+        }
+        textView.setCompoundDrawablesRelative(null, null, null, null)
+        textView.text = buildNameWithBadge(textView.context, name, true, badgeType, sizeDp)
     }
 
     private class CenteredImageSpan(drawable: Drawable) : ImageSpan(drawable) {

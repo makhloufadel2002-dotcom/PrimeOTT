@@ -944,9 +944,8 @@ class WatchTogetherController(
         voiceChatManager = vm
         updateMicButtonUI(isMuted = true)
         updateSpeakerButtonUI(isSpeakerMuted = false)
-        if (ContextCompat.checkSelfPermission(hostContext, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            vm.startVoiceChat()
-        }
+        // Starts playback-only listener in MODE_NORMAL (preserves Bluetooth A2DP & needs no mic permission until unmuted)
+        vm.startVoiceChat()
     }
 
     private fun applySmartPlaybackDriftCorrection(targetPosMs: Long, isPlaying: Boolean, isExplicitHostAction: Boolean = false) {
@@ -1467,7 +1466,19 @@ class WatchTogetherController(
             ringWrap.addView(ivPhoto)
             circleWrap.addView(ringWrap)
 
-            // 3. Floating Live Speaking Mic Badge on top of avatar photo (clearly visible over any image!)
+            // 3. Verified Checkmark Corner Badge on top-end of avatar (always visible regardless of name length!)
+            if (p.isVerified) {
+                circleWrap.addView(
+                    com.primeott.app.presentation.common.VerifiedBadgeHelper.createCornerBadgeView(
+                        context = hostContext,
+                        badgeType = p.verifiedBadge,
+                        sizeDp = 16,
+                        gravity = Gravity.TOP or Gravity.END
+                    )
+                )
+            }
+
+            // 4. Floating Live Speaking Mic Badge on bottom-end of avatar photo (clearly visible over any image!)
             if (p.isSpeaking) {
                 val badge = android.widget.ImageView(hostContext).apply {
                     setImageResource(R.drawable.ic_wt_mic_on)
@@ -1494,9 +1505,7 @@ class WatchTogetherController(
             )
             item.addView(circleWrap)
             item.addView(TextView(hostContext).apply {
-                com.primeott.app.presentation.common.VerifiedBadgeHelper.applyNameWithBadge(
-                    this, p.userName, p.isVerified, p.verifiedBadge, sizeDp = 12
-                )
+                text = com.primeott.app.presentation.common.VerifiedBadgeHelper.extractFirstName(p.userName)
                 setTextColor(Color.parseColor(if (p.isSpeaking) "#34D399" else "#CBD5E1"))
                 textSize = 10f
                 if (p.isSpeaking) setTypeface(typeface, android.graphics.Typeface.BOLD)

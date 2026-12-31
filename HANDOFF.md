@@ -1106,6 +1106,17 @@
 
 ---
 
+## REYZO v4.0.8 (`versionCode = 72`) — Watch Room Verified Badges on Long Names & Bluetooth Headset Audio Routing Fix COMPLETED ✅
+- [x] **1. إظهار شارة التوثيق دائماً لأصحاب الأسماء الطويلة داخل الغرفة (`VerifiedBadgeHelper.kt`, `WatchRoomActivity.kt`, `WatchRoomAdapters.kt`):**
+  - في شريط دوائر الحاضرين (`renderParticipantsCircles`): نقل شارة التوثيق إلى **الزاوية العلوية لصورة العضو** (`createCornerBadgeView`) مع عرض **الاسم الأول فقط** (`extractFirstName`) أسفل الدائرة حتى لا تنقص الشارة أبداً مهما طال الاسم.
+  - في فقاعات الدردشة (`ChatAdapter`)، قائمة الحاضرين (`ParticipantsAdapter`)، وبطاقات الغرف (`ActiveRoomsAdapter`): ترقية `VerifiedBadgeHelper.applyNameWithBadge` لتثبيت شارة التوثيق عبر `setCompoundDrawablesRelative` (`drawableEnd`) على النصوص أحادية السطر (`ellipsize = END`) بحيث تبقى الشارة ظاهرة دوماً بجانب الاسم ولا يقصّها الاقتطاع (`…`).
+- [x] **2. إصلاح خروج الصوت من سماعات الهاتف عند دخول الغرفة بسماعات بلوتوث (`VoiceChatManager.kt`, `WatchRoomActivity.kt`, `AndroidManifest.xml`):**
+  - إيقاف فرض `MODE_IN_COMMUNICATION` و`isSpeakerphoneOn = true` عند دخول الغرفة أثناء كتم المايك (الوضع الافتراضي)، والإبقاء على `MODE_NORMAL` + `USAGE_MEDIA` ليبقى صوت الفيلم والدردشة داخل سماعات البلوتوث (`A2DP Stereo Hi-Fi`) أو السماعة السلكية فوراً بدون الحاجة لإطفاء البلوتوث وإعادة تشغيله.
+  - تفعيل التوجيه الذكي عند فتح المايك للتحدث (`setCommunicationDevice` لـ `BLE/SCO` على Android 12+ و`startBluetoothSco` على Android 7–11 مع إذن `BLUETOOTH maxSdkVersion=30`)، وعدم تفعيل مكبر صوت الهاتف إلا عند غياب أي سماعة متصلة.
+  - إضافة `AudioDeviceCallback` حي لمراقبة توصيل/فصل السماعات داخل الغرفة لحظياً، واستعادة `MODE_NORMAL` تلقائياً عند كتم المايك أو مغادرة الغرفة.
+
+---
+
 ## Automated Official-Key APK Signing & Release CI/CD (GitHub Actions) COMPLETED ✅
 - **Workflow File:** `.github/workflows/release-apk.yml` (**Build & Publish Signed REYZO APK**)
 - **Verified Original Keystore SHA-1 Gate:** `7E:A8:94:FD:45:B8:01:C2:E5:1B:1C:00:69:A3:9F:EB:8C:23:71:73` (الـ workflow يتحقق تلقائياً عبر `apksigner` ويفشل فوراً إذا لم تطابق البصمة المفتاح الأصلي).

@@ -242,14 +242,25 @@ class ActiveRoomsAdapter(
         avatarFrame.addView(tvAvatar)
         avatarFrame.addView(ivAvatar)
 
+        val hostNameWrap = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(6)
+            }
+        }
         val tvHost = TextView(context).apply {
             setTextColor(Color.parseColor("#E2E8F0"))
             textSize = 12.5f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         }
+        hostNameWrap.addView(tvHost)
 
         val tvOnline = TextView(context).apply {
             background = makePillBg("#2422C55E", "#5522C55E")
@@ -274,7 +285,7 @@ class ActiveRoomsAdapter(
         }
 
         bottomRow.addView(avatarFrame)
-        bottomRow.addView(tvHost)
+        bottomRow.addView(hostNameWrap)
         bottomRow.addView(tvOnline)
         bottomRow.addView(btnJoin)
 
