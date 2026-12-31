@@ -923,6 +923,15 @@ class HomeFragment : Fragment() {
         loadFavoritesSection(binding)
         loadAiForYouSection(binding, forceRefresh = false)
 
+        val homeBrandTf = com.primeott.app.presentation.common.AppFontManager.getTypefaceByRes(
+            ctx,
+            com.primeott.app.R.font.reyzo_brand_display
+        )
+        listOf(binding.tvHomeBrandEy, binding.tvHomeBrandZo, binding.tvHomeBrandTv).forEach { tv ->
+            tv.tag = com.primeott.app.presentation.common.AppFontManager.TAG_KEEP_CUSTOM_FONT
+            tv.typeface = homeBrandTf
+        }
+
         AnimUtils.attachPressBounce(binding.btnHomeReels)
         com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
             binding.btnHomeReels, scaleOnFocus = 1.08f, cornerRadiusDp = 18f, makeFocusable = true

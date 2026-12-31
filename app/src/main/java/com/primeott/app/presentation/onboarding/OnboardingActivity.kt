@@ -53,8 +53,8 @@ import com.primeott.app.presentation.common.LocaleHelper
  */
 class OnboardingActivity : AppCompatActivity() {
 
-    private val totalSteps = 5
-    private var currentStep = 0 // 0..4
+    private val totalSteps = 4
+    private var currentStep = 0 // 0..3
 
     private var selectedLang: String = "ar"
     private val selectedFocus = LinkedHashSet<String>()
@@ -421,8 +421,7 @@ class OnboardingActivity : AppCompatActivity() {
             0 -> tr("يمكنك تغيير اللغة في أي وقت من الإعدادات", "Modifiable à tout moment dans les paramètres", "You can change language anytime in Settings")
             1 -> tr("اختر ما يناسبك — يمكنك اختيار أكثر من خيار", "Sélectionnez un ou plusieurs choix", "Select one or multiple interests")
             2 -> tr("سيقوم المشغّل بتفعيل ترجمتك المفضلة تلقائياً", "Vos sous-titres préférés seront activés automatiquement", "The player will auto-select your preferred subtitles")
-            3 -> tr("✦ هذه الاختيارات تُدرّب REYZO AI ليقترح لك أفضل الأفلام في الرئيسية", "✦ Vos choix calibrent REYZO AI pour votre écran d'accueil", "✦ Your picks train REYZO AI for \"AI Picked For You\" on Home")
-            else -> tr("تم تجهيز ملفك الذكي بنجاح — سجّل الدخول أو جرّب كضيف", "Profil IA calibré — connectez-vous ou essayez en invité", "Your AI profile is calibrated — sign in or try Guest mode")
+            else -> tr("تم تجهيز ملفك بنجاح — يمكنك تخصيص ذوقك في أي وقت من الإعدادات", "Profil prêt — personnalisez vos genres à tout moment dans les paramètres", "Your profile is ready — customize genres anytime in Settings")
         }
     }
 
@@ -436,8 +435,7 @@ class OnboardingActivity : AppCompatActivity() {
             0 -> buildStep1Language()
             1 -> buildStep2Interests()
             2 -> buildStep3SubtitlesAndVibe()
-            3 -> buildStep4AiMovieTaste()
-            4 -> buildStep5VipReadySummary()
+            else -> buildStep5VipReadySummary()
         }
 
         if (animate) {

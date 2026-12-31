@@ -1,16 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
+    <!-- Negative bottom/side insets keep a crisp rounded top rim with ZERO cut bottom border -->
+    <item
+        android:bottom="-2dp"
+        android:left="-1dp"
+        android:right="-1dp">
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:startColor="#F5161E31"
-                android:centerColor="#F7101624"
-                android:endColor="#FA0B0F1A" />
+                android:startColor="#FA111218"
+                android:centerColor="#FC0A0B0F"
+                android:endColor="#FF06070A" />
             <corners
                 android:topLeftRadius="26dp"
                 android:topRightRadius="26dp" />
-            <stroke android:width="1dp" android:color="#28FFFFFF" />
+            <stroke
+                android:width="1dp"
+                android:color="#28FFFFFF" />
         </shape>
     </item>
 </layer-list>

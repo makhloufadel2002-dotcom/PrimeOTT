@@ -661,6 +661,35 @@ object PrimeVodExtractor {
         return@withContext list
     }
 
+    data class ActorProfileInfo(
+        val knownFor: String = "",
+        val birthday: String = "",
+        val placeOfBirth: String = "",
+        val biography: String = ""
+    )
+
+    suspend fun fetchActorProfileInfo(personId: Int): ActorProfileInfo = withContext(Dispatchers.IO) {
+        if (personId <= 0) return@withContext ActorProfileInfo()
+        return@withContext runCatching {
+            val langCode = OttRepository.tmdbLanguageCode()
+            val url = "https://api.themoviedb.org/3/person/$personId?api_key=$TMDB_API_KEY&language=$langCode"
+            val root = JSONObject(httpGetFast(url))
+            var bio = root.optString("biography", "").trim().takeIf { it != "null" }.orEmpty()
+            if (bio.isBlank() && !langCode.equals("en-US", ignoreCase = true)) {
+                runCatching {
+                    val enRoot = JSONObject(httpGetFast("https://api.themoviedb.org/3/person/$personId?api_key=$TMDB_API_KEY&language=en-US"))
+                    bio = enRoot.optString("biography", "").trim().takeIf { it != "null" }.orEmpty()
+                }
+            }
+            ActorProfileInfo(
+                knownFor = root.optString("known_for_department", "").trim().takeIf { it != "null" }.orEmpty(),
+                birthday = root.optString("birthday", "").trim().takeIf { it != "null" }.orEmpty(),
+                placeOfBirth = root.optString("place_of_birth", "").trim().takeIf { it != "null" }.orEmpty(),
+                biography = bio
+            )
+        }.getOrDefault(ActorProfileInfo())
+    }
+
     suspend fun fetchSeasonEpisodes(seriesTmdbId: String, seasonNumber: Int): List<SeriesEpisode> = withContext(Dispatchers.IO) {
         val list = ArrayList<SeriesEpisode>()
         try {

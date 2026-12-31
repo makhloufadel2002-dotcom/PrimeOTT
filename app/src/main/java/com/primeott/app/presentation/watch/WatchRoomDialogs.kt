@@ -78,29 +78,60 @@ class WatchRoomDialogs(
                     state = BottomSheetBehavior.STATE_EXPANDED
                 }
             }
+            com.primeott.app.presentation.common.AppFontManager.applyToDialog(sheet, hostContext)
         }
         return sheet to root
     }
 
-    private fun makeSheetTitle(title: String, subtitle: String = ""): LinearLayout {
+    private fun makeSheetTitle(
+        title: String,
+        subtitle: String = "",
+        iconRes: Int = 0,
+        accentHex: String = "#E50914"
+    ): LinearLayout {
         return LinearLayout(hostContext).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, dp(14))
-            addView(TextView(hostContext).apply {
-                text = title
-                setTextColor(Color.WHITE)
-                textSize = 18f
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            })
-            if (subtitle.isNotEmpty()) {
-                addView(TextView(hostContext).apply {
-                    text = subtitle
-                    setTextColor(Color.parseColor("#8D99AE"))
-                    textSize = 12f
-                    typeface = fontRegular ?: Typeface.DEFAULT
-                    setPadding(0, dp(3), 0, 0)
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(16))
+
+            if (iconRes != 0) {
+                val accentColor = Color.parseColor(accentHex)
+                val bgFill = Color.argb(46, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                val bgStroke = Color.argb(115, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                addView(FrameLayout(hostContext).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) }
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(13).toFloat()
+                        setColor(bgFill)
+                        setStroke(dp(1), bgStroke)
+                    }
+                    addView(ImageView(hostContext).apply {
+                        setImageResource(iconRes)
+                        setColorFilter(accentColor)
+                        layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
+                    })
                 })
             }
+
+            addView(LinearLayout(hostContext).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                addView(TextView(hostContext).apply {
+                    text = title
+                    setTextColor(Color.WHITE)
+                    textSize = 18f
+                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
+                })
+                if (subtitle.isNotEmpty()) {
+                    addView(TextView(hostContext).apply {
+                        text = subtitle
+                        setTextColor(Color.parseColor("#8D99AE"))
+                        textSize = 12f
+                        typeface = fontRegular ?: Typeface.DEFAULT
+                        setPadding(0, dp(3), 0, 0)
+                    })
+                }
+            })
         }
     }
 
@@ -120,7 +151,7 @@ class WatchRoomDialogs(
             }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(46)
+                dp(48)
             ).apply { bottomMargin = dp(12) }
         }
     }
@@ -133,9 +164,10 @@ class WatchRoomDialogs(
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
                 topMargin = dp(6)
             }
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
             setOnClickListener { onClick() }
         }
     }
@@ -148,9 +180,10 @@ class WatchRoomDialogs(
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.wt_bg_btn_glass)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
                 topMargin = dp(8)
             }
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
             setOnClickListener { onClick() }
         }
     }
@@ -162,38 +195,61 @@ class WatchRoomDialogs(
         val (sheet, root) = createStyledSheet()
         root.addView(makeSheetTitle(
             hostContext.getString(R.string.wt_create_title),
-            hostContext.getString(R.string.wt_create_sub)
+            hostContext.getString(R.string.wt_create_sub),
+            iconRes = R.drawable.ic_wt_movie,
+            accentHex = "#FF3B47"
         ))
 
         val defaultTitle = hostContext.getString(R.string.wt_default_room_name, defaultUserName)
         val etName = makeInput(hostContext.getString(R.string.wt_create_name_hint), defaultTitle)
         root.addView(etName)
 
-        // Segmented Public / Private toggle
+        // Luxury Segmented Public / Private Cards with Vector Icons
         var isPrivate = false
         val segRow = LinearLayout(hostContext).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
                 bottomMargin = dp(12)
             }
         }
-        val btnPublic = TextView(hostContext).apply {
+        val ivPublicIcon = ImageView(hostContext).apply {
+            setImageResource(R.drawable.ic_wt_globe)
+            setColorFilter(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(7) }
+        }
+        val tvPublicLabel = TextView(hostContext).apply {
             text = hostContext.getString(R.string.wt_create_public)
             setTextColor(Color.WHITE)
             textSize = 13f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
+        }
+        val btnPublic = LinearLayout(hostContext).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.wt_bg_chip_active)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(8) }
+            addView(ivPublicIcon)
+            addView(tvPublicLabel)
         }
-        val btnPrivate = TextView(hostContext).apply {
+
+        val ivPrivateIcon = ImageView(hostContext).apply {
+            setImageResource(R.drawable.ic_wt_lock)
+            setColorFilter(Color.parseColor("#94A3B8"))
+            layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(7) }
+        }
+        val tvPrivateLabel = TextView(hostContext).apply {
             text = hostContext.getString(R.string.wt_create_private)
             setTextColor(Color.parseColor("#B0BACB"))
             textSize = 13f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
+        }
+        val btnPrivate = LinearLayout(hostContext).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.wt_bg_chip_inactive)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            addView(ivPrivateIcon)
+            addView(tvPrivateLabel)
         }
         segRow.addView(btnPublic)
         segRow.addView(btnPrivate)
@@ -206,9 +262,11 @@ class WatchRoomDialogs(
 
         val updateToggle = {
             btnPublic.setBackgroundResource(if (!isPrivate) R.drawable.wt_bg_chip_active else R.drawable.wt_bg_chip_inactive)
-            btnPublic.setTextColor(if (!isPrivate) Color.WHITE else Color.parseColor("#B0BACB"))
+            tvPublicLabel.setTextColor(if (!isPrivate) Color.WHITE else Color.parseColor("#B0BACB"))
+            ivPublicIcon.setColorFilter(if (!isPrivate) Color.WHITE else Color.parseColor("#94A3B8"))
             btnPrivate.setBackgroundResource(if (isPrivate) R.drawable.wt_bg_chip_active else R.drawable.wt_bg_chip_inactive)
-            btnPrivate.setTextColor(if (isPrivate) Color.WHITE else Color.parseColor("#B0BACB"))
+            tvPrivateLabel.setTextColor(if (isPrivate) Color.WHITE else Color.parseColor("#B0BACB"))
+            ivPrivateIcon.setColorFilter(if (isPrivate) Color.WHITE else Color.parseColor("#94A3B8"))
             etPass.visibility = if (isPrivate) View.VISIBLE else View.GONE
         }
         btnPublic.setOnClickListener { isPrivate = false; updateToggle() }
@@ -229,8 +287,7 @@ class WatchRoomDialogs(
     }
 
     /**
-     * Modern 6-box OTP Join-By-Code BottomSheet with 1-tap Clipboard Paste.
-     * Supports full invite links (/join/CODE, ?code=CODE) as well as raw 6-char codes.
+     * Modern 6-box OTP Join-By-Code BottomSheet with 1-tap Clipboard Paste & crisp vector icons (zero emojis).
      */
     fun showJoinByCodeSheet(
         initialCode: String = "",
@@ -240,7 +297,9 @@ class WatchRoomDialogs(
         root.addView(
             makeSheetTitle(
                 hostContext.getString(R.string.wt_join_code_title),
-                hostContext.getString(R.string.wt_join_code_sub)
+                hostContext.getString(R.string.wt_join_code_sub),
+                iconRes = R.drawable.ic_wt_key,
+                accentHex = "#FBBF24"
             )
         )
 
@@ -258,13 +317,12 @@ class WatchRoomDialogs(
                 .take(6)
         }
 
-        // Container holding visual 6-box OTP slots + invisible overlay EditText for native IME/paste
         val otpContainer = FrameLayout(hostContext).apply {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(58)
-            ).apply { bottomMargin = dp(14) }
+            ).apply { bottomMargin = dp(16) }
         }
 
         val boxesRow = LinearLayout(hostContext).apply {
@@ -367,26 +425,35 @@ class WatchRoomDialogs(
         }
         renderOtpBoxes(cleanedInitial)
 
-        // Action row: 1-tap Paste button + Join CTA
+        // Action row: 1-tap Paste button (vector copy icon) + Join CTA (vector play icon, zero emoji!)
         val actionRow = LinearLayout(hostContext).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(46)
+                dp(48)
             )
         }
 
-        val btnPaste = TextView(hostContext).apply {
-            text = hostContext.getString(R.string.wt_btn_paste_code)
-            setTextColor(Color.parseColor("#E2E8F0"))
-            textSize = 13f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+        val btnPaste = LinearLayout(hostContext).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.wt_bg_btn_glass)
-            setPadding(dp(14), 0, dp(14), 0)
+            setPadding(dp(12), 0, dp(12), 0)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                 marginEnd = dp(8)
             }
+            addView(ImageView(hostContext).apply {
+                setImageResource(R.drawable.ic_wt_copy)
+                setColorFilter(Color.parseColor("#E2E8F0"))
+                layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(7) }
+            })
+            addView(TextView(hostContext).apply {
+                text = hostContext.getString(R.string.wt_btn_paste_code)
+                setTextColor(Color.parseColor("#E2E8F0"))
+                textSize = 13f
+                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            })
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
             setOnClickListener {
                 val cm = hostContext.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                 val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(hostContext)?.toString()?.trim().orEmpty()
@@ -401,14 +468,24 @@ class WatchRoomDialogs(
             }
         }
 
-        val btnJoinNow = TextView(hostContext).apply {
-            text = "${hostContext.getString(R.string.common_join)} ▶"
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+        val btnJoinNow = LinearLayout(hostContext).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+            setPadding(dp(14), 0, dp(14), 0)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.35f)
+            addView(ImageView(hostContext).apply {
+                setImageResource(R.drawable.ic_play_watch_now)
+                setColorFilter(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(dp(13), dp(13)).apply { marginEnd = dp(8) }
+            })
+            addView(TextView(hostContext).apply {
+                text = hostContext.getString(R.string.common_join)
+                setTextColor(Color.WHITE)
+                textSize = 14f
+                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            })
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
             setOnClickListener { submitCode() }
         }
 
@@ -585,14 +662,16 @@ class WatchRoomDialogs(
                         }
                         pickCard.addView(col)
 
-                        pickCard.addView(TextView(hostContext).apply {
-                            text = "▶"
-                            setTextColor(Color.WHITE)
-                            textSize = 13f
-                            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                            gravity = Gravity.CENTER
-                            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+                        pickCard.addView(FrameLayout(hostContext).apply {
+                            setBackgroundResource(R.drawable.wt_bg_circle_crimson)
                             layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginStart = dp(8) }
+                            addView(ImageView(hostContext).apply {
+                                setImageResource(R.drawable.ic_play_watch_now)
+                                setColorFilter(Color.WHITE)
+                                layoutParams = FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER).apply {
+                                    marginStart = dp(1)
+                                }
+                            })
                         })
 
                         pickCard.setOnClickListener {
@@ -1189,22 +1268,34 @@ class WatchRoomDialogs(
         onCloseRoom: () -> Unit
     ) {
         val (sheet, root) = createStyledSheet()
-        root.addView(makeSheetTitle(hostContext.getString(R.string.wt_host_settings_title), statsSummary))
+        root.addView(
+            makeSheetTitle(
+                hostContext.getString(R.string.wt_host_settings_title),
+                statsSummary,
+                iconRes = R.drawable.ic_wt_settings,
+                accentHex = "#FF4D57"
+            )
+        )
 
-        val makeSwitchRow = { label: String, checked: Boolean, onChanged: (Boolean) -> Unit ->
+        val makeSwitchRow = { iconRes: Int, label: String, checked: Boolean, onChanged: (Boolean) -> Unit ->
             LinearLayout(hostContext).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setBackgroundResource(R.drawable.wt_bg_glass_card)
-                setPadding(dp(14), dp(10), dp(14), dp(10))
+                setPadding(dp(14), dp(11), dp(14), dp(11))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(8)
+                    bottomMargin = dp(9)
                 }
+                addView(ImageView(hostContext).apply {
+                    setImageResource(iconRes)
+                    setColorFilter(Color.parseColor("#CBD5E1"))
+                    layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(11) }
+                })
                 addView(TextView(hostContext).apply {
                     text = label
                     setTextColor(Color.WHITE)
                     textSize = 13.5f
-                    typeface = fontRegular ?: Typeface.DEFAULT
+                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 addView(Switch(hostContext).apply {
@@ -1214,7 +1305,7 @@ class WatchRoomDialogs(
             }
         }
 
-        root.addView(makeSwitchRow(hostContext.getString(R.string.wt_host_lock_chat), room.isChatLocked) { locked ->
+        root.addView(makeSwitchRow(R.drawable.ic_wt_lock, hostContext.getString(R.string.wt_host_lock_chat), room.isChatLocked) { locked ->
             room.isChatLocked = locked
             onRoomUpdated()
             onChatLockChanged(locked)
@@ -1230,7 +1321,7 @@ class WatchRoomDialogs(
             }
         }
         val etPrivatePass = makeInput(hostContext.getString(R.string.wt_host_private_pass_hint), isPassword = true).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(8) }
         }
         val btnApplyPass = TextView(hostContext).apply {
             text = hostContext.getString(R.string.common_save)
@@ -1239,8 +1330,8 @@ class WatchRoomDialogs(
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-            setPadding(dp(14), 0, dp(14), 0)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44))
+            setPadding(dp(16), 0, dp(16), 0)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46))
             setOnClickListener {
                 val p = etPrivatePass.text.toString().trim()
                 onPrivacyChanged(true, p)
@@ -1249,18 +1340,18 @@ class WatchRoomDialogs(
         passRow.addView(etPrivatePass)
         passRow.addView(btnApplyPass)
 
-        root.addView(makeSwitchRow(hostContext.getString(R.string.wt_host_make_private), room.isPrivate) { isPriv ->
+        root.addView(makeSwitchRow(R.drawable.ic_auth_shield, hostContext.getString(R.string.wt_host_make_private), room.isPrivate) { isPriv ->
             passRow.visibility = if (isPriv) View.VISIBLE else View.GONE
             onPrivacyChanged(isPriv, if (isPriv) etPrivatePass.text.toString().trim() else "")
         })
         root.addView(passRow)
 
-        root.addView(makeSecondaryButton(hostContext.getString(R.string.wt_host_extend_time)) {
+        root.addView(makeSecondaryButton(hostContext.getString(R.string.wt_host_extend_time), "#FDE68A") {
             sheet.dismiss()
             onExtendTime()
         })
 
-        root.addView(makeSecondaryButton(hostContext.getString(R.string.wt_menu_leave)) {
+        root.addView(makeSecondaryButton(hostContext.getString(R.string.wt_menu_leave), "#E2E8F0") {
             sheet.dismiss()
             onLeaveRoom()
         })
@@ -1280,7 +1371,14 @@ class WatchRoomDialogs(
         onLeaveRoom: () -> Unit
     ) {
         val (sheet, root) = createStyledSheet()
-        root.addView(makeSheetTitle(hostContext.getString(R.string.wt_menu_settings), statsSummary))
+        root.addView(
+            makeSheetTitle(
+                hostContext.getString(R.string.wt_menu_settings),
+                statsSummary,
+                iconRes = R.drawable.ic_wt_settings,
+                accentHex = "#94A3B8"
+            )
+        )
         root.addView(makeSecondaryButton(hostContext.getString(R.string.wt_participants_title, room.onlineCount)) {
             sheet.dismiss()
             onOpenParticipants()
@@ -1297,7 +1395,9 @@ class WatchRoomDialogs(
         root.addView(
             makeSheetTitle(
                 hostContext.getString(R.string.wt_private_room_title, code),
-                hostContext.getString(R.string.wt_private_room_sub)
+                hostContext.getString(R.string.wt_private_room_sub),
+                iconRes = R.drawable.ic_wt_lock,
+                accentHex = "#FBBF24"
             )
         )
         val et = makeInput(hostContext.getString(R.string.wt_host_private_pass_hint), isPassword = true)
@@ -1316,7 +1416,9 @@ class WatchRoomDialogs(
         val (sheet, root) = createStyledSheet()
         root.addView(makeSheetTitle(
             hostContext.getString(R.string.wt_custom_url_title),
-            hostContext.getString(R.string.wt_custom_url_sub)
+            hostContext.getString(R.string.wt_custom_url_sub),
+            iconRes = R.drawable.ic_wt_globe,
+            accentHex = "#38BDF8"
         ))
         val etTitle = makeInput(hostContext.getString(R.string.wt_create_name_hint), hostContext.getString(R.string.wt_picker_custom_url))
         val etUrl = makeInput("https://.../stream.m3u8")
@@ -1341,17 +1443,48 @@ class WatchRoomDialogs(
                 if (isHost) hostContext.getString(R.string.wt_leave_host_title)
                 else hostContext.getString(R.string.wt_leave_guest_title, roomName),
                 if (isHost) hostContext.getString(R.string.wt_leave_host_sub)
-                else hostContext.getString(R.string.wt_leave_guest_sub)
+                else hostContext.getString(R.string.wt_leave_guest_sub),
+                iconRes = R.drawable.ic_wt_exit,
+                accentHex = "#FF3B47"
             )
         )
-        root.addView(makePrimaryButton(
-            if (isHost) hostContext.getString(R.string.wt_leave_host_cta)
+        val btnRow = LinearLayout(hostContext).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+                topMargin = dp(4)
+            }
+        }
+        val btnCancel = TextView(hostContext).apply {
+            text = hostContext.getString(R.string.common_cancel)
+            setTextColor(Color.parseColor("#E2E8F0"))
+            textSize = 13.5f
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.wt_bg_btn_glass)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
+            setOnClickListener { sheet.dismiss() }
+        }
+        val btnLeaveConfirm = TextView(hostContext).apply {
+            text = if (isHost) hostContext.getString(R.string.wt_leave_host_cta)
             else hostContext.getString(R.string.wt_leave_guest_cta)
-        ) {
-            sheet.dismiss()
-            onConfirm(isHost)
-        })
-        root.addView(makeSecondaryButton(hostContext.getString(R.string.common_cancel)) { sheet.dismiss() })
+            setTextColor(Color.WHITE)
+            textSize = 13.5f
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.25f)
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
+            setOnClickListener {
+                sheet.dismiss()
+                onConfirm(isHost)
+            }
+        }
+        btnRow.addView(btnCancel)
+        btnRow.addView(btnLeaveConfirm)
+        root.addView(btnRow)
         sheet.show()
     }
 

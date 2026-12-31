@@ -11,10 +11,20 @@
     <!-- Radial Crimson Cinema Ambient Spotlight -->
     <View
         android:id="@+id/splashAmbientGlow"
-        android:layout_width="340dp"
-        android:layout_height="340dp"
+        android:layout_width="360dp"
+        android:layout_height="360dp"
         android:layout_gravity="center"
         android:alpha="0" />
+
+    <!-- Horizontal Anamorphic Cinema Lens Flare Streak -->
+    <View
+        android:id="@+id/splashAnamorphicFlare"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_gravity="center"
+        android:layout_marginBottom="46dp"
+        android:alpha="0"
+        android:scaleX="0.05" />
 
     <!-- Main Centered Cinema Brand Stage -->
     <LinearLayout
@@ -35,6 +45,13 @@
             android:layout_height="164dp"
             android:clipChildren="false"
             android:clipToPadding="false">
+
+            <View
+                android:id="@+id/splashGoldAuraRing"
+                android:layout_width="140dp"
+                android:layout_height="140dp"
+                android:layout_gravity="center"
+                android:alpha="0" />
 
             <View
                 android:id="@+id/splashPulseRingOuter"

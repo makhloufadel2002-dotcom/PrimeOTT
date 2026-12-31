@@ -172,14 +172,7 @@ object ProfileSettingsBinder {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(context)
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#FA0D1119"), Color.parseColor("#FC07090F"))
-            ).apply {
-                val r = 26f * d
-                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-                setStroke(dp(1), Color.parseColor("#28FFFFFF"))
-            }
+            setBackgroundResource(R.drawable.wt_bg_sheet)
             setPadding(dp(20), dp(12), dp(20), dp(26))
             minimumWidth = screenW
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)

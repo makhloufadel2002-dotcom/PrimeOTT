@@ -201,22 +201,36 @@ class SplashActivity : AppCompatActivity() {
         binding.splashAmbientGlow.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             gradientType = GradientDrawable.RADIAL_GRADIENT
-            gradientRadius = dp(170).toFloat()
+            gradientRadius = dp(180).toFloat()
             colors = intArrayOf(
-                Color.parseColor("#6EE50914"),
-                Color.parseColor("#24E50914"),
+                Color.parseColor("#88E50914"),
+                Color.parseColor("#2EE50914"),
                 Color.TRANSPARENT
             )
         }
 
-        // 2. Expanding concentric crimson energy halo rings
+        // 1b. Horizontal anamorphic cinema lens flare streak
+        binding.splashAnamorphicFlare.background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.TRANSPARENT,
+                Color.parseColor("#55E50914"),
+                Color.parseColor("#E6FFFFFF"),
+                Color.parseColor("#FFFF4D57"),
+                Color.parseColor("#55E50914"),
+                Color.TRANSPARENT
+            )
+        )
+
+        // 2. Expanding concentric crimson & champagne-gold energy halo rings
         fun makePulseRing(strokeDp: Float, colorHex: String) = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(Color.TRANSPARENT)
             setStroke((strokeDp * d).toInt().coerceAtLeast(2), Color.parseColor(colorHex))
         }
-        binding.splashPulseRingOuter.background = makePulseRing(1.8f, "#8CE50914")
-        binding.splashPulseRingInner.background = makePulseRing(1.4f, "#B8FF4D57")
+        binding.splashGoldAuraRing.background = makePulseRing(1.2f, "#99FDE68A")
+        binding.splashPulseRingOuter.background = makePulseRing(2.0f, "#9CE50914")
+        binding.splashPulseRingInner.background = makePulseRing(1.5f, "#CCFF4D57")
 
         // 3. Rounded squircle outline for sculpted R emblem card
         binding.splashLogoCard.outlineProvider = object : ViewOutlineProvider() {
@@ -231,7 +245,7 @@ class SplashActivity : AppCompatActivity() {
             GradientDrawable.Orientation.LEFT_RIGHT,
             intArrayOf(
                 Color.TRANSPARENT,
-                Color.parseColor("#5CFFFFFF"),
+                Color.parseColor("#78FFFFFF"),
                 Color.TRANSPARENT
             )
         )
@@ -284,82 +298,104 @@ class SplashActivity : AppCompatActivity() {
         val d = resources.displayMetrics.density
         val fastOutSlowIn = FastOutSlowInInterpolator()
 
-        // Stage 1: Radial spotlight blooms smoothly (0ms -> 900ms)
-        binding.splashAmbientGlow.scaleX = 0.55f
-        binding.splashAmbientGlow.scaleY = 0.55f
+        // Stage 1: Radial spotlight blooms with breathing heartbeat (0ms -> 950ms)
+        binding.splashAmbientGlow.scaleX = 0.48f
+        binding.splashAmbientGlow.scaleY = 0.48f
         val glowAnim = AnimatorSet().apply {
             playTogether(
-                ObjectAnimator.ofFloat(binding.splashAmbientGlow, View.ALPHA, 0f, 0.92f),
-                ObjectAnimator.ofFloat(binding.splashAmbientGlow, View.SCALE_X, 0.55f, 1.15f),
-                ObjectAnimator.ofFloat(binding.splashAmbientGlow, View.SCALE_Y, 0.55f, 1.15f)
+                ObjectAnimator.ofFloat(binding.splashAmbientGlow, View.ALPHA, 0f, 0.96f),
+                ObjectAnimator.ofFloat(binding.splashAmbientGlow, View.SCALE_X, 0.48f, 1.24f),
+                ObjectAnimator.ofFloat(binding.splashAmbientGlow, View.SCALE_Y, 0.48f, 1.24f)
             )
-            duration = 900L
-            interpolator = DecelerateInterpolator(1.6f)
+            duration = 950L
+            interpolator = DecelerateInterpolator(1.7f)
             start()
         }
         animators.add(glowAnim)
 
-        // Stage 2: Sculpted crimson R emblem scales & floats into focus (90ms -> 760ms)
-        binding.splashLogoCard.scaleX = 0.62f
-        binding.splashLogoCard.scaleY = 0.62f
-        binding.splashLogoCard.translationY = 18f * d
+        // Stage 2: Sculpted R emblem 3D perspective tilt-to-flat arrival synced with Beat 1 -> Beat 2
+        binding.splashLogoCard.cameraDistance = 9000f * d
+        binding.splashLogoCard.rotationX = 24f
+        binding.splashLogoCard.scaleX = 0.52f
+        binding.splashLogoCard.scaleY = 0.52f
+        binding.splashLogoCard.translationY = 22f * d
         val logoAnim = AnimatorSet().apply {
             playTogether(
-                ObjectAnimator.ofFloat(binding.splashLogoCard, View.ALPHA, 0f, 1f).apply { duration = 420L },
-                ObjectAnimator.ofFloat(binding.splashLogoCard, View.SCALE_X, 0.62f, 1.0f).apply {
-                    duration = 670L
-                    interpolator = OvershootInterpolator(1.25f)
+                ObjectAnimator.ofFloat(binding.splashLogoCard, View.ALPHA, 0f, 1f).apply { duration = 380L },
+                ObjectAnimator.ofFloat(binding.splashLogoCard, View.ROTATION_X, 24f, 0f).apply {
+                    duration = 680L
+                    interpolator = DecelerateInterpolator(2.0f)
                 },
-                ObjectAnimator.ofFloat(binding.splashLogoCard, View.SCALE_Y, 0.62f, 1.0f).apply {
-                    duration = 670L
-                    interpolator = OvershootInterpolator(1.25f)
+                ObjectAnimator.ofFloat(binding.splashLogoCard, View.SCALE_X, 0.52f, 1.0f).apply {
+                    duration = 700L
+                    interpolator = OvershootInterpolator(1.32f)
                 },
-                ObjectAnimator.ofFloat(binding.splashLogoCard, View.TRANSLATION_Y, 18f * d, 0f).apply {
-                    duration = 600L
+                ObjectAnimator.ofFloat(binding.splashLogoCard, View.SCALE_Y, 0.52f, 1.0f).apply {
+                    duration = 700L
+                    interpolator = OvershootInterpolator(1.32f)
+                },
+                ObjectAnimator.ofFloat(binding.splashLogoCard, View.TRANSLATION_Y, 22f * d, 0f).apply {
+                    duration = 620L
                     interpolator = fastOutSlowIn
                 }
             )
-            startDelay = 90L
+            startDelay = 60L
             start()
         }
         animators.add(logoAnim)
 
-        // Stage 3: Dual concentric energy pulse rings ripple outward (220ms & 400ms)
+        // Stage 2b: Anamorphic cinema lens flare slices across on Beat 2 (t=430ms)
+        val flareAnim = AnimatorSet().apply {
+            playTogether(
+                ObjectAnimator.ofFloat(binding.splashAnamorphicFlare, View.SCALE_X, 0.05f, 1.15f),
+                ObjectAnimator.ofFloat(binding.splashAnamorphicFlare, View.ALPHA, 0f, 0.95f, 0f)
+            )
+            duration = 620L
+            startDelay = 420L
+            interpolator = DecelerateInterpolator(1.8f)
+            start()
+        }
+        animators.add(flareAnim)
+
+        // Stage 3: Triple concentric energy pulse rings ripple outward on Beat 2 impact
         fun fireRing(view: View, delayMs: Long, targetScale: Float) {
             val ringSet = AnimatorSet().apply {
                 playTogether(
-                    ObjectAnimator.ofFloat(view, View.SCALE_X, 0.88f, targetScale),
-                    ObjectAnimator.ofFloat(view, View.SCALE_Y, 0.88f, targetScale),
-                    ObjectAnimator.ofFloat(view, View.ALPHA, 0.72f, 0f)
+                    ObjectAnimator.ofFloat(view, View.SCALE_X, 0.85f, targetScale),
+                    ObjectAnimator.ofFloat(view, View.SCALE_Y, 0.85f, targetScale),
+                    ObjectAnimator.ofFloat(view, View.ALPHA, 0.80f, 0f)
                 )
-                duration = 920L
+                duration = 960L
                 startDelay = delayMs
-                interpolator = DecelerateInterpolator(1.8f)
+                interpolator = DecelerateInterpolator(1.85f)
                 start()
             }
             animators.add(ringSet)
         }
-        fireRing(binding.splashPulseRingInner, 220L, 1.65f)
-        fireRing(binding.splashPulseRingOuter, 380L, 1.95f)
+        fireRing(binding.splashPulseRingInner, 410L, 1.68f)
+        fireRing(binding.splashPulseRingOuter, 520L, 2.02f)
+        fireRing(binding.splashGoldAuraRing, 630L, 2.30f)
 
-        // Stage 4: Specular metallic light sweep across the sculpted R (480ms -> 1040ms)
+        // Stage 4: Specular metallic light sweep across the sculpted R (460ms -> 1040ms)
         val sweepAnim = AnimatorSet().apply {
             playTogether(
-                ObjectAnimator.ofFloat(binding.splashLightSweep, View.TRANSLATION_X, -110f * d, 195f * d),
-                ObjectAnimator.ofFloat(binding.splashLightSweep, View.ALPHA, 0f, 0.85f, 0f)
+                ObjectAnimator.ofFloat(binding.splashLightSweep, View.TRANSLATION_X, -110f * d, 200f * d),
+                ObjectAnimator.ofFloat(binding.splashLightSweep, View.ALPHA, 0f, 0.92f, 0f)
             )
-            duration = 560L
-            startDelay = 480L
+            duration = 580L
+            startDelay = 460L
             interpolator = fastOutSlowIn
             start()
         }
         animators.add(sweepAnim)
 
-        // Stage 5: Kinetic REYZO wordmark reveal with tightening letter-spacing (520ms -> 1100ms)
+        // Stage 5: Kinetic REYZO wordmark reveal with scale pop + tightening letter-spacing
         binding.splashWordmarkRow.translationY = 16f * d
-        val trackingAnim = ValueAnimator.ofFloat(0.36f, 0.14f).apply {
-            duration = 600L
-            startDelay = 520L
+        binding.splashWordmarkRow.scaleX = 0.92f
+        binding.splashWordmarkRow.scaleY = 0.92f
+        val trackingAnim = ValueAnimator.ofFloat(0.42f, 0.14f).apply {
+            duration = 620L
+            startDelay = 490L
             interpolator = fastOutSlowIn
             addUpdateListener { va ->
                 val spacing = va.animatedValue as Float
@@ -373,10 +409,12 @@ class SplashActivity : AppCompatActivity() {
         val wordmarkAnim = AnimatorSet().apply {
             playTogether(
                 ObjectAnimator.ofFloat(binding.splashWordmarkRow, View.ALPHA, 0f, 1f),
+                ObjectAnimator.ofFloat(binding.splashWordmarkRow, View.SCALE_X, 0.92f, 1f),
+                ObjectAnimator.ofFloat(binding.splashWordmarkRow, View.SCALE_Y, 0.92f, 1f),
                 ObjectAnimator.ofFloat(binding.splashWordmarkRow, View.TRANSLATION_Y, 16f * d, 0f)
             )
-            duration = 540L
-            startDelay = 520L
+            duration = 560L
+            startDelay = 490L
             interpolator = fastOutSlowIn
             start()
         }

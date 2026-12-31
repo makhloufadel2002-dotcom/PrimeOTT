@@ -749,9 +749,195 @@ object OttRepository {
         }
     }
 
+    private fun normalizeSearchText(raw: String): String {
+        val lower = raw.trim().lowercase(java.util.Locale.ROOT)
+        if (lower.isEmpty()) return ""
+        val sb = StringBuilder(lower.length)
+        var prevChar = '\u0000'
+        var repeatCount = 0
+        for (ch in lower) {
+            val mapped = when (ch) {
+                'أ', 'إ', 'آ', 'ٱ' -> 'ا'
+                'ى' -> 'ي'
+                'ة' -> 'ه'
+                'ؤ' -> 'و'
+                'ئ' -> 'ي'
+                'é', 'è', 'ê', 'ë' -> 'e'
+                'à', 'â', 'ä', 'á' -> 'a'
+                'î', 'ï', 'í' -> 'i'
+                'ô', 'ö', 'ó' -> 'o'
+                'ù', 'û', 'ü', 'ú' -> 'u'
+                'ç' -> 'c'
+                'ñ' -> 'n'
+                '\u064B', '\u064C', '\u064D', '\u064E', '\u064F', '\u0650', '\u0651', '\u0652', '\u0640' -> continue
+                else -> if (ch.isLetterOrDigit() || ch == ' ') ch else ' '
+            }
+            if (mapped == ' ') {
+                if (sb.isNotEmpty() && sb[sb.length - 1] != ' ') sb.append(' ')
+                prevChar = ' '
+                repeatCount = 0
+            } else {
+                if (mapped == prevChar) {
+                    repeatCount++
+                    if (repeatCount >= 2) continue // collapse spiiiderman -> spiiderman / spiderman
+                } else {
+                    prevChar = mapped
+                    repeatCount = 1
+                }
+                sb.append(mapped)
+            }
+        }
+        return sb.toString().trim()
+    }
+
+    private fun collapseAllRepeats(text: String): String {
+        val sb = StringBuilder(text.length)
+        var prev = '\u0000'
+        for (ch in text) {
+            if (ch != prev || ch == ' ') sb.append(ch)
+            prev = ch
+        }
+        return sb.toString()
+    }
+
+    private fun levenshteinDist(a: String, b: String): Int {
+        if (a == b) return 0
+        if (a.isEmpty()) return b.length
+        if (b.isEmpty()) return a.length
+        val m = a.length
+        val n = b.length
+        var prev = IntArray(n + 1) { it }
+        var curr = IntArray(n + 1)
+        for (i in 1..m) {
+            curr[0] = i
+            val ca = a[i - 1]
+            for (j in 1..n) {
+                val cost = if (ca == b[j - 1]) 0 else 1
+                curr[j] = minOf(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
+            }
+            val tmp = prev
+            prev = curr
+            curr = tmp
+        }
+        return prev[n]
+    }
+
+    private fun diceBigramScore(a: String, b: String): Double {
+        if (a.length < 2 || b.length < 2) return if (a == b) 1.0 else 0.0
+        val ba = HashSet<String>()
+        for (i in 0 until a.length - 1) ba.add(a.substring(i, i + 2))
+        var hits = 0
+        val totalB = b.length - 1
+        for (i in 0 until totalB) {
+            if (ba.contains(b.substring(i, i + 2))) hits++
+        }
+        return (2.0 * hits) / (ba.size + totalB).coerceAtLeast(1)
+    }
+
+    private fun fuzzyTitleMatchScore(normQuery: String, candidateTitle: String): Double {
+        val normTitle = normalizeSearchText(candidateTitle)
+        if (normQuery.isEmpty() || normTitle.isEmpty()) return 0.0
+        if (normTitle == normQuery) return 100.0
+        if (normTitle.startsWith(normQuery)) return 92.0
+        if (normTitle.contains(normQuery)) return 82.0
+
+        val qNoSpace = normQuery.replace(" ", "")
+        val tNoSpace = normTitle.replace(" ", "")
+        if (tNoSpace.contains(qNoSpace)) return 86.0
+
+        val qCompact = collapseAllRepeats(qNoSpace)
+        val tCompact = collapseAllRepeats(tNoSpace)
+        if (tCompact.contains(qCompact)) return 80.0
+
+        val qTokens = normQuery.split(" ").filter { it.length >= 2 }
+        val tTokens = normTitle.split(" ").filter { it.isNotEmpty() }
+        var tokenScore = 0.0
+        if (qTokens.isNotEmpty() && tTokens.isNotEmpty()) {
+            var matchedSum = 0.0
+            for (qt in qTokens) {
+                var best = 0.0
+                for (tt in tTokens) {
+                    val s = when {
+                        tt == qt -> 1.0
+                        tt.startsWith(qt) || qt.startsWith(tt) -> 0.90
+                        else -> {
+                            val dist = levenshteinDist(qt, tt)
+                            val maxL = maxOf(qt.length, tt.length).coerceAtLeast(1)
+                            val levSim = 1.0 - (dist.toDouble() / maxL)
+                            maxOf(levSim, diceBigramScore(qt, tt))
+                        }
+                    }
+                    if (s > best) best = s
+                }
+                matchedSum += best
+            }
+            tokenScore = (matchedSum / qTokens.size) * 76.0
+        }
+
+        val fullMax = maxOf(qNoSpace.length, tNoSpace.length).coerceAtLeast(1)
+        val fullLev = (1.0 - levenshteinDist(qNoSpace, tNoSpace).toDouble() / fullMax) * 72.0
+        val bigram = diceBigramScore(qCompact, tCompact) * 74.0
+        return maxOf(tokenScore, fullLev, bigram)
+    }
+
+    private fun buildSmartSearchQueryVariants(rawQuery: String): List<String> {
+        val out = LinkedHashSet<String>()
+        val trimmed = rawQuery.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        out.add(trimmed)
+
+        val norm = normalizeSearchText(trimmed)
+        if (norm.isNotEmpty()) out.add(norm)
+
+        val collapsed = collapseAllRepeats(norm)
+        if (collapsed.isNotEmpty()) out.add(collapsed)
+
+        // Common glued superhero/franchise compound words & frequent misspellings
+        val spacedCompound = norm
+            .replace(Regex("(spider|iron|bat|super|ant|aqu|dead|cat|wonder|black|fast|dark|star|squid|money|stranger|breaking|game|harry|lord|john|aveng|trans|jurass|interst)"), "$1 ")
+            .replace(Regex("\\s+"), " ").trim()
+        if (spacedCompound.length >= 3) out.add(spacedCompound)
+
+        // Common phonetic typo repairs (e.g. batmen -> batman, avengar -> avenger, strangar -> stranger, interstelar -> interstellar)
+        val phoneticFixed = norm
+            .replace("ph", "f")
+            .replace("z", "s")
+            .replace("k", "c")
+        if (phoneticFixed != norm && phoneticFixed.length >= 4) out.add(phoneticFixed)
+
+        return out.filter { it.length >= 2 }.take(4)
+    }
+
+    private fun buildFallbackStemQueries(rawQuery: String): List<String> {
+        val norm = collapseAllRepeats(normalizeSearchText(rawQuery))
+        if (norm.length < 3) return emptyList()
+        val stems = LinkedHashSet<String>()
+        val tokens = norm.split(" ").filter { it.length >= 3 }.sortedByDescending { it.length }
+
+        // 1. Strongest token alone (helps when second word is misspelled, e.g. "stranger thingz" -> "stranger")
+        if (tokens.size >= 2) {
+            stems.add(tokens[0])
+            if (tokens[1].length >= 4) stems.add(tokens[1])
+        }
+        // 2. Prefix stem of longest word (helps when ending is misspelled, e.g. "interstelar" -> "interst", "avengars" -> "aveng")
+        val primary = tokens.firstOrNull() ?: norm
+        if (primary.length >= 6) {
+            stems.add(primary.take(primary.length - 2))
+            stems.add(primary.take(4))
+        } else if (primary.length in 4..5) {
+            stems.add(primary.take(3))
+        }
+        // 3. Drop middle typo letter for single-word queries (e.g. "spidr" / "bteman")
+        if (tokens.size == 1 && primary.length >= 5) {
+            stems.add(primary.substring(0, 3))
+        }
+        return stems.filter { it.length >= 3 }.take(4)
+    }
+
     suspend fun searchTmdbCatalog(query: String, filterType: String = "ALL"): List<VodItem> = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return@withContext emptyList()
         try {
-            val encoded = URLEncoder.encode(query.trim(), "UTF-8")
             val endpoint = when (filterType) {
                 "MOVIES" -> "search/movie"
                 "SERIES" -> "search/tv"
@@ -762,10 +948,98 @@ object OttRepository {
                 "SERIES" -> true
                 else -> null
             }
-            val url = "https://api.themoviedb.org/3/$endpoint?api_key=$TMDB_API_KEY&${tmdbLangParam()}&query=$encoded&page=1"
-            val raw = fastGet(url)
-            val arr = JSONObject(raw).optJSONArray("results")
-            parseTmdbArrayToVodList(arr, "Search", forceSeriesFlag)
+            val appLang = tmdbLangParam()
+            val normQuery = normalizeSearchText(trimmed)
+
+            fun fetchQuery(qText: String, langParam: String): List<VodItem> = runCatching {
+                val enc = URLEncoder.encode(qText, "UTF-8")
+                val url = "https://api.themoviedb.org/3/$endpoint?api_key=$TMDB_API_KEY&$langParam&query=$enc&page=1"
+                val raw = fastGet(url)
+                if (raw.isBlank()) return emptyList()
+                val arr = JSONObject(raw).optJSONArray("results")
+                parseTmdbArrayToVodList(arr, "Search", forceSeriesFlag)
+            }.getOrDefault(emptyList())
+
+            val collected = LinkedHashMap<String, VodItem>()
+            fun absorb(items: List<VodItem>) {
+                for (item in items) {
+                    if (filterType == "MOVIES" && item.isSeries) continue
+                    if (filterType == "SERIES" && !item.isSeries) continue
+                    val existing = collected[item.id]
+                    if (existing == null || (existing.posterUrl.isBlank() && item.posterUrl.isNotBlank())) {
+                        collected[item.id] = item
+                    }
+                }
+            }
+
+            // Stage 1: Parallel exact + normalized + English-fallback TMDB searches
+            val primaryVariants = buildSmartSearchQueryVariants(trimmed)
+            val stage1Lists = kotlinx.coroutines.coroutineScope {
+                val jobs = ArrayList<kotlinx.coroutines.Deferred<List<VodItem>>>()
+                jobs.add(async(Dispatchers.IO) { fetchQuery(trimmed, appLang) })
+                if (!appLang.contains("en-US", ignoreCase = true)) {
+                    jobs.add(async(Dispatchers.IO) { fetchQuery(trimmed, "language=en-US") })
+                }
+                primaryVariants.drop(1).take(2).forEach { variant ->
+                    jobs.add(async(Dispatchers.IO) { fetchQuery(variant, appLang) })
+                }
+                jobs.map { it.await() }
+            }
+            stage1Lists.forEach { absorb(it) }
+
+            // Stage 2: If few hits (likely typo/misspelling!), fire smart token/prefix fallback queries in parallel
+            if (collected.size < 6) {
+                val stems = buildFallbackStemQueries(trimmed)
+                if (stems.isNotEmpty()) {
+                    val stage2Lists = kotlinx.coroutines.coroutineScope {
+                        stems.map { stem ->
+                            async(Dispatchers.IO) {
+                                val res = fetchQuery(stem, appLang)
+                                if (res.isNotEmpty()) res else fetchQuery(stem, "language=en-US")
+                            }
+                        }.map { it.await() }
+                    }
+                    stage2Lists.forEach { absorb(it) }
+                }
+            }
+
+            // Stage 3: Merge fuzzy matches from local cached Home & Platform catalogs
+            val localPool = ArrayList<VodItem>()
+            cachedHomeSections?.let { h ->
+                localPool.addAll(h.heroItems)
+                localPool.addAll(h.top10Today)
+                localPool.addAll(h.trendingToday)
+                localPool.addAll(h.popularMovies)
+                localPool.addAll(h.popularTvShows)
+                localPool.addAll(h.topRatedMovies)
+                localPool.addAll(h.topRatedTv)
+                localPool.addAll(h.actionMovies)
+                localPool.addAll(h.animeShows)
+                localPool.addAll(h.sciFiMovies)
+                localPool.addAll(h.turkishDrama)
+                localPool.addAll(h.koreanDrama)
+            }
+            platformCatalogCache.values.forEach { localPool.addAll(it) }
+            localPool.forEach { item ->
+                if (filterType == "MOVIES" && item.isSeries) return@forEach
+                if (filterType == "SERIES" && !item.isSeries) return@forEach
+                val score = fuzzyTitleMatchScore(normQuery, item.title)
+                if (score >= 48.0) {
+                    collected.putIfAbsent(item.id, item)
+                }
+            }
+
+            // Stage 4: Rerank all candidates by Smart Fuzzy Relevance + Poster availability + Rating
+            collected.values
+                .sortedWith(
+                    compareByDescending<VodItem> {
+                        val fuzzy = fuzzyTitleMatchScore(normQuery, it.title)
+                        val posterBonus = if (it.posterUrl.isNotBlank()) 12.0 else 0.0
+                        val ratingBonus = (it.rating.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 10.0) * 0.8
+                        fuzzy + posterBonus + ratingBonus
+                    }
+                )
+                .take(40)
         } catch (_: Exception) {
             emptyList()
         }
@@ -911,19 +1185,21 @@ object OttRepository {
                 pool[it.id] = it
             }
         }
-        val localMatches = pool.values.filter { it.title.contains(q, ignoreCase = true) }
+        val normQ = normalizeSearchText(q)
+        val localMatches = pool.values
+            .map { it to fuzzyTitleMatchScore(normQ, it.title) }
+            .filter { it.second >= 46.0 }
+            .sortedByDescending { it.second }
+            .map { it.first }
 
-        // 2. بحث في TMDB مع التحقق الفعلي من أن العمل ينتمي للمنصة عبر watch/providers أو networks
+        // 2. بحث ذكي في TMDB مع التسامح مع الأخطاء الإملائية والتحقق من انتماء العمل للمنصة
         val netIdSet = networkIds.split("|", ",").mapNotNull { it.trim().toIntOrNull() }.toSet()
         val provIdSet = providerIds.split("|", ",").mapNotNull { it.trim().toIntOrNull() }.toSet()
 
         val verifiedRemote = runCatching {
-            val encoded = URLEncoder.encode(q, "UTF-8")
-            val endpoint = if (isSeries) "search/tv" else "search/movie"
-            val raw = fastGet("https://api.themoviedb.org/3/$endpoint?api_key=$TMDB_API_KEY&language=$langCode&query=$encoded&page=1")
-            val candidates = parseTmdbArrayToVodList(JSONObject(raw).optJSONArray("results"), if (isSeries) "Series" else "Movie", isSeries)
+            val candidates = searchTmdbCatalog(q, if (isSeries) "SERIES" else "MOVIES")
                 .filter { it.posterUrl.isNotBlank() }
-                .take(10)
+                .take(12)
 
             kotlinx.coroutines.coroutineScope {
                 candidates.map { candidate ->

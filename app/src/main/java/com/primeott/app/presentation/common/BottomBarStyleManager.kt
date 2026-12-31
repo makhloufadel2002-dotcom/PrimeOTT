@@ -31,18 +31,7 @@ import com.primeott.app.data.remote.SessionManager
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * 10 Genuinely Distinct Bottom Navigation Bar Architectures + Real Live Preview Picker.
- *
- *  1. OBSIDIAN_DOCK    — Matte smoked-obsidian floating capsule with graphite pill & crimson bar (kept)
- *  2. LIQUID_GLASS     — True Apple-style crystal Liquid Glass with specular refraction & clear glass bubble
- *  3. FROSTED_BLUR     — Dedicated smoked frosted-blur dock with misty translucent backdrop & sky-ice pill
- *  4. MINIMAL_ISLAND   — Upgraded Dynamic Island jet-black capsule with pure-white active pill & active-only label
- *  5. ROYAL_HALO       — Elevated dark-velvet luxury dock with radial crimson ambient halo & glowing dot (kept)
- *  6. CINEMA_RIBBON    — Full-width OLED cinema bar with platinum hairline & luminous top sky-white beam
- *  7. TITANIUM_SEGMENT — Brushed dark titanium capsule with sliding pure-white segment & dark inverted active icon
- *  8. AURORA_VELVET    — Midnight indigo-velvet bar with cyan-violet aurora rim & radiant active spotlight
- *  9. GOLD_MONOLITH    — Architectural matte-black geometric bar with champagne-gold trim & gold active plate
- * 10. CYBER_PRISM      — Ultra-slim dark glass rail with glowing circular crystal orb medallion around active icon
+ * 20 Genuinely Distinct Bottom Navigation Bar Architectures + Real Live Preview Picker.
  */
 object BottomBarStyleManager {
 
@@ -56,6 +45,17 @@ object BottomBarStyleManager {
     const val STYLE_AURORA_VELVET = "aurora_velvet"
     const val STYLE_GOLD_MONOLITH = "gold_monolith"
     const val STYLE_CYBER_PRISM = "cyber_prism"
+    // 10 Brand-New Luxury Designs (v4.0.9)
+    const val STYLE_VELVET_CRIMSON_PILL = "velvet_crimson_pill"
+    const val STYLE_APPLE_PURE_DOCK = "apple_pure_dock"
+    const val STYLE_EMERALD_OBSIDIAN = "emerald_obsidian"
+    const val STYLE_CARBON_NOTCH = "carbon_notch"
+    const val STYLE_RUBY_GLASS = "ruby_glass"
+    const val STYLE_PLATINUM_MINIMAL = "platinum_minimal"
+    const val STYLE_SUNSET_AMBER = "sunset_amber"
+    const val STYLE_STEALTH_DOTS = "stealth_dots"
+    const val STYLE_DOUBLE_FRAME = "double_frame"
+    const val STYLE_NEON_HORIZON = "neon_horizon"
 
     // Legacy alias kept for backward compatibility
     const val STYLE_CRIMSON_EDGE = STYLE_CINEMA_RIBBON
@@ -82,28 +82,28 @@ object BottomBarStyleManager {
         ),
         StyleSpec(
             id = STYLE_LIQUID_GLASS,
-            nameAr = "الزجاج السائل الكريستالي (Liquid Glass)",
-            nameFr = "Verre Liquide Cristal",
+            nameAr = "الزجاج السائل الشفاف (Liquid Glass)",
+            nameFr = "Verre Liquide Pur",
             nameEn = "Liquid Glass Crystal",
-            descAr = "زجاج سائل صافي بلمعة انكسار ضوئي وحلقة كريستالية مضيئة بدون تغبيش ثقيل",
-            descFr = "Verre liquide clair avec reflets spéculaires et bulle cristal active",
-            descEn = "Clear Apple-style specular glass with crystal refraction & luminous active bubble"
+            descAr = "زجاج سائل نقي خفيف بدون أي لون أزرق بلمعة كريستالية صافية",
+            descFr = "Verre liquide clair et léger sans teinte bleue avec reflets cristal",
+            descEn = "Ultra-light pure neutral crystal liquid glass with clean specular refraction"
         ),
         StyleSpec(
             id = STYLE_FROSTED_BLUR,
-            nameAr = "الضباب المصنفر الفاخر (Frosted Blur)",
-            nameFr = "Flou Givré Profond",
+            nameAr = "الضباب المصنفر الأحمر (Frosted Red)",
+            nameFr = "Flou Givré Cramoisi",
             nameEn = "Deep Frosted Blur",
-            descAr = "خلفية زجاجية ضبابية ناعمة بلون داكن مدخّن مع إضاءة ثلجية للتبويب النشط",
-            descFr = "Effet flou givré fumé doux avec indicateur bleu glacier",
-            descEn = "Smoked matte frosted blur dock with icy luminous active pill"
+            descAr = "خلفية ضبابية فحمية محايدة بدون أزرق مع تركيز قرمزي أحمر فاخر",
+            descFr = "Effet flou givré charbon neutre avec focus rouge cramoisi",
+            descEn = "Neutral smoked frosted blur dock with bold crimson red active focus"
         ),
         StyleSpec(
             id = STYLE_MINIMAL_ISLAND,
             nameAr = "جزيرة الأيقونات المطوّرة (Dynamic Island)",
             nameFr = "Îlot Minimaliste Pro",
             nameEn = "Minimal Icon Island Pro",
-            descAr = "جزيرة سوداء أنيقة مع كبسولة بيضاء ناصعة للأيقونة النشطة فقط وتناسق فاخر",
+            descAr = "جزيرة سوداء أنيقة مع كبسولة بيضاء ناصعة للأيقونة النشطة فقط",
             descFr = "Îlot noir profond avec pilule blanche éclatante sur l'onglet actif",
             descEn = "Dynamic jet-black island with crisp white active pill & active-only label"
         ),
@@ -121,7 +121,7 @@ object BottomBarStyleManager {
             nameAr = "شريط السينما الكامل (Cinema Ribbon)",
             nameFr = "Ruban Cinéma OLED",
             nameEn = "Cinema Edge Ribbon",
-            descAr = "شريط OLED ممتد بعرض الشاشة مع شعاع علوي أبيض سماوي نقي فوق التبويب النشط",
+            descAr = "شريط OLED ممتد بعرض الشاشة مع شعاع علوي مضيء فوق التبويب النشط",
             descFr = "Barre OLED pleine largeur avec faisceau lumineux supérieur",
             descEn = "Full-width sleek OLED dock with radiant top indicator beam"
         ),
@@ -160,6 +160,97 @@ object BottomBarStyleManager {
             descAr = "شريط رفيع داكن يتوسّط التبويب النشط فيه حلقة دائرية مضيئة فخمة",
             descFr = "Rail sombre épuré avec médaillon circulaire lumineux sur l'icône active",
             descEn = "Slim dark rail featuring a glowing circular crystal medallion on active tab"
+        ),
+        // ─── 10 NEW DESIGNS (v4.0.9) ───
+        StyleSpec(
+            id = STYLE_VELVET_CRIMSON_PILL,
+            nameAr = "الكبسولة القرمزية المخملية",
+            nameFr = "Pilule Cramoisie Velours",
+            nameEn = "Velvet Crimson Pill",
+            descAr = "كبسولة سوداء مخملية مع زر نشط أحمر قرمزي مشبع وأيقونة بيضاء ناصعة",
+            descFr = "Capsule noire velours avec pilule active rouge intense et icône blanche",
+            descEn = "Matte black dock with bold solid crimson active pill & crisp white icon"
+        ),
+        StyleSpec(
+            id = STYLE_APPLE_PURE_DOCK,
+            nameAr = "زجاج آبل الفضي الفاتح",
+            nameFr = "Dock Verre Argent Clair",
+            nameEn = "Apple Silver Frost Dock",
+            descAr = "شريط زجاجي فضي ناصع بتباين فاخر مع أيقونات داكنة وتركيز أحمر قرمزي",
+            descFr = "Dock verre argenté lumineux avec icônes sombres et focus rouge cramoisi",
+            descEn = "Translucent pearl-silver frosted dock with crisp dark icons & crimson active pill"
+        ),
+        StyleSpec(
+            id = STYLE_EMERALD_OBSIDIAN,
+            nameAr = "الزمرد الأسود (Emerald Carbon)",
+            nameFr = "Carbone Émeraude",
+            nameEn = "Emerald Obsidian",
+            descAr = "إطار كربوني أسود بحافة زمردية ناعمة وإضاءة خضراء ملكية للتبويب النشط",
+            descFr = "Cadre carbone noir bordé d'émeraude avec focus vert lumineux",
+            descEn = "Carbon-black floating bar with brushed emerald trim & jade active glow"
+        ),
+        StyleSpec(
+            id = STYLE_CARBON_NOTCH,
+            nameAr = "شريط الليزر السفلي (Carbon Notch)",
+            nameFr = "Encoche Laser Carbone",
+            nameEn = "Carbon Precision Notch",
+            descAr = "شريط ممتد بعرض الشاشة مع نوتش ليزر أحمر سفلي وشعاع صاعد أنيق",
+            descFr = "Barre pleine largeur avec encoche laser rouge inférieure et faisceau ascendant",
+            descEn = "Edge-to-edge matte carbon dock with glowing crimson bottom laser notch"
+        ),
+        StyleSpec(
+            id = STYLE_RUBY_GLASS,
+            nameAr = "الزجاج الياقوتي (Ruby Smoked)",
+            nameFr = "Verre Rubis Fumé",
+            nameEn = "Ruby Smoked Glass",
+            descAr = "زجاج داكن ياقوتي فاخر بلمعة وردية دافئة وأيقونة بيضاء متوهجة",
+            descFr = "Verre fumé rubis profond avec reflets chauds et icône blanche lumineuse",
+            descEn = "Deep wine-ruby translucent smoked glass with warm rose specular edge"
+        ),
+        StyleSpec(
+            id = STYLE_PLATINUM_MINIMAL,
+            nameAr = "خط البلاتين البسيط (Platinum Line)",
+            nameFr = "Ligne Platine Épurée",
+            nameEn = "Platinum Minimal Line",
+            descAr = "تصميم فائق البساطة بحافة بلاتينية رفيعة وخط أبيض علوي بدون كبسولة ثقيلة",
+            descFr = "Design ultra-minimaliste à bord platine fin et trait blanc épuré",
+            descEn = "Ultra-minimal dark rail with brushed platinum hairline & pure-white active bar"
+        ),
+        StyleSpec(
+            id = STYLE_SUNSET_AMBER,
+            nameAr = "العنبر الذهبي (Sunset Amber)",
+            nameFr = "Ambre Crépuscule",
+            nameEn = "Sunset Amber Luxe",
+            descAr = "تصميم دافئ بلون الإسبرسو الداكن مع حافة عنبرية ذهبية وتوهج دافئ",
+            descFr = "Dock expresso sombre bordé d'ambre chaud avec pilule dorée",
+            descEn = "Warm espresso-obsidian capsule with glowing copper-amber rim & golden pill"
+        ),
+        StyleSpec(
+            id = STYLE_STEALTH_DOTS,
+            nameAr = "النقطة الخفية (Stealth Micro-Dot)",
+            nameFr = "Point Furtif Minimal",
+            nameEn = "Stealth Floating Dots",
+            descAr = "شريط مضغوط للأيقونات فقط بدون نصوص مزعجة مع نقطة قرمزية متوهجة أسفل النشط",
+            descFr = "Barre compacte icônes seules avec point lumineux cramoisi sous l'onglet actif",
+            descEn = "Icon-only stealth black capsule with a glowing crimson micro-dot indicator"
+        ),
+        StyleSpec(
+            id = STYLE_DOUBLE_FRAME,
+            nameAr = "الإطار المزدوج الفاخر (Couture)",
+            nameFr = "Double Cadre Couture",
+            nameEn = "Double-Bezel Couture",
+            descAr = "إطار مزدوج بتفاصيل هندسية راقية مع بطاقة نشطة فضية-سوداء بارزة",
+            descFr = "Double cadre architectural avec plaque active satinée en relief",
+            descEn = "Architectural dual-bezel luxury frame with elevated metallic active plate"
+        ),
+        StyleSpec(
+            id = STYLE_NEON_HORIZON,
+            nameAr = "أفق القرمزي (Crimson Horizon)",
+            nameFr = "Horizon Cramoisi",
+            nameEn = "Crimson Horizon Arc",
+            descAr = "شريط عائم عريض بخط أفق قرمزي متدرج على الحافة السفلية وهالة ضوئية ناعمة",
+            descFr = "Dock flottant avec arc d'horizon cramoisi-rose lumineux sur la bordure",
+            descEn = "Curved obsidian dock with glowing crimson-rose horizon arc & spotlight"
         )
     )
 
@@ -197,6 +288,16 @@ object BottomBarStyleManager {
             STYLE_AURORA_VELVET -> AuroraVelvetBarDrawable(density)
             STYLE_GOLD_MONOLITH -> GoldMonolithBarDrawable(density)
             STYLE_CYBER_PRISM -> CyberPrismBarDrawable(density)
+            STYLE_VELVET_CRIMSON_PILL -> VelvetCrimsonPillBarDrawable(density)
+            STYLE_APPLE_PURE_DOCK -> ApplePureSilverBarDrawable(density)
+            STYLE_EMERALD_OBSIDIAN -> EmeraldObsidianBarDrawable(density)
+            STYLE_CARBON_NOTCH -> CarbonNotchBarDrawable(density)
+            STYLE_RUBY_GLASS -> RubyGlassBarDrawable(density)
+            STYLE_PLATINUM_MINIMAL -> PlatinumMinimalBarDrawable(density)
+            STYLE_SUNSET_AMBER -> SunsetAmberBarDrawable(density)
+            STYLE_STEALTH_DOTS -> StealthDotsBarDrawable(density)
+            STYLE_DOUBLE_FRAME -> DoubleFrameCoutureBarDrawable(density)
+            STYLE_NEON_HORIZON -> NeonHorizonBarDrawable(density)
             else -> ObsidianDockBarDrawable(density)
         }
     }
@@ -204,7 +305,7 @@ object BottomBarStyleManager {
     fun createActiveIndicatorDrawable(styleId: String, density: Float): Drawable {
         return when (styleId) {
             STYLE_LIQUID_GLASS -> LiquidGlassCrystalBubbleDrawable(density)
-            STYLE_FROSTED_BLUR -> FrostedBlurActivePillDrawable(density)
+            STYLE_FROSTED_BLUR -> FrostedBlurRedActivePillDrawable(density)
             STYLE_MINIMAL_ISLAND -> MinimalIslandProWhiteChipDrawable(density)
             STYLE_ROYAL_HALO -> RoyalHaloRadialActiveDrawable(density)
             STYLE_CINEMA_RIBBON, "crimson_edge" -> CinemaRibbonTopBeamDrawable(density)
@@ -212,13 +313,23 @@ object BottomBarStyleManager {
             STYLE_AURORA_VELVET -> AuroraVelvetActiveGlowDrawable(density)
             STYLE_GOLD_MONOLITH -> GoldMonolithActivePlateDrawable(density)
             STYLE_CYBER_PRISM -> CyberPrismOrbDrawable(density)
+            STYLE_VELVET_CRIMSON_PILL -> VelvetCrimsonSolidPillDrawable(density)
+            STYLE_APPLE_PURE_DOCK -> ApplePureActiveChipDrawable(density)
+            STYLE_EMERALD_OBSIDIAN -> EmeraldActivePillDrawable(density)
+            STYLE_CARBON_NOTCH -> CarbonNotchBottomBeamDrawable(density)
+            STYLE_RUBY_GLASS -> RubyGlassActiveBubbleDrawable(density)
+            STYLE_PLATINUM_MINIMAL -> PlatinumTopLineDrawable(density)
+            STYLE_SUNSET_AMBER -> SunsetAmberActivePillDrawable(density)
+            STYLE_STEALTH_DOTS -> StealthCrimsonDotDrawable(density)
+            STYLE_DOUBLE_FRAME -> DoubleFrameActivePlateDrawable(density)
+            STYLE_NEON_HORIZON -> NeonHorizonSpotlightDrawable(density)
             else -> ObsidianActivePillDrawable(density)
         }
     }
 
     fun activeIconTintHex(styleId: String): String = when (styleId) {
         STYLE_LIQUID_GLASS -> "#FFFFFF"
-        STYLE_FROSTED_BLUR -> "#38BDF8"
+        STYLE_FROSTED_BLUR -> "#FF2A36"
         STYLE_MINIMAL_ISLAND -> "#0B0D12"
         STYLE_ROYAL_HALO -> "#FF4D57"
         STYLE_CINEMA_RIBBON, "crimson_edge" -> "#38BDF8"
@@ -226,12 +337,22 @@ object BottomBarStyleManager {
         STYLE_AURORA_VELVET -> "#7DD3FC"
         STYLE_GOLD_MONOLITH -> "#F5D08A"
         STYLE_CYBER_PRISM -> "#38BDF8"
+        STYLE_VELVET_CRIMSON_PILL -> "#FFFFFF"
+        STYLE_APPLE_PURE_DOCK -> "#E50914"
+        STYLE_EMERALD_OBSIDIAN -> "#34D399"
+        STYLE_CARBON_NOTCH -> "#FF3B47"
+        STYLE_RUBY_GLASS -> "#FFFFFF"
+        STYLE_PLATINUM_MINIMAL -> "#FFFFFF"
+        STYLE_SUNSET_AMBER -> "#FBBF24"
+        STYLE_STEALTH_DOTS -> "#FFFFFF"
+        STYLE_DOUBLE_FRAME -> "#FFFFFF"
+        STYLE_NEON_HORIZON -> "#FF4D6D"
         else -> "#FF1E27"
     }
 
     fun inactiveIconTintHex(styleId: String): String = when (styleId) {
-        STYLE_LIQUID_GLASS -> "#E2ECFA"
-        STYLE_FROSTED_BLUR -> "#B8C6DB"
+        STYLE_LIQUID_GLASS -> "#D6DAE2"
+        STYLE_FROSTED_BLUR -> "#B4B8C4"
         STYLE_MINIMAL_ISLAND -> "#8F9BB0"
         STYLE_ROYAL_HALO -> "#A8B2C5"
         STYLE_CINEMA_RIBBON, "crimson_edge" -> "#8D99AE"
@@ -239,8 +360,27 @@ object BottomBarStyleManager {
         STYLE_AURORA_VELVET -> "#9AA8C7"
         STYLE_GOLD_MONOLITH -> "#9C9482"
         STYLE_CYBER_PRISM -> "#94A3B8"
+        STYLE_VELVET_CRIMSON_PILL -> "#9CA3AF"
+        STYLE_APPLE_PURE_DOCK -> "#4B5563"
+        STYLE_EMERALD_OBSIDIAN -> "#8AA39B"
+        STYLE_CARBON_NOTCH -> "#8C93A4"
+        STYLE_RUBY_GLASS -> "#C7A6AE"
+        STYLE_PLATINUM_MINIMAL -> "#7D8596"
+        STYLE_SUNSET_AMBER -> "#A89882"
+        STYLE_STEALTH_DOTS -> "#7A8191"
+        STYLE_DOUBLE_FRAME -> "#8D96A8"
+        STYLE_NEON_HORIZON -> "#A498A8"
         else -> "#D0D7E2"
     }
+
+    private fun isFullWidthEdgeStyle(styleId: String): Boolean =
+        styleId == STYLE_CINEMA_RIBBON || styleId == "crimson_edge" || styleId == STYLE_CARBON_NOTCH
+
+    private fun isIconOnlyStyle(styleId: String): Boolean =
+        styleId == STYLE_STEALTH_DOTS
+
+    private fun isActiveLabelOnlyStyle(styleId: String): Boolean =
+        styleId == STYLE_MINIMAL_ISLAND || styleId == STYLE_CYBER_PRISM || styleId == STYLE_PLATINUM_MINIMAL
 
     fun applyToMainBar(
         context: Context,
@@ -258,8 +398,8 @@ object BottomBarStyleManager {
         activeIndicatorView.background = createActiveIndicatorDrawable(styleId, d)
 
         val lp = (floatingBottomBar.layoutParams as? FrameLayout.LayoutParams) ?: return
-        when (styleId) {
-            STYLE_CINEMA_RIBBON, "crimson_edge" -> {
+        when {
+            isFullWidthEdgeStyle(styleId) -> {
                 lp.width = ViewGroup.LayoutParams.MATCH_PARENT
                 lp.height = dp(60)
                 lp.gravity = Gravity.BOTTOM
@@ -268,16 +408,16 @@ object BottomBarStyleManager {
                 lp.bottomMargin = 0
                 floatingBottomBar.setPadding(dp(4), 0, dp(4), dp(2))
             }
-            STYLE_MINIMAL_ISLAND -> {
-                lp.width = if (isLarge) dp(440) else ViewGroup.LayoutParams.MATCH_PARENT
-                lp.height = dp(56)
+            styleId == STYLE_MINIMAL_ISLAND || styleId == STYLE_STEALTH_DOTS -> {
+                lp.width = if (isLarge) dp(420) else ViewGroup.LayoutParams.MATCH_PARENT
+                lp.height = dp(54)
                 lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                lp.leftMargin = if (isLarge) 0 else dp(24)
-                lp.rightMargin = if (isLarge) 0 else dp(24)
+                lp.leftMargin = if (isLarge) 0 else dp(26)
+                lp.rightMargin = if (isLarge) 0 else dp(26)
                 lp.bottomMargin = dp(14)
                 floatingBottomBar.setPadding(dp(6), 0, dp(6), 0)
             }
-            STYLE_GOLD_MONOLITH -> {
+            styleId == STYLE_GOLD_MONOLITH || styleId == STYLE_DOUBLE_FRAME -> {
                 lp.width = if (isLarge) dp(540) else ViewGroup.LayoutParams.MATCH_PARENT
                 lp.height = dp(60)
                 lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -286,7 +426,7 @@ object BottomBarStyleManager {
                 lp.bottomMargin = dp(12)
                 floatingBottomBar.setPadding(dp(6), 0, dp(6), 0)
             }
-            STYLE_CYBER_PRISM -> {
+            styleId == STYLE_CYBER_PRISM || styleId == STYLE_PLATINUM_MINIMAL -> {
                 lp.width = if (isLarge) dp(520) else ViewGroup.LayoutParams.MATCH_PARENT
                 lp.height = dp(58)
                 lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -309,28 +449,33 @@ object BottomBarStyleManager {
 
         val indLp = (activeIndicatorView.layoutParams as? FrameLayout.LayoutParams)
         if (indLp != null) {
-            when (styleId) {
-                STYLE_CINEMA_RIBBON, "crimson_edge" -> {
-                    indLp.width = dp(56)
+            when {
+                isFullWidthEdgeStyle(styleId) -> {
+                    indLp.width = dp(58)
                     indLp.height = dp(58)
                     indLp.gravity = Gravity.TOP or Gravity.LEFT
                 }
-                STYLE_MINIMAL_ISLAND -> {
+                styleId == STYLE_MINIMAL_ISLAND || styleId == STYLE_VELVET_CRIMSON_PILL -> {
                     indLp.width = dp(62)
                     indLp.height = dp(42)
                     indLp.gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
                 }
-                STYLE_CYBER_PRISM -> {
+                styleId == STYLE_CYBER_PRISM -> {
                     indLp.width = dp(46)
                     indLp.height = dp(46)
                     indLp.gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
                 }
-                STYLE_ROYAL_HALO, STYLE_AURORA_VELVET -> {
+                styleId == STYLE_STEALTH_DOTS || styleId == STYLE_PLATINUM_MINIMAL -> {
+                    indLp.width = dp(54)
+                    indLp.height = dp(46)
+                    indLp.gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
+                }
+                styleId == STYLE_ROYAL_HALO || styleId == STYLE_AURORA_VELVET || styleId == STYLE_NEON_HORIZON -> {
                     indLp.width = dp(64)
                     indLp.height = dp(50)
                     indLp.gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
                 }
-                STYLE_TITANIUM_SEGMENT -> {
+                styleId == STYLE_TITANIUM_SEGMENT || styleId == STYLE_DOUBLE_FRAME -> {
                     indLp.width = dp(62)
                     indLp.height = dp(44)
                     indLp.gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
@@ -345,17 +490,17 @@ object BottomBarStyleManager {
         }
 
         tabLabels.forEachIndexed { idx, tv ->
-            tv.visibility = if (styleId == STYLE_MINIMAL_ISLAND || styleId == STYLE_CYBER_PRISM) {
-                if (idx == activeIndex) View.VISIBLE else View.GONE
-            } else {
-                View.VISIBLE
+            tv.visibility = when {
+                isIconOnlyStyle(styleId) -> View.GONE
+                isActiveLabelOnlyStyle(styleId) -> if (idx == activeIndex) View.VISIBLE else View.GONE
+                else -> View.VISIBLE
             }
         }
     }
 
     /**
      * Live Interactive Preview Picker Sheet for Settings — shows REAL live miniature bars
-     * for all 10 genuinely different Bottom Bar architectures.
+     * for all 20 genuinely different Bottom Bar architectures.
      */
     fun showBottomBarPickerSheet(context: Context, onApplied: (String) -> Unit = {}) {
         val d = context.resources.displayMetrics.density
@@ -373,15 +518,8 @@ object BottomBarStyleManager {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LocaleHelper.layoutDirection(context)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf("#FA0D1119".toColorInt(), "#FC07090F".toColorInt())
-            ).apply {
-                val r = 26f * d
-                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-                setStroke(dp(1), "#26FFFFFF".toColorInt())
-            }
-            setPadding(dp(18), dp(12), dp(18), dp(22))
+            setBackgroundResource(R.drawable.wt_bg_sheet)
+            setPadding(dp(18), dp(12), dp(18), dp(24))
         }
 
         root.addView(View(context).apply {
@@ -411,9 +549,9 @@ object BottomBarStyleManager {
         })
         titleCol.addView(TextView(context).apply {
             text = tr(
-                "10 تصاميم مختلفة كلياً مع معاينة حية فورية — جرّب واختر المفضل لديك",
-                "10 designs distincts avec aperçu réel en direct — application immédiate",
-                "10 genuinely distinct designs with real live preview — applies instantly"
+                "20 تصميماً مختلفاً كلياً مع معاينة حية فورية — جرّب واختر المفضل لديك",
+                "20 designs distincts avec aperçu réel en direct — application immédiate",
+                "20 genuinely distinct designs with real live preview — applies instantly"
             )
             setTextColor("#94A3B8".toColorInt())
             textSize = 12f
@@ -440,7 +578,7 @@ object BottomBarStyleManager {
         val scroll = ScrollView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                minOf((context.resources.displayMetrics.heightPixels * 0.68f).toInt(), dp(580))
+                minOf((context.resources.displayMetrics.heightPixels * 0.72f).toInt(), dp(620))
             ).apply { topMargin = dp(14) }
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
@@ -458,25 +596,28 @@ object BottomBarStyleManager {
         )
 
         fun buildLiveMiniPreview(styleId: String): View {
-            val isEdge = styleId == STYLE_CINEMA_RIBBON || styleId == "crimson_edge"
-            val isMinimal = styleId == STYLE_MINIMAL_ISLAND
+            val isEdge = isFullWidthEdgeStyle(styleId)
+            val isCompact = styleId == STYLE_MINIMAL_ISLAND || styleId == STYLE_STEALTH_DOTS
             val stage = FrameLayout(context).apply {
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
                     when (styleId) {
-                        STYLE_LIQUID_GLASS -> intArrayOf("#2B3D5E".toColorInt(), "#1A2238".toColorInt(), "#111626".toColorInt())
-                        STYLE_FROSTED_BLUR -> intArrayOf("#1F2A40".toColorInt(), "#151B2B".toColorInt(), "#0C1018".toColorInt())
+                        STYLE_LIQUID_GLASS -> intArrayOf("#2B2C32".toColorInt(), "#1A1B20".toColorInt(), "#0F1014".toColorInt())
+                        STYLE_FROSTED_BLUR -> intArrayOf("#261518".toColorInt(), "#171417".toColorInt(), "#0D0B0E".toColorInt())
                         STYLE_AURORA_VELVET -> intArrayOf("#1B1938".toColorInt(), "#11182C".toColorInt(), "#090C16".toColorInt())
-                        STYLE_GOLD_MONOLITH -> intArrayOf("#241E14".toColorInt(), "#151310".toColorInt(), "#0B0A08".toColorInt())
+                        STYLE_GOLD_MONOLITH, STYLE_SUNSET_AMBER -> intArrayOf("#241E14".toColorInt(), "#151310".toColorInt(), "#0B0A08".toColorInt())
+                        STYLE_EMERALD_OBSIDIAN -> intArrayOf("#11261E".toColorInt(), "#0C1814".toColorInt(), "#070D0B".toColorInt())
+                        STYLE_RUBY_GLASS, STYLE_VELVET_CRIMSON_PILL, STYLE_NEON_HORIZON -> intArrayOf("#2A1118".toColorInt(), "#180B10".toColorInt(), "#0B070A".toColorInt())
+                        STYLE_APPLE_PURE_DOCK -> intArrayOf("#26282E".toColorInt(), "#191B20".toColorInt(), "#101116".toColorInt())
                         else -> intArrayOf("#1E1520".toColorInt(), "#131724".toColorInt(), "#090B10".toColorInt())
                     }
                 ).apply {
                     cornerRadius = 14f * d
                 }
                 setPadding(
-                    if (isEdge) 0 else if (isMinimal) dp(18) else dp(8),
+                    if (isEdge) 0 else if (isCompact) dp(18) else dp(8),
                     dp(12),
-                    if (isEdge) 0 else if (isMinimal) dp(18) else dp(8),
+                    if (isEdge) 0 else if (isCompact) dp(18) else dp(8),
                     if (isEdge) 0 else dp(10)
                 )
                 layoutParams = LinearLayout.LayoutParams(
@@ -488,11 +629,13 @@ object BottomBarStyleManager {
 
             // Ambient soft glow orb behind bar to demonstrate real glass/blur/transparency
             val orbColor = when (styleId) {
-                STYLE_LIQUID_GLASS -> "#8860A5FA"
-                STYLE_FROSTED_BLUR -> "#6638BDF8"
+                STYLE_LIQUID_GLASS -> "#59FFFFFF"
+                STYLE_FROSTED_BLUR, STYLE_VELVET_CRIMSON_PILL, STYLE_CARBON_NOTCH, STYLE_RUBY_GLASS, STYLE_NEON_HORIZON -> "#66E50914"
                 STYLE_AURORA_VELVET -> "#77A855F7"
-                STYLE_GOLD_MONOLITH -> "#55EAB308"
+                STYLE_GOLD_MONOLITH, STYLE_SUNSET_AMBER -> "#55F59E0B"
+                STYLE_EMERALD_OBSIDIAN -> "#6610B981"
                 STYLE_CYBER_PRISM -> "#6638BDF8"
+                STYLE_APPLE_PURE_DOCK -> "#55E50914"
                 else -> "#44E50914"
             }
             stage.addView(View(context).apply {
@@ -528,7 +671,7 @@ object BottomBarStyleManager {
                 }
                 if (isSel) {
                     val indW = when {
-                        isEdge -> 46
+                        isEdge -> 48
                         styleId == STYLE_CYBER_PRISM -> 38
                         else -> 54
                     }
@@ -556,8 +699,12 @@ object BottomBarStyleManager {
                     ImageViewCompat.setImageTintList(this, ColorStateList.valueOf(if (isSel) actTint else inactTint))
                     layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
                 })
-                val hideInactiveLabel = styleId == STYLE_MINIMAL_ISLAND || styleId == STYLE_CYBER_PRISM
-                if (!hideInactiveLabel || isSel) {
+                val showLabel = when {
+                    isIconOnlyStyle(styleId) -> false
+                    isActiveLabelOnlyStyle(styleId) -> isSel
+                    else -> true
+                }
+                if (showLabel) {
                     content.addView(TextView(context).apply {
                         text = label
                         setTextColor(if (isSel) actTint else inactTint)
@@ -584,12 +731,12 @@ object BottomBarStyleManager {
                     orientation = LinearLayout.VERTICAL
                     background = GradientDrawable(
                         GradientDrawable.Orientation.TL_BR,
-                        if (isSel) intArrayOf("#1D2A40".toColorInt(), "#121A2B".toColorInt())
-                        else intArrayOf("#131722".toColorInt(), "#0F121B".toColorInt())
+                        if (isSel) intArrayOf("#24151A".toColorInt(), "#150D11".toColorInt())
+                        else intArrayOf("#14161E".toColorInt(), "#0E1017".toColorInt())
                     ).apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = 18f * d
-                        setStroke(dp(1), if (isSel) "#9938BDF8".toColorInt() else "#1E2534".toColorInt())
+                        setStroke(dp(1), if (isSel) "#CCE50914".toColorInt() else "#1E2534".toColorInt())
                     }
                     setPadding(dp(14), dp(13), dp(14), dp(13))
                     layoutParams = LinearLayout.LayoutParams(
@@ -632,13 +779,13 @@ object BottomBarStyleManager {
                     layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(if (isSel) "#38BDF8".toColorInt() else "#1AFFFFFF".toColorInt())
-                        setStroke(dp(1), if (isSel) "#7DD3FC".toColorInt() else "#2EFFFFFF".toColorInt())
+                        setColor(if (isSel) "#E50914".toColorInt() else "#1AFFFFFF".toColorInt())
+                        setStroke(dp(1), if (isSel) "#FF6B73".toColorInt() else "#2EFFFFFF".toColorInt())
                     }
                     if (isSel) {
                         addView(ImageView(context).apply {
                             setImageResource(R.drawable.ic_watched_check)
-                            setColorFilter("#0B0D12".toColorInt())
+                            setColorFilter(Color.WHITE)
                             layoutParams = FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER)
                         })
                     }
@@ -669,9 +816,9 @@ object BottomBarStyleManager {
         sheet.show()
     }
 
-    // ────────────────────────── 10 DISTINCT BAR DRAWABLES ──────────────────────────
+    // ────────────────────────── 20 DISTINCT BAR DRAWABLES ──────────────────────────
 
-    /** 1. Obsidian Floating Dock (KEPT AS-IS) */
+    /** 1. Obsidian Floating Dock */
     private class ObsidianDockBarDrawable(private val d: Float) : Drawable() {
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d }
@@ -711,40 +858,37 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** 2. Liquid Glass Crystal — pure Apple-style transparent water-glass with specular gleam & refractive bevel */
+    /** 2. Liquid Glass Crystal — ZERO BLUE: ultra-light pure neutral water-crystal glass */
     private class LiquidGlassCrystalBarDrawable(private val d: Float) : Drawable() {
         private val glass = Paint(Paint.ANTI_ALIAS_FLAG)
         private val topSheen = Paint(Paint.ANTI_ALIAS_FLAG)
         private val bottomBounce = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f * d }
-        private val innerRim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.8f * d }
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d }
+        private val innerRim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.7f * d }
         private val r = RectF()
         private val sr = RectF()
         override fun draw(canvas: Canvas) {
             val w = bounds.width().toFloat().coerceAtLeast(1f)
             val h = bounds.height().toFloat().coerceAtLeast(1f)
             val rad = h / 2f
-            r.set(d * 0.7f, d * 0.7f, w - d * 0.7f, h - d * 0.7f)
-            // Crystal-clear translucent liquid tint (lets underlying content shimmer through)
+            r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
+            // Pure neutral transparent crystal glass — zero blue cast
             glass.shader = LinearGradient(
                 0f, 0f, w, h,
-                intArrayOf("#59DCEEFF".toColorInt(), "#381B2538".toColorInt(), "#4D93C5FD".toColorInt()),
-                floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP
+                intArrayOf("#30FFFFFF".toColorInt(), "#2616171C".toColorInt(), "#26FFFFFF".toColorInt()),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
             )
             canvas.drawRoundRect(r, rad, rad, glass)
-            // Top curved liquid specular highlight
-            sr.set(d * 6f, d * 1.4f, w - d * 6f, h * 0.42f)
-            topSheen.shader = LinearGradient(0f, 0f, 0f, h * 0.42f, intArrayOf("#66FFFFFF".toColorInt(), "#00FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
+            sr.set(d * 6f, d * 1.4f, w - d * 6f, h * 0.40f)
+            topSheen.shader = LinearGradient(0f, 0f, 0f, h * 0.40f, intArrayOf("#4DFFFFFF".toColorInt(), "#00FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(sr, rad, rad, topSheen)
-            // Subtle bottom caustic bounce light
-            sr.set(d * 10f, h * 0.68f, w - d * 10f, h - d * 1.6f)
-            bottomBounce.shader = LinearGradient(0f, h * 0.68f, 0f, h, intArrayOf("#00FFFFFF".toColorInt(), "#2EBAE6FD".toColorInt()), null, Shader.TileMode.CLAMP)
+            sr.set(d * 10f, h * 0.70f, w - d * 10f, h - d * 1.5f)
+            bottomBounce.shader = LinearGradient(0f, h * 0.70f, 0f, h, intArrayOf("#00FFFFFF".toColorInt(), "#24FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(sr, rad, rad, bottomBounce)
-            // Bright prismatic crystal outer rim
-            rim.shader = LinearGradient(0f, 0f, w, h, intArrayOf("#CCFFFFFF".toColorInt(), "#4D7DD3FC".toColorInt(), "#B3FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
+            rim.shader = LinearGradient(0f, 0f, w, h, intArrayOf("#A6FFFFFF".toColorInt(), "#38FFFFFF".toColorInt(), "#99FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(r, rad, rad, rim)
-            r.inset(1.7f * d, 1.7f * d)
-            innerRim.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#4DFFFFFF".toColorInt(), "#14FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
+            r.inset(1.5f * d, 1.5f * d)
+            innerRim.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#3DFFFFFF".toColorInt(), "#10FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(r, rad, rad, innerRim)
         }
         override fun setAlpha(a: Int) { glass.alpha = a; rim.alpha = a }
@@ -755,19 +899,19 @@ object BottomBarStyleManager {
     private class LiquidGlassCrystalBubbleDrawable(private val d: Float) : Drawable() {
         private val bubble = Paint(Paint.ANTI_ALIAS_FLAG)
         private val spec = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d }
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f * d }
         private val r = RectF()
         private val sr = RectF()
         override fun draw(canvas: Canvas) {
             val w = bounds.width().toFloat().coerceAtLeast(1f)
             val h = bounds.height().toFloat().coerceAtLeast(1f)
             r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
-            bubble.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#66FFFFFF".toColorInt(), "#2E38BDF8".toColorInt()), null, Shader.TileMode.CLAMP)
+            bubble.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#4AFFFFFF".toColorInt(), "#1EFFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(r, h / 2f, h / 2f, bubble)
-            sr.set(d * 5f, d * 1.5f, w - d * 5f, h * 0.45f)
-            spec.shader = LinearGradient(0f, 0f, 0f, h * 0.45f, intArrayOf("#70FFFFFF".toColorInt(), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+            sr.set(d * 5f, d * 1.4f, w - d * 5f, h * 0.44f)
+            spec.shader = LinearGradient(0f, 0f, 0f, h * 0.44f, intArrayOf("#5EFFFFFF".toColorInt(), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(sr, h / 2f, h / 2f, spec)
-            rim.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#CCFFFFFF".toColorInt(), "#55BAE6FD".toColorInt()), null, Shader.TileMode.CLAMP)
+            rim.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#B8FFFFFF".toColorInt(), "#38FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
         }
         override fun setAlpha(a: Int) { bubble.alpha = a }
@@ -775,7 +919,7 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** 3. Deep Frosted Blur — standalone smoked matte frosted dock with icy blue active pill */
+    /** 3. Deep Frosted Blur — ZERO BLUE: neutral smoked charcoal blur with CRIMSON RED active focus */
     private class FrostedBlurBarDrawable(private val d: Float) : Drawable() {
         private val base = Paint(Paint.ANTI_ALIAS_FLAG)
         private val mist = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -786,11 +930,11 @@ object BottomBarStyleManager {
             val h = bounds.height().toFloat().coerceAtLeast(1f)
             val rad = 22f * d
             r.set(d * 0.5f, d * 0.5f, w - d * 0.5f, h - d * 0.5f)
-            base.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#BF1A2130".toColorInt(), "#CC111622".toColorInt()), null, Shader.TileMode.CLAMP)
+            base.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#C818181D".toColorInt(), "#D90D0D11".toColorInt()), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(r, rad, rad, base)
-            mist.shader = RadialGradient(w * 0.5f, 0f, w * 0.65f, intArrayOf("#28FFFFFF".toColorInt(), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+            mist.shader = RadialGradient(w * 0.5f, 0f, w * 0.65f, intArrayOf("#22FFFFFF".toColorInt(), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(r, rad, rad, mist)
-            rim.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#48FFFFFF".toColorInt(), "#14FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
+            rim.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#45FFFFFF".toColorInt(), "#14FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(r, rad, rad, rim)
         }
         override fun setAlpha(a: Int) { base.alpha = a }
@@ -798,15 +942,15 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    private class FrostedBlurActivePillDrawable(private val d: Float) : Drawable() {
+    private class FrostedBlurRedActivePillDrawable(private val d: Float) : Drawable() {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d; color = "#5538BDF8".toColorInt() }
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f * d; color = "#8CE50914".toColorInt() }
         private val r = RectF()
         override fun draw(canvas: Canvas) {
             val w = bounds.width().toFloat().coerceAtLeast(1f)
             val h = bounds.height().toFloat().coerceAtLeast(1f)
             r.set(d * 0.5f, d * 0.5f, w - d * 0.5f, h - d * 0.5f)
-            fill.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#3838BDF8".toColorInt(), "#1A0284C7".toColorInt()), null, Shader.TileMode.CLAMP)
+            fill.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#4AE50914".toColorInt(), "#1EB91C1C".toColorInt()), null, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(r, 15f * d, 15f * d, fill)
             canvas.drawRoundRect(r, 15f * d, 15f * d, rim)
         }
@@ -815,7 +959,7 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** 4. Minimal Icon Island Pro — Dynamic jet-black capsule with pure-white high-contrast active pill */
+    /** 4. Minimal Icon Island Pro */
     private class MinimalIslandProBarDrawable(private val d: Float) : Drawable() {
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f * d }
@@ -849,7 +993,7 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** 5. Royal Neon Halo (KEPT AS-IS) */
+    /** 5. Royal Neon Halo */
     private class RoyalHaloBarDrawable(private val d: Float) : Drawable() {
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f * d }
@@ -888,7 +1032,7 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** 6. NEW: Cinema Edge Ribbon — full-width OLED dock with radiant sky-white top beam */
+    /** 6. Cinema Edge Ribbon */
     private class CinemaRibbonBarDrawable(private val d: Float) : Drawable() {
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
         private val topLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#24FFFFFF".toColorInt() }
@@ -923,7 +1067,7 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** 7. NEW: Titanium Segmented Bar — brushed dark titanium bar with luminous sliding white segment */
+    /** 7. Titanium Segmented Bar */
     private class TitaniumSegmentBarDrawable(private val d: Float) : Drawable() {
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d }
@@ -958,7 +1102,7 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** 8. NEW: Aurora Velvet Dock — midnight indigo-velvet bar with cyan-violet aurora rim */
+    /** 8. Aurora Velvet Dock */
     private class AuroraVelvetBarDrawable(private val d: Float) : Drawable() {
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.3f * d }
@@ -1001,7 +1145,7 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** 9. NEW: Royal Gold Monolith — sharp matte-black architectural frame with champagne-gold trim */
+    /** 9. Royal Gold Monolith */
     private class GoldMonolithBarDrawable(private val d: Float) : Drawable() {
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d }
@@ -1038,7 +1182,7 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** 10. NEW: Prism Floating Orb — slim translucent dark rail with glowing circular orb around active tab */
+    /** 10. Prism Floating Orb */
     private class CyberPrismBarDrawable(private val d: Float) : Drawable() {
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d; color = "#2CFFFFFF".toColorInt() }
@@ -1074,6 +1218,368 @@ object BottomBarStyleManager {
         }
         override fun setAlpha(a: Int) { fill.alpha = a }
         override fun setColorFilter(cf: ColorFilter?) { fill.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    // ────────────────────────── 10 BRAND-NEW v4.0.9 DESIGNS ──────────────────────────
+
+    /** 11. Velvet Crimson Pill — matte carbon bar + bold solid crimson active capsule */
+    private class VelvetCrimsonPillBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f * d; color = "#28FFFFFF".toColorInt() }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
+            bg.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#F5120D10".toColorInt(), "#FA080608".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, bg)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private class VelvetCrimsonSolidPillDrawable(private val d: Float) : Drawable() {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(0f, 0f, w, h)
+            fill.shader = LinearGradient(0f, 0f, w, h, intArrayOf("#FF2633".toColorInt(), "#CC0914".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, fill)
+        }
+        override fun setAlpha(a: Int) { fill.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { fill.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** 12. Apple Silver Frost Dock — bright translucent pearl-silver frosted capsule with crisp crimson focus */
+    private class ApplePureSilverBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d; color = "#D9FFFFFF".toColorInt() }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
+            bg.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#E6F2F4F7".toColorInt(), "#D9DCE0E6".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, bg)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private class ApplePureActiveChipDrawable(private val d: Float) : Drawable() {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#FFFFFFFF".toColorInt() }
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d; color = "#33E50914".toColorInt() }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.5f, d * 0.5f, w - d * 0.5f, h - d * 0.5f)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, fill)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
+        }
+        override fun setAlpha(a: Int) { fill.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { fill.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** 13. Emerald Obsidian — dark carbon capsule with brushed emerald trim & jade active highlight */
+    private class EmeraldObsidianBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
+            bg.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#F50C1411".toColorInt(), "#FA060A08".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, 20f * d, 20f * d, bg)
+            rim.shader = LinearGradient(0f, 0f, w, 0f, intArrayOf("#2210B981".toColorInt(), "#8834D399".toColorInt(), "#2210B981".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, 20f * d, 20f * d, rim)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private class EmeraldActivePillDrawable(private val d: Float) : Drawable() {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d; color = "#8834D399".toColorInt() }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.5f, d * 0.5f, w - d * 0.5f, h - d * 0.5f)
+            fill.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#3B10B981".toColorInt(), "#14059669".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, 15f * d, 15f * d, fill)
+            canvas.drawRoundRect(r, 15f * d, 15f * d, rim)
+        }
+        override fun setAlpha(a: Int) { fill.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { fill.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** 14. Carbon Precision Notch — full-width matte carbon dock with crimson bottom laser notch */
+    private class CarbonNotchBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val topLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#1CFFFFFF".toColorInt() }
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            bg.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#FA0B0C10".toColorInt(), "#FF050507".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, bg)
+            canvas.drawRect(0f, 0f, w, 1f * d, topLine)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private class CarbonNotchBottomBeamDrawable(private val d: Float) : Drawable() {
+        private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val notch = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val br = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            glow.shader = LinearGradient(0f, h, 0f, h * 0.25f, intArrayOf("#4AE50914".toColorInt(), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, h * 0.25f, w, h, glow)
+            val bw = w * 0.62f
+            br.set((w - bw) / 2f, h - 3.5f * d, (w + bw) / 2f, h)
+            notch.shader = LinearGradient(br.left, 0f, br.right, 0f, intArrayOf("#B91C1C".toColorInt(), "#FF3B47".toColorInt(), "#B91C1C".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(br, 2f * d, 2f * d, notch)
+        }
+        override fun setAlpha(a: Int) { glow.alpha = a; notch.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { glow.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** 15. Ruby Smoked Glass — deep wine-ruby translucent smoked capsule */
+    private class RubyGlassBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d }
+        private val r = RectF()
+        private val sr = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
+            bg.shader = LinearGradient(0f, 0f, w, h, intArrayOf("#D9290C13".toColorInt(), "#E614070B".toColorInt(), "#D9240A12".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, bg)
+            sr.set(d * 6f, d * 1.5f, w - d * 6f, h * 0.42f)
+            sheen.shader = LinearGradient(0f, 0f, 0f, h * 0.42f, intArrayOf("#38FF9EAD".toColorInt(), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(sr, h / 2f, h / 2f, sheen)
+            rim.shader = LinearGradient(0f, 0f, w, h, intArrayOf("#88FF6B81".toColorInt(), "#2EFFFFFF".toColorInt(), "#88E50914".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private class RubyGlassActiveBubbleDrawable(private val d: Float) : Drawable() {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d; color = "#88FF8599".toColorInt() }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.5f, d * 0.5f, w - d * 0.5f, h - d * 0.5f)
+            fill.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#66E50914".toColorInt(), "#2E881337".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, fill)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
+        }
+        override fun setAlpha(a: Int) { fill.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { fill.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** 16. Platinum Minimal Line — ultra-slim transparent black rail + pure-white precision top indicator */
+    private class PlatinumMinimalBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#D40A0B0E".toColorInt() }
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d; color = "#5CE2E8F0".toColorInt() }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.5f, d * 0.5f, w - d * 0.5f, h - d * 0.5f)
+            canvas.drawRoundRect(r, 16f * d, 16f * d, bg)
+            canvas.drawRoundRect(r, 16f * d, 16f * d, rim)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private class PlatinumTopLineDrawable(private val d: Float) : Drawable() {
+        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        private val br = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val bw = w * 0.42f
+            br.set((w - bw) / 2f, 1.5f * d, (w + bw) / 2f, 3.8f * d)
+            canvas.drawRoundRect(br, 2f * d, 2f * d, line)
+        }
+        override fun setAlpha(a: Int) { line.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { line.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** 17. Sunset Amber Luxe — warm espresso-black capsule with copper-amber rim & golden pill */
+    private class SunsetAmberBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
+            bg.shader = LinearGradient(0f, 0f, w, h, intArrayOf("#F517110C".toColorInt(), "#FA0D0906".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, bg)
+            rim.shader = LinearGradient(0f, 0f, w, 0f, intArrayOf("#33F59E0B".toColorInt(), "#99FBBF24".toColorInt(), "#33EA580C".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private class SunsetAmberActivePillDrawable(private val d: Float) : Drawable() {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d; color = "#88FBBF24".toColorInt() }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.5f, d * 0.5f, w - d * 0.5f, h - d * 0.5f)
+            fill.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#40F59E0B".toColorInt(), "#18D97706".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, fill)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
+        }
+        override fun setAlpha(a: Int) { fill.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { fill.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** 18. Stealth Floating Dots — icon-only jet-black pill with glowing crimson micro-dot */
+    private class StealthDotsBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#FA07080B".toColorInt() }
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d; color = "#24FFFFFF".toColorInt() }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.5f, d * 0.5f, w - d * 0.5f, h - d * 0.5f)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, bg)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private class StealthCrimsonDotDrawable(private val d: Float) : Drawable() {
+        private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#FF2432".toColorInt() }
+        private val dr = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            glow.shader = RadialGradient(w / 2f, h - 5f * d, 14f * d, intArrayOf("#66E50914".toColorInt(), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+            canvas.drawCircle(w / 2f, h - 5f * d, 14f * d, glow)
+            dr.set(w / 2f - 7f * d, h - 6.5f * d, w / 2f + 7f * d, h - 3.5f * d)
+            canvas.drawRoundRect(dr, 99f * d, 99f * d, dot)
+        }
+        override fun setAlpha(a: Int) { glow.alpha = a; dot.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { dot.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** 19. Double-Bezel Couture — architectural dual-bezel luxury frame with elevated active plate */
+    private class DoubleFrameCoutureBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d; color = "#4AFFFFFF".toColorInt() }
+        private val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.8f * d; color = "#24FFFFFF".toColorInt() }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
+            bg.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#FA14161D".toColorInt(), "#FF090A0E".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, 14f * d, 14f * d, bg)
+            canvas.drawRoundRect(r, 14f * d, 14f * d, outer)
+            r.inset(3.2f * d, 3.2f * d)
+            canvas.drawRoundRect(r, 11f * d, 11f * d, inner)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private class DoubleFrameActivePlateDrawable(private val d: Float) : Drawable() {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f * d; color = "#88FFFFFF".toColorInt() }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
+            fill.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#36FFFFFF".toColorInt(), "#14FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, 10f * d, 10f * d, fill)
+            canvas.drawRoundRect(r, 10f * d, 10f * d, rim)
+        }
+        override fun setAlpha(a: Int) { fill.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { fill.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** 20. Crimson Horizon Arc — curved matte obsidian dock with glowing crimson-rose horizon arc */
+    private class NeonHorizonBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f * d }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            r.set(d * 0.7f, d * 0.7f, w - d * 0.7f, h - d * 0.7f)
+            bg.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#F5120D14".toColorInt(), "#FA09060B".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, bg)
+            rim.shader = LinearGradient(0f, 0f, w, h, intArrayOf("#22FFFFFF".toColorInt(), "#CCE50914".toColorInt(), "#CCFF4D6D".toColorInt(), "#22FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private class NeonHorizonSpotlightDrawable(private val d: Float) : Drawable() {
+        private val halo = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val br = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            halo.shader = RadialGradient(
+                w / 2f, h * 0.6f, (minOf(w, h) * 0.68f).coerceAtLeast(4f),
+                intArrayOf("#59FF4D6D".toColorInt(), "#22E50914".toColorInt(), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, 0f, w, h, halo)
+            val bw = w * 0.44f
+            br.set((w - bw) / 2f, h - 3.2f * d, (w + bw) / 2f, h - 1f * d)
+            bar.shader = LinearGradient(br.left, 0f, br.right, 0f, intArrayOf("#E50914".toColorInt(), "#FF4D6D".toColorInt()), null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(br, 2f * d, 2f * d, bar)
+        }
+        override fun setAlpha(a: Int) { halo.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { halo.colorFilter = cf }
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 }

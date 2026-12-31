@@ -55,86 +55,95 @@
             android:textSize="10sp"
             android:textStyle="bold" />
 
-        <!-- Pure White New Movie / New Series Pill Badge — Centered on Cover (Bold Product Sans) -->
-        <TextView
-            android:id="@+id/tvVodNewBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|center_horizontal"
-            android:layout_marginTop="34dp"
-            android:background="@drawable/bg_new_content_badge_white"
-            android:elevation="4dp"
-            android:fontFamily="@font/product_sans_bold"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="2.5dp"
-            android:text="New Movie"
-            android:textColor="#0B0D12"
-            android:textSize="8.5sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <!-- Minimal Watched Check Indicator (Item 8) -->
-        <FrameLayout
-            android:id="@+id/vodWatchedIndicator"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="30dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_rating_badge_dark"
-            android:visibility="gone">
-
-            <ImageView
-                android:layout_width="11dp"
-                android:layout_height="11dp"
-                android:layout_gravity="center"
-                android:src="@drawable/ic_watched_check"
-                app:tint="#4ADE80" />
-        </FrameLayout>
-
         <View
             android:layout_width="match_parent"
-            android:layout_height="84dp"
+            android:layout_height="92dp"
             android:layout_gravity="bottom"
             android:background="@drawable/bg_card_bottom_fade" />
 
-        <!-- Bottom Info Column: Optional TV Show Mini Indicator + Title (Item 30) -->
+        <!-- Bottom Info Column: Micro Badges Row (New Movie/Series + TV + Tiny Watched Dot) directly ABOVE Title -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
             android:orientation="vertical"
-            android:paddingHorizontal="8dp"
+            android:paddingHorizontal="7.5dp"
             android:paddingBottom="7dp">
 
             <LinearLayout
-                android:id="@+id/llTvShowIndicator"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="3dp"
-                android:background="@drawable/bg_rating_badge_dark"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="5.5dp"
-                android:paddingVertical="1.5dp"
-                android:visibility="gone">
+                android:orientation="horizontal">
 
-                <ImageView
-                    android:layout_width="10dp"
-                    android:layout_height="10dp"
-                    android:src="@drawable/ic_tv_show_mini"
-                    app:tint="#38BDF8" />
-
+                <!-- Sleek Compact New Movie / New Series Pill directly ABOVE Name -->
                 <TextView
+                    android:id="@+id/tvVodNewBadge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="3dp"
+                    android:layout_marginEnd="4dp"
+                    android:background="@drawable/bg_card_new_badge_sleek"
+                    android:elevation="2dp"
                     android:fontFamily="@font/product_sans_bold"
-                    android:letterSpacing="0.04"
-                    android:text="TV"
-                    android:textColor="#F8FAFC"
-                    android:textSize="8.5sp"
-                    android:textStyle="bold" />
+                    android:letterSpacing="0.02"
+                    android:paddingHorizontal="5.5dp"
+                    android:paddingVertical="1.5dp"
+                    android:text="NEW"
+                    android:textColor="#FFFFFF"
+                    android:textSize="7.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/llTvShowIndicator"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_rating_badge_dark"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="5dp"
+                    android:paddingVertical="1.5dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:src="@drawable/ic_tv_show_mini"
+                        app:tint="#38BDF8" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="2.5dp"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:letterSpacing="0.04"
+                        android:text="TV"
+                        android:textColor="#F8FAFC"
+                        android:textSize="7.8sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <!-- Ultra-Tiny Sleek Watched Micro-Dot Indicator -->
+                <FrameLayout
+                    android:id="@+id/vodWatchedIndicator"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:background="@drawable/bg_watched_micro_dot"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="7.5dp"
+                        android:layout_height="7.5dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_watched_check"
+                        app:tint="#FFFFFF" />
+                </FrameLayout>
             </LinearLayout>
 
             <TextView

@@ -176,19 +176,18 @@ object ReyzoPlayerSideSheet {
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf("#FA0D1119".toColorInt(), "#FC080A0F".toColorInt())
-            ).apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadii = if (snapshot.isFullscreen) {
+            if (snapshot.isFullscreen) {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf("#FA111218".toColorInt(), "#FF06070A".toColorInt())
+                ).apply {
+                    shape = GradientDrawable.RECTANGLE
                     val r = dpF(ctx, 24f)
-                    floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
-                } else {
-                    val r = dpF(ctx, 26f)
-                    floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                    cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+                    setStroke(dp(ctx, 1), "#26FFFFFF".toColorInt())
                 }
-                setStroke(dp(ctx, 1), "#28FFFFFF".toColorInt())
+            } else {
+                setBackgroundResource(R.drawable.wt_bg_sheet)
             }
             layoutParams = ViewGroup.LayoutParams(sheetW, sheetH)
         }

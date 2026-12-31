@@ -1201,4 +1201,73 @@ object SessionManager {
             badges = badges.take(3)
         )
     }
+
+    data class FavoriteActorEntry(
+        val id: Int,
+        val name: String,
+        val profileUrl: String,
+        val savedAtMs: Long = System.currentTimeMillis()
+    )
+
+    private fun actorFavKey(context: Context): String {
+        val user = getUserName(context).trim().lowercase(java.util.Locale.US).ifBlank { "guest" }
+        return "fav_actors_v1_$user"
+    }
+
+    fun getFavoriteActors(context: Context): List<FavoriteActorEntry> {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(actorFavKey(context), "[]").orEmpty()
+        val list = ArrayList<FavoriteActorEntry>()
+        runCatching {
+            val arr = org.json.JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optInt("id", 0)
+                val name = o.optString("name", "").trim()
+                if (id > 0 && name.isNotBlank()) {
+                    list.add(
+                        FavoriteActorEntry(
+                            id = id,
+                            name = name,
+                            profileUrl = o.optString("profileUrl", ""),
+                            savedAtMs = o.optLong("savedAtMs", 0L)
+                        )
+                    )
+                }
+            }
+        }
+        return list.sortedByDescending { it.savedAtMs }
+    }
+
+    fun isFavoriteActor(context: Context, actorId: Int): Boolean {
+        if (actorId <= 0) return false
+        return getFavoriteActors(context).any { it.id == actorId }
+    }
+
+    fun toggleFavoriteActor(context: Context, actorId: Int, name: String, profileUrl: String): Boolean {
+        if (actorId <= 0) return false
+        val current = getFavoriteActors(context).toMutableList()
+        val existingIdx = current.indexOfFirst { it.id == actorId }
+        val nowFav = if (existingIdx >= 0) {
+            current.removeAt(existingIdx)
+            false
+        } else {
+            current.add(0, FavoriteActorEntry(actorId, name, profileUrl, System.currentTimeMillis()))
+            true
+        }
+        val arr = org.json.JSONArray()
+        current.take(80).forEach { a ->
+            arr.put(org.json.JSONObject().apply {
+                put("id", a.id)
+                put("name", a.name)
+                put("profileUrl", a.profileUrl)
+                put("savedAtMs", a.savedAtMs)
+            })
+        }
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(actorFavKey(context), arr.toString())
+            .apply()
+        return nowFav
+    }
 }

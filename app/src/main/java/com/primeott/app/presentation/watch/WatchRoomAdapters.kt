@@ -332,7 +332,7 @@ class ActiveRoomsAdapter(
         }
 
         val streamLabel = WatchRoomUtils.localizeContentTitle(context, r.streamTitle)
-        holder.tvStream.text = "▶  $streamLabel"
+        holder.tvStream.text = streamLabel
 
         val initChar = r.hostName.trim().take(1).uppercase(Locale.getDefault()).ifEmpty { "R" }
         com.primeott.app.presentation.auth.AvatarStorageHelper.loadBase64OrRemoteAvatar(
@@ -347,7 +347,7 @@ class ActiveRoomsAdapter(
             holder.tvHost, r.hostName, r.hostVerified, r.hostBadge, sizeDp = 14
         )
         holder.tvOnline.text = context.getString(R.string.wt_online_count, r.onlineCount)
-        holder.btnJoin.text = "${context.getString(R.string.common_join)} ▶"
+        holder.btnJoin.text = context.getString(R.string.common_join)
         holder.btnJoin.setOnClickListener { onJoinClick(r) }
         holder.root.setOnClickListener { onJoinClick(r) }
     }
@@ -762,7 +762,7 @@ class LobbyInstantSearchAdapter(
         textCol.addView(tvSub)
 
         val btnLaunch = TextView(context).apply {
-            text = "▶ ${context.getString(R.string.wt_quick_party_cta)}"
+            text = context.getString(R.string.wt_quick_party_cta)
             setTextColor(Color.WHITE)
             textSize = 11.5f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD

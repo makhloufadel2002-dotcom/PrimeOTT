@@ -621,7 +621,8 @@ class WatchTogetherController(
             onRealQualityDetected = { qualityLabel, _ ->
                 mainHandler.post {
                     if (this::playerUI.isInitialized && playerUI.selectedQualityHeight == null) {
-                        playerUI.updateQualityPillText("  $qualityLabel")
+                        val liveBadge = playerEngine.getLiveActualQualityShortBadge().ifBlank { qualityLabel }
+                        playerUI.updateQualityPillText("  $liveBadge")
                     }
                 }
             },
