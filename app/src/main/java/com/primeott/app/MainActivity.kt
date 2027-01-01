@@ -23,15 +23,23 @@ import android.view.animation.OvershootInterpolator
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.graphics.ColorUtils
 import androidx.core.widget.ImageViewCompat
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.media3.common.util.UnstableApi
 import com.primeott.app.data.repository.OttRepository
 import com.primeott.app.databinding.ActivityMainBinding
+import com.primeott.app.design.cinemax.CineMaxColors
+import com.primeott.app.design.cinemax.CineMaxTheme
+import com.primeott.app.design.cinemax.FloatingGlassBottomBar
+import com.primeott.app.design.cinemax.ReyzoNavTab
 import com.primeott.app.presentation.auth.LoginActivity
+import com.primeott.app.presentation.common.LocaleHelper
 import com.primeott.app.presentation.livetv.LiveTvFragment
 import com.primeott.app.presentation.sections.HomeFragment
+import com.primeott.app.presentation.sections.LibraryFragment
 import com.primeott.app.presentation.sections.VodFragment
 import com.primeott.app.presentation.watch.WatchRoomActivity
 import com.primeott.app.presentation.profile.ProfileFragment
@@ -45,7 +53,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private var activeTag: String = ""
-    private val tabOrder = listOf("HOME", "MOVIES", "SERIES", "LIVE", "ROOMS", "PROFILE")
+    private val tabOrder = listOf("HOME", "LIBRARY", "MOVIES", "SERIES", "LIVE", "ROOMS", "PROFILE")
+    private val composeSelectedTab = mutableStateOf(ReyzoNavTab.Home)
     private var circleSlideAnimator: ValueAnimator? = null
     private var ambientColorAnimator: ValueAnimator? = null
 
@@ -57,12 +66,25 @@ class MainActivity : AppCompatActivity() {
     private var lastMoviesHeroColor: Int = Color.parseColor("#1B2838")
     private var lastSeriesHeroColor: Int = Color.parseColor("#1B2838")
 
+    private val cineMaxThemeListener: () -> Unit = {
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                applyBottomBarStyleVisibility()
+                if (activeTag.isNotEmpty()) {
+                    updateBottomBarIcons(activeTag, animate = false, tabDistance = 1)
+                }
+            }
+        }
+    }
+
     override fun attachBaseContext(newBase: android.content.Context) {
-        super.attachBaseContext(com.primeott.app.presentation.common.LocaleHelper.applyLocale(newBase))
+        super.attachBaseContext(LocaleHelper.applyLocale(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CineMaxColors.loadFromPrefs(this)
+        LocaleHelper.applyLayoutDirection(this)
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -85,6 +107,24 @@ class MainActivity : AppCompatActivity() {
             }
             binding.floatingBottomBar.elevation = 22f * d
         }
+
+        // FloatingGlassBottomBar (Style #2 of 19) rendered via Jetpack Compose ComposeView
+        binding.composeFloatingBottomBar.apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                CineMaxTheme {
+                    FloatingGlassBottomBar(
+                        selectedTab = composeSelectedTab.value,
+                        onSelect = { tab ->
+                            switchToTab(tab.tag, animate = true)
+                        },
+                        styleId = CineMaxColors.bottomBarStyle,
+                    )
+                }
+            }
+        }
+        applyBottomBarStyleVisibility()
+        CineMaxColors.addThemeListener(cineMaxThemeListener)
 
         val royalAuthPrefs = getSharedPreferences("royal_auth_prefs", Context.MODE_PRIVATE)
         val loggedUser = royalAuthPrefs.getString("current_user", null)
@@ -122,6 +162,16 @@ class MainActivity : AppCompatActivity() {
 
         handleIncomingDeepLink(intent)
         startFriendsPresenceLoop()
+    }
+
+    private fun applyBottomBarStyleVisibility() {
+        val useComposeBar = CineMaxColors.bottomBarStyle != 1
+        binding.composeFloatingBottomBar.visibility = if (useComposeBar) View.VISIBLE else View.GONE
+        binding.floatingBottomBar.visibility = if (useComposeBar) View.GONE else View.VISIBLE
+    }
+
+    fun navigateToTab(tag: String) {
+        switchToTab(tag, animate = true)
     }
 
     private val shownInviteIds = HashSet<String>()
@@ -168,6 +218,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        CineMaxColors.removeThemeListener(cineMaxThemeListener)
         presenceHandler.removeCallbacks(presenceRunnable)
         super.onDestroy()
     }
@@ -256,6 +307,7 @@ class MainActivity : AppCompatActivity() {
         if (target == null) {
             target = when (tag) {
                 "HOME" -> HomeFragment()
+                "LIBRARY" -> LibraryFragment.newInstance(false)
                 "MOVIES" -> VodFragment.newInstance(false)
                 "SERIES" -> VodFragment.newInstance(true)
                 "LIVE" -> LiveTvFragment()
@@ -292,10 +344,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         activeTag = tag
+        composeSelectedTab.value = ReyzoNavTab.fromTag(tag)
 
         val tabThemeColor = when (tag) {
             "HOME" -> lastHomeHeroColor
-            "MOVIES" -> lastMoviesHeroColor
+            "MOVIES", "LIBRARY" -> lastMoviesHeroColor
             "SERIES" -> lastSeriesHeroColor
             else -> Color.parseColor("#182230")
         }
@@ -305,7 +358,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateBottomBarIcons(tag: String, animate: Boolean, tabDistance: Int) {
-        val activeTint = ColorStateList.valueOf(Color.parseColor("#FF1E27"))
+        val activeTint = ColorStateList.valueOf(CineMaxColors.accentPrimaryArgb)
         val inactiveTint = ColorStateList.valueOf(Color.parseColor("#D0D7E2"))
 
         val tabs = listOf(

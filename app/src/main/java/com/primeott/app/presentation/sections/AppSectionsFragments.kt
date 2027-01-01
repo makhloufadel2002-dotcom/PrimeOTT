@@ -488,18 +488,31 @@ private fun showLuxurySearchDialog(
 
 class HomeFragment : Fragment() {
     private var _binding: FragmentHomeBinding? = null
+    private var homeScrollView: android.widget.ScrollView? = null
     private var autoSlideJob: Job? = null
     private var heroItems: List<VodItem> = emptyList()
     private var extraSectionsContainer: LinearLayout? = null
     private var lastUserSwipeTimeMs: Long = 0L
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        return inflater.inflate(R.layout.fragment_home, container, false)
+        val scrollView = inflater.inflate(R.layout.fragment_home, container, false) as android.widget.ScrollView
+        homeScrollView = scrollView
+        return com.primeott.app.design.cinemax.ReyzoScrollViewPullToRefresh.wrap(
+            context = requireContext(),
+            scrollView = scrollView,
+            scopeProvider = { viewLifecycleOwner.lifecycleScope },
+            onRefresh = {
+                val b = _binding ?: return@wrap
+                OttRepository.clearHomeCache()
+                loadRecentHistorySection(b)
+                loadHomeCatalogInto(b)
+            },
+        )
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val binding = FragmentHomeBinding.bind(view)
+        val binding = FragmentHomeBinding.bind(homeScrollView ?: view)
         _binding = binding
 
         val ctx = requireContext()
@@ -632,42 +645,7 @@ class HomeFragment : Fragment() {
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val sections = OttRepository.fetchHomeSections()
-
-            heroItems = (sections.heroItems + sections.trendingToday.take(8))
-                .distinctBy { it.id }
-                .filter { it.posterUrl.isNotEmpty() }
-
-            if (heroItems.isNotEmpty()) {
-                binding.heroViewPager.adapter = HeroBannerAdapter(heroItems) { vod ->
-                    openVodDetail(vod)
-                }
-                val midStart = (Int.MAX_VALUE / 2) - ((Int.MAX_VALUE / 2) % heroItems.size)
-                binding.heroViewPager.setCurrentItem(midStart, false)
-                updateHeroFavoriteButtonIcon(binding)
-                syncHeroPosterAmbientColor(midStart)
-                preloadNeighborHeroColors(midStart)
-                startHeroAutoSlider(binding)
-            }
-
-            binding.rvHomeChannels.adapter = VodGridAdapter(sections.trendingToday, isGrid = false) { vod ->
-                openVodDetail(vod)
-            }
-
-            binding.rvHomeSeries.adapter = VodGridAdapter(sections.popularMovies, isGrid = false) { vod ->
-                openVodDetail(vod)
-            }
-
-            extraSectionsContainer?.removeAllViews()
-            addHomeRowSection(getString(R.string.home_popular_tv), sections.popularTvShows, true, "")
-            addHomeRowSection(getString(R.string.home_top_movies), sections.topRatedMovies, false, "TOP_MOVIE")
-            addHomeRowSection(getString(R.string.home_top_tv), sections.topRatedTv, true, "TOP_TV")
-            addHomeRowSection(getString(R.string.home_turkish), sections.turkishDrama, true, "TR")
-            addHomeRowSection(getString(R.string.home_korean), sections.koreanDrama, true, "KR")
-            addHomeRowSection(getString(R.string.home_action), sections.actionMovies, false, "ACTION")
-            addHomeRowSection(getString(R.string.home_anime), sections.animeShows, true, "ANIME")
-            addHomeRowSection(getString(R.string.home_scifi), sections.sciFiMovies, false, "SCIFI")
-            addHomeRowSection(getString(R.string.home_docs), sections.documentaries, false, "DOC")
+            loadHomeCatalogInto(binding)
         }
 
         binding.btnWatchFeatured.setOnClickListener {
@@ -685,6 +663,46 @@ class HomeFragment : Fragment() {
                 updateHeroFavoriteButtonIcon(binding)
             }
         }
+    }
+
+    private suspend fun loadHomeCatalogInto(binding: FragmentHomeBinding) {
+        val sections = OttRepository.fetchHomeSections()
+        if (!isAdded || _binding == null) return
+
+        heroItems = (sections.heroItems + sections.trendingToday.take(8))
+            .distinctBy { it.id }
+            .filter { it.posterUrl.isNotEmpty() }
+
+        if (heroItems.isNotEmpty()) {
+            binding.heroViewPager.adapter = HeroBannerAdapter(heroItems) { vod ->
+                openVodDetail(vod)
+            }
+            val midStart = (Int.MAX_VALUE / 2) - ((Int.MAX_VALUE / 2) % heroItems.size)
+            binding.heroViewPager.setCurrentItem(midStart, false)
+            updateHeroFavoriteButtonIcon(binding)
+            syncHeroPosterAmbientColor(midStart)
+            preloadNeighborHeroColors(midStart)
+            startHeroAutoSlider(binding)
+        }
+
+        binding.rvHomeChannels.adapter = VodGridAdapter(sections.trendingToday, isGrid = false) { vod ->
+            openVodDetail(vod)
+        }
+
+        binding.rvHomeSeries.adapter = VodGridAdapter(sections.popularMovies, isGrid = false) { vod ->
+            openVodDetail(vod)
+        }
+
+        extraSectionsContainer?.removeAllViews()
+        addHomeRowSection(getString(R.string.home_popular_tv), sections.popularTvShows, true, "")
+        addHomeRowSection(getString(R.string.home_top_movies), sections.topRatedMovies, false, "TOP_MOVIE")
+        addHomeRowSection(getString(R.string.home_top_tv), sections.topRatedTv, true, "TOP_TV")
+        addHomeRowSection(getString(R.string.home_turkish), sections.turkishDrama, true, "TR")
+        addHomeRowSection(getString(R.string.home_korean), sections.koreanDrama, true, "KR")
+        addHomeRowSection(getString(R.string.home_action), sections.actionMovies, false, "ACTION")
+        addHomeRowSection(getString(R.string.home_anime), sections.animeShows, true, "ANIME")
+        addHomeRowSection(getString(R.string.home_scifi), sections.sciFiMovies, false, "SCIFI")
+        addHomeRowSection(getString(R.string.home_docs), sections.documentaries, false, "DOC")
     }
 
     private fun preloadNeighborHeroColors(centerPos: Int) {

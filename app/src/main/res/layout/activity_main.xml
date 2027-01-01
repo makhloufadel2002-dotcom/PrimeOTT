@@ -127,4 +127,14 @@
 
         </LinearLayout>
     </FrameLayout>
+
+    <!-- CineMax FloatingGlassBottomBar via ComposeView (Style #2 of 19) -->
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/composeFloatingBottomBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="12dp"
+        android:elevation="24dp"
+        android:visibility="gone" />
 </FrameLayout>
