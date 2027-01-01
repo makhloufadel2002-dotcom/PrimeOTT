@@ -1125,23 +1125,53 @@ class ContentDetailActivity : AppCompatActivity() {
 
     private fun handleDirectMovieDownload() {
         ensureSnifferReady()
-        val directUrl = resolvedDirectStreams.firstOrNull()?.url
-        if (!directUrl.isNullOrEmpty() && !directUrl.contains(".m3u8", ignoreCase = true)) {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(directUrl)))
-        } else if (!directUrl.isNullOrEmpty()) {
-            Toast.makeText(this, "Opening External Downloader...", Toast.LENGTH_SHORT).show()
-            runCatching {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(directUrl)))
-            }
-        } else {
-            Toast.makeText(this, "Preparing 1080p Direct Link... Tap again in 2 seconds", Toast.LENGTH_SHORT).show()
-            val vod = currentVod ?: return
-            if (providerTargets.isNotEmpty() && !hasLockedPrimaryStream) {
-                loadProviderInHeadlessSniffer(currentProviderIndex)
-            } else if (providerTargets.isEmpty()) {
-                startStreamExtractionForEpisodeOrMovie(vod, selectedSeason, selectedEpisode, runWebViewNow = true)
-            }
-        }
+        val vod = currentVod ?: return
+        val dlPrefs = com.primeott.app.design.cinemax.DownloadsPrefsManager.loadSettings(this)
+        val options = listOf(
+            com.primeott.app.design.cinemax.QualityPickerOption("1080p", "1080p Full HD", "~1.6 GB · ${com.primeott.app.presentation.common.AppStrings.get(this, "جودة عالية", "Haute qualité", "High quality")}"),
+            com.primeott.app.design.cinemax.QualityPickerOption("720p", "720p HD", "~920 MB · ${com.primeott.app.presentation.common.AppStrings.get(this, "متوازنة", "Équilibrée", "Balanced")}"),
+            com.primeott.app.design.cinemax.QualityPickerOption("480p", "480p SD", "~480 MB · ${com.primeott.app.presentation.common.AppStrings.get(this, "توفير المساحة", "Économie d'espace", "Space saver")}"),
+        )
+        com.primeott.app.design.cinemax.CineMaxPopups.showQualityPickerSheet(
+            context = this,
+            title = com.primeott.app.presentation.common.AppStrings.get(this, "اختر جودة التحميل", "Qualité de téléchargement", "Choose Download Quality"),
+            subtitle = vod.title,
+            options = options,
+            selectedId = dlPrefs.defaultQuality.takeIf { it in listOf("1080p", "720p", "480p") } ?: "1080p",
+            onSelect = { chosen ->
+                com.primeott.app.design.cinemax.DownloadsPrefsManager.addOrUpdateDownload(
+                    this,
+                    com.primeott.app.design.cinemax.DownloadRecord(
+                        id = "${vod.id}_${selectedSeason}_${selectedEpisode}",
+                        title = if (vod.isSeries) "${vod.title} · S${selectedSeason}E${selectedEpisode}" else vod.title,
+                        quality = chosen.id,
+                        sizeLabel = chosen.subtitle.substringBefore(" ·"),
+                        progress = 0.15f,
+                        status = com.primeott.app.presentation.common.AppStrings.get(this, "في قائمة التحميلات", "En file d'attente", "Queued"),
+                    ),
+                )
+                val directUrl = resolvedDirectStreams.firstOrNull()?.url
+                if (!directUrl.isNullOrEmpty()) {
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(directUrl))) }
+                } else {
+                    Toast.makeText(
+                        this,
+                        com.primeott.app.presentation.common.AppStrings.get(
+                            this,
+                            "تمت الإضافة للتحميلات (${chosen.id}) · جارٍ تجهيز الرابط المباشر...",
+                            "Ajouté aux téléchargements (${chosen.id})...",
+                            "Added to downloads (${chosen.id}) · Preparing direct link...",
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    if (providerTargets.isNotEmpty() && !hasLockedPrimaryStream) {
+                        loadProviderInHeadlessSniffer(currentProviderIndex)
+                    } else if (providerTargets.isEmpty()) {
+                        startStreamExtractionForEpisodeOrMovie(vod, selectedSeason, selectedEpisode, runWebViewNow = true)
+                    }
+                }
+            },
+        )
     }
 
     private fun isLikelyPlayableStreamUrl(rawUrl: String): Boolean {

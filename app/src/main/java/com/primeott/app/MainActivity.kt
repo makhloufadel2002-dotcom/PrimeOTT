@@ -198,23 +198,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun showIncomingRoomInvitePopup(inv: com.primeott.app.presentation.friends.RoomInviteEntry) {
         if (isFinishing || isDestroyed) return
-        android.app.AlertDialog.Builder(this)
-            .setTitle(getString(R.string.friends_invite_popup_title))
-            .setMessage(getString(R.string.friends_invite_popup_msg, inv.fromDisplayName, inv.roomName, inv.roomCode))
-            .setPositiveButton(getString(R.string.common_join_now)) { _, _ ->
+        com.primeott.app.design.cinemax.CineMaxPopups.showConfirmDialog(
+            context = this,
+            title = getString(R.string.friends_invite_popup_title),
+            message = getString(R.string.friends_invite_popup_msg, inv.fromDisplayName, inv.roomName, inv.roomCode),
+            confirmText = getString(R.string.common_join_now),
+            cancelText = getString(R.string.common_later),
+            isDestructive = false,
+            onConfirm = {
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                     com.primeott.app.presentation.friends.FriendsManager.dismissRoomInvite(this@MainActivity, inv.inviteId)
                 }
                 startActivity(Intent(this, WatchRoomActivity::class.java).apply {
                     putExtra(WatchRoomActivity.EXTRA_ROOM_CODE, inv.roomCode)
                 })
-            }
-            .setNegativeButton(getString(R.string.common_later)) { _, _ ->
+            },
+            onCancel = {
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                     com.primeott.app.presentation.friends.FriendsManager.dismissRoomInvite(this@MainActivity, inv.inviteId)
                 }
-            }
-            .show()
+            },
+        )
     }
 
     override fun onDestroy() {
