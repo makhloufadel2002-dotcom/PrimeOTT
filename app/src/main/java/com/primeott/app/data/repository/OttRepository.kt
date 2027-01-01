@@ -418,11 +418,55 @@ object OttRepository {
         }
     }
 
-    suspend fun fetchMovieOrSeriesFullDetails(vod: VodItem): MovieFullDetails = withContext(Dispatchers.IO) {
+    suspend fun fetchMovieOrSeriesFullDetails(
+        vod: VodItem,
+        languageTag: String = "ar-SA",
+    ): MovieFullDetails = withContext(Dispatchers.IO) {
         try {
             val type = if (vod.isSeries) "tv" else "movie"
-            val url = "https://api.themoviedb.org/3/$type/${vod.id}?api_key=$TMDB_API_KEY&language=en-US&append_to_response=credits,recommendations,similar,videos,external_ids"
+            val url = "https://api.themoviedb.org/3/$type/${vod.id}?api_key=$TMDB_API_KEY&language=$languageTag&append_to_response=credits,recommendations,similar,videos,external_ids"
             val root = JSONObject(fastGet(url))
+
+            val titleKey = if (vod.isSeries) "name" else "title"
+            var localizedTitle = root.optString(titleKey, "").trim()
+            var overview = root.optString("overview", "").trim()
+
+            val genresArr = root.optJSONArray("genres") ?: JSONArray()
+            val genres = ArrayList<String>()
+            for (i in 0 until minOf(genresArr.length(), 3)) {
+                val gName = genresArr.optJSONObject(i)?.optString("name", "")?.trim() ?: ""
+                if (gName.isNotEmpty()) genres.add(gName)
+            }
+
+            val videosArr = root.optJSONObject("videos")?.optJSONArray("results") ?: JSONArray()
+            var trailerKey = extractYoutubeTrailerKey(videosArr)
+
+            // Fallback تلقائي للإنجليزية إذا كانت الترجمة العربية ناقصة في TMDB
+            if (!languageTag.equals("en-US", ignoreCase = true) &&
+                (localizedTitle.isEmpty() || overview.isEmpty() || genres.isEmpty() || trailerKey.isEmpty())
+            ) {
+                runCatching {
+                    val enUrl = "https://api.themoviedb.org/3/$type/${vod.id}?api_key=$TMDB_API_KEY&language=en-US&append_to_response=videos"
+                    val enRoot = JSONObject(fastGet(enUrl))
+                    if (localizedTitle.isEmpty()) {
+                        localizedTitle = enRoot.optString(titleKey, "").trim()
+                    }
+                    if (overview.isEmpty()) {
+                        overview = enRoot.optString("overview", "").trim()
+                    }
+                    if (genres.isEmpty()) {
+                        val enGenres = enRoot.optJSONArray("genres") ?: JSONArray()
+                        for (i in 0 until minOf(enGenres.length(), 3)) {
+                            val gName = enGenres.optJSONObject(i)?.optString("name", "")?.trim() ?: ""
+                            if (gName.isNotEmpty()) genres.add(gName)
+                        }
+                    }
+                    if (trailerKey.isEmpty()) {
+                        val enVideos = enRoot.optJSONObject("videos")?.optJSONArray("results") ?: JSONArray()
+                        trailerKey = extractYoutubeTrailerKey(enVideos)
+                    }
+                }
+            }
 
             val imdbId = root.optString("imdb_id").ifEmpty {
                 root.optJSONObject("external_ids")?.optString("imdb_id", "") ?: ""
@@ -439,15 +483,16 @@ object OttRepository {
             }
             val hours = runtimeMins / 60
             val mins = runtimeMins % 60
-            val runtimeText = if (hours > 0) "${hours}h ${mins}m" else "${mins}m"
-
-            val genresArr = root.optJSONArray("genres") ?: JSONArray()
-            val genres = ArrayList<String>()
-            for (i in 0 until minOf(genresArr.length(), 3)) {
-                val gName = genresArr.optJSONObject(i)?.optString("name", "") ?: ""
-                if (gName.isNotEmpty()) genres.add(gName)
+            val isAr = languageTag.startsWith("ar", ignoreCase = true)
+            val runtimeText = if (isAr) {
+                if (hours > 0) "${hours} س ${mins} د" else "${mins} د"
+            } else {
+                if (hours > 0) "${hours}h ${mins}m" else "${mins}m"
             }
-            if (genres.isEmpty()) genres.add(vod.category.ifEmpty { "Drama" })
+
+            if (genres.isEmpty()) {
+                genres.add(vod.category.ifEmpty { if (isAr) "دراما" else "Drama" })
+            }
 
             val castArr = root.optJSONObject("credits")?.optJSONArray("cast") ?: JSONArray()
             val castList = ArrayList<CastMember>()
@@ -460,23 +505,11 @@ object OttRepository {
                 castList.add(
                     CastMember(
                         id = "${c.optInt("id", 0)}",
-                        name = c.optString("name", "Actor"),
+                        name = c.optString("name", if (isAr) "ممثل" else "Actor"),
                         character = c.optString("character", ""),
                         profileUrl = profileUrl
                     )
                 )
-            }
-
-            val videosArr = root.optJSONObject("videos")?.optJSONArray("results") ?: JSONArray()
-            var trailerKey = ""
-            for (i in 0 until videosArr.length()) {
-                val v = videosArr.optJSONObject(i) ?: continue
-                if (v.optString("site").equals("YouTube", true) &&
-                    (v.optString("type").equals("Trailer", true) || trailerKey.isEmpty())
-                ) {
-                    trailerKey = v.optString("key", "")
-                    if (v.optString("type").equals("Trailer", true)) break
-                }
             }
 
             val recArr = root.optJSONObject("recommendations")?.optJSONArray("results")
@@ -484,19 +517,20 @@ object OttRepository {
             val recommendedList = parseTmdbArrayToVodList(recArr, vod.category, vod.isSeries)
             val similarList = parseTmdbArrayToVodList(simArr, vod.category, vod.isSeries)
 
-            val overview = root.optString("overview", vod.description).ifEmpty { vod.description }
+            val finalOverview = overview.ifEmpty { vod.description }
+            val finalTitle = localizedTitle.ifEmpty { vod.title }
             val backdropPath = root.optString("backdrop_path", "")
             val backdropUrl = if (backdropPath.isNotEmpty() && backdropPath != "null") "$TMDB_BACKDROP_BASE$backdropPath" else vod.posterUrl
 
             return@withContext MovieFullDetails(
                 id = vod.id,
                 imdbId = imdbId,
-                title = vod.title,
+                title = finalTitle,
                 rating = vod.rating,
                 year = vod.year,
                 runtimeText = runtimeText,
                 genres = genres,
-                overview = overview,
+                overview = finalOverview,
                 posterUrl = vod.posterUrl,
                 backdropUrl = backdropUrl,
                 trailerYoutubeKey = trailerKey,
@@ -507,14 +541,15 @@ object OttRepository {
                 numberOfSeasons = numSeasons
             )
         } catch (_: Exception) {
+            val isAr = languageTag.startsWith("ar", ignoreCase = true)
             return@withContext MovieFullDetails(
                 id = vod.id,
                 imdbId = "",
                 title = vod.title,
                 rating = vod.rating,
                 year = vod.year,
-                runtimeText = "1h 45m",
-                genres = listOf(vod.category.ifEmpty { "Movie" }),
+                runtimeText = if (isAr) "1 س 45 د" else "1h 45m",
+                genres = listOf(vod.category.ifEmpty { if (isAr) "فيلم" else "Movie" }),
                 overview = vod.description,
                 posterUrl = vod.posterUrl,
                 backdropUrl = vod.posterUrl,
@@ -526,6 +561,20 @@ object OttRepository {
                 numberOfSeasons = 1
             )
         }
+    }
+
+    private fun extractYoutubeTrailerKey(videosArr: JSONArray): String {
+        var trailerKey = ""
+        for (i in 0 until videosArr.length()) {
+            val v = videosArr.optJSONObject(i) ?: continue
+            if (v.optString("site").equals("YouTube", true) &&
+                (v.optString("type").equals("Trailer", true) || trailerKey.isEmpty())
+            ) {
+                trailerKey = v.optString("key", "")
+                if (v.optString("type").equals("Trailer", true)) break
+            }
+        }
+        return trailerKey
     }
 
     suspend fun fetchRealSubtitlesForMovie(

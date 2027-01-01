@@ -254,14 +254,17 @@ class ContentDetailActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.primeott.app.design.cinemax.CineMaxColors.loadFromPrefs(this)
+        com.primeott.app.presentation.common.LocaleHelper.applyLayoutDirection(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        val useArabicFont = com.primeott.app.presentation.common.LocaleHelper.isRtl(this)
         fontProductBold = runCatching {
-            ResourcesCompat.getFont(this, R.font.product_sans_bold)
+            ResourcesCompat.getFont(this, if (useArabicFont) R.font.ibm_plex_arabic_bold else R.font.product_sans_bold)
         }.getOrNull() ?: Typeface.create("sans-serif", Typeface.BOLD)
 
         fontProductRegular = runCatching {
-            ResourcesCompat.getFont(this, R.font.product_sans_egular)
+            ResourcesCompat.getFont(this, if (useArabicFont) R.font.ibm_plex_arabic_regular else R.font.product_sans_egular)
         }.getOrNull() ?: Typeface.create("sans-serif", Typeface.NORMAL)
 
         val item = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -568,6 +571,8 @@ class ContentDetailActivity : AppCompatActivity() {
         AnimUtils.attachPressBounce(btnTrailerBox)
         AnimUtils.attachPressBounce(btnDownloadBox)
 
+        applyLocalizedDetailsLabelsAndRtl()
+
         actorPageOverlay = findViewById(R.id.actorPageOverlay)
         val btnActorBack = findViewById<ImageView>(R.id.btnActorBack)
         val actorAvatarWrap = findViewById<FrameLayout>(R.id.actorAvatarWrap)
@@ -852,8 +857,10 @@ class ContentDetailActivity : AppCompatActivity() {
     private fun updateActorTabsCounts(credits: List<VodItem>) {
         val mCount = credits.count { !it.isSeries }
         val sCount = credits.count { it.isSeries }
-        tvActorMoviesTab.text = "Movies • $mCount"
-        tvActorSeriesTab.text = "Series • $sCount"
+        val mLabel = com.primeott.app.presentation.common.AppStrings.get(this, "أفلام", "Films", "Movies")
+        val sLabel = com.primeott.app.presentation.common.AppStrings.get(this, "مسلسلات", "Séries", "Series")
+        tvActorMoviesTab.text = "$mLabel • $mCount"
+        tvActorSeriesTab.text = "$sLabel • $sCount"
     }
 
     private fun refreshActorOverlayGrid(restoreScrollPos: Int = 0) {
@@ -1992,8 +1999,10 @@ class ContentDetailActivity : AppCompatActivity() {
         isOverviewExpanded = false
         moviePlayerController.updateAvailableSubtitles(emptyList(), emptyList(), "")
 
+        val playLabel = com.primeott.app.presentation.common.AppStrings.get(this, "شاهد الآن", "LIRE", "PLAY")
+        val resumeLabel = com.primeott.app.presentation.common.AppStrings.get(this, "استئناف", "REPRENDRE", "RESUME")
         pendingResumePositionMs = if (vod.savedPositionMs > 15_000L) vod.savedPositionMs else 0L
-        tvPlayNowBtnLabel.text = if (pendingResumePositionMs > 15_000L) "RESUME" else "PLAY"
+        tvPlayNowBtnLabel.text = if (pendingResumePositionMs > 15_000L) resumeLabel else playLabel
 
         lifecycleScope.launch(Dispatchers.IO) {
             val savedPos = SessionManager.getSavedPositionForVod(this@ContentDetailActivity, vod.id)
@@ -2001,7 +2010,7 @@ class ContentDetailActivity : AppCompatActivity() {
             if (savedPos > 15_000L && currentVod?.id == vod.id) {
                 pendingResumePositionMs = savedPos
                 withContext(Dispatchers.Main) {
-                    tvPlayNowBtnLabel.text = "RESUME"
+                    tvPlayNowBtnLabel.text = resumeLabel
                 }
             }
         }
@@ -2009,10 +2018,18 @@ class ContentDetailActivity : AppCompatActivity() {
         moviePlayerController.setTitle(vod.title)
         tvMovieTitle.text = vod.title
 
-        val initialGenres = vod.category.ifEmpty { if (vod.isSeries) "TV Series • Drama" else "Movie • Action" }
+        val initialGenres = vod.category.ifEmpty {
+            if (vod.isSeries) {
+                com.primeott.app.presentation.common.AppStrings.get(this, "مسلسل • دراما", "Série • Drame", "TV Series • Drama")
+            } else {
+                com.primeott.app.presentation.common.AppStrings.get(this, "فيلم • أكشن", "Film • Action", "Movie • Action")
+            }
+        }
         tvMovieGenresLine.text = initialGenres
 
-        val initialPlot = vod.description.ifEmpty { "Loading synopsis..." }
+        val initialPlot = vod.description.ifEmpty {
+            com.primeott.app.presentation.common.AppStrings.get(this, "جارٍ تحميل القصة...", "Chargement du synopsis...", "Loading synopsis...")
+        }
         renderOverviewWithInlineMore(initialPlot, expanded = false)
 
         updateFavoriteIcon(vod.id)
@@ -2021,12 +2038,22 @@ class ContentDetailActivity : AppCompatActivity() {
         renderSmallLuxuryInfoCards(
             rating = vod.rating,
             year = vod.year,
-            runtime = if (vod.isSeries) "1 Season" else "1h 54m",
-            ageBadge = if (vod.isSeries) "Series" else "Film",
+            runtime = if (vod.isSeries) {
+                com.primeott.app.presentation.common.AppStrings.get(this, "موسم واحد", "1 Saison", "1 Season")
+            } else {
+                com.primeott.app.presentation.common.AppStrings.get(this, "1 س 54 د", "1h 54m", "1h 54m")
+            },
+            ageBadge = if (vod.isSeries) {
+                com.primeott.app.presentation.common.AppStrings.get(this, "مسلسل", "Série", "Series")
+            } else {
+                com.primeott.app.presentation.common.AppStrings.get(this, "فيلم", "Film", "Film")
+            },
             qualityBadge = "FHD"
         )
 
-        val cachedDetails = detailsCache[vod.id]
+        val tmdbLangTag = com.primeott.app.presentation.common.LocaleHelper.getTmdbLanguageTag(this)
+        val detailsCacheKey = "${vod.id}_${vod.isSeries}_$tmdbLangTag"
+        val cachedDetails = detailsCache[detailsCacheKey]
         if (cachedDetails != null) {
             bindMovieFullDetailsToUi(vod, cachedDetails)
         } else {
@@ -2082,9 +2109,9 @@ class ContentDetailActivity : AppCompatActivity() {
 
         detailsFetchJob = lifecycleScope.launch {
             val details = cachedDetails ?: withContext(Dispatchers.IO) {
-                OttRepository.fetchMovieOrSeriesFullDetails(vod)
+                OttRepository.fetchMovieOrSeriesFullDetails(vod, tmdbLangTag)
             }
-            detailsCache[vod.id] = details
+            detailsCache[detailsCacheKey] = details
             fullDetails = details
             if (cachedDetails == null) {
                 bindMovieFullDetailsToUi(vod, details)
@@ -2106,21 +2133,98 @@ class ContentDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun applyLocalizedDetailsLabelsAndRtl() {
+        val dir = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this)
+        val isRtl = com.primeott.app.presentation.common.LocaleHelper.isRtl(this)
+
+        contentSheetColumn.layoutDirection = dir
+        crewMetadataContainer.layoutDirection = dir
+        rowDirector.layoutDirection = dir
+        rowWriters.layoutDirection = dir
+        seriesContainer.layoutDirection = dir
+
+        fun styleLocalizedText(tv: TextView?, text: String? = null, bold: Boolean = true) {
+            if (tv == null) return
+            if (text != null) tv.text = text
+            tv.typeface = if (bold) fontProductBold else fontProductRegular
+            if (isRtl) {
+                tv.textDirection = View.TEXT_DIRECTION_RTL
+                tv.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            }
+        }
+
+        styleLocalizedText(tvMovieTitle, bold = true)
+        styleLocalizedText(tvMovieGenresLine, bold = false)
+        styleLocalizedText(tvOverviewText, bold = false)
+        styleLocalizedText(tvDirectorValue, bold = false)
+        styleLocalizedText(tvWritersValue, bold = false)
+        styleLocalizedText(tvPlayNowBtnLabel, bold = true)
+
+        styleLocalizedText(
+            rowDirector.getChildAt(0) as? TextView,
+            com.primeott.app.presentation.common.AppStrings.get(this, "المخرج", "RÉALISATEUR", "DIRECTOR"),
+            bold = true,
+        )
+        styleLocalizedText(
+            rowWriters.getChildAt(0) as? TextView,
+            com.primeott.app.presentation.common.AppStrings.get(this, "تأليف", "SCÉNARIO", "WRITTEN BY"),
+            bold = true,
+        )
+        styleLocalizedText(
+            tvCastHeader,
+            com.primeott.app.presentation.common.AppStrings.get(this, "طاقم العمل", "CASTING", "CAST"),
+            bold = true,
+        )
+        styleLocalizedText(
+            tvRecommendedHeader,
+            com.primeott.app.presentation.common.AppStrings.get(this, "موصى به لك", "RECOMMANDÉ", "RECOMMENDED"),
+            bold = true,
+        )
+        styleLocalizedText(
+            tvMoreLikeHeader,
+            com.primeott.app.presentation.common.AppStrings.get(this, "قد يعجبك أيضاً", "VOUS AIMEREZ AUSSI", "YOU MAY ALSO LIKE"),
+            bold = true,
+        )
+
+        for (i in 0 until btnWatchPartyBox.childCount) {
+            (btnWatchPartyBox.getChildAt(i) as? TextView)?.let { tv ->
+                tv.text = com.primeott.app.presentation.common.AppStrings.get(this, "مشاهدة جماعية", "Salon", "Party")
+                tv.typeface = fontProductBold
+            }
+        }
+        for (i in 0 until btnTrailerBox.childCount) {
+            (btnTrailerBox.getChildAt(i) as? TextView)?.let { tv ->
+                tv.text = com.primeott.app.presentation.common.AppStrings.get(this, "إعلان", "Bande-annonce", "Trailer")
+                tv.typeface = fontProductBold
+            }
+        }
+    }
+
     private fun bindMovieFullDetailsToUi(vod: VodItem, details: MovieFullDetails) {
         fullDetails = details
+        val localizedTitle = details.title.ifBlank { vod.title }
+        tvMovieTitle.text = localizedTitle
+        moviePlayerController.setTitle(localizedTitle)
+
         val plot = details.overview.ifEmpty { vod.description }
         renderOverviewWithInlineMore(plot, isOverviewExpanded)
 
         val genresFormatted = if (details.genres.isNotEmpty()) {
             details.genres.joinToString(" • ")
         } else {
-            vod.category.ifEmpty { if (vod.isSeries) "TV Series • Drama" else "Movie • Action" }
+            vod.category.ifEmpty {
+                if (vod.isSeries) {
+                    com.primeott.app.presentation.common.AppStrings.get(this, "مسلسل • دراما", "Série • Drame", "TV Series • Drama")
+                } else {
+                    com.primeott.app.presentation.common.AppStrings.get(this, "فيلم • أكشن", "Film • Action", "Movie • Action")
+                }
+            }
         }
         tvMovieGenresLine.text = genresFormatted
 
         if (details.cast.isNotEmpty()) {
-            val directorName = details.cast.firstOrNull()?.name ?: "N/A"
-            val writersNames = details.cast.drop(1).take(3).joinToString(", ") { it.name }.ifEmpty { directorName }
+            val directorName = details.cast.firstOrNull()?.name ?: "—"
+            val writersNames = details.cast.drop(1).take(3).joinToString("، ") { it.name }.ifEmpty { directorName }
             tvDirectorValue.text = directorName
             tvWritersValue.text = writersNames
             crewMetadataContainer.visibility = View.VISIBLE
@@ -2128,11 +2232,21 @@ class ContentDetailActivity : AppCompatActivity() {
             crewMetadataContainer.visibility = View.GONE
         }
 
+        val seasonsLabel = if (details.numberOfSeasons == 1) {
+            com.primeott.app.presentation.common.AppStrings.get(this, "موسم واحد", "1 Saison", "1 Season")
+        } else {
+            com.primeott.app.presentation.common.AppStrings.get(this, "${details.numberOfSeasons} مواسم", "${details.numberOfSeasons} Saisons", "${details.numberOfSeasons} Seasons")
+        }
+
         renderSmallLuxuryInfoCards(
             rating = details.rating.ifEmpty { vod.rating },
             year = details.year.ifEmpty { vod.year },
-            runtime = if (vod.isSeries) "${details.numberOfSeasons} Seasons" else details.runtimeText,
-            ageBadge = if (vod.isSeries) "Series" else "Film",
+            runtime = if (vod.isSeries) seasonsLabel else details.runtimeText,
+            ageBadge = if (vod.isSeries) {
+                com.primeott.app.presentation.common.AppStrings.get(this, "مسلسل", "Série", "Series")
+            } else {
+                com.primeott.app.presentation.common.AppStrings.get(this, "فيلم", "Film", "Film")
+            },
             qualityBadge = "FHD"
         )
 

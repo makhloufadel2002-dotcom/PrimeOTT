@@ -67,6 +67,7 @@ class RegisterActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_register_royal)
+        com.primeott.app.presentation.common.LocaleHelper.applyLayoutDirection(this)
 
         ivProfileAvatar = findViewById(R.id.ivProfileAvatar)
         tvEmojiAvatarOverlay = findViewById(R.id.tvEmojiAvatarOverlay)
