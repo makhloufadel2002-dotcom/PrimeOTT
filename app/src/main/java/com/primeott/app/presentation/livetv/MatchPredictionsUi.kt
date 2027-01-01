@@ -65,48 +65,29 @@ object MatchPredictionsUi {
             return
         }
 
-        val dialog = Dialog(context)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        val (dialog, card) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f)
 
         var predHome = existing?.predHome ?: 1
         var predAway = existing?.predAway ?: 0
 
-        val card = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(context)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
-                setColor(Color.parseColor("#0F172A"))
-                setStroke(dp(1), Color.parseColor("#3334D399"))
-            }
-            setPadding(dp(20), dp(20), dp(20), dp(18))
-            layoutParams = ViewGroup.LayoutParams(dp(330), ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        card.addView(TextView(context).apply {
-            text = tr("🎯 توقّع نتيجة المباراة", "🎯 Pronostiquer le score", "🎯 Predict Match Score")
-            setTextColor(Color.WHITE)
-            textSize = 17.5f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-        })
-        card.addView(TextView(context).apply {
-            text = tr(
-                "3 نقاط للنتيجة الدقيقة • 1 نقطة للفائز الصحيح",
-                "3 pts score exact • 1 pt bon vainqueur",
-                "3 pts exact score • 1 pt correct winner"
+        card.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = context,
+                title = tr("🎯 توقّع نتيجة المباراة", "🎯 Pronostiquer le score", "🎯 Predict Match Score"),
+                subtitle = tr(
+                    "3 نقاط للنتيجة الدقيقة • 1 نقطة للفائز الصحيح",
+                    "3 pts score exact • 1 pt bon vainqueur",
+                    "3 pts exact score • 1 pt correct winner"
+                ),
+                onClose = { dialog.dismiss() }
             )
-            setTextColor(Color.parseColor("#34D399"))
-            textSize = 11.5f
-            typeface = fontReg
-            gravity = Gravity.CENTER
-            setPadding(0, dp(4), 0, dp(16))
-        })
+        )
 
         val pickerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            background = com.primeott.app.presentation.common.CineMaxGlass.surfaceCardDrawable(context, 20f)
+            setPadding(dp(12), dp(16), dp(12), dp(16))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = dp(18)
             }
@@ -121,7 +102,7 @@ object MatchPredictionsUi {
             }
             col.addView(TextView(context).apply {
                 text = teamName
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(com.primeott.app.presentation.common.CineMaxColors.TextSecondary)
                 textSize = 12.5f
                 typeface = fontBold
                 maxLines = 1
@@ -135,7 +116,7 @@ object MatchPredictionsUi {
             }
             val tvNum = TextView(context).apply {
                 text = "$value"
-                setTextColor(Color.WHITE)
+                setTextColor(com.primeott.app.presentation.common.CineMaxColors.TextPrimary)
                 textSize = 24f
                 typeface = fontBold
                 gravity = Gravity.CENTER
@@ -143,15 +124,11 @@ object MatchPredictionsUi {
             }
             fun makeStepBtn(lbl: String, delta: Int) = TextView(context).apply {
                 text = lbl
-                setTextColor(Color.WHITE)
+                setTextColor(com.primeott.app.presentation.common.CineMaxColors.TextPrimary)
                 textSize = 18f
                 typeface = fontBold
                 gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#1E293B"))
-                    setStroke(dp(1), Color.parseColor("#33FFFFFF"))
-                }
+                background = com.primeott.app.presentation.common.CineMaxGlass.glassLightDrawable(context, 999f)
                 layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
                 setOnClickListener {
                     value = (value + delta).coerceIn(0, 15)
@@ -169,7 +146,7 @@ object MatchPredictionsUi {
         pickerRow.addView(makeStepper(homeTeam, predHome) { predHome = it })
         pickerRow.addView(TextView(context).apply {
             text = ":"
-            setTextColor(Color.parseColor("#64748B"))
+            setTextColor(com.primeott.app.presentation.common.CineMaxColors.TextDim)
             textSize = 22f
             typeface = fontBold
             setPadding(dp(6), dp(22), dp(6), 0)
@@ -177,18 +154,12 @@ object MatchPredictionsUi {
         pickerRow.addView(makeStepper(awayTeam, predAway) { predAway = it })
         card.addView(pickerRow)
 
-        val btnSubmit = TextView(context).apply {
-            text = tr("تأكيد التوقّع ✓", "Valider mon pronostic ✓", "Lock In Prediction ✓")
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#0F766E"), Color.parseColor("#10B981"))
-            ).apply { cornerRadius = dp(14).toFloat() }
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
-        }
+        val btnSubmit = com.primeott.app.presentation.common.CineMaxUiKit.makeButton(
+            context = context,
+            label = tr("تأكيد التوقّع ✓", "Valider mon pronostic ✓", "Lock In Prediction ✓"),
+            primary = true,
+            heightDp = 48
+        ) {}
         AnimUtils.attachPressBounce(btnSubmit)
         btnSubmit.setOnClickListener {
             btnSubmit.isEnabled = false
@@ -213,8 +184,6 @@ object MatchPredictionsUi {
             }
         }
         card.addView(btnSubmit)
-
-        dialog.setContentView(card)
         dialog.show()
     }
 
@@ -226,45 +195,17 @@ object MatchPredictionsUi {
         val lang = SessionManager.getLanguage(context)
         fun tr(ar: String, fr: String, en: String) = when (lang) { "ar" -> ar; "fr" -> fr; else -> en }
         fun dp(v: Int) = WatchRoomUtils.dp(context, v)
-        val fontBold = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_bold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
-        val fontReg = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_egular) }.getOrNull() ?: Typeface.DEFAULT
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(context)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(context)
 
-        val dialog = Dialog(context)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(context)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
-                setColor(Color.parseColor("#0B1120"))
-                setStroke(dp(1), Color.parseColor("#33F59E0B"))
-            }
-            setPadding(dp(18), dp(18), dp(18), dp(16))
-            layoutParams = ViewGroup.LayoutParams(dp(345), ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        val headRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(12))
-        }
-        headRow.addView(TextView(context).apply {
-            text = tr("🏆 متصدرو توقعات REYZO", "🏆 Top Pronostiqueurs REYZO", "🏆 REYZO Top Predictors")
-            setTextColor(Color.WHITE)
-            textSize = 16.5f
-            typeface = fontBold
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        headRow.addView(TextView(context).apply {
-            text = "✕"
-            setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 16f
-            setPadding(dp(8), dp(4), dp(4), dp(4))
-            setOnClickListener { dialog.dismiss() }
-        })
-        root.addView(headRow)
+        val (dialog, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f)
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = context,
+                title = tr("🏆 متصدرو توقعات REYZO", "🏆 Top Pronostiqueurs REYZO", "🏆 REYZO Top Predictors"),
+                onClose = { dialog.dismiss() }
+            )
+        )
 
         val scroll = ScrollView(context).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(360))
@@ -392,8 +333,6 @@ object MatchPredictionsUi {
         }
         scroll.addView(list)
         root.addView(scroll)
-
-        dialog.setContentView(root)
         dialog.show()
     }
 }

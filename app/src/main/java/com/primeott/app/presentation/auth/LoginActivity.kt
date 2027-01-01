@@ -59,11 +59,7 @@ class LoginActivity : AppCompatActivity() {
         setContentView(R.layout.activity_login_royal)
         val loginScrollContent = findViewById<View>(R.id.loginScrollContent)
         val authMainCard = findViewById<View>(R.id.authMainCard)
-        authMainCard?.background = com.primeott.app.presentation.common.LiquidGlassDrawable(
-            cornerRadiusPx = 26f * resources.displayMetrics.density,
-            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.AUTH_SHEET,
-            strokeWidthPx = (1.25f * resources.displayMetrics.density).coerceAtLeast(2f)
-        )
+        authMainCard?.background = com.primeott.app.presentation.common.CineMaxGlass.glassBarDrawable(this, 32f)
         AuthUiHelper.applyResponsiveAuthLayout(
             activity = this,
             scrollContent = loginScrollContent,
@@ -446,39 +442,25 @@ class LoginActivity : AppCompatActivity() {
     private fun showForgotPasswordBottomSheet() {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val screenW = resources.displayMetrics.widthPixels
-        val (sheet, root) = com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(this)
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f, scrollable = true)
 
-        // Key Icon Badge
-        val iconWrap = FrameLayout(this).apply {
-            setBackgroundResource(R.drawable.wt_bg_live_pill)
-            layoutParams = LinearLayout.LayoutParams(dp(54), dp(54)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(12)
-            }
-        }
-        iconWrap.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_wt_key)
-            setColorFilter(Color.parseColor("#FF4D57"))
-            layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
-        })
-        root.addView(iconWrap)
-
-        root.addView(TextView(this).apply {
-            text = getString(R.string.auth_forgot_title)
-            setTextColor(Color.WHITE)
-            textSize = 19f
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        })
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = this,
+                title = getString(R.string.auth_forgot_title),
+                subtitle = getString(R.string.auth_forgot_sub),
+                onClose = { sheet.dismiss() }
+            )
+        )
 
         val tvSubtitle = TextView(this).apply {
             text = getString(R.string.auth_forgot_sub)
-            setTextColor(Color.parseColor("#9AA5B8"))
+            setTextColor(com.primeott.app.presentation.common.CineMaxColors.TextMuted)
             textSize = 13f
+            typeface = com.primeott.app.presentation.common.AppFontManager.getRegular(this@LoginActivity)
             gravity = Gravity.CENTER
-            setPadding(dp(6), dp(6), dp(6), dp(16))
+            visibility = View.GONE
+            setPadding(dp(6), dp(2), dp(6), dp(12))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         root.addView(tvSubtitle)
@@ -497,30 +479,33 @@ class LoginActivity : AppCompatActivity() {
         fun showSheetError(msg: String) {
             tvSheetStatus.visibility = View.VISIBLE
             tvSheetStatus.text = msg
-            tvSheetStatus.setTextColor(Color.parseColor("#FCA5A5"))
-            tvSheetStatus.setBackgroundResource(R.drawable.wt_bg_feature_crimson)
+            tvSheetStatus.setTextColor(com.primeott.app.presentation.common.CineMaxColors.BadgeDangerText)
+            tvSheetStatus.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(com.primeott.app.presentation.common.CineMaxColors.BadgeDangerBg)
+                setStroke(dp(1).coerceAtLeast(1), com.primeott.app.presentation.common.CineMaxColors.BadgeDangerBorder)
+            }
         }
 
         fun showSheetInfo(msg: String) {
             tvSheetStatus.visibility = View.VISIBLE
             tvSheetStatus.text = msg
-            tvSheetStatus.setTextColor(Color.parseColor("#86EFAC"))
-            tvSheetStatus.setBackgroundResource(R.drawable.wt_bg_btn_glass)
-        }
-
-        fun makeStyledInput(hintText: String, inputTypeVal: Int): EditText = EditText(this).apply {
-            hint = hintText
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#6E7B91"))
-            textSize = 14f
-            isSingleLine = true
-            inputType = inputTypeVal
-            setBackgroundResource(R.drawable.wt_bg_pill_input)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
-                bottomMargin = dp(10)
+            tvSheetStatus.setTextColor(com.primeott.app.presentation.common.CineMaxColors.SuccessGreen)
+            tvSheetStatus.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(com.primeott.app.presentation.common.CineMaxColors.alpha(com.primeott.app.presentation.common.CineMaxColors.SuccessGreen, 0.14f))
+                setStroke(dp(1).coerceAtLeast(1), com.primeott.app.presentation.common.CineMaxColors.alpha(com.primeott.app.presentation.common.CineMaxColors.SuccessGreen, 0.30f))
             }
         }
+
+        fun makeStyledInput(hintText: String, inputTypeVal: Int): EditText =
+            com.primeott.app.presentation.common.CineMaxUiKit.makeInputField(
+                context = this,
+                hintText = hintText,
+                inputType = inputTypeVal
+            ).apply {
+                (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(10)
+            }
 
         // STEP 1 CONTAINER: Identifier -> Request Email OTP
         val step1Container = LinearLayout(this).apply {
@@ -531,14 +516,13 @@ class LoginActivity : AppCompatActivity() {
             getString(R.string.auth_forgot_identifier_hint),
             android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         )
-        val btnSendCode = TextView(this).apply {
-            text = getString(R.string.auth_forgot_send_code)
-            setTextColor(Color.WHITE)
-            textSize = 14.5f
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply {
+        val btnSendCode = com.primeott.app.presentation.common.CineMaxUiKit.makeButton(
+            context = this,
+            label = getString(R.string.auth_forgot_send_code),
+            glossy = true,
+            heightDp = 52
+        ) {}.apply {
+            (layoutParams as LinearLayout.LayoutParams).apply {
                 topMargin = dp(4)
                 bottomMargin = dp(10)
             }
@@ -571,23 +555,22 @@ class LoginActivity : AppCompatActivity() {
             getString(R.string.auth_forgot_confirm_pass_hint),
             android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         )
-        val btnResetPass = TextView(this).apply {
-            text = getString(R.string.auth_forgot_reset_cta)
-            setTextColor(Color.WHITE)
-            textSize = 14.5f
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply {
+        val btnResetPass = com.primeott.app.presentation.common.CineMaxUiKit.makeButton(
+            context = this,
+            label = getString(R.string.auth_forgot_reset_cta),
+            glossy = true,
+            heightDp = 52
+        ) {}.apply {
+            (layoutParams as LinearLayout.LayoutParams).apply {
                 topMargin = dp(4)
                 bottomMargin = dp(8)
             }
         }
         val btnResendCode = TextView(this).apply {
             text = getString(R.string.auth_forgot_resend)
-            setTextColor(Color.parseColor("#93C5FD"))
+            setTextColor(com.primeott.app.presentation.common.CineMaxColors.haloOrTextPrimary)
             textSize = 13f
-            setTypeface(typeface, Typeface.BOLD)
+            typeface = com.primeott.app.presentation.common.AppFontManager.getBold(this@LoginActivity)
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(8), dp(8), dp(8))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)

@@ -83,7 +83,7 @@ object WatchPartyMatchSheet {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LocaleHelper.layoutDirection(context)
-            setBackgroundResource(R.drawable.wt_bg_screen)
+            background = com.primeott.app.presentation.common.CineMaxGlass.screenBackgroundDrawable(context)
             setPadding(dp(18), dp(42), dp(18), dp(26))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -118,7 +118,7 @@ object WatchPartyMatchSheet {
                 partnerFriend?.verifiedBadge,
                 sizeDp = 18
             )
-            setTextColor(Color.WHITE)
+            setTextColor(com.primeott.app.presentation.common.CineMaxColors.TextPrimary)
             textSize = 20f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
         })
@@ -136,18 +136,14 @@ object WatchPartyMatchSheet {
                     "Swipe right to like, left to pass"
                 )
             }
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(com.primeott.app.presentation.common.CineMaxColors.TextMuted)
             textSize = 11.5f
             typeface = fontReg ?: Typeface.DEFAULT
         }
         titleCol.addView(tvSubtitle)
 
         val btnClose = FrameLayout(context).apply {
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = 999f,
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1f)
-            )
+            background = com.primeott.app.presentation.common.CineMaxGlass.glassLightDrawable(context, 999f)
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
             setOnClickListener { dialog.dismiss() }
         }

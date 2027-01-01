@@ -183,7 +183,7 @@ object RoomPollAndCelebrationHelper {
             val fontBold = AppFontManager.getBold(context)
             val fontReg = AppFontManager.getRegular(context)
 
-            val (dlg, root) = com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(context)
+            val (dlg, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f, scrollable = true)
             sheet = dlg
 
             // Luxury Header Row

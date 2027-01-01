@@ -36,96 +36,58 @@ class WatchRoomDialogs(
     private val hostContext: Context,
     private val scope: CoroutineScope
 ) {
-    private val fontBold = runCatching { ResourcesCompat.getFont(hostContext, R.font.product_sans_bold) }.getOrNull()
-    private val fontRegular = runCatching { ResourcesCompat.getFont(hostContext, R.font.product_sans_egular) }.getOrNull()
+    private val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(hostContext)
+    private val fontRegular = com.primeott.app.presentation.common.AppFontManager.getRegular(hostContext)
     private fun dp(v: Int) = WatchRoomUtils.dp(hostContext, v)
 
     private fun createStyledSheet(): Pair<BottomSheetDialog, LinearLayout> =
-        com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(hostContext)
+        com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(hostContext, cornerRadiusDp = 32f, scrollable = true)
 
     private fun makeSheetTitle(
         title: String,
         subtitle: String = "",
         iconRes: Int = 0,
         accentHex: String = "#E50914"
-    ): LinearLayout = com.primeott.app.presentation.common.LiquidGlassKit.makeSheetHeader(
+    ): LinearLayout = com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
         context = hostContext,
         title = title,
-        subtitle = subtitle,
-        iconRes = iconRes,
-        accentHex = accentHex
+        subtitle = subtitle.ifBlank { null }
     )
 
-    private fun makeInput(hintText: String, initial: String = "", isPassword: Boolean = false): EditText {
-        val d = hostContext.resources.displayMetrics.density
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        return EditText(hostContext).apply {
-            hint = hintText
-            setText(initial)
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#8A94A6"))
-            textSize = 13.5f
-            typeface = fontRegular ?: Typeface.DEFAULT
-            setSingleLine(true)
-            if (lg.isGlassMode(hostContext)) {
-                background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1.05f, pillShape = true)
-            } else {
-                setBackgroundResource(R.drawable.wt_bg_pill_input)
-            }
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            if (isPassword) {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(48)
-            ).apply { bottomMargin = dp(12) }
+    private fun makeInput(hintText: String, initial: String = "", isPassword: Boolean = false): EditText =
+        com.primeott.app.presentation.common.CineMaxUiKit.makeInputField(
+            context = hostContext,
+            hintText = hintText,
+            initialValue = initial,
+            isPassword = isPassword
+        ).apply {
+            (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(12)
         }
-    }
 
-    private fun makePrimaryButton(label: String, onClick: () -> Unit): TextView {
-        val d = hostContext.resources.displayMetrics.density
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        return TextView(hostContext).apply {
-            text = label
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            if (lg.isGlassMode(hostContext)) {
-                background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#E50914"), strokeWidthDp = 1.2f, pillShape = true)
-            } else {
-                setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-            }
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
-                topMargin = dp(6)
-            }
+    private fun makePrimaryButton(label: String, onClick: () -> Unit): TextView =
+        com.primeott.app.presentation.common.CineMaxUiKit.makeButton(
+            context = hostContext,
+            label = label,
+            primary = true,
+            heightDp = 48,
+            onClick = onClick
+        ).apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(6)
             com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
-            setOnClickListener { onClick() }
         }
-    }
 
-    private fun makeSecondaryButton(label: String, textColorHex: String = "#E2E8F0", onClick: () -> Unit): TextView {
-        val d = hostContext.resources.displayMetrics.density
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        return TextView(hostContext).apply {
-            text = label
+    private fun makeSecondaryButton(label: String, textColorHex: String = "#E2E8F0", onClick: () -> Unit): TextView =
+        com.primeott.app.presentation.common.CineMaxUiKit.makeButton(
+            context = hostContext,
+            label = label,
+            primary = false,
+            heightDp = 46,
+            onClick = onClick
+        ).apply {
             setTextColor(Color.parseColor(textColorHex))
-            textSize = 13.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            if (lg.isGlassMode(hostContext)) {
-                background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1.1f, pillShape = true)
-            } else {
-                setBackgroundResource(R.drawable.wt_bg_btn_glass)
-            }
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
-                topMargin = dp(8)
-            }
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8)
             com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
-            setOnClickListener { onClick() }
         }
-    }
 
     fun showCreateRoomDialog(
         defaultUserName: String,
@@ -1217,19 +1179,17 @@ class WatchRoomDialogs(
         )
 
         val makeSwitchRow = { iconRes: Int, label: String, checked: Boolean, onChanged: (Boolean) -> Unit ->
-            val lg = com.primeott.app.presentation.common.LiquidGlassKit
-            val card = lg.makeGlassGroupCard(hostContext).apply {
-                (layoutParams as? LinearLayout.LayoutParams)?.bottomMargin = dp(10)
-            }
-            val (row, _) = lg.makeGlassSwitchRow(
-                context = hostContext,
-                title = label,
-                iconRes = iconRes,
-                checked = checked,
-                onChanged = onChanged
+            val (wrap, card) = com.primeott.app.presentation.common.CineMaxUiKit.makeSettingsSection(hostContext)
+            (wrap.layoutParams as? LinearLayout.LayoutParams)?.bottomMargin = dp(10)
+            card.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeSettingsToggleRow(
+                    context = hostContext,
+                    title = label,
+                    checked = checked,
+                    onCheckedChange = onChanged
+                )
             )
-            card.addView(row)
-            card
+            wrap
         }
 
         root.addView(makeSwitchRow(R.drawable.ic_wt_lock, hostContext.getString(R.string.wt_host_lock_chat), room.isChatLocked) { locked ->

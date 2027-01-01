@@ -166,13 +166,14 @@ class WatchRoomSubtitleManager(
     fun showSubtitlesDialog(fallbackStreamId: String) {
         val dialog = Dialog(hostContext)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        com.primeott.app.presentation.common.CineMaxGlass.applyDialogWindowScrim(dialog.window, hostContext)
 
         val screenW = hostContext.resources.displayMetrics.widthPixels
         val dialogWidthPx = min((screenW * 0.90f).toInt(), WatchRoomUtils.dp(hostContext, 370))
 
         val root = LayoutInflater.from(hostContext).inflate(R.layout.dialog_subtitles_sheet, null, false) as LinearLayout
-        root.background = WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#F4101218"), 20f, Color.parseColor("#33FFFFFF"), 1f)
+        root.background = com.primeott.app.presentation.common.CineMaxGlass.glassBarDrawable(hostContext, 28f)
+        com.primeott.app.presentation.common.CineMaxUiKit.clipRounded(root, 28f)
 
         val tabSwitchBox = root.findViewById<LinearLayout>(R.id.tabSwitchBox)
         tabSwitchBox.background = WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#14FFFFFF"), 12f, Color.parseColor("#22FFFFFF"), 1f)

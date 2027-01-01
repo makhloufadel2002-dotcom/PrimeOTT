@@ -757,10 +757,10 @@ class MainActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed) return
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
-        val fontReg = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(this)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(this)
 
-        val (sheet, root) = com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(this)
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f)
         root.gravity = android.view.Gravity.CENTER_HORIZONTAL
 
         // Glowing Live Invite Pill

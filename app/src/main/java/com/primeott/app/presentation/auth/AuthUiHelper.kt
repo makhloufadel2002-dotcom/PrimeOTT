@@ -320,56 +320,48 @@ object AuthUiHelper {
     }
 
     /**
-     * Clean, modern Support Bottom Sheet for Login & Register screens:
-     * - Title: "Besoin d'aide ?" (localized) + Subtitle: "Notre équipe vous répond sous 24 h"
-     * - Top-end ✕ close button (no big red bottom Close button)
-     * - Only the 2 icon-equipped clickable cards (Telegram + Email)
+     * Literal CineMax Support Bottom Sheet (32dp cinemaxGlassBar, makeSheetHeader, makeSettingsSection, BadgeSky/BadgeBlue rows).
      */
     fun showSupportBottomSheet(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        val (sheet, root) = lg.createGlassBottomSheet(activity)
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(activity, cornerRadiusDp = 32f)
 
         root.addView(
-            lg.makeSheetHeader(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
                 context = activity,
                 title = activity.getString(R.string.support_sheet_title),
                 subtitle = activity.getString(R.string.support_sheet_subtitle),
-                iconRes = R.drawable.ic_set_support,
-                accentHex = "#FF3B47",
                 onClose = { sheet.dismiss() }
             )
         )
 
-        val group = lg.makeGlassGroupCard(activity)
-        group.addView(
-            lg.makeGlassOptionRow(
+        val (wrap, card) = com.primeott.app.presentation.common.CineMaxUiKit.makeSettingsSection(activity)
+        card.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSettingsNavRow(
                 context = activity,
                 title = activity.getString(R.string.support_card_telegram_support),
                 subtitle = telegramSupportHandle(),
                 iconRes = R.drawable.ic_telegram_channel,
-                iconTintHex = "#E2E8F0",
-                showChevron = true
+                badgeColor = com.primeott.app.presentation.common.CineMaxColors.TelegramBlue
             ) {
                 sheet.dismiss()
                 openTelegramSupport(activity)
             }
         )
-        group.addView(lg.makeHairlineDivider(activity))
-        group.addView(
-            lg.makeGlassOptionRow(
+        card.addView(com.primeott.app.presentation.common.CineMaxUiKit.makeSettingsDivider(activity))
+        card.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSettingsNavRow(
                 context = activity,
                 title = activity.getString(R.string.support_card_email),
                 subtitle = SUPPORT_EMAIL,
                 iconRes = R.drawable.ic_auth_mail,
-                iconTintHex = "#E2E8F0",
-                showChevron = true
+                badgeColor = com.primeott.app.presentation.common.CineMaxColors.BadgeBlue
             ) {
                 sheet.dismiss()
                 openSupportEmail(activity)
             }
         )
-        root.addView(group)
+        root.addView(wrap)
         sheet.show()
     }
 
@@ -377,26 +369,24 @@ object AuthUiHelper {
         if (activity.isFinishing || activity.isDestroyed) return
         val d = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        val (sheet, root) = lg.createGlassBottomSheet(activity)
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(activity, cornerRadiusDp = 32f, scrollable = true)
         root.addView(
-            lg.makeSheetHeader(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
                 context = activity,
                 title = activity.getString(R.string.auth_privacy),
-                iconRes = R.drawable.ic_set_shield,
-                accentHex = "#FF3B47",
                 onClose = { sheet.dismiss() }
             )
         )
-        val group = lg.makeGlassGroupCard(activity)
-        group.addView(TextView(activity).apply {
+        val (wrap, card) = com.primeott.app.presentation.common.CineMaxUiKit.makeSettingsSection(activity)
+        card.addView(TextView(activity).apply {
             text = activity.getString(R.string.auth_privacy_info)
-            setTextColor(Color.parseColor("#D6DCE6"))
+            setTextColor(com.primeott.app.presentation.common.CineMaxColors.TextSecondary)
             textSize = 13.5f
+            typeface = com.primeott.app.presentation.common.AppFontManager.getRegular(activity)
             setLineSpacing(dp(4).toFloat(), 1.0f)
             setPadding(dp(16), dp(14), dp(16), dp(14))
         })
-        root.addView(group)
+        root.addView(wrap)
         sheet.show()
     }
 

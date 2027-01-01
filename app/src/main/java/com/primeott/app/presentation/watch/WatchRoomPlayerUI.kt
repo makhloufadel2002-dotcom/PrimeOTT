@@ -1043,208 +1043,96 @@ class WatchRoomPlayerUI(
             return
         }
 
-        val dialog = Dialog(hostContext)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val d = hostContext.resources.displayMetrics.density
-        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(hostContext)
-        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(hostContext)
-        val widthPx = WatchRoomUtils.dp(hostContext, 290)
-        val card = LinearLayout(hostContext).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(hostContext)
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#2EFFFFFF")
-            setPadding(WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 14), WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 16))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        card.addView(View(hostContext).apply {
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
-            layoutParams = LinearLayout.LayoutParams(WatchRoomUtils.dp(hostContext, 44), WatchRoomUtils.dp(hostContext, 3)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = WatchRoomUtils.dp(hostContext, 12)
-            }
-        })
-
-        val header = TextView(hostContext).apply {
-            text = hostContext.getString(R.string.player_servers_title)
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            typeface = fontBold
-            setPadding(WatchRoomUtils.dp(hostContext, 4), 0, WatchRoomUtils.dp(hostContext, 4), WatchRoomUtils.dp(hostContext, 12))
-        }
-        card.addView(header)
-
-        val scroll = ScrollView(hostContext)
-        val listCol = LinearLayout(hostContext).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(listCol)
-        card.addView(scroll)
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(hostContext, cornerRadiusDp = 34f, scrollable = true)
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = hostContext,
+                title = hostContext.getString(R.string.player_servers_title),
+                onClose = { sheet.dismiss() }
+            )
+        )
 
         val currentIdx = getCurrentProviderIndex()
         providers.forEachIndexed { idx, srv ->
-            val isSel = idx == currentIdx
-            val row = LinearLayout(hostContext).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = if (isSel) {
-                    WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#2BE50914"), 12f, Color.parseColor("#99E50914"), 1f)
-                } else {
-                    WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#12FFFFFF"), 12f, Color.parseColor("#1AFFFFFF"), 1f)
-                }
-                setPadding(WatchRoomUtils.dp(hostContext, 13), WatchRoomUtils.dp(hostContext, 11), WatchRoomUtils.dp(hostContext, 13), WatchRoomUtils.dp(hostContext, 11))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = WatchRoomUtils.dp(hostContext, 7)
-                }
-                setOnClickListener {
-                    dialog.dismiss()
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = hostContext,
+                    title = srv.label.ifBlank { "REYZO ${idx + 1}" },
+                    selected = idx == currentIdx
+                ) {
+                    sheet.dismiss()
                     onServerSelected(idx, srv)
                 }
-            }
-            val nameTv = TextView(hostContext).apply {
-                text = srv.label.ifBlank { "REYZO ${idx + 1}" }
-                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#D4D6DE"))
-                textSize = 13.5f
-                typeface = if (isSel) fontBold else fontReg
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            row.addView(nameTv)
-            if (isSel) {
-                val ivCheck = ImageView(hostContext).apply {
-                    setImageDrawable(VectorIcons.createCheckMarkIcon(hostContext, Color.parseColor("#10B981")))
-                    layoutParams = LinearLayout.LayoutParams(WatchRoomUtils.dp(hostContext, 16), WatchRoomUtils.dp(hostContext, 16))
-                }
-                row.addView(ivCheck)
-            }
-            listCol.addView(row)
+            )
         }
-
-        dialog.setContentView(card)
-        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(card)
+        sheet.show()
     }
 
     private fun showQualityPopup() {
-        val dialog = Dialog(hostContext)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val d = hostContext.resources.displayMetrics.density
-        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(hostContext)
-        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(hostContext)
-        val widthPx = WatchRoomUtils.dp(hostContext, 290)
-        val card = LinearLayout(hostContext).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(hostContext)
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#2EFFFFFF")
-            setPadding(WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 14), WatchRoomUtils.dp(hostContext, 18), WatchRoomUtils.dp(hostContext, 16))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        card.addView(View(hostContext).apply {
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
-            layoutParams = LinearLayout.LayoutParams(WatchRoomUtils.dp(hostContext, 44), WatchRoomUtils.dp(hostContext, 3)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = WatchRoomUtils.dp(hostContext, 12)
-            }
-        })
-
-        val header = TextView(hostContext).apply {
-            text = hostContext.getString(R.string.player_quality_title)
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            typeface = fontBold
-            setPadding(WatchRoomUtils.dp(hostContext, 4), 0, WatchRoomUtils.dp(hostContext, 4), WatchRoomUtils.dp(hostContext, 12))
-        }
-        card.addView(header)
-
-        fun buildQualityRow(title: String, badgeText: String, isSel: Boolean, onTap: () -> Unit): LinearLayout {
-            return LinearLayout(hostContext).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = if (isSel) {
-                    WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#2BE50914"), 12f, Color.parseColor("#99E50914"), 1f)
-                } else {
-                    WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#12FFFFFF"), 12f, Color.parseColor("#1AFFFFFF"), 1f)
-                }
-                setPadding(WatchRoomUtils.dp(hostContext, 13), WatchRoomUtils.dp(hostContext, 11), WatchRoomUtils.dp(hostContext, 13), WatchRoomUtils.dp(hostContext, 11))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = WatchRoomUtils.dp(hostContext, 7)
-                }
-                addView(TextView(hostContext).apply {
-                    text = title
-                    setTextColor(if (isSel) Color.WHITE else Color.parseColor("#D4D6DE"))
-                    textSize = 13.5f
-                    typeface = if (isSel) fontBold else fontReg
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                if (badgeText.isNotBlank()) {
-                    addView(TextView(hostContext).apply {
-                        text = badgeText
-                        setTextColor(if (isSel) Color.WHITE else Color.parseColor("#9CA3AF"))
-                        textSize = 10.5f
-                        typeface = fontBold
-                        setPadding(WatchRoomUtils.dp(hostContext, 7), WatchRoomUtils.dp(hostContext, 2), WatchRoomUtils.dp(hostContext, 7), WatchRoomUtils.dp(hostContext, 2))
-                        background = WatchRoomUtils.makeRoundedBg(hostContext, Color.parseColor("#1CFFFFFF"), 6f, Color.parseColor("#2AFFFFFF"), 1f)
-                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                            marginEnd = if (isSel) WatchRoomUtils.dp(hostContext, 8) else 0
-                        }
-                    })
-                }
-                if (isSel) {
-                    addView(ImageView(hostContext).apply {
-                        setImageDrawable(VectorIcons.createCheckMarkIcon(hostContext, Color.parseColor("#10B981")))
-                        layoutParams = LinearLayout.LayoutParams(WatchRoomUtils.dp(hostContext, 16), WatchRoomUtils.dp(hostContext, 16))
-                    })
-                }
-                setOnClickListener { onTap() }
-            }
-        }
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(hostContext, cornerRadiusDp = 32f, scrollable = true)
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = hostContext,
+                title = hostContext.getString(R.string.player_quality_title),
+                onClose = { sheet.dismiss() }
+            )
+        )
 
         if (isUsingLiveVlc()) {
             val activeSrc = liveTvPlayerEngine.getSources().getOrNull(liveTvPlayerEngine.getCurrentIndex())
             val selectedKey = liveTvPlayerEngine.getSelectedQualityKey()
             val detectedBadge = liveTvPlayerEngine.getCurrentQualityBadge().ifBlank { "AUTO" }
 
-            val isAutoSel = selectedKey == "AUTO"
-            card.addView(buildQualityRow("Auto ($detectedBadge)", "SMART", isAutoSel) {
-                liveTvPlayerEngine.selectQualityForCurrentServer("AUTO", null)
-                updateQualityPillText("  $detectedBadge")
-                showWatchQualitySwitchHud("Auto ($detectedBadge)")
-                dialog.dismiss()
-            })
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = hostContext,
+                    title = "Auto ($detectedBadge)",
+                    subtitle = "SMART",
+                    selected = selectedKey == "AUTO"
+                ) {
+                    liveTvPlayerEngine.selectQualityForCurrentServer("AUTO", null)
+                    updateQualityPillText("  $detectedBadge")
+                    showWatchQualitySwitchHud("Auto ($detectedBadge)")
+                    sheet.dismiss()
+                }
+            )
 
             activeSrc?.qualities?.forEach { qOpt ->
                 val isSel = selectedKey.equals(qOpt.label, ignoreCase = true) || selectedKey.equals("CUSTOM_${qOpt.label}", ignoreCase = true)
-                card.addView(buildQualityRow(qOpt.label, "", isSel) {
-                    liveTvPlayerEngine.selectQualityForCurrentServer("CUSTOM_${qOpt.label}", qOpt.url, qOpt.label)
-                    updateQualityPillText("  ${qOpt.label}")
-                    showWatchQualitySwitchHud(qOpt.label)
-                    dialog.dismiss()
-                })
+                root.addView(
+                    com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                        context = hostContext,
+                        title = qOpt.label,
+                        selected = isSel
+                    ) {
+                        liveTvPlayerEngine.selectQualityForCurrentServer("CUSTOM_${qOpt.label}", qOpt.url, qOpt.label)
+                        updateQualityPillText("  ${qOpt.label}")
+                        showWatchQualitySwitchHud(qOpt.label)
+                        sheet.dismiss()
+                    }
+                )
             }
-
-            dialog.setContentView(card)
-            com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
-            dialog.show()
-            dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-            com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(card)
+            sheet.show()
             return
         }
 
         val realQualities = playerEngine.getAvailableQualityTracks()
         val detectedBadge = playerEngine.getCurrentDetectedQualityLabel()
 
-        val isAutoSelected = selectedQualityHeight == null
-        card.addView(buildQualityRow("Auto ($detectedBadge)", "SMART", isAutoSelected) {
-            selectedQualityHeight = null
-            playerEngine.selectVideoQualityHeight(null)
-            updateQualityPillText("  $detectedBadge")
-            showWatchQualitySwitchHud("Auto ($detectedBadge)")
-            dialog.dismiss()
-        })
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                context = hostContext,
+                title = "Auto ($detectedBadge)",
+                subtitle = "SMART",
+                selected = selectedQualityHeight == null
+            ) {
+                selectedQualityHeight = null
+                playerEngine.selectVideoQualityHeight(null)
+                updateQualityPillText("  $detectedBadge")
+                showWatchQualitySwitchHud("Auto ($detectedBadge)")
+                sheet.dismiss()
+            }
+        )
 
         realQualities.forEach { qTrack ->
             val qLabel = when {
@@ -1255,21 +1143,22 @@ class WatchRoomPlayerUI(
                 else -> "${qTrack.height}p"
             }
             val badge = "${qTrack.height}p"
-            val isSel = selectedQualityHeight == qTrack.height
-            card.addView(buildQualityRow(qLabel, badge, isSel) {
-                selectedQualityHeight = qTrack.height
-                playerEngine.selectVideoQualityHeight(qTrack.height)
-                updateQualityPillText("  $badge")
-                showWatchQualitySwitchHud("$qLabel ($badge)")
-                dialog.dismiss()
-            })
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = hostContext,
+                    title = qLabel,
+                    subtitle = badge,
+                    selected = selectedQualityHeight == qTrack.height
+                ) {
+                    selectedQualityHeight = qTrack.height
+                    playerEngine.selectVideoQualityHeight(qTrack.height)
+                    updateQualityPillText("  $badge")
+                    showWatchQualitySwitchHud("$qLabel ($badge)")
+                    sheet.dismiss()
+                }
+            )
         }
-
-        dialog.setContentView(card)
-        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(card)
+        sheet.show()
     }
 
     fun openServerPicker() { showServersPopup() }

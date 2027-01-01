@@ -1131,81 +1131,30 @@ class LiveTvFragment : Fragment() {
 
     private fun showScreenSizeDialog() {
         val ctx = requireContext()
-        val dialog = Dialog(ctx)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val d = resources.displayMetrics.density
-        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
-        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
-        val widthPx = dp(310)
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#2EFFFFFF")
-            setPadding(dp(20), dp(14), dp(20), dp(16))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        root.addView(View(ctx).apply {
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(3)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(12)
-            }
-        })
-
-        val title = TextView(ctx).apply {
-            text = getString(R.string.live_screen_size_title)
-            setTextColor(Color.WHITE)
-            textSize = 16.5f
-            typeface = fontBold
-            setPadding(0, 0, 0, dp(12))
-        }
-        root.addView(title)
-
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(ctx, cornerRadiusDp = 32f, scrollable = true)
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = ctx,
+                title = getString(R.string.live_screen_size_title),
+                onClose = { sheet.dismiss() }
+            )
+        )
         screenSizeModes.forEachIndexed { idx, mode ->
-            val isSelected = idx == resizeModeIndex
-            val label = getString(mode.labelResId)
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = makeReeznPillBg(isSelected)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8) }
-                addView(TextView(ctx).apply {
-                    text = label
-                    setTextColor(if (isSelected) Color.WHITE else Color.parseColor("#D4D6DE"))
-                    textSize = 14f
-                    typeface = if (isSelected) fontBold else fontReg
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                if (isSelected) {
-                    addView(android.widget.ImageView(ctx).apply {
-                        setImageDrawable(VectorIcons.createCheckMarkIcon(ctx, Color.parseColor("#10B981")))
-                        layoutParams = LinearLayout.LayoutParams(dp(15), dp(15))
-                    })
-                }
-                setOnClickListener {
-                    resizeModeIndex = idx
-                    ctx.getSharedPreferences(PREF_LIVE_UI, Context.MODE_PRIVATE)
-                        .edit().putInt(KEY_FULLSCREEN_SIZE_MODE, idx).apply()
-                    applyActiveVideoScale(showHud = true, forceSelectedEvenInPortrait = true)
-                    dialog.dismiss()
-                }
+            val row = com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                context = ctx,
+                title = getString(mode.labelResId),
+                selected = idx == resizeModeIndex
+            ) {
+                resizeModeIndex = idx
+                ctx.getSharedPreferences(PREF_LIVE_UI, Context.MODE_PRIVATE)
+                    .edit().putInt(KEY_FULLSCREEN_SIZE_MODE, idx).apply()
+                applyActiveVideoScale(showHud = true, forceSelectedEvenInPortrait = true)
+                sheet.dismiss()
             }
-            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(row, 1.03f, 12f, true)
+            com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(row, 1.03f, 18f, true)
             root.addView(row)
         }
-
-        dialog.setContentView(root)
-        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(root)
+        sheet.show()
     }
 
     private fun showLiveGestureHud(isBrightness: Boolean, percent: Int) {
@@ -1482,7 +1431,7 @@ class LiveTvFragment : Fragment() {
         val ctx = requireContext()
         val dialog = Dialog(ctx)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        com.primeott.app.presentation.common.CineMaxGlass.applyDialogWindowScrim(dialog.window, ctx)
 
         val d = resources.displayMetrics.density
         val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
@@ -1495,14 +1444,14 @@ class LiveTvFragment : Fragment() {
         val rootPanel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(
-                d,
-                if (isInlineFullscreen) 0f else 24f,
-                "#2EFFFFFF"
+            background = com.primeott.app.presentation.common.CineMaxGlass.glassBarDrawable(
+                ctx,
+                if (isInlineFullscreen) 0f else 28f
             )
             setPadding(dp(20), dp(14), dp(20), dp(18))
             layoutParams = ViewGroup.LayoutParams(panelWidth, panelHeight)
         }
+        if (!isInlineFullscreen) com.primeott.app.presentation.common.CineMaxUiKit.clipRounded(rootPanel, 28f)
 
         if (!isInlineFullscreen) {
             rootPanel.addView(View(ctx).apply {
@@ -1670,89 +1619,38 @@ class LiveTvFragment : Fragment() {
 
     private fun showAudioTracksDialog() {
         val ctx = requireContext()
-        val dialog = Dialog(ctx)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val d = resources.displayMetrics.density
-        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
-        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
-        val widthPx = dp(310)
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#2EFFFFFF")
-            setPadding(dp(20), dp(14), dp(20), dp(18))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        root.addView(View(ctx).apply {
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(3)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(12)
-            }
-        })
-
-        val title = TextView(ctx).apply {
-            text = getString(R.string.player_audio_title)
-            setTextColor(Color.WHITE)
-            textSize = 16.5f
-            typeface = fontBold
-            setPadding(0, 0, 0, dp(12))
-        }
-        root.addView(title)
-
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(ctx, cornerRadiusDp = 32f, scrollable = true)
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = ctx,
+                title = getString(R.string.player_audio_title),
+                onClose = { sheet.dismiss() }
+            )
+        )
         val audioTracks = livePlayerEngine?.getDetectedAudioTracks().orEmpty()
         if (audioTracks.isEmpty()) {
-            val defaultRow = TextView(ctx).apply {
-                text = "Default Stream Audio"
-                setTextColor(Color.WHITE)
-                textSize = 14f
-                typeface = fontBold
-                background = makeReeznPillBg(true)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                setOnClickListener { dialog.dismiss() }
-            }
-            root.addView(defaultRow)
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = ctx,
+                    title = "Default Stream Audio",
+                    selected = true
+                ) { sheet.dismiss() }
+            )
         } else {
             audioTracks.forEach { track ->
-                val row = LinearLayout(ctx).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = makeReeznPillBg(track.isSelected)
-                    setPadding(dp(14), dp(12), dp(14), dp(12))
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(8) }
-                    addView(TextView(ctx).apply {
-                        text = track.label
-                        setTextColor(if (track.isSelected) Color.WHITE else Color.parseColor("#D4D6DE"))
-                        textSize = 14f
-                        typeface = if (track.isSelected) fontBold else fontReg
-                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                    })
-                    if (track.isSelected) {
-                        addView(android.widget.ImageView(ctx).apply {
-                            setImageDrawable(VectorIcons.createCheckMarkIcon(ctx, Color.parseColor("#10B981")))
-                            layoutParams = LinearLayout.LayoutParams(dp(15), dp(15))
-                        })
-                    }
-                    setOnClickListener {
+                root.addView(
+                    com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                        context = ctx,
+                        title = track.label,
+                        selected = track.isSelected
+                    ) {
                         livePlayerEngine?.selectAudioTrack(track)
-                        dialog.dismiss()
+                        sheet.dismiss()
                     }
-                }
-                root.addView(row)
+                )
             }
         }
-
-        dialog.setContentView(root)
-        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(root)
+        sheet.show()
     }
 
     private val catalogSyncListener: () -> Unit = {

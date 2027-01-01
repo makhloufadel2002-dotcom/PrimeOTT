@@ -1775,87 +1775,53 @@ class MovieInlinePlayerController(
     }
 
     private fun showAudioTracksDialog(engine: PrimePlayerEngine) {
-        val dialog = Dialog(activity)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val widthPx = dp(285)
-        val card = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            background = makeRoundedBg("#F210131A".toColorInt(), 18f, "#33FFFFFF".toColorInt(), 1f)
-            setPadding(dp(18), dp(16), dp(18), dp(14))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        val header = TextView(activity).apply {
-            text = activity.getString(R.string.player_audio_title)
-            setTextColor(Color.WHITE)
-            textSize = 15.5f
-            typeface = fontBold
-            setPadding(dp(4), 0, dp(4), dp(10))
-        }
-        card.addView(header)
-
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(activity, cornerRadiusDp = 32f, scrollable = true)
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = activity,
+                title = activity.getString(R.string.player_audio_title),
+                onClose = { sheet.dismiss() }
+            )
+        )
         val audioTracks = engine.getAvailableAudioTracks()
         if (audioTracks.isEmpty()) {
-            val defaultRow = TextView(activity).apply {
-                text = "Original Audio Track"
-                setTextColor(Color.WHITE)
-                textSize = 13.5f
-                typeface = fontBold
-                background = makeRoundedBg("#26FFFFFF".toColorInt(), 10f, "#55FFFFFF".toColorInt(), 1f)
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                setOnClickListener { dialog.dismiss() }
-            }
-            card.addView(defaultRow)
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = activity,
+                    title = "Original Audio Track",
+                    selected = true
+                ) { sheet.dismiss() }
+            )
         } else {
             audioTracks.forEach { track ->
-                val row = LinearLayout(activity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = if (track.isSelected) makeRoundedBg("#2EE50914".toColorInt(), 11f, "#80FF4D57".toColorInt(), 1f) else null
-                    setPadding(dp(12), dp(10), dp(12), dp(10))
-                    setOnClickListener {
+                root.addView(
+                    com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                        context = activity,
+                        title = track.label,
+                        selected = track.isSelected
+                    ) {
                         engine.selectAudioTrack(track)
                         Toast.makeText(activity, "Audio: ${track.label}", Toast.LENGTH_SHORT).show()
-                        dialog.dismiss()
+                        sheet.dismiss()
                     }
-                }
-                val tv = TextView(activity).apply {
-                    text = track.label
-                    setTextColor(if (track.isSelected) Color.WHITE else "#CBD5E1".toColorInt())
-                    textSize = 13.5f
-                    typeface = fontBold
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                }
-                row.addView(tv)
-                if (track.isSelected) {
-                    val ivCheck = ImageView(activity).apply {
-                        setImageDrawable(VectorIcons.createCheckMarkIcon(activity, Color.WHITE))
-                        layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
-                    }
-                    row.addView(ivCheck)
-                }
-                card.addView(row)
+                )
             }
         }
-
-        dialog.setContentView(card)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        sheet.show()
     }
 
     private fun showSubtitlesDialog() {
         val dialog = Dialog(activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        com.primeott.app.presentation.common.CineMaxGlass.applyDialogWindowScrim(dialog.window, activity)
 
         val screenW = activity.resources.displayMetrics.widthPixels
         val dialogWidthPx = min((screenW * 0.90f).toInt(), dp(380))
 
         val root = LayoutInflater.from(activity)
             .inflate(R.layout.dialog_subtitles_sheet, null, false) as LinearLayout
-        root.background = makeRoundedBg("#F4101218".toColorInt(), 20f, "#33FFFFFF".toColorInt(), 1f)
+        root.background = com.primeott.app.presentation.common.CineMaxGlass.glassBarDrawable(activity, 28f)
+        com.primeott.app.presentation.common.CineMaxUiKit.clipRounded(root, 28f)
 
         val tabSwitchBox = root.findViewById<LinearLayout>(R.id.tabSwitchBox)
         tabSwitchBox.background = makeRoundedBg("#14FFFFFF".toColorInt(), 12f, "#22FFFFFF".toColorInt(), 1f)
@@ -2472,9 +2438,20 @@ class MovieInlinePlayerController(
     }
 
     private fun showPlaybackSpeedDialog(engine: PrimePlayerEngine) {
-        val dialog = Dialog(activity)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(activity, cornerRadiusDp = 32f, scrollable = true)
+        val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
+        val title = when (lang) {
+            "ar" -> "سرعة التشغيل"
+            "fr" -> "Vitesse de lecture"
+            else -> "Playback Speed"
+        }
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = activity,
+                title = title,
+                onClose = { sheet.dismiss() }
+            )
+        )
 
         val speeds = listOf(
             0.5f to "0.5x",
@@ -2486,34 +2463,22 @@ class MovieInlinePlayerController(
             2.0f to "2x"
         )
 
-        val card = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            background = makeRoundedBg("#F210131A".toColorInt(), 16f, "#33FFFFFF".toColorInt(), 1f)
-            setPadding(dp(22), dp(14), dp(22), dp(14))
-        }
-
         speeds.forEach { (spd, label) ->
-            val isSel = spd == currentPlaybackSpeed
-            val tv = TextView(activity).apply {
-                text = label
-                textSize = 13.5f
-                typeface = fontBold
-                setTextColor(if (isSel) Color.WHITE else "#94A3B8".toColorInt())
-                background = if (isSel) makeRoundedBg("#2EE50914".toColorInt(), 9f, "#80FF4D57".toColorInt(), 1f) else null
-                setPadding(dp(14), dp(9), dp(24), dp(9))
-                setOnClickListener {
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = activity,
+                    title = label,
+                    selected = spd == currentPlaybackSpeed
+                ) {
                     currentPlaybackSpeed = spd
                     engine.player?.playbackParameters = PlaybackParameters(spd)
                     val shortLbl = if (spd == 1.0f) "1x" else "${spd}x"
                     tvBottomSpeedLabel.text = shortLbl
-                    dialog.dismiss()
+                    sheet.dismiss()
                 }
-            }
-            card.addView(tv)
+            )
         }
-
-        dialog.setContentView(card)
-        dialog.show()
+        sheet.show()
     }
 
     private fun updateNetworkBufferTelemetry(p: Player, posMs: Long) {

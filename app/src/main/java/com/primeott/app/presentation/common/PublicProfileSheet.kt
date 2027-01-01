@@ -50,13 +50,10 @@ object PublicProfileSheet {
         val lang = SessionManager.getLanguage(context)
         fun tr(ar: String, fr: String, en: String) = when (lang) { "ar" -> ar; "fr" -> fr; else -> en }
         fun dp(v: Int) = WatchRoomUtils.dp(context, v)
-        val d = context.resources.displayMetrics.density
-        val lg = LiquidGlassKit
-        val isGlass = lg.isGlassMode(context)
         val fontBold = AppFontManager.getBold(context)
         val fontReg = AppFontManager.getRegular(context)
 
-        val (sheet, root) = lg.createGlassBottomSheet(context)
+        val (sheet, root) = CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f, scrollable = true)
 
         val contentBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -80,7 +77,7 @@ object PublicProfileSheet {
             if (profile == null) {
                 contentBox.addView(TextView(context).apply {
                     text = tr("تعذّر تحميل ملف @$username", "Impossible de charger @$username", "Could not load @$username")
-                    setTextColor(Color.parseColor("#A3AEBF"))
+                    setTextColor(CineMaxColors.TextMuted)
                     textSize = 14f
                     typeface = fontReg
                     setPadding(0, dp(28), 0, dp(28))
@@ -88,37 +85,29 @@ object PublicProfileSheet {
                 return@launch
             }
 
-            // Top-end floating glass close button aligned over avatar header
+            // Top-end floating CineMax close button aligned over avatar header
             val topBar = FrameLayout(context).apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             }
             val closeBtn = FrameLayout(context).apply {
-                layoutParams = FrameLayout.LayoutParams(dp(34), dp(34), Gravity.END or Gravity.TOP)
-                background = if (isGlass) {
-                    com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1f, pillShape = true)
-                } else {
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(Color.parseColor("#1AFFFFFF"))
-                        setStroke(dp(1), Color.parseColor("#2AFFFFFF"))
-                    }
-                }
+                layoutParams = FrameLayout.LayoutParams(dp(36), dp(36), Gravity.END or Gravity.TOP)
+                background = CineMaxGlass.glassLightDrawable(context, 999f)
                 addView(ImageView(context).apply {
                     setImageResource(R.drawable.ic_wt_close)
-                    setColorFilter(Color.parseColor("#E2E8F0"))
+                    setColorFilter(CineMaxColors.TextPrimary)
                     layoutParams = FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER)
                 })
                 AnimUtils.attachPressBounce(this)
                 setOnClickListener { sheet.dismiss() }
             }
 
-            // 1. Centered Avatar with luminous refractive aura ring
+            // 1. Centered Avatar with aura ring
             val auraColor = when {
                 profile.isVerified && profile.verifiedBadge == "staff" -> "#E50914"
                 profile.isVerified && profile.verifiedBadge == "gold" -> "#F59E0B"
                 profile.isVerified -> "#1D9BF0"
-                profile.isOnline -> "#10B981"
-                else -> "#64748B"
+                profile.isOnline -> "#22C55E"
+                else -> "#71717A"
             }
             val avFrame = FrameLayout(context).apply {
                 layoutParams = FrameLayout.LayoutParams(dp(86), dp(86), Gravity.CENTER_HORIZONTAL).apply {
@@ -130,16 +119,16 @@ object PublicProfileSheet {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setStroke(dp(2), Color.parseColor(auraColor))
-                    setColor(Color.parseColor("#18FFFFFF"))
+                    setColor(CineMaxColors.OptionFill)
                 }
                 layoutParams = FrameLayout.LayoutParams(dp(86), dp(86))
             })
             val tvInit = TextView(context).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#22252E"))
+                    setColor(CineMaxColors.SurfaceElevated)
                 }
-                setTextColor(Color.WHITE)
+                setTextColor(CineMaxColors.TextPrimary)
                 textSize = 26f
                 typeface = fontBold
                 gravity = Gravity.CENTER
@@ -171,7 +160,7 @@ object PublicProfileSheet {
             // 2. Name + Verified Badge + Handle + Online Status Pill
             contentBox.addView(TextView(context).apply {
                 VerifiedBadgeHelper.applyNameWithBadge(this, profile.displayName, profile.isVerified, profile.verifiedBadge, sizeDp = 20)
-                setTextColor(Color.WHITE)
+                setTextColor(CineMaxColors.TextPrimary)
                 textSize = 20f
                 typeface = fontBold
                 gravity = Gravity.CENTER
@@ -184,14 +173,14 @@ object PublicProfileSheet {
             statusRow.addView(View(context).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor(if (profile.isOnline) "#10B981" else "#64748B"))
+                    setColor(if (profile.isOnline) CineMaxColors.SuccessGreen else CineMaxColors.TextDim)
                 }
                 layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(6) }
             })
             val onlineLabel = if (profile.isOnline) tr("متصل الآن", "En ligne", "Online") else tr("غير متصل", "Hors ligne", "Offline")
             statusRow.addView(TextView(context).apply {
                 text = "@${profile.username}  •  $onlineLabel"
-                setTextColor(Color.parseColor(if (profile.isOnline) "#34D399" else "#9AA4B5"))
+                setTextColor(if (profile.isOnline) CineMaxColors.SuccessGreen else CineMaxColors.TextMuted)
                 textSize = 12.5f
                 typeface = fontReg
             })
@@ -200,18 +189,10 @@ object PublicProfileSheet {
                 contentBox.addView(VerifiedBadgeHelper.createVerifiedPillView(context, profile.verifiedBadge))
             }
 
-            // 3. Frosted Liquid Glass Stats Strip (Movies | Hours | Predictions | Friends)
+            // 3. CineMax Surface Stats Strip
             val statsRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                background = if (isGlass) {
-                    com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 20f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f)
-                } else {
-                    GradientDrawable().apply {
-                        cornerRadius = dp(18).toFloat()
-                        setColor(Color.parseColor("#14FFFFFF"))
-                        setStroke(dp(1), Color.parseColor("#1FFFFFFF"))
-                    }
-                }
+                background = CineMaxGlass.surfaceCardDrawable(context, 20f)
                 setPadding(dp(8), dp(14), dp(8), dp(14))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = dp(14)
@@ -251,7 +232,7 @@ object PublicProfileSheet {
             addStat("${profile.friendsCount}", tr("أصدقاء", "Amis", "Friends"), false)
             contentBox.addView(statsRow)
 
-            // 4. Rich Presence "Now Watching" Card (Zero Emojis — crisp vector icon + tinted glass)
+            // 4. Rich Presence "Now Watching" Card
             val activeRoomCode = profile.activeRoomCode.ifBlank { profile.nowWatching?.roomCode.orEmpty() }
             val nwTitle = profile.activeRoomTitle.ifBlank { profile.nowWatching?.title.orEmpty() }
             if (nwTitle.isNotBlank()) {
@@ -259,28 +240,26 @@ object PublicProfileSheet {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(12), dp(12), dp(12), dp(12))
-                    background = if (isGlass) {
-                        com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 18f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#3B141A"), strokeWidthDp = 1.1f)
-                    } else {
-                        GradientDrawable(
-                            GradientDrawable.Orientation.LEFT_RIGHT,
-                            intArrayOf(Color.parseColor("#24E50914"), Color.parseColor("#181A22"))
-                        ).apply {
-                            cornerRadius = dp(16).toFloat()
-                            setStroke(dp(1), Color.parseColor("#4CE50914"))
-                        }
-                    }
+                    background = CineMaxGlass.surfaceCardDrawable(
+                        context,
+                        18f,
+                        borderColor = CineMaxColors.alpha(CineMaxColors.accentPrimary, 0.36f)
+                    )
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                         bottomMargin = dp(14)
                     }
                 }
                 nwCard.addView(FrameLayout(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) }
-                    background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 11f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#E50914"), strokeWidthDp = 0.9f)
+                    layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(10) }
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(10).toFloat()
+                        setColor(CineMaxColors.alpha(CineMaxColors.accentPrimary, 0.16f))
+                        setStroke(dp(1).coerceAtLeast(1), CineMaxColors.alpha(CineMaxColors.accentPrimary, 0.28f))
+                    }
                     addView(ImageView(context).apply {
                         setImageResource(if (activeRoomCode.isNotBlank()) R.drawable.ic_wt_tv else R.drawable.ic_wt_movie)
-                        setColorFilter(Color.WHITE)
-                        layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+                        setColorFilter(CineMaxColors.accentPrimary)
+                        layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
                     })
                 })
                 val nwCol = LinearLayout(context).apply {
@@ -293,13 +272,13 @@ object PublicProfileSheet {
                     } else {
                         tr("يشاهد الآن على Reyzo TV", "Regarde sur Reyzo TV", "Watching Now on Reyzo TV")
                     }
-                    setTextColor(Color.parseColor("#FF858D"))
+                    setTextColor(CineMaxColors.accentSoftTint)
                     textSize = 11f
                     typeface = fontBold
                 })
                 nwCol.addView(TextView(context).apply {
                     text = nwTitle
-                    setTextColor(Color.WHITE)
+                    setTextColor(CineMaxColors.TextPrimary)
                     textSize = 14f
                     typeface = fontBold
                     maxLines = 1
@@ -308,12 +287,10 @@ object PublicProfileSheet {
                 nwCard.addView(nwCol)
 
                 if (activeRoomCode.isNotBlank()) {
-                    val btnJoin = lg.makeGlassButton(
+                    val btnJoin = CineMaxUiKit.makeButton(
                         context = context,
                         label = tr("انضم", "Rejoindre", "Join"),
-                        tinted = true,
-                        tintHex = "#E50914",
-                        iconRes = R.drawable.ic_wt_play,
+                        primary = true,
                         heightDp = 36
                     ) {
                         sheet.dismiss()
@@ -328,7 +305,7 @@ object PublicProfileSheet {
                 contentBox.addView(nwCard)
             }
 
-            // 5. Top 3 Favorite Movies Showcase (Vector Star Icon — ZERO emoji!)
+            // 5. Top 3 Favorite Movies Showcase
             if (profile.topPicks.isNotEmpty()) {
                 val topHeader = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -343,7 +320,7 @@ object PublicProfileSheet {
                 })
                 topHeader.addView(TextView(context).apply {
                     text = tr("أفضل اختياراته السينمائية", "Son Top 3 Cinéma", "Top 3 Favorite Picks")
-                    setTextColor(Color.WHITE)
+                    setTextColor(CineMaxColors.TextPrimary)
                     textSize = 13.5f
                     typeface = fontBold
                 })
@@ -394,7 +371,7 @@ object PublicProfileSheet {
                             override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, dp(14).toFloat()) }
                         }
                         clipToOutline = true
-                        setBackgroundColor(Color.parseColor("#20222A"))
+                        setBackgroundColor(CineMaxColors.SurfaceElevated)
                         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(136))
                     }
                     if (pick.poster.startsWith("http")) {
@@ -403,7 +380,7 @@ object PublicProfileSheet {
                     itemCol.addView(iv)
                     itemCol.addView(TextView(context).apply {
                         text = pick.title
-                        setTextColor(Color.parseColor("#E2E8F0"))
+                        setTextColor(CineMaxColors.TextSecondary)
                         textSize = 11f
                         typeface = fontBold
                         maxLines = 1
@@ -420,15 +397,12 @@ object PublicProfileSheet {
 
     /**
      * Lets the signed-in user choose up to 3 favorite movies from their Favorites / Watch History
-     * to showcase on their public REYZO profile card — 100% Liquid Glass!
+     * to showcase on their public REYZO profile card — literal CineMax bottom sheet.
      */
     fun showTopPicksEditor(context: Context) {
         val lang = SessionManager.getLanguage(context)
         fun tr(ar: String, fr: String, en: String) = when (lang) { "ar" -> ar; "fr" -> fr; else -> en }
         fun dp(v: Int) = WatchRoomUtils.dp(context, v)
-        val d = context.resources.displayMetrics.density
-        val lg = LiquidGlassKit
-        val isGlass = lg.isGlassMode(context)
         val fontBold = AppFontManager.getBold(context)
 
         val candidates = ArrayList<TopPickMovie>()
@@ -449,14 +423,12 @@ object PublicProfileSheet {
         }
 
         val selected = LinkedHashSet<String>()
-        val (sheet, root) = lg.createGlassBottomSheet(context)
+        val (sheet, root) = CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f)
         root.addView(
-            lg.makeSheetHeader(
+            CineMaxUiKit.makeSheetHeader(
                 context = context,
                 title = tr("اختر أفضل 3 أفلام لملفك العام", "Choisis ton Top 3 Cinéma", "Choose Your Top 3 Picks"),
                 subtitle = tr("تظهر اختياراتك في بطاقة ملفك الشخصي للأصدقاء", "Affiché sur ta carte profil publique", "Showcased on your public profile card"),
-                iconRes = R.drawable.ic_star_gold,
-                accentHex = "#F59E0B",
                 onClose = { sheet.dismiss() }
             )
         )
@@ -472,14 +444,10 @@ object PublicProfileSheet {
         fun refreshRowStates() {
             rowViews.forEach { (id, row) ->
                 val isSel = selected.contains(id)
-                row.background = when {
-                    isGlass && isSel -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 16f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#3B141A"), strokeWidthDp = 1.2f)
-                    isGlass -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 16f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 0.95f)
-                    else -> GradientDrawable().apply {
-                        cornerRadius = dp(14).toFloat()
-                        setColor(Color.parseColor(if (isSel) "#28E50914" else "#12FFFFFF"))
-                        setStroke(dp(1), Color.parseColor(if (isSel) "#E50914" else "#1EFFFFFF"))
-                    }
+                row.background = GradientDrawable().apply {
+                    cornerRadius = dp(18).toFloat()
+                    setColor(if (isSel) CineMaxColors.alpha(CineMaxColors.accentPrimary, 0.16f) else CineMaxColors.OptionFill)
+                    setStroke(dp(1).coerceAtLeast(1), if (isSel) CineMaxColors.accentPrimary else CineMaxColors.OptionBorder)
                 }
             }
         }
@@ -516,7 +484,7 @@ object PublicProfileSheet {
             row.addView(iv)
             row.addView(TextView(context).apply {
                 text = item.title
-                setTextColor(Color.WHITE)
+                setTextColor(CineMaxColors.TextPrimary)
                 textSize = 13.5f
                 typeface = fontBold
                 maxLines = 1
@@ -531,11 +499,11 @@ object PublicProfileSheet {
         root.addView(scroll)
 
         root.addView(
-            lg.makeGlassButton(
+            CineMaxUiKit.makeButton(
                 context = context,
                 label = tr("حفظ في ملفي العام", "Enregistrer mon Top 3", "Save to Public Profile"),
-                tinted = true,
-                tintHex = "#E50914"
+                primary = true,
+                heightDp = 48
             ) {
                 val chosen = candidates.filter { selected.contains(it.id) }.take(3)
                 ReyzoV4CloudManager.syncProfileShowcaseAsync(context, topPicks = chosen)

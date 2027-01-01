@@ -1,7 +1,6 @@
 package com.primeott.app.presentation.auth
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -71,11 +70,7 @@ class RegisterActivity : AppCompatActivity() {
         setContentView(R.layout.activity_register_royal)
         val registerScrollContent = findViewById<View>(R.id.registerScrollContent)
         val registerMainCard = findViewById<View>(R.id.registerMainCard)
-        registerMainCard?.background = com.primeott.app.presentation.common.LiquidGlassDrawable(
-            cornerRadiusPx = 26f * resources.displayMetrics.density,
-            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.AUTH_SHEET,
-            strokeWidthPx = (1.25f * resources.displayMetrics.density).coerceAtLeast(2f)
-        )
+        registerMainCard?.background = com.primeott.app.presentation.common.CineMaxGlass.glassBarDrawable(this, 32f)
         AuthUiHelper.applyResponsiveAuthLayout(
             activity = this,
             scrollContent = registerScrollContent,
@@ -144,25 +139,46 @@ class RegisterActivity : AppCompatActivity() {
         }
 
         val openAvatarMenu = View.OnClickListener {
-            val options = arrayOf(
-                getString(R.string.profile_avatar_pick),
-                "👑 اختيار أفاتار افتراضي (Choose Default Avatar)",
-                getString(R.string.profile_avatar_remove)
+            val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f)
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                    context = this,
+                    title = getString(R.string.profile_avatar_title),
+                    onClose = { sheet.dismiss() }
+                )
             )
-            AlertDialog.Builder(this)
-                .setTitle(getString(R.string.profile_avatar_title))
-                .setItems(options) { _, which ->
-                    when (which) {
-                        0 -> {
-                            val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
-                            galleryLauncher.launch(intent)
-                        }
-                        1 -> showDefaultAvatarPicker()
-                        2 -> removeProfilePicture()
-                    }
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = this,
+                    title = getString(R.string.profile_avatar_pick),
+                    iconRes = android.R.drawable.ic_menu_gallery
+                ) {
+                    sheet.dismiss()
+                    val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+                    galleryLauncher.launch(intent)
                 }
-                .setNegativeButton(getString(R.string.common_close), null)
-                .show()
+            )
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = this,
+                    title = "👑 اختيار أفاتار افتراضي",
+                    subtitle = "Choose Default Avatar"
+                ) {
+                    sheet.dismiss()
+                    showDefaultAvatarPicker()
+                }
+            )
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeButton(
+                    context = this,
+                    label = getString(R.string.profile_avatar_remove),
+                    destructive = true
+                ) {
+                    sheet.dismiss()
+                    removeProfilePicture()
+                }
+            )
+            sheet.show()
         }
         flProfilePictureContainer.setOnClickListener(openAvatarMenu)
         btnUploadProfilePic.setOnClickListener(openAvatarMenu)
@@ -382,12 +398,10 @@ class RegisterActivity : AppCompatActivity() {
         fun tr(ar: String, fr: String, en: String) = when (lang) { "fr" -> fr; "en" -> en; else -> ar }
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
-            ?: android.graphics.Typeface.DEFAULT_BOLD
-        val fontReg = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
-            ?: android.graphics.Typeface.DEFAULT
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(this)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(this)
 
-        val (sheet, sheetCard) = com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(this)
+        val (sheet, sheetCard) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f, scrollable = true)
         sheet.setCancelable(true)
         sheet.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
@@ -404,18 +418,13 @@ class RegisterActivity : AppCompatActivity() {
         }
         sheetCard.addView(scroll)
 
-        // Mail shield vector badge (zero emoji)
+        // CineMax Double-Ring Mail Badge
         root.addView(FrameLayout(this).apply {
-            background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(
-                resources.displayMetrics.density, 99f,
-                com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED,
-                tintColor = Color.parseColor("#E50914"),
-                strokeWidthDp = 1.2f, pillShape = true
-            )
+            background = com.primeott.app.presentation.common.CineMaxGlass.haloChipDrawable(this@RegisterActivity, 999f)
             layoutParams = LinearLayout.LayoutParams(dp(64), dp(64)).apply { bottomMargin = dp(14) }
             addView(ImageView(this@RegisterActivity).apply {
                 setImageResource(R.drawable.ic_auth_mail)
-                setColorFilter(Color.WHITE)
+                setColorFilter(com.primeott.app.presentation.common.CineMaxColors.haloOrTextPrimary)
                 layoutParams = FrameLayout.LayoutParams(dp(28), dp(28), android.view.Gravity.CENTER)
             })
         })
@@ -668,19 +677,40 @@ class RegisterActivity : AppCompatActivity() {
     }
 
     private fun showDefaultAvatarPicker() {
-        val avatars = arrayOf("👑 الملكي (Royal)", "🦁 الأسد الذهبي", "⚽ نجم الملاعب", "🎬 عاشق السينما", "🦅 الصقر")
-        val emojis = arrayOf("👑", "🦁", "⚽", "🎬", "🦅")
-        AlertDialog.Builder(this)
-            .setTitle("اختر الأفاتار الافتراضي (Choose Default Avatar)")
-            .setItems(avatars) { _, which ->
-                selectedDefaultAvatar = emojis[which]
-                selectedImageUri = null
-                ivProfileAvatar.visibility = View.GONE
-                tvEmojiAvatarOverlay.visibility = View.VISIBLE
-                tvEmojiAvatarOverlay.text = emojis[which]
-                btnRemoveProfilePic.visibility = View.VISIBLE
-            }
-            .show()
+        val avatars = listOf(
+            "👑" to "👑 الملكي (Royal)",
+            "🦁" to "🦁 الأسد الذهبي",
+            "⚽" to "⚽ نجم الملاعب",
+            "🎬" to "🎬 عاشق السينما",
+            "🦅" to "🦅 الصقر"
+        )
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f)
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = this,
+                title = "اختر الأفاتار الافتراضي",
+                subtitle = "Choose Default Avatar",
+                onClose = { sheet.dismiss() }
+            )
+        )
+        avatars.forEach { (emoji, label) ->
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = this,
+                    title = label,
+                    selected = selectedDefaultAvatar == emoji
+                ) {
+                    selectedDefaultAvatar = emoji
+                    selectedImageUri = null
+                    ivProfileAvatar.visibility = View.GONE
+                    tvEmojiAvatarOverlay.visibility = View.VISIBLE
+                    tvEmojiAvatarOverlay.text = emoji
+                    btnRemoveProfilePic.visibility = View.VISIBLE
+                    sheet.dismiss()
+                }
+            )
+        }
+        sheet.show()
     }
 
     private fun removeProfilePicture() {

@@ -407,130 +407,62 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showServersQualityDialog() {
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val widthPx = (310 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.bg_servers_dialog_card)
-            setPadding(48, 36, 48, 28)
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        val titleView = TextView(this).apply {
-            text = "Servers"
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            setPadding(0, 0, 0, 24)
-        }
-        root.addView(titleView)
-
-        val divider = View(this).apply {
-            setBackgroundColor(Color.parseColor("#262932"))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2).apply {
-                bottomMargin = 12
-            }
-        }
-        root.addView(divider)
-
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 34f, scrollable = true)
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = this,
+                title = getString(R.string.player_servers_title),
+                onClose = { sheet.dismiss() }
+            )
+        )
         sourcesList.forEachIndexed { idx: Int, src: StreamSource ->
-            val isSelected = idx == currentSourceIndex
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(12, 24, 12, 24)
-                setOnClickListener {
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = this,
+                    title = src.label,
+                    selected = idx == currentSourceIndex
+                ) {
                     activateSourceAtIndex(idx)
-                    dialog.dismiss()
+                    sheet.dismiss()
                 }
-            }
-
-            val labelTv = TextView(this).apply {
-                text = src.label
-                textSize = 16f
-                setTextColor(if (isSelected) Color.parseColor("#FF2A2A") else Color.WHITE)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-
-            val checkTv = TextView(this).apply {
-                text = if (isSelected) "✓" else ""
-                textSize = 18f
-                setTextColor(Color.parseColor("#FF2A2A"))
-            }
-
-            row.addView(labelTv)
-            row.addView(checkTv)
-            root.addView(row)
+            )
         }
-
-        dialog.setContentView(root)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        sheet.show()
     }
 
     private fun showAudioTracksDialog() {
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val widthPx = (310 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.bg_servers_dialog_card)
-            setPadding(48, 36, 48, 28)
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        val titleView = TextView(this).apply {
-            text = getString(R.string.player_audio_title)
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            setPadding(0, 0, 0, 24)
-        }
-        root.addView(titleView)
-
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f, scrollable = true)
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = this,
+                title = getString(R.string.player_audio_title),
+                onClose = { sheet.dismiss() }
+            )
+        )
         val tracks = playerEngine.getAvailableAudioTracks()
         if (tracks.isEmpty()) {
-            root.addView(TextView(this).apply {
-                text = "✓  Default Audio"
-                textSize = 15.5f
-                setTextColor(Color.parseColor("#FF2A2A"))
-                setPadding(12, 20, 12, 20)
-                setOnClickListener { dialog.dismiss() }
-            })
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = this,
+                    title = "Default Audio",
+                    selected = true
+                ) { sheet.dismiss() }
+            )
         } else {
             tracks.forEach { tr ->
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(12, 22, 12, 22)
-                    setOnClickListener {
+                root.addView(
+                    com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                        context = this,
+                        title = tr.label,
+                        selected = tr.isSelected
+                    ) {
                         playerEngine.selectAudioTrack(tr)
-                        dialog.dismiss()
+                        sheet.dismiss()
                     }
-                }
-                row.addView(TextView(this).apply {
-                    text = tr.label
-                    textSize = 15.5f
-                    setTextColor(if (tr.isSelected) Color.parseColor("#FF2A2A") else Color.WHITE)
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                if (tr.isSelected) {
-                    row.addView(TextView(this).apply {
-                        text = "✓"
-                        textSize = 17f
-                        setTextColor(Color.parseColor("#FF2A2A"))
-                    })
-                }
-                root.addView(row)
+                )
             }
         }
-
-        dialog.setContentView(root)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        sheet.show()
     }
 
     private fun hideSystemUI() {

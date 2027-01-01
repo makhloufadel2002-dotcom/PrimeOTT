@@ -1319,91 +1319,15 @@ class HomeFragment : Fragment() {
         onConfirm: () -> Unit
     ) {
         val ctx = requireContext()
-        val d = ctx.resources.displayMetrics.density
-        val dialog = Dialog(ctx)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val mediumFont = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
-        val regularFont = com.primeott.app.presentation.common.AppFontManager.getRegular(ctx)
-
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#33FFFFFF")
-            setPadding((22 * d).toInt(), (16 * d).toInt(), (22 * d).toInt(), (18 * d).toInt())
-        }
-
-        card.addView(View(ctx).apply {
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
-            layoutParams = LinearLayout.LayoutParams((46 * d).toInt(), (3 * d).toInt()).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = (12 * d).toInt()
-            }
-        })
-
-        val tvTitle = TextView(ctx).apply {
-            text = titleText
-            setTextColor(Color.WHITE)
-            textSize = 18f
-            typeface = mediumFont
-        }
-
-        val tvMsg = TextView(ctx).apply {
-            text = messageText
-            setTextColor(Color.parseColor("#B4B8C5"))
-            textSize = 13.5f
-            typeface = regularFont
-            setPadding(0, (8 * d).toInt(), 0, (20 * d).toInt())
-        }
-
-        val btnsRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            weightSum = 2f
-        }
-
-        val btnCancel = TextView(ctx).apply {
-            text = getString(R.string.common_cancel)
-            setTextColor(Color.parseColor("#E5E7EB"))
-            textSize = 14f
-            typeface = mediumFont
-            gravity = Gravity.CENTER
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeSecondaryBtnBg(d, 13f)
-            layoutParams = LinearLayout.LayoutParams(0, (44 * d).toInt(), 1f).apply {
-                marginEnd = (6 * d).toInt()
-            }
-            setOnClickListener { dialog.dismiss() }
-        }
-
-        val btnRemove = TextView(ctx).apply {
-            text = confirmLabel
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = mediumFont
-            gravity = Gravity.CENTER
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makePrimaryBtnBg(d, Color.parseColor("#E50914"), 13f)
-            layoutParams = LinearLayout.LayoutParams(0, (44 * d).toInt(), 1f).apply {
-                marginStart = (6 * d).toInt()
-            }
-            setOnClickListener {
-                dialog.dismiss()
-                onConfirm()
-            }
-        }
-
-        btnsRow.addView(btnCancel)
-        btnsRow.addView(btnRemove)
-        card.addView(tvTitle)
-        card.addView(tvMsg)
-        card.addView(btnsRow)
-
-        dialog.setContentView(card)
-        com.primeott.app.presentation.common.AppFontManager.applyToDialog(dialog, dialog.context)
-        dialog.show()
-        val widthPx = (ctx.resources.displayMetrics.widthPixels * 0.86).toInt()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(card)
+        com.primeott.app.presentation.common.CineMaxUiKit.showConfirmDialog(
+            context = ctx,
+            title = titleText,
+            message = messageText,
+            confirmText = confirmLabel,
+            cancelText = getString(R.string.common_cancel),
+            isDestructive = true,
+            onConfirm = onConfirm
+        )
     }
 
     private fun showWatchHistoryFullDialog() {
@@ -2947,59 +2871,31 @@ class VodFragment : Fragment() {
         onSelect: (String, String) -> Unit
     ) {
         val ctx = requireContext()
-        val d = ctx.resources.displayMetrics.density
-        val itemFont = com.primeott.app.presentation.common.AppFontManager.getBold(ctx)
-
-        val container = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(d, 16f, "#38FFFFFF")
-            setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
-        }
-
-        val popupWidth = (205 * d).toInt()
-        val popup = PopupWindow(
-            container,
-            popupWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true
-        ).apply {
-            isOutsideTouchable = true
-            elevation = 20f * d
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        }
-
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(ctx, cornerRadiusDp = 32f, scrollable = true)
+        root.addView(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                context = ctx,
+                title = when (SessionManager.getLanguage(ctx)) {
+                    "ar" -> "ترتيب حسب"
+                    "fr" -> "Trier par"
+                    else -> "Sort By"
+                },
+                onClose = { sheet.dismiss() }
+            )
+        )
         options.forEach { (code, label) ->
-            val isSel = (code == currentCode)
-            val tvItem = TextView(ctx).apply {
-                text = label
-                textSize = 13f
-                typeface = itemFont
-                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#D4D6DE"))
-                background = if (isSel) {
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 10f * d
-                        setColor(Color.parseColor("#3BE50914"))
-                        setStroke((1 * d).toInt(), Color.parseColor("#A6E50914"))
-                    }
-                } else null
-                setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    bottomMargin = (3 * d).toInt()
-                }
-                setOnClickListener {
-                    popup.dismiss()
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                    context = ctx,
+                    title = label,
+                    selected = (code == currentCode)
+                ) {
+                    sheet.dismiss()
                     onSelect(code, label)
                 }
-            }
-            container.addView(tvItem)
+            )
         }
-
-        popup.showAsDropDown(anchor, 0, (6 * d).toInt(), Gravity.END)
+        sheet.show()
     }
 
     override fun onResume() {
@@ -3319,16 +3215,31 @@ class SettingsFragment : Fragment() {
         }
 
         binding.btnChangeAppLanguage.setOnClickListener {
-            val languageOptions = arrayOf("العربية (RTL)", "Français", "English")
-            val codes = arrayOf("ar", "fr", "en")
-            AlertDialog.Builder(ctx)
-                .setTitle("Language")
-                .setItems(languageOptions) { _, which ->
-                    SessionManager.setLanguage(ctx, codes[which])
-                    LocaleHelper.applyLayoutDirection(requireActivity())
-                    requireActivity().recreate()
-                }
-                .show()
+            val langs = listOf("ar" to "العربية (RTL)", "fr" to "Français", "en" to "English")
+            val cur = SessionManager.getLanguage(ctx)
+            val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(ctx, cornerRadiusDp = 32f)
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+                    context = ctx,
+                    title = "Language",
+                    onClose = { sheet.dismiss() }
+                )
+            )
+            langs.forEach { (code, label) ->
+                root.addView(
+                    com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
+                        context = ctx,
+                        title = label,
+                        selected = code == cur
+                    ) {
+                        sheet.dismiss()
+                        SessionManager.setLanguage(ctx, code)
+                        LocaleHelper.applyLayoutDirection(requireActivity())
+                        requireActivity().recreate()
+                    }
+                )
+            }
+            sheet.show()
         }
 
         binding.btnCheckMicPermission.setOnClickListener {

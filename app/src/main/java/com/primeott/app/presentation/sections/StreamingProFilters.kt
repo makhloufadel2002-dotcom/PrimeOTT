@@ -1,18 +1,14 @@
 package com.primeott.app.presentation.sections
 
-import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import com.primeott.app.R
@@ -20,10 +16,11 @@ import com.primeott.app.core.AppConfig
 import com.primeott.app.data.remote.SessionManager
 import com.primeott.app.presentation.common.AnimUtils
 import com.primeott.app.presentation.common.AppFontManager
+import com.primeott.app.presentation.common.CineMaxColors
+import com.primeott.app.presentation.common.CineMaxGlass
+import com.primeott.app.presentation.common.CineMaxUiKit
 import com.primeott.app.presentation.common.DeviceDisplayUtils
 import com.primeott.app.presentation.common.LocaleHelper
-import com.primeott.app.presentation.common.ReyzoPremiumPopups
-import com.primeott.app.presentation.detail.VectorIcons
 
 /**
  * Netflix / HBO-grade Pro Filter Engine & Obsidian UI Pickers for Streaming & Library pages (v4.0.1).
@@ -381,7 +378,7 @@ object StreamingProFilters {
     }
 
     /**
-     * Obsidian luxury option picker modal (ZERO Glass Blue) with checkmark selection and smooth entrance.
+     * Literal CineMax Option Picker Bottom Sheet (32dp cinemaxGlassBar, makeSheetHeader, makeOptionRow).
      */
     fun showObsidianPickerDialog(
         ctx: Context,
@@ -391,210 +388,65 @@ object StreamingProFilters {
         selectedCode: String,
         onSelected: (String) -> Unit
     ) {
-        val d = ctx.resources.displayMetrics.density
-        val fontBold = AppFontManager.getBold(ctx)
-        val fontReg = AppFontManager.getRegular(ctx)
-
-        val dialog = Dialog(ctx)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val screenW = ctx.resources.displayMetrics.widthPixels
-        val screenH = ctx.resources.displayMetrics.heightPixels
-        val widthPx = minOf((screenW * 0.88f).toInt(), dp(ctx, 360))
-
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(ctx)
-            background = ReyzoPremiumPopups.makeObsidianCardBg(d, 24f, "#33FFFFFF")
-            setPadding(dp(ctx, 18), dp(ctx, 14), dp(ctx, 18), dp(ctx, 16))
-        }
-
-        card.addView(View(ctx).apply {
-            background = ReyzoPremiumPopups.makeAccentBar(d, accentColor)
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 48), dp(ctx, 3)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(ctx, 12)
-            }
-        })
-
-        val headerRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(ctx, 4), 0, dp(ctx, 4), dp(ctx, 12))
-        }
-        headerRow.addView(TextView(ctx).apply {
-            text = title
-            setTextColor(Color.WHITE)
-            textSize = 17f
-            typeface = fontBold
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        headerRow.addView(ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_ui_close_x)
-            setColorFilter(Color.parseColor("#A1A1AA"))
-            setPadding(dp(ctx, 6), dp(ctx, 6), dp(ctx, 6), dp(ctx, 6))
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 28))
-            setOnClickListener { dialog.dismiss() }
-        })
-        card.addView(headerRow)
-
-        val scroll = ScrollView(ctx).apply {
-            isVerticalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                minOf((screenH * 0.52f).toInt(), dp(ctx, 380))
+        CineMaxColors.ensureLoaded(ctx)
+        val (sheet, root) = CineMaxUiKit.createCineMaxBottomSheet(ctx, cornerRadiusDp = 32f, scrollable = true)
+        root.addView(
+            CineMaxUiKit.makeSheetHeader(
+                context = ctx,
+                title = title,
+                onClose = { sheet.dismiss() }
             )
-        }
-        val listCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-
+        )
         options.forEach { (code, label) ->
             val isSel = code == selectedCode
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dpF(ctx, 12f)
-                    if (isSel) {
-                        setColor(ColorUtils.setAlphaComponent(accentColor, 48))
-                        setStroke(dp(ctx, 1), ColorUtils.setAlphaComponent(accentColor, 175))
-                    } else {
-                        setColor(Color.parseColor("#12FFFFFF"))
-                        setStroke(dp(ctx, 1), Color.parseColor("#1AFFFFFF"))
-                    }
-                }
-                setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(ctx, 7) }
-
-                addView(TextView(ctx).apply {
-                    text = label
-                    setTextColor(if (isSel) Color.WHITE else Color.parseColor("#D4D6DE"))
-                    textSize = 14f
-                    typeface = if (isSel) fontBold else fontReg
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                if (isSel) {
-                    addView(ImageView(ctx).apply {
-                        setImageDrawable(VectorIcons.createCheckMarkIcon(ctx, Color.parseColor("#10B981")))
-                        layoutParams = LinearLayout.LayoutParams(dp(ctx, 16), dp(ctx, 16))
-                    })
-                }
-                setOnClickListener {
-                    dialog.dismiss()
-                    onSelected(code)
-                }
+            val row = CineMaxUiKit.makeOptionRow(
+                context = ctx,
+                title = label,
+                selected = isSel,
+                accentColor = CineMaxColors.accentPrimary
+            ) {
+                sheet.dismiss()
+                onSelected(code)
             }
-            DeviceDisplayUtils.attachTvFocusEffect(row, 1.03f, 12f, true)
-            listCol.addView(row)
+            DeviceDisplayUtils.attachTvFocusEffect(row, 1.03f, 18f, true)
+            root.addView(row)
         }
-
-        scroll.addView(listCol)
-        card.addView(scroll)
-
-        dialog.setContentView(card)
-        AppFontManager.applyToDialog(dialog, dialog.context)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        ReyzoPremiumPopups.animatePopupEntrance(card)
+        sheet.show()
     }
 
     /**
-     * Netflix / HBO Unified Obsidian Filters Modal (v4.0.5 — Item 19).
-     * Holds Sort (Popular/Trending/Top Rated/Latest/Upcoming), Genre, Release Year & Language
-     * inside a clean popup triggered from the top Filters button next to Search.
+     * Literal CineMax Unified Filters Bottom Sheet (32dp cinemaxGlassBar, 14dp CineMax chips, Done CTA).
      */
     fun showUnifiedFiltersModal(
         ctx: Context,
         isSeries: Boolean,
         currentState: FilterState,
         extraSortOptions: List<Pair<String, String>>? = null,
-        accentColor: Int = Color.parseColor("#E50914"),
+        accentColor: Int = CineMaxColors.accentPrimary,
         onApply: (FilterState) -> Unit
     ) {
-        val dialog = Dialog(ctx)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setDimAmount(0.68f)
-
+        CineMaxColors.ensureLoaded(ctx)
         val fontBold = AppFontManager.getBold(ctx)
         val fontReg = AppFontManager.getRegular(ctx)
-        val d = ctx.resources.displayMetrics.density
-
         var draft = currentState
 
-        val widthPx = minOf((ctx.resources.displayMetrics.widthPixels * 0.94f).toInt(), dp(ctx, 480))
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(ctx)
-            background = ReyzoPremiumPopups.makeObsidianCardBg(d, 24f, "#2EFFFFFF")
-            setPadding(dp(ctx, 18), dp(ctx, 16), dp(ctx, 18), dp(ctx, 18))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        // Top Accent Bar
-        card.addView(View(ctx).apply {
-            background = ReyzoPremiumPopups.makeAccentBar(d, accentColor)
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 56), dp(ctx, 3)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(ctx, 12)
-            }
-        })
-
-        // Header Row: Title + Close
-        val header = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(ctx, 12)
-            }
-        }
-        header.addView(TextView(ctx).apply {
-            text = tr(ctx, "تصفية المكتبة", "Filtrer la bibliothèque", "Filters")
-            setTextColor(Color.WHITE)
-            textSize = 17.5f
-            typeface = fontBold
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        header.addView(TextView(ctx).apply {
-            text = "✕"
-            setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 16f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 34), dp(ctx, 34))
-            setOnClickListener { dialog.dismiss() }
-        })
-        card.addView(header)
-
-        val scroll = ScrollView(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                minOf((ctx.resources.displayMetrics.heightPixels * 0.56f).toInt(), dp(ctx, 430))
+        val (sheet, root) = CineMaxUiKit.createCineMaxBottomSheet(ctx, cornerRadiusDp = 32f, scrollable = true)
+        root.addView(
+            CineMaxUiKit.makeSheetHeader(
+                context = ctx,
+                title = tr(ctx, "تصفية المكتبة", "Filtrer la bibliothèque", "Filters"),
+                onClose = { sheet.dismiss() }
             )
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-        }
+        )
+
         val body = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         }
-        scroll.addView(body)
-        card.addView(scroll)
-
-        fun chipBg(selected: Boolean): GradientDrawable = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 999f
-            if (selected) {
-                setColor(accentColor)
-                setStroke(dp(ctx, 1), ColorUtils.setAlphaComponent(Color.WHITE, 95))
-            } else {
-                setColor(Color.parseColor("#16FFFFFF"))
-                setStroke(dp(ctx, 1), Color.parseColor("#24FFFFFF"))
-            }
-        }
+        root.addView(body)
 
         fun rebuildBody() {
             body.removeAllViews()
@@ -602,11 +454,10 @@ object StreamingProFilters {
             fun addSection(title: String, items: List<Pair<String, String>>, activeCode: String, onPick: (String) -> Unit) {
                 body.addView(TextView(ctx).apply {
                     text = title
-                    setTextColor(Color.parseColor("#94A3B8"))
-                    textSize = 11.5f
+                    setTextColor(CineMaxColors.TextDim)
+                    textSize = 13f
                     typeface = fontBold
-                    letterSpacing = 0.04f
-                    setPadding(dp(ctx, 2), dp(ctx, 4), dp(ctx, 2), dp(ctx, 8))
+                    setPadding(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 8))
                 })
                 val rowScroll = HorizontalScrollView(ctx).apply {
                     isHorizontalScrollBarEnabled = false
@@ -621,10 +472,19 @@ object StreamingProFilters {
                     val sel = code == activeCode
                     val chip = TextView(ctx).apply {
                         text = label
-                        setTextColor(if (sel) Color.WHITE else Color.parseColor("#D4D8E2"))
-                        textSize = 12.5f
+                        setTextColor(if (sel) Color.WHITE else CineMaxColors.TextSecondary)
+                        textSize = 13f
                         typeface = if (sel) fontBold else fontReg
-                        background = chipBg(sel)
+                        background = if (sel) {
+                            CineMaxGlass.accentSurfaceDrawable(ctx, 14f)
+                        } else {
+                            GradientDrawable().apply {
+                                shape = GradientDrawable.RECTANGLE
+                                cornerRadius = dpF(ctx, 14f)
+                                setColor(0x12FFFFFF)
+                                setStroke(dp(ctx, 1).coerceAtLeast(1), CineMaxColors.HairlineBorder)
+                            }
+                        }
                         setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8))
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -636,7 +496,7 @@ object StreamingProFilters {
                         }
                     }
                     AnimUtils.attachPressBounce(chip)
-                    DeviceDisplayUtils.attachTvFocusEffect(chip, 1.04f, 18f, true)
+                    DeviceDisplayUtils.attachTvFocusEffect(chip, 1.04f, 14f, true)
                     row.addView(chip)
                 }
                 rowScroll.addView(row)
@@ -660,40 +520,33 @@ object StreamingProFilters {
 
         rebuildBody()
 
-        // Bottom Actions Row: Reset + Apply
         val btnRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 46)).apply {
-                topMargin = dp(ctx, 12)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(ctx, 8)
             }
         }
-        val btnReset = TextView(ctx).apply {
-            text = tr(ctx, "إعادة ضبط", "Réinitialiser", "Reset")
-            setTextColor(Color.parseColor("#CBD5E1"))
-            textSize = 13.5f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            background = ReyzoPremiumPopups.makeSecondaryBtnBg(d, 14f)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.9f).apply {
-                marginEnd = dp(ctx, 10)
-            }
-            setOnClickListener {
-                draft = FilterState()
-                rebuildBody()
-            }
+        val btnReset = CineMaxUiKit.makeButton(
+            context = ctx,
+            label = tr(ctx, "إعادة ضبط", "Réinitialiser", "Reset"),
+            primary = false,
+            heightDp = 48
+        ) {
+            draft = FilterState()
+            rebuildBody()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 48), 0.9f).apply { marginEnd = dp(ctx, 10) }
         }
-        val btnApply = TextView(ctx).apply {
-            text = tr(ctx, "تطبيق الفلاتر", "Appliquer", "Apply Filters")
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            background = ReyzoPremiumPopups.makePrimaryBtnBg(d, accentColor, 14f)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.4f)
-            setOnClickListener {
-                dialog.dismiss()
-                onApply(draft)
-            }
+        val btnApply = CineMaxUiKit.makeButton(
+            context = ctx,
+            label = tr(ctx, "تطبيق الفلاتر", "Appliquer", "Apply Filters"),
+            primary = true,
+            heightDp = 48
+        ) {
+            sheet.dismiss()
+            onApply(draft)
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 48), 1.4f)
         }
         AnimUtils.attachPressBounce(btnReset)
         AnimUtils.attachPressBounce(btnApply)
@@ -701,12 +554,8 @@ object StreamingProFilters {
         DeviceDisplayUtils.attachTvFocusEffect(btnApply, 1.03f, 14f, true)
         btnRow.addView(btnReset)
         btnRow.addView(btnApply)
-        card.addView(btnRow)
+        root.addView(btnRow)
 
-        dialog.setContentView(card)
-        AppFontManager.applyToDialog(dialog, dialog.context)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        ReyzoPremiumPopups.animatePopupEntrance(card)
+        sheet.show()
     }
 }

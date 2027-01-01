@@ -1944,18 +1944,9 @@ class ContentDetailActivity : AppCompatActivity() {
     }
 
     private fun makeDownloadSheetContainer(widthPx: Int): LinearLayout = LinearLayout(this).apply {
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        val d = resources.displayMetrics.density
         orientation = LinearLayout.VERTICAL
-        background = if (lg.isGlassMode(this@ContentDetailActivity)) {
-            com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 26f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.HYBRID, strokeWidthDp = 1.25f)
-        } else {
-            com.primeott.app.presentation.common.LiquidGlassDrawable(
-                cornerRadiusPx = dp(22).toFloat(),
-                style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.AUTH_SHEET,
-                strokeWidthPx = (1.1f * d).coerceAtLeast(1.5f)
-            )
-        }
+        background = com.primeott.app.presentation.common.CineMaxGlass.glassBarDrawable(this@ContentDetailActivity, 28f)
+        com.primeott.app.presentation.common.CineMaxUiKit.clipRounded(this, 28f)
         setPadding(dp(20), dp(18), dp(20), dp(18))
         layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
@@ -2492,15 +2483,12 @@ class ContentDetailActivity : AppCompatActivity() {
                     val row = LinearLayout(this@ContentDetailActivity).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        background = com.primeott.app.presentation.common.LiquidGlassDrawable(
-                            cornerRadiusPx = dp(14).toFloat(),
-                            style = if (isTop) {
-                                com.primeott.app.presentation.common.LiquidGlassDrawable.Style.CRIMSON_ACTIVE
-                            } else {
-                                com.primeott.app.presentation.common.LiquidGlassDrawable.Style.FROSTED_LIGHT
-                            },
-                            strokeWidthPx = (1.1f * resources.displayMetrics.density).coerceAtLeast(1.5f)
-                        )
+                        val accent = com.primeott.app.presentation.common.CineMaxColors.accentPrimary
+                        background = GradientDrawable().apply {
+                            cornerRadius = dp(18).toFloat()
+                            setColor(if (isTop) com.primeott.app.presentation.common.CineMaxColors.alpha(accent, 0.16f) else com.primeott.app.presentation.common.CineMaxColors.OptionFill)
+                            setStroke(dp(1).coerceAtLeast(1), if (isTop) accent else com.primeott.app.presentation.common.CineMaxColors.OptionBorder)
+                        }
                         setPadding(dp(14), dp(13), dp(14), dp(13))
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -4976,53 +4964,38 @@ class ContentDetailActivity : AppCompatActivity() {
         currentSeason: Int,
         onPicked: (Int) -> Unit
     ) {
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
         val lang = SessionManager.getLanguage(this)
-        val (sheet, root) = lg.createGlassBottomSheet(this)
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f, scrollable = true)
         root.addView(
-            lg.makeSheetHeader(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
                 context = this,
                 title = when (lang) {
                     "ar" -> "اختر الموسم"
                     "fr" -> "Choisir la saison"
                     else -> "Select Season"
                 },
-                iconRes = R.drawable.ic_wt_tv,
-                accentHex = "#FF3B47",
                 onClose = { sheet.dismiss() }
             )
         )
 
-        val scroll = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                minOf(dp(360), dp(totalSeasons * 56 + 16))
-            )
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-        }
-        val group = lg.makeGlassGroupCard(this)
         for (s in 1..totalSeasons) {
             val isSel = s == currentSeason
-            group.addView(
-                lg.makeGlassOptionRow(
+            root.addView(
+                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
                     context = this,
                     title = when (lang) {
                         "ar" -> "الموسم $s"
                         "fr" -> "Saison $s"
                         else -> "Season $s"
                     },
-                    badgeText = "S${s.toString().padStart(2, '0')}",
+                    subtitle = "S${s.toString().padStart(2, '0')}",
                     selected = isSel
                 ) {
                     sheet.dismiss()
                     onPicked(s)
                 }
             )
-            if (s < totalSeasons) group.addView(lg.makeHairlineDivider(this, startInsetDp = 16))
         }
-        scroll.addView(group)
-        root.addView(scroll)
         sheet.show()
     }
 
@@ -5140,19 +5113,16 @@ class ContentDetailActivity : AppCompatActivity() {
             return
         }
 
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        val (sheet, sheetCard) = lg.createGlassBottomSheet(this)
+        val (sheet, sheetCard) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f)
         val layoutDir = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this)
-        val fontBold = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
-        val fontReg = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(this)
+        val fontReg = com.primeott.app.presentation.common.AppFontManager.getRegular(this)
 
         sheetCard.addView(
-            lg.makeSheetHeader(
+            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
                 context = this,
                 title = getString(R.string.ai_detail_sheet_title),
                 subtitle = vod.title,
-                iconRes = R.drawable.ic_ai_sparkle,
-                accentHex = "#FF3B47",
                 onClose = { sheet.dismiss() }
             )
         )
@@ -5181,7 +5151,7 @@ class ContentDetailActivity : AppCompatActivity() {
         val loadingRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(resources.displayMetrics.density, 18f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f)
+            background = com.primeott.app.presentation.common.CineMaxGlass.surfaceCardDrawable(this@ContentDetailActivity, 20f)
             setPadding(dp(14), dp(14), dp(14), dp(14))
         }
         loadingRow.addView(ProgressBar(this).apply {

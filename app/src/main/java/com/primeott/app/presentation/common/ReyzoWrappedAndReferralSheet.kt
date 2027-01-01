@@ -52,8 +52,8 @@ object ReyzoWrappedAndReferralSheet {
         val lang = SessionManager.getLanguage(context)
         fun tr(ar: String, fr: String, en: String) = when (lang) { "ar" -> ar; "fr" -> fr; else -> en }
         fun dp(v: Int) = WatchRoomUtils.dp(context, v)
-        val fontBold = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_bold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
-        val fontReg = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_egular) }.getOrNull() ?: Typeface.DEFAULT
+        val fontBold = AppFontManager.getBold(context)
+        val fontReg = AppFontManager.getRegular(context)
 
         val prefs = context.getSharedPreferences("royal_auth_prefs", Context.MODE_PRIVATE)
         if (prefs.getBoolean("is_guest", false)) {
@@ -68,7 +68,7 @@ object ReyzoWrappedAndReferralSheet {
         val handle = FriendsManager.getCurrentUserKey(context).trim().lowercase(Locale.US)
         val fallbackLink = if (handle.isNotEmpty()) "https://reyzo-tv.pages.dev/?ref=$handle" else "https://reyzo-tv.pages.dev/"
 
-        val (sheet, root) = LiquidGlassKit.createGlassBottomSheet(context)
+        val (sheet, root) = CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f, scrollable = true)
 
         // Official Blue Verified Badge Hero Halo (Vector — matches actual 30-day Blue Badge reward!)
         val heroHalo = FrameLayout(context).apply {

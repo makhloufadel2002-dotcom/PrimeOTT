@@ -90,48 +90,34 @@ object ReyzoPlayerSideSheet {
             if (stroke != null) setStroke(dp(ctx, 1), stroke)
         }
 
-    private fun optionCardBg(ctx: Context, active: Boolean, radiusDp: Float = 16f): android.graphics.drawable.Drawable {
-        val d = ctx.resources.displayMetrics.density
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        if (lg.isGlassMode(ctx)) {
-            return if (active) {
-                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, radiusDp, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = "#3B141A".toColorInt(), strokeWidthDp = 1.2f)
-            } else {
-                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, radiusDp, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 0.95f)
-            }
-        }
-        return GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            if (active) intArrayOf("#24151A".toColorInt(), "#150D11".toColorInt())
-            else intArrayOf("#16171E".toColorInt(), "#101116".toColorInt())
-        ).apply {
+    private fun optionCardBg(ctx: Context, active: Boolean, radiusDp: Float = 18f): android.graphics.drawable.Drawable {
+        val accent = com.primeott.app.presentation.common.CineMaxColors.accentPrimary
+        return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dpF(ctx, radiusDp)
+            setColor(
+                if (active) com.primeott.app.presentation.common.CineMaxColors.alpha(accent, 0.16f)
+                else com.primeott.app.presentation.common.CineMaxColors.OptionFill
+            )
             setStroke(
-                dp(ctx, 1),
-                if (active) "#CCE50914".toColorInt() else "#22FFFFFF".toColorInt()
+                dp(ctx, 1).coerceAtLeast(1),
+                if (active) accent else com.primeott.app.presentation.common.CineMaxColors.OptionBorder
             )
         }
     }
 
     private fun buildCheckBadge(ctx: Context, fontBold: Typeface): View = FrameLayout(ctx).apply {
-        val d = ctx.resources.displayMetrics.density
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        layoutParams = LinearLayout.LayoutParams(dp(ctx, 24), dp(ctx, 24)).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(ctx, 22), dp(ctx, 22)).apply {
             marginStart = dp(ctx, 8)
         }
-        background = if (lg.isGlassMode(ctx)) {
-            com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = "#E50914".toColorInt(), strokeWidthDp = 1f, pillShape = true)
-        } else {
-            GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor("#E50914".toColorInt())
-            }
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(com.primeott.app.presentation.common.CineMaxColors.accentPrimary)
         }
         addView(ImageView(ctx).apply {
             setImageResource(R.drawable.ic_watched_check)
             setColorFilter(Color.WHITE)
-            layoutParams = FrameLayout.LayoutParams(dp(ctx, 13), dp(ctx, 13), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(ctx, 12), dp(ctx, 12), Gravity.CENTER)
         })
     }
 
@@ -158,26 +144,18 @@ object ReyzoPlayerSideSheet {
         callbacks: Callbacks
     ): Dialog {
         val ctx: Context = activity
-        val d = ctx.resources.displayMetrics.density
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        val isGlass = lg.isGlassMode(ctx)
+        com.primeott.app.presentation.common.CineMaxColors.ensureLoaded(ctx)
         val fontBold = AppFontManager.getBold(ctx)
         val fontReg = AppFontManager.getRegular(ctx)
 
         val dialog = Dialog(ctx)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(if (isGlass) 0.48f else 0.56f)
-            if (snapshot.isFullscreen) {
-                setFlags(
-                    WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                    WindowManager.LayoutParams.FLAG_FULLSCREEN
-                )
-            }
-        }
-        if (isGlass) {
-            lg.applyGlassWindowBlur(dialog.window, ctx)
+        com.primeott.app.presentation.common.CineMaxGlass.applyDialogWindowScrim(dialog.window, ctx)
+        if (snapshot.isFullscreen) {
+            dialog.window?.setFlags(
+                WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN
+            )
         }
 
         val dm = ctx.resources.displayMetrics
@@ -195,35 +173,27 @@ object ReyzoPlayerSideSheet {
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            background = when {
-                isGlass -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 26f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.HYBRID, strokeWidthDp = 1.25f)
-                snapshot.isFullscreen -> GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf("#FA111218".toColorInt(), "#FF06070A".toColorInt())
-                ).apply {
-                    shape = GradientDrawable.RECTANGLE
-                    val r = dpF(ctx, 24f)
-                    cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
-                    setStroke(dp(ctx, 1), "#26FFFFFF".toColorInt())
-                }
-                else -> androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.wt_bg_sheet)
-            }
+            background = com.primeott.app.presentation.common.CineMaxGlass.glassBarDrawable(
+                ctx,
+                if (snapshot.isFullscreen) 26f else 32f
+            )
             layoutParams = ViewGroup.LayoutParams(sheetW, sheetH)
         }
+        com.primeott.app.presentation.common.CineMaxUiKit.clipRounded(panel, if (snapshot.isFullscreen) 26f else 32f)
 
-        // Sleek drag pill in portrait
+        // Exact CineMax drag pill in portrait (40x5dp, 0x33FFFFFF)
         if (!snapshot.isFullscreen) {
             panel.addView(View(ctx).apply {
-                background = pillBg(ctx, "#55FFFFFF".toColorInt(), 99f)
-                layoutParams = LinearLayout.LayoutParams(dp(ctx, 42), dp(ctx, 4)).apply {
+                background = pillBg(ctx, 0x33FFFFFF, 3f)
+                layoutParams = LinearLayout.LayoutParams(dp(ctx, 40), dp(ctx, 5)).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
-                    topMargin = dp(ctx, 10)
+                    topMargin = dp(ctx, 12)
                     bottomMargin = dp(ctx, 4)
                 }
             })
         }
 
-        // Top Header: Title + Circular Liquid Glass Close Button
+        // Top Header: Title + Circular CineMax Close Button (36dp glassLight)
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -231,25 +201,17 @@ object ReyzoPlayerSideSheet {
         }
         val tvHeaderTitle = TextView(ctx).apply {
             text = tr(ctx, "إعدادات المشغّل", "Contrôles du lecteur", "Player Controls")
-            setTextColor(Color.WHITE)
-            textSize = 18.5f
+            setTextColor(com.primeott.app.presentation.common.CineMaxColors.TextPrimary)
+            textSize = 18f
             typeface = fontBold
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val btnClose = FrameLayout(ctx).apply {
-            background = if (isGlass) {
-                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1f, pillShape = true)
-            } else {
-                GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor("#1AFFFFFF".toColorInt())
-                    setStroke(dp(ctx, 1), "#2AFFFFFF".toColorInt())
-                }
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 34), dp(ctx, 34))
+            background = com.primeott.app.presentation.common.CineMaxGlass.glassLightDrawable(ctx, 999f)
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 36), dp(ctx, 36))
             addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_wt_close)
-                setColorFilter("#E2E8F0".toColorInt())
+                setColorFilter(com.primeott.app.presentation.common.CineMaxColors.TextPrimary)
                 layoutParams = FrameLayout.LayoutParams(dp(ctx, 14), dp(ctx, 14), Gravity.CENTER)
             })
             setOnClickListener { dialog.dismiss() }
@@ -258,7 +220,7 @@ object ReyzoPlayerSideSheet {
         header.addView(btnClose)
         panel.addView(header)
 
-        // Liquid Glass Segmented Pill Tab Bar
+        // CineMax Segmented Pill Tab Bar
         var activeTab = initialTab
         val tabDefs = listOf(
             InitialTab.SUBTITLES to tr(ctx, "الترجمة", "Sous-titres", "Subtitles"),
@@ -276,12 +238,8 @@ object ReyzoPlayerSideSheet {
         }
         val tabContainer = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = if (isGlass) {
-                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f, pillShape = true)
-            } else {
-                pillBg(ctx, "#14161D".toColorInt(), 99f, "#22FFFFFF".toColorInt())
-            }
-            setPadding(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4))
+            background = pillBg(ctx, com.primeott.app.presentation.common.CineMaxColors.OptionFill, 99f, com.primeott.app.presentation.common.CineMaxColors.OptionBorder)
+            setPadding(dp(ctx, 3), dp(ctx, 3), dp(ctx, 3), dp(ctx, 3))
         }
         tabScroll.addView(tabContainer)
         panel.addView(tabScroll)

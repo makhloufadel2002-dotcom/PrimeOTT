@@ -165,18 +165,16 @@ object InAppUpdater {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setCancelable(!isForce)
         dialog.setCanceledOnTouchOutside(!isForce)
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(0.76f)
-        }
+        CineMaxGlass.applyDialogWindowScrim(dialog.window, activity)
 
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LocaleHelper.layoutDirection(activity)
-            background = ReyzoPremiumPopups.makeObsidianCardBg(d, 26f, "#28FFFFFF")
+            background = CineMaxGlass.dialogSurfaceDrawable(activity, 28f)
             setPadding(dp(22), dp(0), dp(22), dp(22))
             gravity = Gravity.CENTER_HORIZONTAL
         }
+        CineMaxUiKit.clipRounded(card, 28f)
 
         val topAccentBar = View(activity).apply {
             background = ReyzoPremiumPopups.makeAccentBar(d, accentColor)

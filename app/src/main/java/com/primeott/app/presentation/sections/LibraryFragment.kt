@@ -1,28 +1,36 @@
 package com.primeott.app.presentation.sections
 
-import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.core.content.res.ResourcesCompat
 import androidx.fragment.app.Fragment
 import com.primeott.app.R
+import com.primeott.app.presentation.common.CineMaxColors
+import com.primeott.app.presentation.common.CineMaxGlass
+import com.primeott.app.presentation.common.CineMaxUiKit
+import com.primeott.app.presentation.common.LocaleHelper
+import com.primeott.app.presentation.common.NavTransitions
 
 /**
- * LibraryFragment - يدمج شاشتي الأفلام والمسلسلات (VodFragment) داخل تبويب getString(R.string.nav_library_title) مع الإبقاء على الشاشتين كاملتين.
+ * LibraryFragment — CineMaxDesignSystem implementation combining Movies & Series tabs
+ * with literal CineMax screenBackgroundDrawable and 44dp segmented pill tab bar.
  */
 class LibraryFragment : Fragment() {
 
     private var showingSeries = false
-    private lateinit var tabMovies: TextView
-    private lateinit var tabSeries: TextView
+    private var rootLayout: LinearLayout? = null
+    private var switcherContainer: FrameLayout? = null
     private val containerId = View.generateViewId()
+
+    private val themeListener: () -> Unit = {
+        activity?.runOnUiThread {
+            if (!isAdded || view == null) return@runOnUiThread
+            refreshCineMaxChrome()
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -30,51 +38,30 @@ class LibraryFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         val ctx = requireContext()
+        CineMaxColors.ensureLoaded(ctx)
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val fontBold = runCatching { ResourcesCompat.getFont(ctx, R.font.product_sans_bold) }.getOrNull()
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
+            layoutDirection = LocaleHelper.layoutDirection(ctx)
+            background = CineMaxGlass.screenBackgroundDrawable(ctx)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
+        rootLayout = root
 
-        // Top Segmented Switcher (Movies | Series) using existing theme chips
-        val switcherBar = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(12), dp(16), dp(6))
+        val switcherWrap = FrameLayout(ctx).apply {
+            setPadding(dp(16), dp(12), dp(16), dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
-
-        tabMovies = TextView(ctx).apply {
-            text = getString(R.string.lib_movies)
-            textSize = 13f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(8) }
-            setOnClickListener { selectTab(series = false) }
-        }
-
-        tabSeries = TextView(ctx).apply {
-            text = getString(R.string.lib_series)
-            textSize = 13f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f)
-            setOnClickListener { selectTab(series = true) }
-        }
-
-        switcherBar.addView(tabMovies)
-        switcherBar.addView(tabSeries)
-        root.addView(switcherBar)
+        switcherContainer = switcherWrap
+        root.addView(switcherWrap)
 
         val contentFrame = FrameLayout(ctx).apply {
             id = containerId
@@ -92,11 +79,40 @@ class LibraryFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         showingSeries = savedInstanceState?.getBoolean("showing_series", false) ?: false
+        rebuildSegmentedSwitcher()
         selectTab(showingSeries)
-        val topSwitcher = (view as? ViewGroup)?.getChildAt(0)
-        com.primeott.app.presentation.common.NavTransitions.animateTopBarEntrance(
-            topSwitcher,
-            com.primeott.app.presentation.common.NavTransitions.TopBarStyle.LIBRARY_SWEEP
+        CineMaxColors.addThemeChangeListener(themeListener)
+        NavTransitions.animateTopBarEntrance(
+            switcherContainer,
+            NavTransitions.TopBarStyle.LIBRARY_SWEEP
+        )
+    }
+
+    override fun onDestroyView() {
+        CineMaxColors.removeThemeChangeListener(themeListener)
+        rootLayout = null
+        switcherContainer = null
+        super.onDestroyView()
+    }
+
+    private fun refreshCineMaxChrome() {
+        val ctx = context ?: return
+        rootLayout?.background = CineMaxGlass.screenBackgroundDrawable(ctx)
+        rebuildSegmentedSwitcher()
+    }
+
+    private fun rebuildSegmentedSwitcher() {
+        val ctx = context ?: return
+        val wrap = switcherContainer ?: return
+        wrap.removeAllViews()
+        wrap.addView(
+            CineMaxUiKit.makeSegmentedTabBar(
+                context = ctx,
+                tabs = listOf(getString(R.string.lib_movies), getString(R.string.lib_series)),
+                selectedIndex = if (showingSeries) 1 else 0
+            ) { idx ->
+                selectTab(series = idx == 1)
+            }
         )
     }
 
@@ -107,10 +123,6 @@ class LibraryFragment : Fragment() {
 
     private fun selectTab(series: Boolean) {
         showingSeries = series
-        tabMovies.setBackgroundResource(if (!series) R.drawable.wt_bg_chip_active else R.drawable.wt_bg_chip_inactive)
-        tabMovies.setTextColor(if (!series) Color.WHITE else Color.parseColor("#C2CCDC"))
-        tabSeries.setBackgroundResource(if (series) R.drawable.wt_bg_chip_active else R.drawable.wt_bg_chip_inactive)
-        tabSeries.setTextColor(if (series) Color.WHITE else Color.parseColor("#C2CCDC"))
 
         val targetTag = if (series) "LIB_SERIES" else "LIB_MOVIES"
         val otherTag = if (series) "LIB_MOVIES" else "LIB_SERIES"

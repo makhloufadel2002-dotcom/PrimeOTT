@@ -1,6 +1,5 @@
 package com.primeott.app.presentation.downloads
 
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -21,26 +20,25 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.primeott.app.R
 import com.primeott.app.data.remote.DownloadedVodRecord
 import com.primeott.app.data.remote.SessionManager
 import com.primeott.app.domain.model.VodItem
 import com.primeott.app.presentation.common.AnimUtils
+import com.primeott.app.presentation.common.AppFontManager
+import com.primeott.app.presentation.common.CineMaxColors
+import com.primeott.app.presentation.common.CineMaxGlass
+import com.primeott.app.presentation.common.CineMaxUiKit
 import com.primeott.app.presentation.common.DeviceDisplayUtils
-import com.primeott.app.presentation.common.LiquidGlassDrawable
 import com.primeott.app.presentation.common.LocaleHelper
 import com.primeott.app.presentation.detail.ContentDetailActivity
 import com.primeott.app.presentation.player.ActiveDownloadState
@@ -51,12 +49,11 @@ import java.io.File
 import java.util.Locale
 
 /**
- * DownloadsActivity — مركز التحميلات الكامل بأسلوب Netflix الفاخر:
- * • خلفية OLED القرمزية الداكنة الموحدة (@drawable/wt_bg_screen) مع بطاقات داكنة مدخّنة أنيقة (بدون أي إيموجي)
- * • شريط مساحة التخزين الذكي (مساحة Reyzo TV مقابل المساحة الحرة في الهاتف)
- * • تبويبات فلترة فورية (الكل / أفلام / مسلسلات / قيد التحميل) مع عدّادات حية
- * • تجميع ذكي لحلقات نفس المسلسل في بطاقة واحدة قابلة للفتح والطي مثل Netflix
- * • تشغيل فوري 100% بدون إنترنت مع البوستر المحفوظ محلياً والترجمة المدمجة تلقائياً
+ * DownloadsActivity — 100% literal CineMaxDesignSystem implementation:
+ * • CineMaxColors + CineMaxGlass.screenBackgroundDrawable (Dark / OLED + Halo)
+ * • IBM Plex Arabic typography
+ * • Literal PhoneStorageCard + SmartDownloadsCard + DownloadsSettingsBottomSheet (cmx_dl synced with prime_ott_prefs)
+ * • 14dp CineMax filter chips, 20dp surface cards, 4dp progress bars, Download Options Sheet, CineMaxConfirmDialog
  */
 class DownloadsActivity : AppCompatActivity() {
 
@@ -72,18 +69,26 @@ class DownloadsActivity : AppCompatActivity() {
 
     private lateinit var rootCanvas: FrameLayout
     private lateinit var mainColumn: LinearLayout
+    private lateinit var btnBack: FrameLayout
+    private lateinit var btnSettings: FrameLayout
+    private lateinit var btnClearAll: FrameLayout
     private lateinit var btnEdit: TextView
-    private lateinit var tvStorageSummary: TextView
-    private lateinit var tvDlPrefsPill: TextView
-    private lateinit var barReyzoSegment: View
-    private lateinit var barOtherSegment: View
-    private lateinit var barFreeSegment: View
+    private lateinit var headerCardsContainer: LinearLayout
     private lateinit var tabsRow: LinearLayout
     private lateinit var contentContainer: LinearLayout
 
     private var fontBold: Typeface? = null
     private var fontReg: Typeface? = null
     private var lang: String = "ar"
+
+    private val themeListener: () -> Unit = {
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                applyThemeBackground()
+                renderAll()
+            }
+        }
+    }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun dpF(v: Float): Float = v * resources.displayMetrics.density
@@ -101,9 +106,10 @@ class DownloadsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        CineMaxColors.ensureLoaded(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.BLACK
+        window.navigationBarColor = CineMaxColors.background
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode =
@@ -112,14 +118,15 @@ class DownloadsActivity : AppCompatActivity() {
         }
 
         lang = SessionManager.getLanguage(this).ifBlank { "ar" }
-        fontBold = runCatching { ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
-        fontReg = runCatching { ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
+        fontBold = AppFontManager.getBold(this)
+        fontReg = AppFontManager.getRegular(this)
         MovieDownloadManager.restorePersistedTasks(this)
+        syncDownloadPrefsFromLegacyIfNeeded()
 
         buildLayout()
         setContentView(rootCanvas)
+        CineMaxColors.addThemeChangeListener(themeListener)
 
-        // Live observer for real-time download progress, speed, and instant completion refresh
         lifecycleScope.launch {
             MovieDownloadManager.activeDownloads.collect {
                 if (!isFinishing && !isDestroyed) {
@@ -131,13 +138,53 @@ class DownloadsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        CineMaxColors.ensureLoaded(this)
+        applyThemeBackground()
         renderAll()
     }
 
+    override fun onDestroy() {
+        CineMaxColors.removeThemeChangeListener(themeListener)
+        super.onDestroy()
+    }
+
+    private fun applyThemeBackground() {
+        if (::rootCanvas.isInitialized) {
+            rootCanvas.background = CineMaxGlass.screenBackgroundDrawable(this)
+        }
+        window.navigationBarColor = CineMaxColors.background
+        if (::btnBack.isInitialized) {
+            btnBack.background = CineMaxGlass.glassLightDrawable(this, 999f)
+        }
+        if (::btnSettings.isInitialized) {
+            btnSettings.background = CineMaxGlass.haloChipDrawable(this, 999f)
+        }
+    }
+
+    private fun syncDownloadPrefsFromLegacyIfNeeded() {
+        val cmx = getSharedPreferences("cmx_dl", Context.MODE_PRIVATE)
+        val legacy = getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+        if (!cmx.contains("wifi_only") && legacy.contains("dl_wifi_only")) {
+            cmx.edit()
+                .putBoolean("wifi_only", legacy.getBoolean("dl_wifi_only", true))
+                .putString("dq", legacy.getString("dl_pref_quality", "auto") ?: "auto")
+                .apply()
+        }
+    }
+
+    private fun syncDownloadPrefsToManager() {
+        val cmx = getSharedPreferences("cmx_dl", Context.MODE_PRIVATE)
+        val legacy = getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+        legacy.edit()
+            .putBoolean("dl_wifi_only", cmx.getBoolean("wifi_only", true))
+            .putString("dl_pref_quality", cmx.getString("dq", "auto") ?: "auto")
+            .apply()
+    }
+
     private fun buildLayout() {
-        val dir = if (lang == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        val dir = LocaleHelper.layoutDirection(this)
         rootCanvas = FrameLayout(this).apply {
-            setBackgroundResource(R.drawable.wt_bg_screen)
+            background = CineMaxGlass.screenBackgroundDrawable(this@DownloadsActivity)
             layoutDirection = dir
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -162,66 +209,43 @@ class DownloadsActivity : AppCompatActivity() {
             insets
         }
 
-        // 1. Top Header Bar
+        // 1. CineMax Top Header Bar
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(10))
+            setPadding(dp(16), dp(14), dp(16), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
 
-        val btnBack = FrameLayout(this).apply {
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = 999f,
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1f)
-            )
+        btnBack = FrameLayout(this).apply {
+            background = CineMaxGlass.glassLightDrawable(this@DownloadsActivity, 999f)
             layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
             setOnClickListener { finish() }
         }
         btnBack.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_back_chevron)
-            setColorFilter(Color.WHITE)
+            setColorFilter(CineMaxColors.TextPrimary)
             rotation = if (lang == "ar") 180f else 0f
             layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
         })
         AnimUtils.attachPressBounce(btnBack)
         DeviceDisplayUtils.attachTvFocusEffect(btnBack, 1.08f, 20f, true)
 
-        val titleIconWrap = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dpF(11f)
-                setColor(Color.parseColor("#33E50914"))
-                setStroke(dp(1), Color.parseColor("#88E50914"))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
-                marginStart = dp(12)
-                marginEnd = dp(10)
-            }
-        }
-        titleIconWrap.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_ui_download_cinema)
-            setColorFilter(Color.parseColor("#FF4B55"))
-            layoutParams = FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER)
-        })
-
         val tvHeaderTitle = TextView(this).apply {
-            text = tr("التحميلات", "Mes téléchargements", "My Downloads")
-            textSize = 20f
-            setTextColor(Color.WHITE)
+            text = tr("التحميلات", "Téléchargements", "Downloads")
+            textSize = 21f
+            setTextColor(CineMaxColors.TextPrimary)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(12)
+            }
         }
 
-        val btnSettings = FrameLayout(this).apply {
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = 999f,
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1f)
-            )
+        btnSettings = FrameLayout(this).apply {
+            background = CineMaxGlass.haloChipDrawable(this@DownloadsActivity, 999f)
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply {
                 marginEnd = dp(8)
             }
@@ -229,23 +253,38 @@ class DownloadsActivity : AppCompatActivity() {
         }
         btnSettings.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_wt_settings)
-            setColorFilter(Color.parseColor("#E2E8F0"))
+            setColorFilter(CineMaxColors.haloOrTextPrimary)
             layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
         })
         AnimUtils.attachPressBounce(btnSettings)
         DeviceDisplayUtils.attachTvFocusEffect(btnSettings, 1.08f, 19f, true)
 
+        btnClearAll = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(CineMaxColors.BadgeDangerBg)
+                setStroke(dp(1).coerceAtLeast(1), CineMaxColors.BadgeDangerBorder)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener { confirmClearAllDownloads() }
+        }
+        btnClearAll.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_ui_trash)
+            setColorFilter(CineMaxColors.BadgeDangerText)
+            layoutParams = FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER)
+        })
+        AnimUtils.attachPressBounce(btnClearAll)
+        DeviceDisplayUtils.attachTvFocusEffect(btnClearAll, 1.08f, 19f, true)
+
         btnEdit = TextView(this).apply {
             textSize = 12.5f
-            setTextColor(Color.WHITE)
+            setTextColor(CineMaxColors.TextPrimary)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = 999f,
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1f)
-            )
-            setPadding(dp(14), dp(7), dp(14), dp(7))
+            background = CineMaxGlass.glassLightDrawable(this@DownloadsActivity, 999f)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
             setOnClickListener {
                 isEditMode = !isEditMode
                 renderAll()
@@ -255,156 +294,20 @@ class DownloadsActivity : AppCompatActivity() {
         DeviceDisplayUtils.attachTvFocusEffect(btnEdit, 1.06f, 18f, true)
 
         headerRow.addView(btnBack)
-        headerRow.addView(titleIconWrap)
         headerRow.addView(tvHeaderTitle)
         headerRow.addView(btnSettings)
+        headerRow.addView(btnClearAll)
         headerRow.addView(btnEdit)
         mainColumn.addView(headerRow)
 
-        // 2. Netflix-Style Smart Storage Bar Card
-        val storageCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = dpF(18f),
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1f)
-            )
-            setPadding(dp(16), dp(13), dp(16), dp(13))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginStart = dp(16)
-                marginEnd = dp(16)
-                bottomMargin = dp(12)
-            }
-        }
-
-        val storageTopRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(9) }
-        }
-        storageTopRow.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_ui_storage)
-            setColorFilter(Color.parseColor("#FF4B55"))
-            layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(8) }
-        })
-        tvStorageSummary = TextView(this).apply {
-            textSize = 11.8f
-            setTextColor(Color.parseColor("#E2E8F0"))
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        storageTopRow.addView(tvStorageSummary)
-        storageCard.addView(storageTopRow)
-
-        // 3-Segment Storage Bar (Reyzo Crimson | System Slate | Free Dark)
-        val barContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            background = GradientDrawable().apply {
-                cornerRadius = 999f
-                setColor(Color.parseColor("#24FFFFFF"))
-            }
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, 999f)
-                }
-            }
-            clipToOutline = true
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)).apply {
-                bottomMargin = dp(9)
-            }
-        }
-        barReyzoSegment = View(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#FF3B47"), Color.parseColor("#D80814"))
-            )
-        }
-        barOtherSegment = View(this).apply { setBackgroundColor(Color.parseColor("#64748B")) }
-        barFreeSegment = View(this).apply { setBackgroundColor(Color.parseColor("#18161C")) }
-        barContainer.addView(barReyzoSegment, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        barContainer.addView(barOtherSegment, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 40f))
-        barContainer.addView(barFreeSegment, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 59f))
-        storageCard.addView(barContainer)
-
-        val legendRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        fun addLegendDot(colorHex: String, label: String) {
-            legendRow.addView(View(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor(colorHex))
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(5) }
-            })
-            legendRow.addView(TextView(this).apply {
-                text = label
-                textSize = 10.5f
-                setTextColor(Color.parseColor("#94A3B8"))
-                typeface = fontReg ?: Typeface.DEFAULT
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = dp(12) }
-            })
-        }
-        addLegendDot("#E50914", "Reyzo TV")
-        addLegendDot("#64748B", tr("النظام", "Système", "Used"))
-        addLegendDot("#2A2730", tr("متاح", "Libre", "Free"))
-        legendRow.addView(View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
-        })
-        tvDlPrefsPill = TextView(this).apply {
-            textSize = 10f
-            setTextColor(Color.parseColor("#CBD5E1"))
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            background = GradientDrawable().apply {
-                cornerRadius = 999f
-                setColor(Color.parseColor("#18FFFFFF"))
-                setStroke(dp(1), Color.parseColor("#24FFFFFF"))
-            }
-            setPadding(dp(8), dp(3), dp(8), dp(3))
-            setOnClickListener { showDownloadSettingsSheet() }
-        }
-        AnimUtils.attachPressBounce(tvDlPrefsPill)
-        legendRow.addView(tvDlPrefsPill)
-        storageCard.addView(legendRow)
-        mainColumn.addView(storageCard)
-
-        // 3. Filter Tabs Scroll Row
-        val tabsScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
-        }
-        tabsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(16), 0, dp(16), 0)
-        }
-        tabsScroll.addView(tabsRow)
-        mainColumn.addView(tabsScroll)
-
-        // 4. Main Scrollable Downloads List
+        // 2. Main Scrollable Canvas (PhoneStorageCard + SmartDownloadsCard + Filter Chips + List)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         }
-        contentContainer = LinearLayout(this).apply {
+        val scrollBody = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(2), dp(16), dp(28))
             layoutParams = ViewGroup.LayoutParams(
@@ -412,9 +315,40 @@ class DownloadsActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
-        scroll.addView(contentContainer)
-        mainColumn.addView(scroll)
 
+        headerCardsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        scrollBody.addView(headerCardsContainer)
+
+        val tabsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        tabsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        tabsScroll.addView(tabsRow)
+        scrollBody.addView(tabsScroll)
+
+        contentContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        scrollBody.addView(contentContainer)
+        scroll.addView(scrollBody)
+        mainColumn.addView(scroll)
         rootCanvas.addView(mainColumn)
     }
 
@@ -432,19 +366,20 @@ class DownloadsActivity : AppCompatActivity() {
         val savedMovies = savedAll.filter { !it.isSeries }
         val savedSeriesEps = savedAll.filter { it.isSeries }
 
-        // Edit button text
+        btnClearAll.visibility = if (savedAll.isNotEmpty()) View.VISIBLE else View.GONE
         btnEdit.visibility = if (savedAll.isNotEmpty()) View.VISIBLE else View.GONE
         btnEdit.text = if (isEditMode) tr("تم", "Terminer", "Done") else tr("إدارة", "Gérer", "Manage")
-        btnEdit.background = LiquidGlassDrawable(
-            cornerRadiusPx = 999f,
-            style = if (isEditMode) LiquidGlassDrawable.Style.CRIMSON_ACTIVE else LiquidGlassDrawable.Style.FROSTED_LIGHT,
-            strokeWidthPx = dpF(1f)
-        )
+        btnEdit.background = if (isEditMode) {
+            CineMaxGlass.accentSurfaceDrawable(this, 999f)
+        } else {
+            CineMaxGlass.glassLightDrawable(this, 999f)
+        }
+        btnEdit.setTextColor(if (isEditMode) Color.WHITE else CineMaxColors.TextPrimary)
 
-        // Update Netflix-style storage bar
-        updateStorageMeter()
+        // Rebuild CineMax PhoneStorageCard + SmartDownloadsCard
+        renderHeaderCards()
 
-        // Rebuild Filter Tabs with live counts
+        // Rebuild 14dp CineMax Filter Chips
         renderFilterTabs(
             allCount = savedAll.size + activeList.size,
             moviesCount = savedMovies.size,
@@ -460,7 +395,6 @@ class DownloadsActivity : AppCompatActivity() {
 
         var renderedAny = false
 
-        // A. Active / In-Progress Downloads
         if (showActive && activeList.isNotEmpty()) {
             renderedAny = true
             contentContainer.addView(makeSectionTitle(tr("جاري التحميل الآن", "Téléchargements en cours", "Downloading Now")))
@@ -469,7 +403,6 @@ class DownloadsActivity : AppCompatActivity() {
             }
         }
 
-        // B. Downloaded Movies
         if (showMovies && savedMovies.isNotEmpty()) {
             renderedAny = true
             contentContainer.addView(makeSectionTitle(tr("الأفلام المحمّلة", "Films téléchargés", "Downloaded Movies")))
@@ -478,7 +411,6 @@ class DownloadsActivity : AppCompatActivity() {
             }
         }
 
-        // C. Downloaded Series (Smart Netflix Grouping by Show!)
         if (showSeries && savedSeriesEps.isNotEmpty()) {
             renderedAny = true
             contentContainer.addView(makeSectionTitle(tr("المسلسلات المحمّلة", "Séries téléchargées", "Downloaded Series")))
@@ -489,145 +421,106 @@ class DownloadsActivity : AppCompatActivity() {
             }
         }
 
-        // D. Empty State (Netflix Cinema Style)
         if (!renderedAny) {
             contentContainer.addView(buildEmptyStateCard())
         }
     }
 
-    private fun refreshDlPrefsBadge() {
-        val prefs = getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
-        val wifiOnly = prefs.getBoolean("dl_wifi_only", false)
-        val quality = prefs.getString("dl_pref_quality", "auto") ?: "auto"
-        val qLabel = when (quality) {
-            "1080p" -> "1080p"
-            "720p" -> "720p"
-            "480p" -> "480p"
-            else -> tr("تلقائي", "Auto", "Auto")
-        }
-        tvDlPrefsPill.text = if (wifiOnly) "Wi-Fi • $qLabel" else qLabel
-    }
+    private fun renderHeaderCards() {
+        headerCardsContainer.removeAllViews()
 
-    private fun showDownloadSettingsSheet() {
-        val prefs = getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
-        var wifiOnly = prefs.getBoolean("dl_wifi_only", false)
-        var selectedQuality = prefs.getString("dl_pref_quality", "auto") ?: "auto"
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-
-        val (sheet, root) = lg.createGlassBottomSheet(this)
-        root.addView(
-            lg.makeSheetHeader(
-                context = this,
-                title = tr("إعدادات التحميل الذكي", "Paramètres de téléchargement", "Download Settings"),
-                subtitle = tr(
-                    "تحكّم في استهلاك البيانات وجودة الحفظ للمشاهدة بدون إنترنت",
-                    "Contrôlez vos données mobiles et la qualité hors ligne",
-                    "Control data usage and preferred offline video quality"
-                ),
-                iconRes = R.drawable.ic_set_downloads,
-                accentHex = "#FF3B47",
-                onClose = { sheet.dismiss() }
-            )
-        )
-
-        // Wi-Fi Only Grouped Switch Card
-        val wifiGroup = lg.makeGlassGroupCard(this)
-        val (wifiRow, _) = lg.makeGlassSwitchRow(
-            context = this,
-            title = tr("التحميل عبر Wi-Fi فقط", "Télécharger en Wi-Fi uniquement", "Wi-Fi Only Downloads"),
-            subtitle = tr(
-                "تجنّب استهلاك رصيد الإنترنت عند تحميل الأفلام",
-                "Économisez vos données mobiles lors des téléchargements",
-                "Avoid using mobile data when downloading titles"
-            ),
-            iconRes = R.drawable.ic_download_cloud,
-            checked = wifiOnly
-        ) { checked -> wifiOnly = checked }
-        wifiGroup.addView(wifiRow)
-        root.addView(wifiGroup)
-
-        // Preferred Quality Grouped Card
-        root.addView(TextView(this).apply {
-            text = tr("جودة التحميل المفضلة", "Qualité de téléchargement préférée", "Preferred Download Quality")
-            setTextColor(Color.parseColor("#A3AEBF"))
-            textSize = 11.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            setPadding(dp(4), dp(2), dp(4), dp(8))
-        })
-
-        val qualityOptions = listOf(
-            Triple("auto", tr("تلقائي ذكي (الأفضل لمساحتك)", "Auto intelligent (recommandé)", "Smart Auto (Recommended)"), "AUTO"),
-            Triple("1080p", tr("جودة عالية جداً (1080p Full HD)", "Très haute qualité (1080p FHD)", "High Definition (1080p Full HD)"), "FHD"),
-            Triple("720p", tr("جودة متوازنة (720p HD)", "Qualité équilibrée (720p HD)", "Balanced (720p HD)"), "HD"),
-            Triple("480p", tr("توفير المساحة والبيانات (480p)", "Économie d'espace (480p)", "Storage Saver (480p)"), "SD")
-        )
-        val qGroup = lg.makeGlassGroupCard(this)
-        fun rebuildQualityGroup() {
-            qGroup.removeAllViews()
-            qualityOptions.forEachIndexed { idx, (key, label, badge) ->
-                qGroup.addView(
-                    lg.makeGlassOptionRow(
-                        context = this,
-                        title = label,
-                        iconRes = R.drawable.ic_set_quality,
-                        badgeText = badge,
-                        selected = key == selectedQuality
-                    ) {
-                        selectedQuality = key
-                        rebuildQualityGroup()
-                    }
-                )
-                if (idx < qualityOptions.lastIndex) qGroup.addView(lg.makeHairlineDivider(this))
-            }
-        }
-        rebuildQualityGroup()
-        root.addView(qGroup)
-
-        root.addView(
-            lg.makeGlassButton(this, tr("حفظ الإعدادات", "Enregistrer", "Save Settings"), tinted = true) {
-                prefs.edit()
-                    .putBoolean("dl_wifi_only", wifiOnly)
-                    .putString("dl_pref_quality", selectedQuality)
-                    .apply()
-                refreshDlPrefsBadge()
-                sheet.dismiss()
-                Toast.makeText(
-                    this@DownloadsActivity,
-                    tr("تم حفظ إعدادات التحميل", "Paramètres enregistrés", "Download settings saved"),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }.apply {
-                (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(4)
-            }
-        )
-        sheet.show()
-    }
-
-    private fun updateStorageMeter() {
+        // 1. Literal CineMax PhoneStorageCard
         val stats = MovieDownloadManager.getStorageStats(this)
         val reyzoStr = if (stats.reyzoDownloadsBytes > 0L) MovieDownloadManager.formatBytes(stats.reyzoDownloadsBytes) else "0 MB"
         val freeStr = if (stats.freeBytes > 0L) MovieDownloadManager.formatBytes(stats.freeBytes) else "--"
         val totalStr = if (stats.totalBytes > 0L) MovieDownloadManager.formatBytes(stats.totalBytes) else ""
-        val freeWithTotal = if (totalStr.isNotEmpty()) "$freeStr / $totalStr" else freeStr
-        tvStorageSummary.text = tr(
-            "Reyzo TV: $reyzoStr  •  المتاح: $freeWithTotal",
-            "Reyzo TV : $reyzoStr  •  Libre : $freeWithTotal",
-            "Reyzo TV: $reyzoStr  •  Free: $freeWithTotal"
-        )
-        refreshDlPrefsBadge()
-        if (stats.totalBytes > 0L) {
-            val total = stats.totalBytes.toFloat()
-            val usedByOthers = (stats.totalBytes - stats.freeBytes - stats.reyzoDownloadsBytes).coerceAtLeast(0L)
-            val wReyzo = ((stats.reyzoDownloadsBytes / total) * 100f).let {
-                if (stats.reyzoDownloadsBytes > 0L) it.coerceAtLeast(3f) else 0f
-            }
-            val wOther = ((usedByOthers / total) * 100f).coerceIn(1f, 96f - wReyzo)
-            val wFree = (100f - wReyzo - wOther).coerceAtLeast(1f)
-            (barReyzoSegment.layoutParams as? LinearLayout.LayoutParams)?.weight = wReyzo
-            (barOtherSegment.layoutParams as? LinearLayout.LayoutParams)?.weight = wOther
-            (barFreeSegment.layoutParams as? LinearLayout.LayoutParams)?.weight = wFree
-            barReyzoSegment.requestLayout()
+        val freeLabel = if (totalStr.isNotEmpty()) {
+            tr("متاح $freeStr من $totalStr", "$freeStr libre / $totalStr", "$freeStr free / $totalStr")
+        } else {
+            tr("متاح $freeStr", "$freeStr libre", "$freeStr free")
         }
+        val appUsedLabel = tr(
+            "تحميلات Reyzo TV: $reyzoStr",
+            "Téléchargements Reyzo TV : $reyzoStr",
+            "Reyzo TV downloads: $reyzoStr"
+        )
+        val usedFraction = if (stats.totalBytes > 0L) {
+            ((stats.totalBytes - stats.freeBytes).toFloat() / stats.totalBytes.toFloat()).coerceIn(0.03f, 1f)
+        } else {
+            0.12f
+        }
+        headerCardsContainer.addView(
+            CineMaxUiKit.buildPhoneStorageCard(
+                context = this,
+                appUsedLabel = appUsedLabel,
+                freeSpaceLabel = freeLabel,
+                usedFraction = usedFraction,
+                onClick = { showDownloadSettingsSheet() }
+            )
+        )
+
+        // 2. Literal CineMax SmartDownloadsCard
+        val cmx = getSharedPreferences("cmx_dl", Context.MODE_PRIVATE)
+        val autoNext = cmx.getBoolean("next", true)
+        val delWatched = cmx.getBoolean("delw", false)
+        val nightOnly = cmx.getBoolean("night", false)
+        val streamDl = cmx.getBoolean("stream", true)
+        val wifiOnly = cmx.getBoolean("wifi_only", true)
+        val dq = cmx.getString("dq", "auto") ?: "auto"
+        val enabledCount = listOf(autoNext, delWatched, nightOnly, streamDl).count { it }
+        val qLabel = if (dq == "auto") tr("تلقائي", "Auto", "Auto") else dq
+        val summaryText = if (wifiOnly) {
+            tr("Wi-Fi فقط • الجودة: $qLabel", "Wi-Fi uniquement • Qualité : $qLabel", "Wi-Fi only • Quality: $qLabel")
+        } else {
+            tr("كل الشبكات • الجودة: $qLabel", "Tous réseaux • Qualité : $qLabel", "All networks • Quality: $qLabel")
+        }
+        headerCardsContainer.addView(
+            CineMaxUiKit.buildSmartDownloadsCard(
+                context = this,
+                enabledCount = enabledCount,
+                summaryText = summaryText,
+                onManageClick = { showDownloadSettingsSheet() }
+            )
+        )
+    }
+
+    private fun showDownloadSettingsSheet() {
+        CineMaxUiKit.showDownloadsSettingsBottomSheet(this) {
+            syncDownloadPrefsToManager()
+            renderAll()
+            Toast.makeText(
+                this@DownloadsActivity,
+                tr("تم حفظ إعدادات التحميل", "Paramètres enregistrés", "Download settings saved"),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun confirmClearAllDownloads() {
+        val savedAll = SessionManager.getDownloadedMovies(this)
+            .filter { MovieDownloadManager.isRecordPlayable(this, it) }
+        if (savedAll.isEmpty()) return
+        CineMaxUiKit.showConfirmDialog(
+            context = this,
+            title = tr("مسح جميع التحميلات", "Tout supprimer", "Clear All Downloads"),
+            message = tr(
+                "هل تريد حذف جميع الأفلام والحلقات المحمّلة (${savedAll.size}) لتوفير مساحة الهاتف؟",
+                "Supprimer tous les téléchargements (${savedAll.size}) pour libérer de l'espace ?",
+                "Remove all ${savedAll.size} downloaded titles to free up device storage?"
+            ),
+            confirmText = tr("حذف الكل", "Tout supprimer", "Delete All"),
+            isDestructive = true,
+            onConfirm = {
+                savedAll.forEach { MovieDownloadManager.deleteDownloadedRecord(this, it) }
+                isEditMode = false
+                renderAll()
+                Toast.makeText(
+                    this,
+                    tr("تم مسح جميع التحميلات", "Tous les téléchargements supprimés", "All downloads cleared"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
     }
 
     private fun renderFilterTabs(allCount: Int, moviesCount: Int, seriesCount: Int, activeCount: Int) {
@@ -640,13 +533,21 @@ class DownloadsActivity : AppCompatActivity() {
         )
         tabs.forEach { (tab, label, count) ->
             val selected = currentFilter == tab
-            val pill = TextView(this).apply {
-                text = if (count > 0) "$label  ($count)" else label
-                textSize = 12.5f
-                setTextColor(if (selected) Color.WHITE else Color.parseColor("#CBD5E1"))
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            val chip = TextView(this).apply {
+                text = if (count > 0) "$label ($count)" else label
+                textSize = 13f
+                setTextColor(if (selected) Color.WHITE else CineMaxColors.TextSecondary)
+                typeface = if (selected) fontBold else fontReg
                 gravity = Gravity.CENTER
-                setBackgroundResource(if (selected) R.drawable.wt_bg_chip_active else R.drawable.wt_bg_chip_inactive)
+                background = if (selected) {
+                    CineMaxGlass.accentSurfaceDrawable(this@DownloadsActivity, 14f)
+                } else {
+                    GradientDrawable().apply {
+                        cornerRadius = dpF(14f)
+                        setColor(0x12FFFFFF)
+                        setStroke(dp(1).coerceAtLeast(1), CineMaxColors.HairlineBorder)
+                    }
+                }
                 setPadding(dp(15), dp(8), dp(15), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -659,23 +560,24 @@ class DownloadsActivity : AppCompatActivity() {
                     }
                 }
             }
-            AnimUtils.attachPressBounce(pill)
-            DeviceDisplayUtils.attachTvFocusEffect(pill, 1.05f, 18f, true)
-            tabsRow.addView(pill)
+            AnimUtils.attachPressBounce(chip)
+            DeviceDisplayUtils.attachTvFocusEffect(chip, 1.05f, 14f, true)
+            tabsRow.addView(chip)
         }
     }
 
     private fun makeSectionTitle(text: String): TextView = TextView(this).apply {
         this.text = text
-        textSize = 15f
-        setTextColor(Color.parseColor("#F1F5F9"))
+        textSize = 13f
+        setTextColor(CineMaxColors.TextDim)
         typeface = fontBold ?: Typeface.DEFAULT_BOLD
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
-            topMargin = dp(8)
-            bottomMargin = dp(10)
+            topMargin = dp(6)
+            bottomMargin = dp(8)
+            marginStart = dp(4)
         }
     }
 
@@ -685,14 +587,11 @@ class DownloadsActivity : AppCompatActivity() {
         val isMerging = dl.status == DownloadStatus.MERGING
         val isStopped = isFailed || isPaused
 
+        val borderColor = if (isStopped) CineMaxColors.HairlineBorder else CineMaxColors.alpha(CineMaxColors.accentPrimary, 0.36f)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = dpF(18f),
-                style = if (isStopped) LiquidGlassDrawable.Style.FROSTED_LIGHT else LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
-                strokeWidthPx = dpF(1.1f)
-            )
+            background = CineMaxGlass.surfaceCardDrawable(this@DownloadsActivity, 20f, borderColor = borderColor)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -700,9 +599,7 @@ class DownloadsActivity : AppCompatActivity() {
             ).apply { bottomMargin = dp(10) }
         }
 
-        // Poster thumbnail
-        val posterView = createRoundedPosterImage(dp(58), dp(82), dl.posterUrl, "")
-        card.addView(posterView)
+        card.addView(createRoundedPosterImage(dp(58), dp(82), dl.posterUrl, ""))
 
         val infoCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -713,8 +610,8 @@ class DownloadsActivity : AppCompatActivity() {
         }
         infoCol.addView(TextView(this).apply {
             text = dl.title
-            textSize = 14.5f
-            setTextColor(Color.WHITE)
+            textSize = 15f
+            setTextColor(CineMaxColors.TextPrimary)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -722,15 +619,15 @@ class DownloadsActivity : AppCompatActivity() {
 
         val dlStr = MovieDownloadManager.formatBytes(dl.downloadedBytes)
         val totStr = if (dl.totalBytes > 0L) " / ${MovieDownloadManager.formatBytes(dl.totalBytes)}" else ""
-        val bytesSegment = if (dlStr.isNotBlank()) "  •  $dlStr$totStr" else ""
+        val bytesSegment = if (dlStr.isNotBlank()) " • $dlStr$totStr" else ""
 
         val statusLine = when (dl.status) {
             DownloadStatus.PREPARING -> tr("جاري تجهيز السيرفر والجودة...", "Préparation du flux...", "Preparing stream...")
             DownloadStatus.MERGING -> tr("جاري دمج وحفظ الفيديو (99%)...", "Finalisation du fichier...", "Finalizing video (99%)...")
             DownloadStatus.PAUSED -> tr(
-                "متوقف مؤقتاً  •  ${dl.progressPercent}%$bytesSegment",
-                "En pause  •  ${dl.progressPercent}%$bytesSegment",
-                "Paused  •  ${dl.progressPercent}%$bytesSegment"
+                "متوقف مؤقتاً • ${dl.progressPercent}%$bytesSegment",
+                "En pause • ${dl.progressPercent}%$bytesSegment",
+                "Paused • ${dl.progressPercent}%$bytesSegment"
             )
             DownloadStatus.FAILED -> tr(
                 "انقطع التحميل عند ${dl.progressPercent}%$bytesSegment — اضغط للاستكمال",
@@ -739,18 +636,18 @@ class DownloadsActivity : AppCompatActivity() {
             )
             else -> {
                 val spd = MovieDownloadManager.formatSpeed(dl.speedBytesPerSec)
-                val spdPart = if (spd.isNotBlank()) "  •  $spd" else ""
-                "${dl.qualityLabel}  •  ${dl.progressPercent}%$bytesSegment$spdPart"
+                val spdPart = if (spd.isNotBlank()) " • $spd" else ""
+                "${dl.qualityLabel} • ${dl.progressPercent}%$bytesSegment$spdPart"
             }
         }
         infoCol.addView(TextView(this).apply {
             text = statusLine
-            textSize = 11.5f
+            textSize = 12f
             setTextColor(
                 when {
-                    isFailed -> Color.parseColor("#FCA5A5")
-                    isPaused -> Color.parseColor("#FDE68A")
-                    else -> Color.parseColor("#FFE4E6")
+                    isFailed -> CineMaxColors.SpeedBad
+                    isPaused -> CineMaxColors.RatingAmber
+                    else -> CineMaxColors.TextMuted
                 }
             )
             typeface = fontReg ?: Typeface.DEFAULT
@@ -758,23 +655,22 @@ class DownloadsActivity : AppCompatActivity() {
             setPadding(0, dp(3), 0, dp(8))
         })
 
-        // Sleek Progress Bar (ALWAYS kept visible even when Paused or Interrupted so user sees exact resume point!)
+        // Literal CineMax 4dp progress bar
         val barColor = when {
-            isPaused -> Color.parseColor("#F59E0B")
-            isFailed -> Color.parseColor("#EF4444")
-            else -> Color.parseColor("#FF3B47")
+            isPaused -> CineMaxColors.RatingAmber
+            isFailed -> CineMaxColors.SpeedBad
+            else -> CineMaxColors.accentPrimary
         }
         val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             isIndeterminate = dl.status == DownloadStatus.PREPARING && dl.progressPercent <= 0
             progress = dl.progressPercent.coerceIn(0, 100)
             progressTintList = android.content.res.ColorStateList.valueOf(barColor)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(CineMaxColors.ProgressTrack)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4))
         }
         infoCol.addView(pb)
 
-        // Action Controls Row: Pause / Resume + Cancel
         val actionsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -782,17 +678,16 @@ class DownloadsActivity : AppCompatActivity() {
 
         if (!isMerging) {
             val btnToggle = FrameLayout(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    if (isStopped) {
-                        setColor(Color.parseColor("#E50914"))
-                        setStroke(dp(1), Color.parseColor("#88FF6B73"))
-                    } else {
-                        setColor(Color.parseColor("#38FFFFFF"))
-                        setStroke(dp(1), Color.parseColor("#44FFFFFF"))
+                background = if (isStopped) {
+                    CineMaxGlass.accentSurfaceDrawable(this@DownloadsActivity, 999f)
+                } else {
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(CineMaxColors.OptionFill)
+                        setStroke(dp(1).coerceAtLeast(1), CineMaxColors.OptionBorder)
                     }
                 }
-                layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
                     marginEnd = dp(8)
                 }
                 setOnClickListener {
@@ -814,18 +709,17 @@ class DownloadsActivity : AppCompatActivity() {
             btnToggle.addView(ImageView(this).apply {
                 setImageResource(if (isStopped) R.drawable.ic_ui_play_filled else R.drawable.ic_ui_pause)
                 setColorFilter(Color.WHITE)
-                layoutParams = FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER)
+                layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
             })
             AnimUtils.attachPressBounce(btnToggle)
             DeviceDisplayUtils.attachTvFocusEffect(btnToggle, 1.1f, 999f, true)
             actionsRow.addView(btnToggle)
         }
 
-        // Cancel / Dismiss Button
         val btnCancel = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#2AFFFFFF"))
+                setColor(CineMaxColors.OptionFill)
             }
             layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
             setOnClickListener {
@@ -835,8 +729,8 @@ class DownloadsActivity : AppCompatActivity() {
         }
         btnCancel.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_ui_close_x)
-            setColorFilter(Color.WHITE)
-            layoutParams = FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER)
+            setColorFilter(CineMaxColors.TextPrimary)
+            layoutParams = FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER)
         })
         AnimUtils.attachPressBounce(btnCancel)
         DeviceDisplayUtils.attachTvFocusEffect(btnCancel, 1.1f, 999f, true)
@@ -851,35 +745,30 @@ class DownloadsActivity : AppCompatActivity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = dpF(18f),
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1f)
-            )
-            setPadding(dp(11), dp(11), dp(12), dp(11))
+            background = CineMaxGlass.surfaceCardDrawable(this@DownloadsActivity, 20f)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(10) }
         }
 
-        // Offline 2:3 Poster + Crisp Play Circle Overlay
         val posterWrap = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(72), dp(102))
+            layoutParams = LinearLayout.LayoutParams(dp(68), dp(98))
         }
-        posterWrap.addView(createRoundedPosterImage(dp(72), dp(102), rec.posterUrl, rec.localPosterPath))
+        posterWrap.addView(createRoundedPosterImage(dp(68), dp(98), rec.posterUrl, rec.localPosterPath))
         val playCircle = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#B8000000"))
-                setStroke(dp(1), Color.parseColor("#AAFFFFFF"))
+                setColor(0xB80B0B0D.toInt())
+                setStroke(dp(1).coerceAtLeast(1), 0x44FFFFFF)
             }
-            layoutParams = FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER)
         }
         playCircle.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_ui_play_filled)
             setColorFilter(Color.WHITE)
-            layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
         })
         posterWrap.addView(playCircle)
 
@@ -893,7 +782,7 @@ class DownloadsActivity : AppCompatActivity() {
         infoCol.addView(TextView(this).apply {
             text = rec.title
             textSize = 15f
-            setTextColor(Color.WHITE)
+            setTextColor(CineMaxColors.TextPrimary)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -902,32 +791,31 @@ class DownloadsActivity : AppCompatActivity() {
         val metaText = buildString {
             if (rec.year.isNotBlank()) append(rec.year)
             if (rec.rating.isNotBlank()) {
-                if (isNotEmpty()) append("  •  ")
+                if (isNotEmpty()) append(" • ")
                 append("★ ${rec.rating}")
             }
             val sizeStr = MovieDownloadManager.formatBytes(rec.fileSizeBytes)
             if (sizeStr.isNotBlank()) {
-                if (isNotEmpty()) append("  •  ")
+                if (isNotEmpty()) append(" • ")
                 append(sizeStr)
             }
         }
         infoCol.addView(TextView(this).apply {
             text = metaText
-            textSize = 11.5f
-            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 12f
+            setTextColor(CineMaxColors.TextMuted)
             typeface = fontReg ?: Typeface.DEFAULT
             setPadding(0, dp(4), 0, dp(8))
         })
 
-        // Quality + Offline Subtitle (CC) + Ready Badges
         val badgesRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        badgesRow.addView(makeBadgePill(rec.qualityLabel.ifBlank { "HD" }, "#33E50914", "#88E50914", "#FFD5D8"))
+        badgesRow.addView(makeAccentBadgePill(rec.qualityLabel.ifBlank { "HD" }, CineMaxColors.accentPrimary))
         if (rec.localSubtitlePath.isNotBlank() && File(rec.localSubtitlePath).exists()) {
             val ccText = if (rec.subtitleLang.isNotBlank()) "CC • ${rec.subtitleLang}" else "CC"
-            badgesRow.addView(makeBadgePill(ccText, "#2610B981", "#6610B981", "#6EE7B7"))
+            badgesRow.addView(makeAccentBadgePill(ccText, CineMaxColors.SuccessGreen))
         }
         infoCol.addView(badgesRow)
 
@@ -937,14 +825,51 @@ class DownloadsActivity : AppCompatActivity() {
         if (isEditMode) {
             card.addView(makeDeleteIconButton { confirmAndDelete(rec) })
         } else {
-            val btnMoreDel = makeDeleteIconButton(subtle = true) { confirmAndDelete(rec) }
-            card.addView(btnMoreDel)
+            card.addView(makeMoreActionButton { showDownloadItemOptionsSheet(rec) })
         }
 
         card.setOnClickListener { openOfflinePlayback(rec) }
         AnimUtils.attachPressBounce(card)
-        DeviceDisplayUtils.attachTvFocusEffect(card, 1.02f, 18f, true)
+        DeviceDisplayUtils.attachTvFocusEffect(card, 1.02f, 20f, true)
         return card
+    }
+
+    private fun showDownloadItemOptionsSheet(rec: DownloadedVodRecord) {
+        val (sheet, root) = CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f)
+        val sizeStr = MovieDownloadManager.formatBytes(rec.fileSizeBytes)
+        root.addView(
+            CineMaxUiKit.makeSheetHeader(
+                context = this,
+                title = rec.title,
+                subtitle = "${rec.qualityLabel.ifBlank { "HD" }} • $sizeStr",
+                onClose = { sheet.dismiss() }
+            )
+        )
+        root.addView(
+            CineMaxUiKit.makeOptionRow(
+                context = this,
+                title = tr("شاهد من التحميلات", "Regarder hors ligne", "Watch from Downloads"),
+                subtitle = tr("تشغيل فوري بدون إنترنت", "Lecture instantanée hors ligne", "Instant offline playback"),
+                iconRes = R.drawable.ic_ui_play_filled,
+                selected = true
+            ) {
+                sheet.dismiss()
+                openOfflinePlayback(rec)
+            }
+        )
+        root.addView(
+            CineMaxUiKit.makeButton(
+                context = this,
+                label = tr("حذف من التحميلات", "Supprimer des téléchargements", "Delete from Downloads"),
+                destructive = true
+            ) {
+                sheet.dismiss()
+                confirmAndDelete(rec)
+            }.apply {
+                (layoutParams as LinearLayout.LayoutParams).topMargin = dp(6)
+            }
+        )
+        sheet.show()
     }
 
     private fun buildSeriesGroupCard(seriesId: String, episodes: List<DownloadedVodRecord>): View {
@@ -954,12 +879,8 @@ class DownloadsActivity : AppCompatActivity() {
 
         val wrapper = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = dpF(18f),
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1f)
-            )
-            setPadding(dp(11), dp(11), dp(12), dp(11))
+            background = CineMaxGlass.surfaceCardDrawable(this@DownloadsActivity, 20f)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -976,20 +897,18 @@ class DownloadsActivity : AppCompatActivity() {
             }
         }
 
-        // Netflix-style Stacked Series Poster
         val stackWrap = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(76), dp(104))
+            layoutParams = LinearLayout.LayoutParams(dp(74), dp(100))
         }
-        val backCard = View(this).apply {
+        stackWrap.addView(View(this).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dpF(11f)
-                setColor(Color.parseColor("#33FFFFFF"))
+                setColor(0x1FFFFFFF)
             }
-            layoutParams = FrameLayout.LayoutParams(dp(66), dp(94), Gravity.TOP or Gravity.END)
-        }
-        stackWrap.addView(backCard)
-        val frontPoster = createRoundedPosterImage(dp(68), dp(96), first.posterUrl, first.localPosterPath).apply {
-            layoutParams = FrameLayout.LayoutParams(dp(68), dp(96), Gravity.BOTTOM or Gravity.START)
+            layoutParams = FrameLayout.LayoutParams(dp(64), dp(90), Gravity.TOP or Gravity.END)
+        })
+        val frontPoster = createRoundedPosterImage(dp(66), dp(92), first.posterUrl, first.localPosterPath).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(66), dp(92), Gravity.BOTTOM or Gravity.START)
         }
         stackWrap.addView(frontPoster)
 
@@ -1004,21 +923,21 @@ class DownloadsActivity : AppCompatActivity() {
         infoCol.addView(TextView(this).apply {
             text = cleanSeriesName.ifBlank { first.title }
             textSize = 15.5f
-            setTextColor(Color.WHITE)
+            setTextColor(CineMaxColors.TextPrimary)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
         })
 
         val epCountStr = tr(
-            "${episodes.size} حلقات  •  ${MovieDownloadManager.formatBytes(totalSize)}",
-            "${episodes.size} épisodes  •  ${MovieDownloadManager.formatBytes(totalSize)}",
-            "${episodes.size} Episodes  •  ${MovieDownloadManager.formatBytes(totalSize)}"
+            "${episodes.size} حلقات • ${MovieDownloadManager.formatBytes(totalSize)}",
+            "${episodes.size} épisodes • ${MovieDownloadManager.formatBytes(totalSize)}",
+            "${episodes.size} Episodes • ${MovieDownloadManager.formatBytes(totalSize)}"
         )
         infoCol.addView(TextView(this).apply {
             text = epCountStr
             textSize = 12f
-            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextColor(CineMaxColors.TextMuted)
             typeface = fontReg ?: Typeface.DEFAULT
             setPadding(0, dp(4), 0, dp(8))
         })
@@ -1027,14 +946,14 @@ class DownloadsActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        seriesBadgeRow.addView(makeBadgePill(tr("مسلسل", "Série", "Series"), "#33E50914", "#88E50914", "#FFD5D8"))
+        seriesBadgeRow.addView(makeAccentBadgePill(tr("مسلسل", "Série", "Series"), CineMaxColors.accentPrimary))
         infoCol.addView(seriesBadgeRow)
 
         val ivChevron = ImageView(this).apply {
             setImageResource(R.drawable.ic_ui_chevron_down)
-            setColorFilter(Color.parseColor("#CBD5E1"))
+            setColorFilter(CineMaxColors.TextMuted)
             rotation = if (isExpanded) 180f else 0f
-            layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
         }
 
         headerRow.addView(stackWrap)
@@ -1043,9 +962,10 @@ class DownloadsActivity : AppCompatActivity() {
         wrapper.addView(headerRow)
 
         if (isExpanded) {
-            wrapper.addView(View(this).apply {
-                setBackgroundColor(Color.parseColor("#1FFFFFFF"))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+            wrapper.addView(CineMaxUiKit.makeSettingsDivider(this).apply {
+                (layoutParams as LinearLayout.LayoutParams).apply {
+                    marginStart = 0
+                    marginEnd = 0
                     topMargin = dp(10)
                     bottomMargin = dp(8)
                 }
@@ -1055,9 +975,9 @@ class DownloadsActivity : AppCompatActivity() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     background = GradientDrawable().apply {
-                        cornerRadius = dpF(12f)
-                        setColor(Color.parseColor("#59121015"))
-                        setStroke(dp(1), Color.parseColor("#1FFFFFFF"))
+                        cornerRadius = dpF(14f)
+                        setColor(CineMaxColors.SurfaceElevated)
+                        setStroke(dp(1).coerceAtLeast(1), CineMaxColors.HairlineBorder)
                     }
                     setPadding(dp(12), dp(10), dp(10), dp(10))
                     layoutParams = LinearLayout.LayoutParams(
@@ -1068,16 +988,13 @@ class DownloadsActivity : AppCompatActivity() {
                 }
 
                 val epPlay = FrameLayout(this).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(Color.parseColor("#E50914"))
-                    }
+                    background = CineMaxGlass.accentSurfaceDrawable(this@DownloadsActivity, 999f)
                     layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(11) }
                 }
                 epPlay.addView(ImageView(this).apply {
                     setImageResource(R.drawable.ic_ui_play_filled)
                     setColorFilter(Color.WHITE)
-                    layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+                    layoutParams = FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER)
                 })
 
                 val epInfo = LinearLayout(this).apply {
@@ -1088,26 +1005,29 @@ class DownloadsActivity : AppCompatActivity() {
                 epInfo.addView(TextView(this).apply {
                     text = epLabel
                     textSize = 13.5f
-                    setTextColor(Color.WHITE)
+                    setTextColor(CineMaxColors.TextPrimary)
                     typeface = fontBold ?: Typeface.DEFAULT_BOLD
                 })
                 val subFlag = if (ep.localSubtitlePath.isNotBlank() && File(ep.localSubtitlePath).exists()) " • CC" else ""
                 epInfo.addView(TextView(this).apply {
-                    text = "${ep.qualityLabel}  •  ${MovieDownloadManager.formatBytes(ep.fileSizeBytes)}$subFlag"
-                    textSize = 11f
-                    setTextColor(Color.parseColor("#94A3B8"))
+                    text = "${ep.qualityLabel} • ${MovieDownloadManager.formatBytes(ep.fileSizeBytes)}$subFlag"
+                    textSize = 11.5f
+                    setTextColor(CineMaxColors.TextMuted)
                     typeface = fontReg ?: Typeface.DEFAULT
                 })
 
                 epRow.addView(epPlay)
                 epRow.addView(epInfo)
-                epRow.addView(makeDeleteIconButton(subtle = !isEditMode) { confirmAndDelete(ep) })
+                epRow.addView(
+                    if (isEditMode) makeDeleteIconButton { confirmAndDelete(ep) }
+                    else makeMoreActionButton { showDownloadItemOptionsSheet(ep) }
+                )
                 AnimUtils.attachPressBounce(epRow)
                 wrapper.addView(epRow)
             }
         }
 
-        DeviceDisplayUtils.attachTvFocusEffect(headerRow, 1.02f, 16f, true)
+        DeviceDisplayUtils.attachTvFocusEffect(headerRow, 1.02f, 18f, true)
         return wrapper
     }
 
@@ -1115,37 +1035,29 @@ class DownloadsActivity : AppCompatActivity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = dpF(22f),
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1f)
-            )
-            setPadding(dp(26), dp(38), dp(26), dp(34))
+            background = CineMaxGlass.surfaceCardDrawable(this@DownloadsActivity, 20f)
+            setPadding(dp(24), dp(36), dp(24), dp(32))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(24) }
+            ).apply { topMargin = dp(12) }
         }
 
         val iconHalo = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#29E50914"))
-                setStroke(dp(1), Color.parseColor("#66E50914"))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(74), dp(74)).apply { bottomMargin = dp(18) }
+            background = CineMaxGlass.haloChipDrawable(this@DownloadsActivity, 999f)
+            layoutParams = LinearLayout.LayoutParams(dp(72), dp(72)).apply { bottomMargin = dp(16) }
         }
         iconHalo.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_ui_download_cinema)
-            setColorFilter(Color.parseColor("#FF4B55"))
-            layoutParams = FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER)
+            setColorFilter(CineMaxColors.haloOrTextPrimary)
+            layoutParams = FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER)
         })
         box.addView(iconHalo)
 
         box.addView(TextView(this).apply {
             text = tr("لا توجد تحميلات محفوظة بعد", "Aucun téléchargement pour le moment", "No Downloads Yet")
-            textSize = 18f
-            setTextColor(Color.WHITE)
+            textSize = 17f
+            setTextColor(CineMaxColors.TextPrimary)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         })
@@ -1157,28 +1069,21 @@ class DownloadsActivity : AppCompatActivity() {
                 "Download your favorite movies & series with subtitles to watch anytime completely offline."
             )
             textSize = 13f
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(CineMaxColors.TextMuted)
             typeface = fontReg ?: Typeface.DEFAULT
             gravity = Gravity.CENTER
             setLineSpacing(dpF(3f), 1f)
-            setPadding(0, dp(8), 0, dp(22))
+            setPadding(0, dp(8), 0, dp(20))
         })
 
-        val btnExplore = TextView(this).apply {
-            text = tr("تصفح الأفلام والمسلسلات", "Explorer les films & séries", "Browse Movies & Series")
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#F00C18"), Color.parseColor("#B80710"))
-            ).apply { cornerRadius = 999f }
-            setPadding(dp(26), dp(13), dp(26), dp(13))
-            setOnClickListener { finish() }
-        }
+        val btnExplore = CineMaxUiKit.makeButton(
+            context = this,
+            label = tr("تصفح الأفلام والمسلسلات", "Explorer les films & séries", "Browse Movies & Series"),
+            primary = true,
+            heightDp = 48
+        ) { finish() }
         AnimUtils.attachPressBounce(btnExplore)
-        DeviceDisplayUtils.attachTvFocusEffect(btnExplore, 1.05f, 22f, true)
+        DeviceDisplayUtils.attachTvFocusEffect(btnExplore, 1.04f, 14f, true)
         box.addView(btnExplore)
         return box
     }
@@ -1186,10 +1091,10 @@ class DownloadsActivity : AppCompatActivity() {
     private fun createRoundedPosterImage(w: Int, h: Int, remoteUrl: String, localPath: String): ImageView {
         val iv = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(Color.parseColor("#18161C"))
+            setBackgroundColor(CineMaxColors.SurfaceElevated)
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dpF(11f))
+                    outline.setRoundRect(0, 0, view.width, view.height, dpF(12f))
                 }
             }
             clipToOutline = true
@@ -1215,37 +1120,62 @@ class DownloadsActivity : AppCompatActivity() {
         return iv
     }
 
-    private fun makeBadgePill(text: String, fillHex: String, strokeHex: String, textHex: String): TextView =
+    private fun makeAccentBadgePill(text: String, color: Int): TextView =
         TextView(this).apply {
             this.text = text
-            textSize = 10f
-            setTextColor(Color.parseColor(textHex))
+            textSize = 10.5f
+            setTextColor(color)
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             background = GradientDrawable().apply {
-                cornerRadius = dpF(7f)
-                setColor(Color.parseColor(fillHex))
-                setStroke(dp(1), Color.parseColor(strokeHex))
+                cornerRadius = dpF(8f)
+                setColor(CineMaxColors.alpha(color, 0.16f))
+                setStroke(dp(1).coerceAtLeast(1), CineMaxColors.alpha(color, 0.28f))
             }
-            setPadding(dp(7), dp(3), dp(7), dp(3))
+            setPadding(dp(8), dp(3), dp(8), dp(3))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { marginEnd = dp(6) }
         }
 
-    private fun makeDeleteIconButton(subtle: Boolean = false, onClick: () -> Unit): FrameLayout {
+    private fun makeMoreActionButton(onClick: () -> Unit): FrameLayout {
         val btn = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor(if (subtle) "#1CFFFFFF" else "#38E50914"))
-                setStroke(dp(1), Color.parseColor(if (subtle) "#22FFFFFF" else "#88FF4D57"))
+                setColor(CineMaxColors.OptionFill)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+            setOnClickListener { onClick() }
+        }
+        btn.addView(TextView(this).apply {
+            text = "⋮"
+            textSize = 16f
+            setTextColor(CineMaxColors.TextSecondary)
+            typeface = fontBold ?: Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        })
+        AnimUtils.attachPressBounce(btn)
+        return btn
+    }
+
+    private fun makeDeleteIconButton(onClick: () -> Unit): FrameLayout {
+        val btn = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(CineMaxColors.BadgeDangerBg)
+                setStroke(dp(1).coerceAtLeast(1), CineMaxColors.BadgeDangerBorder)
             }
             layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
             setOnClickListener { onClick() }
         }
         btn.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_ui_trash)
-            setColorFilter(Color.parseColor(if (subtle) "#94A3B8" else "#FF6B73"))
+            setColorFilter(CineMaxColors.BadgeDangerText)
             layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
         })
         AnimUtils.attachPressBounce(btn)
@@ -1253,22 +1183,22 @@ class DownloadsActivity : AppCompatActivity() {
     }
 
     private fun confirmAndDelete(rec: DownloadedVodRecord) {
-        AlertDialog.Builder(this)
-            .setTitle(tr("حذف التحميل", "Supprimer le téléchargement", "Delete Download"))
-            .setMessage(
-                tr(
-                    "هل تريد حذف «${rec.title}» من جهازك لتوفير المساحة؟",
-                    "Supprimer « ${rec.title} » de votre appareil ?",
-                    "Remove \"${rec.title}\" from your device to free up storage?"
-                )
-            )
-            .setPositiveButton(tr("حذف", "Supprimer", "Delete")) { _, _ ->
+        CineMaxUiKit.showConfirmDialog(
+            context = this,
+            title = tr("حذف التحميل", "Supprimer le téléchargement", "Delete Download"),
+            message = tr(
+                "هل تريد حذف «${rec.title}» من جهازك لتوفير المساحة؟",
+                "Supprimer « ${rec.title} » de votre appareil ?",
+                "Remove \"${rec.title}\" from your device to free up storage?"
+            ),
+            confirmText = tr("حذف", "Supprimer", "Delete"),
+            isDestructive = true,
+            onConfirm = {
                 MovieDownloadManager.deleteDownloadedRecord(this, rec)
                 Toast.makeText(this, getString(R.string.dl_deleted_ok), Toast.LENGTH_SHORT).show()
                 renderAll()
             }
-            .setNegativeButton(tr("إلغاء", "Annuler", "Cancel"), null)
-            .show()
+        )
     }
 
     private fun openOfflinePlayback(rec: DownloadedVodRecord) {

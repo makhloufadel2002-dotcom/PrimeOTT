@@ -55,81 +55,58 @@ object FriendsBottomSheet {
         onJoinRoomCode: ((String) -> Unit)? = null
     ) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        val fontBold = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_bold) }.getOrNull()
-        val fontRegular = runCatching { ResourcesCompat.getFont(context, R.font.product_sans_egular) }.getOrNull()
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(context)
+        val fontRegular = com.primeott.app.presentation.common.AppFontManager.getRegular(context)
         val dir = LocaleHelper.layoutDirection(context)
         fun dp(v: Int) = WatchRoomUtils.dp(context, v)
-
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
-        val d = context.resources.displayMetrics.density
-        val isGlass = lg.isGlassMode(context)
         val screenH = context.resources.displayMetrics.heightPixels
 
         val targetSheetHeight = (screenH * 0.84).toInt()
-        val (sheet, root) = lg.createGlassBottomSheet(context, targetSheetHeight)
+        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f)
+        root.minimumHeight = targetSheetHeight
 
-        // Header Row: Liquid Glass Header + Tappable @handle crystal pill + Close button
+        // Header Row: CineMax Sheet Header + Tappable @handle pill
         val myHandle = FriendsManager.getCurrentUserKey(context)
-        val handlePill = TextView(context).apply {
-            text = "@$myHandle"
-            setTextColor(Color.WHITE)
-            textSize = 11.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            background = if (isGlass) {
-                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1f, pillShape = true)
-            } else {
-                GradientDrawable().apply {
-                    cornerRadius = 999f
-                    setColor(Color.parseColor("#1AFFFFFF"))
-                    setStroke(dp(1), Color.parseColor("#2AFFFFFF"))
-                }
-            }
-            setPadding(dp(11), dp(6), dp(11), dp(6))
-            setOnClickListener {
-                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cb.setPrimaryClip(ClipData.newPlainText("ReyzoHandle", myHandle))
-                Toast.makeText(context, "@$myHandle", Toast.LENGTH_SHORT).show()
-            }
-        }
-        root.addView(
-            lg.makeSheetHeader(
-                context = context,
-                title = if (activeRoomCode != null) context.getString(R.string.friends_invite_title, activeRoomCode) else context.getString(R.string.friends_title),
-                iconRes = R.drawable.ic_set_friends,
-                accentHex = "#FF3B47",
-                trailingView = handlePill,
-                onClose = { sheet.dismiss() }
-            )
+        val headerRow = com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
+            context = context,
+            title = if (activeRoomCode != null) context.getString(R.string.friends_invite_title, activeRoomCode) else context.getString(R.string.friends_title),
+            subtitle = "@$myHandle",
+            onClose = { sheet.dismiss() }
         )
+        headerRow.setOnClickListener {
+            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cb.setPrimaryClip(ClipData.newPlainText("ReyzoHandle", myHandle))
+            Toast.makeText(context, "@$myHandle", Toast.LENGTH_SHORT).show()
+        }
+        root.addView(headerRow)
 
-        // Add Friend Input Bar (`GlassInput` + `GlassButton` uniform 48dp height with 8dp gap)
+        // Add Friend Input Bar (50dp CineMax input + 50dp CineMax accent button)
         val addRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = dir
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply {
                 bottomMargin = dp(12)
             }
         }
-        val (inputWrap, etAddFriend) = lg.makeGlassInput(
+        val etAddFriend = com.primeott.app.presentation.common.CineMaxUiKit.makeInputField(
             context = context,
-            hintText = context.getString(R.string.friends_add_hint),
-            leadingIconRes = R.drawable.ic_wt_search
-        )
-        inputWrap.layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
-        val btnSendReq = lg.makeGlassButton(
+            hintText = context.getString(R.string.friends_add_hint)
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f)
+        }
+        val btnSendReq = com.primeott.app.presentation.common.CineMaxUiKit.makeButton(
             context = context,
             label = context.getString(R.string.friends_add_btn),
-            tinted = true,
-            tintHex = "#E50914",
-            heightDp = 48
-        ) {}
-        btnSendReq.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            dp(48)
-        ).apply { marginStart = dp(8) }
-        addRow.addView(inputWrap)
+            primary = true,
+            heightDp = 50
+        ) {}.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(50)
+            ).apply { marginStart = dp(8) }
+        }
+        addRow.addView(etAddFriend)
         addRow.addView(btnSendReq)
         root.addView(addRow)
 
@@ -137,16 +114,7 @@ object FriendsBottomSheet {
         val searchResultsWrap = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = dir
-            background = if (isGlass) {
-                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 20f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.HYBRID, strokeWidthDp = 1.1f)
-            } else {
-                GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(16).toFloat()
-                    setColor(Color.parseColor("#E614161F"))
-                    setStroke(dp(1), Color.parseColor("#2AFFFFFF"))
-                }
-            }
+            background = com.primeott.app.presentation.common.CineMaxGlass.surfaceCardDrawable(context, 20f)
             setPadding(dp(10), dp(8), dp(10), dp(8))
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
@@ -173,19 +141,19 @@ object FriendsBottomSheet {
         searchResultsWrap.addView(searchResultsScroll)
         root.addView(searchResultsWrap)
 
-        // Liquid Glass Segmented 3-Tab Bar with travelling refractive lens
+        // CineMax 44dp Segmented 3-Tab Pill Bar
         var currentTab = 0
         lateinit var renderList: () -> Unit
         lateinit var reloadData: () -> Unit
 
-        val segTabs = com.primeott.app.presentation.common.LiquidGlassKit.GlassSegmentedTabs(
+        val segTabs = com.primeott.app.presentation.common.CineMaxUiKit.makeSegmentedTabBar(
             context = context,
-            labels = listOf(
+            tabs = listOf(
                 context.getString(R.string.friends_tab_friends),
                 context.getString(R.string.friends_tab_requests),
                 context.getString(R.string.friends_tab_invites)
             ),
-            initialIndex = 0
+            selectedIndex = 0
         ) { idx ->
             currentTab = idx
             renderList()
@@ -326,14 +294,14 @@ object FriendsBottomSheet {
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             minWidth = dp(minWidthDp)
-            if (isGlass) {
-                background = when (bgRes) {
-                    R.drawable.wt_bg_btn_crimson -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#E50914"), strokeWidthDp = 1.05f, pillShape = true)
-                    R.drawable.wt_bg_btn_green -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#10B981"), strokeWidthDp = 1.05f, pillShape = true)
-                    else -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1f, pillShape = true)
+            background = when (bgRes) {
+                R.drawable.wt_bg_btn_crimson -> com.primeott.app.presentation.common.CineMaxGlass.accentSurfaceDrawable(context, 999f)
+                R.drawable.wt_bg_btn_green -> GradientDrawable().apply {
+                    cornerRadius = 999f
+                    setColor(com.primeott.app.presentation.common.CineMaxColors.alpha(com.primeott.app.presentation.common.CineMaxColors.SuccessGreen, 0.22f))
+                    setStroke(dp(1).coerceAtLeast(1), com.primeott.app.presentation.common.CineMaxColors.alpha(com.primeott.app.presentation.common.CineMaxColors.SuccessGreen, 0.50f))
                 }
-            } else {
-                setBackgroundResource(bgRes)
+                else -> com.primeott.app.presentation.common.CineMaxGlass.glassLightDrawable(context, 999f)
             }
             setPadding(dp(12), 0, dp(12), 0)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
@@ -343,16 +311,12 @@ object FriendsBottomSheet {
             setOnClickListener { onClick(this) }
         }
 
-        // Helper: Base frosted glass row card
+        // Helper: CineMax surface row card
         fun createRowCard(): LinearLayout = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = dir
-            if (isGlass) {
-                background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 18f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f)
-            } else {
-                setBackgroundResource(R.drawable.wt_bg_glass_card)
-            }
+            background = com.primeott.app.presentation.common.CineMaxGlass.surfaceCardDrawable(context, 18f)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -365,20 +329,16 @@ object FriendsBottomSheet {
             val fLbl = context.getString(R.string.friends_tab_friends)
             val rLbl = context.getString(R.string.friends_tab_requests)
             val iLbl = context.getString(R.string.friends_tab_invites)
-            segTabs.updateLabel(0, if (latestSnapshot.friends.isNotEmpty()) "$fLbl ($onlineCount/${latestSnapshot.friends.size})" else fLbl)
-            segTabs.updateLabel(1, if (latestSnapshot.incomingRequests.isNotEmpty()) "$rLbl (${latestSnapshot.incomingRequests.size})" else rLbl)
-            segTabs.updateLabel(2, if (latestSnapshot.roomInvites.isNotEmpty()) "$iLbl (${latestSnapshot.roomInvites.size})" else iLbl)
+            (segTabs.getChildAt(0) as? TextView)?.text = if (latestSnapshot.friends.isNotEmpty()) "$fLbl ($onlineCount/${latestSnapshot.friends.size})" else fLbl
+            (segTabs.getChildAt(1) as? TextView)?.text = if (latestSnapshot.incomingRequests.isNotEmpty()) "$rLbl (${latestSnapshot.incomingRequests.size})" else rLbl
+            (segTabs.getChildAt(2) as? TextView)?.text = if (latestSnapshot.roomInvites.isNotEmpty()) "$iLbl (${latestSnapshot.roomInvites.size})" else iLbl
         }
 
         fun addEmptyView(iconRes: Int, msg: String) {
             val box = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                if (isGlass) {
-                    background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 20f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f)
-                } else {
-                    setBackgroundResource(R.drawable.wt_bg_glass_card)
-                }
+                background = com.primeott.app.presentation.common.CineMaxGlass.surfaceCardDrawable(context, 20f)
                 setPadding(dp(20), dp(30), dp(20), dp(30))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -386,14 +346,7 @@ object FriendsBottomSheet {
                 ).apply { topMargin = dp(6) }
             }
             val iconCircle = FrameLayout(context).apply {
-                background = if (isGlass) {
-                    com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1f, pillShape = true)
-                } else {
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(Color.parseColor("#1AFFFFFF"))
-                    }
-                }
+                background = com.primeott.app.presentation.common.CineMaxGlass.haloChipDrawable(context, 999f)
                 layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { bottomMargin = dp(12) }
             }
             iconCircle.addView(ImageView(context).apply {
@@ -808,11 +761,7 @@ object FriendsBottomSheet {
                                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                                 gravity = Gravity.CENTER
                                 minWidth = dp(72)
-                                if (isGlass) {
-                                    background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#E50914"), strokeWidthDp = 1.05f, pillShape = true)
-                                } else {
-                                    setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-                                }
+                                background = com.primeott.app.presentation.common.CineMaxGlass.accentSurfaceDrawable(context, 999f)
                                 setPadding(dp(14), dp(7), dp(14), dp(7))
                                 DeviceDisplayUtils.attachTvFocusEffect(this, scaleOnFocus = 1.05f, cornerRadiusDp = 12f, makeFocusable = true)
                                 setOnClickListener { btn ->

@@ -34,18 +34,18 @@ object AppFontManager {
     }
 
     fun getRegular(context: Context): Typeface =
-        getTypefaceByRes(context, R.font.product_sans_egular)
+        getTypefaceByRes(context, R.font.ibm_plex_arabic_regular)
 
     fun getBold(context: Context): Typeface =
-        getTypefaceByRes(context, R.font.product_sans_bold)
+        getTypefaceByRes(context, R.font.ibm_plex_arabic_bold)
 
     fun getBoldItalic(context: Context): Typeface =
-        getTypefaceByRes(context, R.font.product_sans_bold_italic)
+        getTypefaceByRes(context, R.font.ibm_plex_arabic_bold)
 
     fun getNumbers(context: Context): Typeface =
         getTypefaceByRes(context, R.font.roboto_medium_numbers)
 
-    fun getDisplayName(context: Context): String = "Roboto Medium"
+    fun getDisplayName(context: Context): String = "IBM Plex Arabic"
 
     fun applyToDialog(dialog: Dialog?, context: Context) {
         val decor = dialog?.window?.decorView ?: return
@@ -104,6 +104,7 @@ object AppFontManager {
     }
 
     fun installOnApplication(app: Application) {
+        CineMaxColors.loadFromPrefs(app)
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
                 val decor = activity.window?.decorView ?: return

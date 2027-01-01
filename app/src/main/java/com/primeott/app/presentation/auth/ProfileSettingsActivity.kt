@@ -164,8 +164,99 @@ object ProfileSettingsBinder {
         }
     }
 
-    private fun createStyledSheet(context: Context): Pair<BottomSheetDialog, LinearLayout> =
-        com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(context)
+    private fun createStyledSheet(context: Context, scrollable: Boolean = false): Pair<BottomSheetDialog, LinearLayout> =
+        com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f, scrollable = scrollable)
+
+    /**
+     * Applies 100% literal CineMaxDesignSystem surfaces, borders, colored 36dp/10dp badge icon boxes,
+     * OLED/Dark + Halo radial screen background, and danger logout styling to fragment_profile_settings.xml.
+     */
+    private fun applyCineMaxAccountTheme(hostContext: Context, rootView: View) {
+        val cm = com.primeott.app.presentation.common.CineMaxColors
+        val cg = com.primeott.app.presentation.common.CineMaxGlass
+        val cu = com.primeott.app.presentation.common.CineMaxUiKit
+        cm.ensureLoaded(hostContext)
+        val d = hostContext.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+
+        rootView.background = cg.screenBackgroundDrawable(hostContext, enableHaloGlow = true)
+
+        val contentCol = rootView.findViewById<LinearLayout>(R.id.profileSettingsContent) ?: return
+        for (i in 0 until contentCol.childCount) {
+            val child = contentCol.getChildAt(i)
+            when {
+                child.id == R.id.btnLogoutFromProfile -> {
+                    child.background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = 16f * d
+                        setColor(cm.BadgeDangerBg)
+                        setStroke(dp(1).coerceAtLeast(1), cm.BadgeDangerBorder)
+                    }
+                    (child as? TextView)?.apply {
+                        setTextColor(cm.BadgeDangerText)
+                        textSize = 14f
+                        typeface = cu.fontBold(hostContext)
+                    }
+                    child.layoutParams = (child.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                        height = dp(48)
+                    }
+                }
+                child.id == R.id.tvProfileFooterVersion -> {
+                    (child as? TextView)?.setTextColor(cm.TextDim)
+                }
+                child is TextView -> {
+                    // Section Headers (13sp SemiBold TextDim #71717A)
+                    child.setTextColor(cm.TextDim)
+                    child.textSize = 13f
+                    child.typeface = cu.fontBold(hostContext)
+                }
+                child is FrameLayout || (child is LinearLayout && i > 0) -> {
+                    // Hero Card, AI Card, Settings Group Cards, Cinephile Card -> 20dp CineMax surface + 1dp HairlineBorder
+                    child.background = cg.surfaceCardDrawable(hostContext, 20f)
+                    cu.clipRounded(child, 20f)
+                }
+            }
+        }
+
+        // Style each Settings Row's 36dp/10dp colored badge icon box with exact SettingsScreenSpecs.Badge* colors
+        val rowBadgeMap = mapOf(
+            R.id.cardSectionUiDesignMode to cm.BadgePurple,
+            R.id.cardSectionBottomBarStyle to cm.BadgeRed,
+            R.id.cardSectionPersonalization to cm.BadgeViolet,
+            R.id.cardSectionPlayback to cm.BadgeBlue,
+            R.id.cardSectionAudioNotif to cm.BadgeSky,
+            R.id.cardSectionDownloads to cm.BadgeEmerald,
+            R.id.cardSectionNotifPrefs to cm.BadgeRed,
+            R.id.cardSectionLanguageApp to cm.BadgeTeal,
+            R.id.cardSectionFriends to cm.BadgePink,
+            R.id.cardSectionAccount to cm.BadgeTeal,
+            R.id.cardSectionTelegramChannel to cm.TelegramBlue,
+            R.id.cardSectionSupport to cm.BadgeSky
+        )
+        rowBadgeMap.forEach { (rowId, badgeColor) ->
+            val row = rootView.findViewById<ViewGroup>(rowId) ?: return@forEach
+            val iconFrame = (row.getChildAt(0) as? FrameLayout)
+            if (iconFrame != null) {
+                iconFrame.layoutParams = (iconFrame.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                    width = dp(36)
+                    height = dp(36)
+                }
+                iconFrame.background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 10f * d
+                    setColor(cm.alpha(badgeColor, 0.16f))
+                    setStroke(dp(1).coerceAtLeast(1), cm.alpha(badgeColor, 0.28f))
+                }
+                (iconFrame.getChildAt(0) as? ImageView)?.setColorFilter(badgeColor)
+            }
+        }
+
+        // Style Edit button & @handle pill with CineMax Halo chip
+        rootView.findViewById<View>(R.id.btnEditProfileInfo)?.background = cg.haloChipDrawable(hostContext, 999f)
+        rootView.findViewById<View>(R.id.btnCopyFriendHandle)?.background = cg.haloChipDrawable(hostContext, 999f)
+        listOf(R.id.btnProfileShareStory, R.id.btnProfileInviteVip, R.id.btnProfileTopPicks).forEach { id ->
+            rootView.findViewById<View>(id)?.background = cg.surfaceCardDrawable(hostContext, 16f, cm.SurfaceElevated)
+        }
+        com.primeott.app.presentation.common.AppFontManager.applyToViewTree(rootView, hostContext)
+    }
 
     fun bind(
         hostContext: Context,
@@ -174,13 +265,15 @@ object ProfileSettingsBinder {
         isStandalone: Boolean,
         photoPickLauncher: ActivityResultLauncher<Intent>? = null
     ) {
+        com.primeott.app.presentation.common.CineMaxColors.ensureLoaded(hostContext)
         val appDir = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(hostContext)
         rootView.layoutDirection = appDir
         rootView.findViewById<View>(R.id.profileSettingsContent)?.layoutDirection = appDir
+        applyCineMaxAccountTheme(hostContext, rootView)
 
         val prefs = hostContext.getSharedPreferences("royal_auth_prefs", Context.MODE_PRIVATE)
-        val fontBold = runCatching { ResourcesCompat.getFont(hostContext, R.font.product_sans_bold) }.getOrNull()
-        val fontRegular = runCatching { ResourcesCompat.getFont(hostContext, R.font.product_sans_egular) }.getOrNull()
+        val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(hostContext)
+        val fontRegular = com.primeott.app.presentation.common.AppFontManager.getRegular(hostContext)
         fun dp(v: Int) = WatchRoomUtils.dp(hostContext, v)
 
         val btnBack = rootView.findViewById<View>(R.id.btnProfileBack)
@@ -225,7 +318,7 @@ object ProfileSettingsBinder {
             }
         }
 
-        // Attach Android TV D-Pad focus highlights across all OLED settings rows
+        // Attach Android TV D-Pad focus highlights across all settings rows
         listOf(
             R.id.btnCopyFriendHandle,
             R.id.btnEditProfileInfo,
@@ -266,12 +359,14 @@ object ProfileSettingsBinder {
         val tvSubLang = rootView.findViewById<TextView>(R.id.tvSubLang)
         val tvSubSupport = rootView.findViewById<TextView>(R.id.tvSubSupport)
 
-        val lg = com.primeott.app.presentation.common.LiquidGlassKit
+        val cu = com.primeott.app.presentation.common.CineMaxUiKit
+        val cm = com.primeott.app.presentation.common.CineMaxColors
+        val cg = com.primeott.app.presentation.common.CineMaxGlass
 
         fun makeActionPairRow(
             cancelLabel: String,
             primaryLabel: String,
-            primaryTintHex: String = "#E50914",
+            destructive: Boolean = false,
             onCancel: () -> Unit,
             onPrimary: () -> Unit
         ): LinearLayout {
@@ -281,12 +376,12 @@ object ProfileSettingsBinder {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(8) }
-                addView(lg.makeGlassButton(hostContext, cancelLabel, tinted = false, onClick = onCancel).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(10) }
+                ).apply { topMargin = dp(12) }
+                addView(cu.makeButton(hostContext, cancelLabel, primary = false, heightDp = 46, onClick = onCancel).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(10) }
                 })
-                addView(lg.makeGlassButton(hostContext, primaryLabel, tinted = true, tintHex = primaryTintHex, onClick = onPrimary).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(48), 1.35f)
+                addView(cu.makeButton(hostContext, primaryLabel, primary = !destructive, destructive = destructive, heightDp = 46, onClick = onPrimary).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, dp(46), 1.35f)
                 })
             }
         }
@@ -502,26 +597,25 @@ object ProfileSettingsBinder {
         }
         refreshProfileHeader()
 
-        // v4.1.0 Appearance & Navigation: Global Liquid Glass / Classic Switcher + Bottom Bar + App Personalization
+        // CineMax Appearance & Personalization (Style: Halo/Clean • Mode: Dark/OLED • 6 Theme Colors)
         val appUiLang = SessionManager.getLanguage(hostContext)
         fun pTr(ar: String, fr: String, en: String) = when (appUiLang) {
             "ar" -> ar; "fr" -> fr; else -> en
         }
         rootView.findViewById<TextView>(R.id.tvSettingsCatAppearance)?.text =
-            pTr("التخصيص والمظهر", "APPARENCE & NAVIGATION", "APPEARANCE & NAVIGATION")
+            pTr("التخصيص والمظهر", "Apparence & Navigation", "Appearance & Navigation")
 
-        // Global UI & Popup Design Mode (Liquid Glass vs Classic Obsidian)
+        // Appearance Row (Replaces Liquid Glass with literal CineMax Appearance: Halo/Clean + Dark/OLED + 6 Accents)
         rootView.findViewById<TextView>(R.id.tvTitleUiDesignMode)?.text =
-            pTr("تصميم الواجهات والنوافذ (Liquid Glass)", "Style des popups & UI (Liquid Glass)", "Interface & Popup Design")
+            pTr("المظهر ولون الواجهة", "Apparence et thème", "Appearance & Theme")
         val tvSubUiDesignMode = rootView.findViewById<TextView>(R.id.tvSubUiDesignMode)
-        fun refreshUiDesignModeSub() {
-            tvSubUiDesignMode?.text = if (lg.isGlassMode(hostContext)) {
-                pTr("التصميم الزجاجي السائل (Liquid Glass) — مفعّل", "Liquid Glass (Verre Liquide) — Actif", "Liquid Glass UI — Active")
-            } else {
-                pTr("التصميم العادي (Classic Obsidian)", "Classique Obsidienne", "Classic Obsidian")
-            }
+        fun refreshAppearanceSub() {
+            val styleLbl = if (cm.isHaloStyle) pTr("هالة", "Halo", "Halo") else pTr("صافي", "Épuré", "Clean")
+            val modeLbl = if (cm.isOled) pTr("أسود OLED", "OLED", "OLED") else pTr("داكن", "Sombre", "Dark")
+            val accLbl = cm.currentAccent.localizedName(hostContext)
+            tvSubUiDesignMode?.text = "$accLbl · $styleLbl · $modeLbl"
         }
-        refreshUiDesignModeSub()
+        refreshAppearanceSub()
 
         rootView.findViewById<TextView>(R.id.tvTitleBottomBarStyle)?.text =
             pTr("تصميم شريط التنقل السفلي", "Barre de navigation", "Bottom Navigation Bar")
@@ -532,10 +626,31 @@ object ProfileSettingsBinder {
             com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.02f, 12f, true)
             setOnClickListener {
-                lg.showUiDesignModeSheet(hostContext) {
-                    refreshUiDesignModeSub()
-                    tvSubBottomBar?.text = com.primeott.app.presentation.common.BottomBarStyleManager.getDisplayName(hostContext)
-                }
+                val (sheet, body) = createStyledSheet(hostContext, scrollable = true)
+                body.addView(
+                    cu.makeSheetHeader(
+                        context = hostContext,
+                        title = pTr("المظهر ولون الواجهة", "Apparence et thème", "Appearance & Theme"),
+                        subtitle = pTr(
+                            "الأسلوب، الوضع، وستة ألوان سينمائية فورية",
+                            "Style, mode et 6 thèmes de couleurs instantanés",
+                            "Style, mode, and 6 instant cinema accent themes"
+                        ),
+                        onClose = { sheet.dismiss() }
+                    )
+                )
+                body.addView(
+                    cu.buildAppearanceSectionCard(hostContext) {
+                        refreshAppearanceSub()
+                        applyCineMaxAccountTheme(hostContext, rootView)
+                    }
+                )
+                body.addView(cu.makeButton(hostContext, pTr("تم", "Terminé", "Done"), primary = true, heightDp = 48) {
+                    sheet.dismiss()
+                }.apply {
+                    (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(14)
+                })
+                sheet.show()
             }
         }
 
@@ -552,9 +667,9 @@ object ProfileSettingsBinder {
                 else -> pTr("الرئيسية", "Accueil", "Home")
             }
             tvSubPersonalization?.text = pTr(
-                "البداية: $startLbl • AI ${if (aiOn) "مفعّل" else "مخفي"} • التالي تلقائياً ${if (autoNext) "✓" else "✕"}",
-                "Départ : $startLbl • AI ${if (aiOn) "Actif" else "Masqué"} • Auto-Next ${if (autoNext) "✓" else "✕"}",
-                "Start: $startLbl • Floating AI ${if (aiOn) "On" else "Off"} • Auto-Next ${if (autoNext) "On" else "Off"}"
+                "البداية: $startLbl · AI ${if (aiOn) "مفعّل" else "مخفي"} · التالي تلقائياً ${if (autoNext) "✓" else "✕"}",
+                "Départ : $startLbl · AI ${if (aiOn) "Actif" else "Masqué"} · Auto-Next ${if (autoNext) "✓" else "✕"}",
+                "Start: $startLbl · Floating AI ${if (aiOn) "On" else "Off"} · Auto-Next ${if (autoNext) "On" else "Off"}"
             )
         }
         refreshPersonalizationSub()
@@ -574,10 +689,9 @@ object ProfileSettingsBinder {
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.02f, 12f, true)
             setOnClickListener {
                 val d = hostContext.resources.displayMetrics.density
-                val isGlass = lg.isGlassMode(hostContext)
-                val (sheet, body) = createStyledSheet(hostContext)
+                val (sheet, body) = createStyledSheet(hostContext, scrollable = true)
                 body.addView(
-                    lg.makeSheetHeader(
+                    cu.makeSheetHeader(
                         context = hostContext,
                         title = pTr("تخصيص تجربة التطبيق", "Personnalisation de l'app", "App Personalization"),
                         subtitle = pTr(
@@ -585,62 +699,44 @@ object ProfileSettingsBinder {
                             "Personnalisez l'interface, la lecture et vos goûts REYZO AI",
                             "Tailor navigation, playback & your REYZO AI recommendations"
                         ),
-                        iconRes = R.drawable.ic_set_sliders,
-                        accentHex = "#FF3B47",
                         onClose = { sheet.dismiss() }
                     )
                 )
 
-                val scroll = ScrollView(hostContext).apply {
-                    isVerticalScrollBarEnabled = false
-                    overScrollMode = View.OVER_SCROLL_NEVER
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        minOf((hostContext.resources.displayMetrics.heightPixels * 0.58f).toInt(), dp(480))
-                    )
-                }
-                val content = LinearLayout(hostContext).apply { orientation = LinearLayout.VERTICAL }
-                scroll.addView(content)
-                body.addView(scroll)
+                val (switchWrap, switchCard) = cu.makeSettingsSection(hostContext, pTr("المشغّل والتجربة", "Lecture & expérience", "Playback & Experience"))
+                switchCard.addView(
+                    cu.makeSettingsToggleRow(
+                        context = hostContext,
+                        title = pTr("زر REYZO AI العائم", "Bouton flottant REYZO AI", "Floating REYZO AI Orb"),
+                        subtitle = pTr("إظهار أو إخفاء الكرة العائمة للمساعد الذكي", "Afficher l'assistant IA flottant sur l'écran", "Show or hide the quick-access floating AI orb"),
+                        checked = com.primeott.app.data.local.UserPreferencesManager.isShowFloatingAiOrb(hostContext)
+                    ) { enabled ->
+                        com.primeott.app.data.local.UserPreferencesManager.setShowFloatingAiOrb(hostContext, enabled)
+                        (hostActivity as? com.primeott.app.MainActivity)?.ensureBottomNavState()
+                        refreshPersonalizationSub()
+                    }
+                )
+                switchCard.addView(cu.makeSettingsDivider(hostContext))
+                switchCard.addView(
+                    cu.makeSettingsToggleRow(
+                        context = hostContext,
+                        title = pTr("التشغيل التلقائي للحلقة التالية", "Lecture auto de l'épisode suivant", "Auto-Play Next Episode"),
+                        subtitle = pTr("الانتقال السلس للحلقة التالية في المسلسلات", "Enchaîner automatiquement l'épisode suivant", "Automatically queue and transition to the next episode"),
+                        checked = com.primeott.app.data.local.UserPreferencesManager.isAutoPlayNextEpisode(hostContext)
+                    ) { enabled ->
+                        com.primeott.app.data.local.UserPreferencesManager.setAutoPlayNextEpisode(hostContext, enabled)
+                        refreshPersonalizationSub()
+                    }
+                )
+                body.addView(switchWrap)
 
-                // Grouped frosted switches panel
-                val switchGroup = lg.makeGlassGroupCard(hostContext)
-                val (aiRow, _) = lg.makeGlassSwitchRow(
-                    context = hostContext,
-                    title = pTr("زر REYZO AI العائم", "Bouton flottant REYZO AI", "Floating REYZO AI Orb"),
-                    subtitle = pTr("إظهار أو إخفاء الكرة العائمة للمساعد الذكي", "Afficher l'assistant IA flottant sur l'écran", "Show or hide the quick-access floating AI orb"),
-                    iconRes = R.drawable.ic_ai_sparkle,
-                    iconTintHex = "#FFFFFF",
-                    checked = com.primeott.app.data.local.UserPreferencesManager.isShowFloatingAiOrb(hostContext)
-                ) { enabled ->
-                    com.primeott.app.data.local.UserPreferencesManager.setShowFloatingAiOrb(hostContext, enabled)
-                    (hostActivity as? com.primeott.app.MainActivity)?.ensureBottomNavState()
-                    refreshPersonalizationSub()
-                }
-                switchGroup.addView(aiRow)
-                switchGroup.addView(lg.makeHairlineDivider(hostContext))
-
-                val (autoNextRow, _) = lg.makeGlassSwitchRow(
-                    context = hostContext,
-                    title = pTr("التشغيل التلقائي للحلقة التالية", "Lecture auto de l'épisode suivant", "Auto-Play Next Episode"),
-                    subtitle = pTr("الانتقال السلس للحلقة التالية في المسلسلات", "Enchaîner automatiquement l'épisode suivant", "Automatically queue and transition to the next episode"),
-                    iconRes = R.drawable.ic_wt_play,
-                    iconTintHex = "#FFFFFF",
-                    checked = com.primeott.app.data.local.UserPreferencesManager.isAutoPlayNextEpisode(hostContext)
-                ) { enabled ->
-                    com.primeott.app.data.local.UserPreferencesManager.setAutoPlayNextEpisode(hostContext, enabled)
-                    refreshPersonalizationSub()
-                }
-                switchGroup.addView(autoNextRow)
-                content.addView(switchGroup)
-
-                // Start Page — Liquid Glass Segmented Tabs with travelling lens
-                content.addView(TextView(hostContext).apply {
+                // Start Page — CineMax Segmented TabBar
+                body.addView(TextView(hostContext).apply {
                     text = pTr("صفحة البداية الافتراضية", "Page de démarrage", "Default Start Page")
-                    setTextColor(Color.parseColor("#A3AEBF"))
-                    textSize = 11.5f
-                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                    setPadding(dp(4), dp(2), dp(4), dp(8))
+                    setTextColor(cm.TextDim)
+                    textSize = 13f
+                    typeface = fontBold
+                    setPadding(dp(6), 0, dp(6), dp(8))
                 })
                 val startChoices = listOf(
                     "HOME" to pTr("الرئيسية", "Accueil", "Home"),
@@ -649,25 +745,25 @@ object ProfileSettingsBinder {
                 )
                 val curStartCode = com.primeott.app.data.local.UserPreferencesManager.getPreferredStartTab(hostContext)
                 val initialStartIdx = startChoices.indexOfFirst { it.first == curStartCode }.coerceAtLeast(0)
-                val segTabs = com.primeott.app.presentation.common.LiquidGlassKit.GlassSegmentedTabs(
+                val segTabs = cu.makeSegmentedTabBar(
                     context = hostContext,
-                    labels = startChoices.map { it.second },
-                    initialIndex = initialStartIdx
+                    tabs = startChoices.map { it.second },
+                    selectedIndex = initialStartIdx
                 ) { idx ->
                     val chosen = startChoices.getOrNull(idx)?.first ?: "HOME"
                     com.primeott.app.data.local.UserPreferencesManager.setPreferredStartTab(hostContext, chosen)
                     refreshPersonalizationSub()
                 }
-                (segTabs.layoutParams as? LinearLayout.LayoutParams)?.bottomMargin = dp(14)
-                content.addView(segTabs)
+                (segTabs.layoutParams as? LinearLayout.LayoutParams)?.bottomMargin = dp(16)
+                body.addView(segTabs)
 
-                // Editable AI Favorite Genres (Refractive Glass Pills — zero navy blue!)
-                content.addView(TextView(hostContext).apply {
+                // Editable AI Favorite Genres (CineMax 14dp Filter Chips)
+                body.addView(TextView(hostContext).apply {
                     text = pTr("اهتماماتك لـ AI Picked For You", "Vos genres pour AI Picked For You", "Your AI Picked For You Interests")
-                    setTextColor(Color.parseColor("#E2E8F0"))
-                    textSize = 12f
-                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                    setPadding(dp(4), dp(2), dp(4), dp(8))
+                    setTextColor(cm.TextDim)
+                    textSize = 13f
+                    typeface = fontBold
+                    setPadding(dp(6), 0, dp(6), dp(8))
                 })
                 val genreDefs = listOf(
                     "action" to pTr("أكشن", "Action", "Action"),
@@ -685,7 +781,7 @@ object ProfileSettingsBinder {
                 val genresHost = LinearLayout(hostContext).apply {
                     orientation = LinearLayout.VERTICAL
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        bottomMargin = dp(8)
+                        bottomMargin = dp(12)
                     }
                 }
                 fun rebuildGenresGrid() {
@@ -701,31 +797,23 @@ object ProfileSettingsBinder {
                             val isSel = selectedGenres.contains(key)
                             r.addView(TextView(hostContext).apply {
                                 text = lbl
-                                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
-                                textSize = 12f
-                                typeface = if (isSel) (fontBold ?: Typeface.DEFAULT_BOLD) else (fontRegular ?: Typeface.DEFAULT)
+                                setTextColor(if (isSel) Color.WHITE else cm.TextSecondary)
+                                textSize = 12.5f
+                                typeface = if (isSel) fontBold else fontRegular
                                 gravity = Gravity.CENTER
-                                background = when {
-                                    isGlass && isSel -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(
-                                        d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED,
-                                        tintColor = Color.parseColor("#E50914"),
-                                        strokeWidthDp = 1.15f, pillShape = true
-                                    )
-                                    isGlass -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(
-                                        d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED,
-                                        strokeWidthDp = 0.95f, pillShape = true
-                                    )
-                                    else -> android.graphics.drawable.GradientDrawable().apply {
-                                        cornerRadius = 999f
-                                        setColor(Color.parseColor(if (isSel) "#E50914" else "#1AFFFFFF"))
-                                        setStroke(dp(1), Color.parseColor(if (isSel) "#FF6B73" else "#2AFFFFFF"))
+                                background = if (isSel) {
+                                    cg.accentSurfaceDrawable(hostContext, 14f)
+                                } else {
+                                    android.graphics.drawable.GradientDrawable().apply {
+                                        cornerRadius = 14f * d
+                                        setColor(0x12FFFFFF)
+                                        setStroke(dp(1).coerceAtLeast(1), 0x1FFFFFFF)
                                     }
                                 }
                                 setPadding(dp(8), dp(10), dp(8), dp(10))
                                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                                     if (idx > 0) marginStart = dp(8)
                                 }
-                                com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
                                 setOnClickListener {
                                     if (selectedGenres.contains(key)) selectedGenres.remove(key) else selectedGenres.add(key)
                                     com.primeott.app.data.local.UserPreferencesManager.setFavoriteGenres(hostContext, selectedGenres)
@@ -738,12 +826,10 @@ object ProfileSettingsBinder {
                     }
                 }
                 rebuildGenresGrid()
-                content.addView(genresHost)
+                body.addView(genresHost)
 
-                body.addView(lg.makeGlassButton(hostContext, pTr("حفظ وإغلاق", "Enregistrer", "Done"), tinted = true) {
+                body.addView(cu.makeButton(hostContext, pTr("حفظ وإغلاق", "Enregistrer", "Done"), primary = true, heightDp = 48) {
                     sheet.dismiss()
-                }.apply {
-                    (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(8)
                 })
                 sheet.show()
             }
@@ -821,19 +907,19 @@ object ProfileSettingsBinder {
 
             val (sheet, root) = createStyledSheet(hostContext)
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(if (isCreatingFirstTime) R.string.profile_pass_set_title else R.string.profile_pass_change_title),
                     subtitle = hostContext.getString(R.string.profile_pass_sub, currentUsername),
-                    iconRes = R.drawable.ic_wt_lock,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
-            val (wrap1, etPass1) = lg.makeGlassInput(hostContext, hostContext.getString(R.string.profile_pass_new_hint), isPassword = true, leadingIconRes = R.drawable.ic_wt_lock)
-            val (wrap2, etPass2) = lg.makeGlassInput(hostContext, hostContext.getString(R.string.profile_pass_confirm_hint), isPassword = true, leadingIconRes = R.drawable.ic_wt_lock)
-            root.addView(wrap1)
-            root.addView(wrap2)
+            val etPass1 = cu.makeInputField(hostContext, hostContext.getString(R.string.profile_pass_new_hint), isPassword = true).apply {
+                (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(10)
+            }
+            val etPass2 = cu.makeInputField(hostContext, hostContext.getString(R.string.profile_pass_confirm_hint), isPassword = true)
+            root.addView(etPass1)
+            root.addView(etPass2)
 
             root.addView(
                 makeActionPairRow(
@@ -884,26 +970,24 @@ object ProfileSettingsBinder {
             sheet.show()
         }
 
-        // Change Photo Sheet
+        // Change Photo Sheet (CineMax)
         val openPhotoSheet = View.OnClickListener {
             val (sheet, root) = createStyledSheet(hostContext)
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(R.string.profile_avatar_title),
                     subtitle = hostContext.getString(R.string.profile_avatar_sub),
-                    iconRes = R.drawable.ic_auth_camera,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
-            val group = lg.makeGlassGroupCard(hostContext)
-            group.addView(
-                lg.makeGlassOptionRow(
+            val (secWrap, secCard) = cu.makeSettingsSection(hostContext)
+            secCard.addView(
+                cu.makeSettingsNavRow(
                     context = hostContext,
                     title = hostContext.getString(R.string.profile_avatar_pick),
                     iconRes = R.drawable.ic_auth_camera,
-                    showChevron = true
+                    badgeColor = cm.BadgeBlue
                 ) {
                     sheet.dismiss()
                     val pick = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
@@ -911,14 +995,13 @@ object ProfileSettingsBinder {
                     else hostActivity?.startActivityForResult(pick, 7701)
                 }
             )
-            group.addView(lg.makeHairlineDivider(hostContext))
-            group.addView(
-                lg.makeGlassOptionRow(
+            secCard.addView(cu.makeSettingsDivider(hostContext))
+            secCard.addView(
+                cu.makeSettingsNavRow(
                     context = hostContext,
                     title = hostContext.getString(R.string.profile_avatar_remove),
                     iconRes = R.drawable.ic_wt_close,
-                    iconTintHex = "#FF6B73",
-                    showChevron = true
+                    badgeColor = cm.BadgeRed
                 ) {
                     sheet.dismiss()
                     AvatarStorageHelper.clearAvatar(hostContext, FriendsManager.getCurrentUserKey(hostContext))
@@ -929,13 +1012,13 @@ object ProfileSettingsBinder {
                     refreshProfileHeader()
                 }
             )
-            root.addView(group)
+            root.addView(secWrap)
             sheet.show()
         }
         rootView.findViewById<View>(R.id.flUserProfileAvatar)?.setOnClickListener(openPhotoSheet)
         rootView.findViewById<View>(R.id.btnChangeProfilePhoto)?.setOnClickListener(openPhotoSheet)
 
-        // 1A. Edit Display Name Sheet
+        // 1A. Edit Display Name Sheet (CineMax)
         val openEditDisplayNameSheet = {
             val acc = getCurrentAccountObject(prefs)
             val currentDisplay = acc?.optString("fullName")?.takeIf { it.isNotEmpty() }
@@ -945,22 +1028,19 @@ object ProfileSettingsBinder {
 
             val (sheet, root) = createStyledSheet(hostContext)
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(R.string.profile_edit_display_name),
                     subtitle = hostContext.getString(R.string.profile_edit_display_name_sub),
-                    iconRes = R.drawable.ic_auth_edit,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
-            val (wrapDisplay, etDisplay) = lg.makeGlassInput(
+            val etDisplay = cu.makeInputField(
                 hostContext,
                 hostContext.getString(R.string.profile_edit_display_name_hint),
-                initial = currentDisplay,
-                leadingIconRes = R.drawable.ic_auth_user
+                initialValue = currentDisplay
             )
-            root.addView(wrapDisplay)
+            root.addView(etDisplay)
             root.addView(
                 makeActionPairRow(
                     cancelLabel = hostContext.getString(R.string.common_cancel),
@@ -984,7 +1064,7 @@ object ProfileSettingsBinder {
             sheet.show()
         }
 
-        // 1B. Edit Username (@handle) Sheet — locked to once every 15 days
+        // 1B. Edit Username (@handle) Sheet (CineMax) — locked to once every 15 days
         val openEditUsernameSheet = {
             val acc = getCurrentAccountObject(prefs)
             val currentUsername = acc?.optString("username") ?: prefs.getString("current_user", "") ?: ""
@@ -998,34 +1078,31 @@ object ProfileSettingsBinder {
 
             val (sheet, root) = createStyledSheet(hostContext)
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(R.string.profile_edit_username),
                     subtitle = if (remainingDays > 0) hostContext.getString(R.string.profile_edit_username_cooldown, remainingDays)
                     else hostContext.getString(R.string.profile_edit_username_sub),
-                    iconRes = R.drawable.ic_set_friends,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
 
-            val (wrapHandle, etNewHandle) = lg.makeGlassInput(
+            val etNewHandle = cu.makeInputField(
                 hostContext,
                 hostContext.getString(R.string.profile_edit_username_hint),
-                initial = currentUsername,
-                leadingIconRes = R.drawable.ic_set_friends
+                initialValue = currentUsername
             )
             if (remainingDays > 0) {
                 etNewHandle.isEnabled = false
                 etNewHandle.isFocusable = false
-                etNewHandle.setTextColor(Color.parseColor("#8A94A6"))
+                etNewHandle.setTextColor(cm.TextDim)
             }
-            root.addView(wrapHandle)
+            root.addView(etNewHandle)
 
             if (remainingDays > 0) {
-                root.addView(lg.makeGlassButton(hostContext, hostContext.getString(R.string.common_close), tinted = false) {
+                root.addView(cu.makeButton(hostContext, hostContext.getString(R.string.common_close), primary = false) {
                     sheet.dismiss()
-                })
+                }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12) })
             } else {
                 root.addView(
                     makeActionPairRow(
@@ -1077,74 +1154,105 @@ object ProfileSettingsBinder {
             sheet.show()
         }
 
-        // Hub sheet for the compact "Edit" button in Profile Header
+        // Hub sheet for the compact "Edit" button in Profile Header (CineMax)
         val openEditProfileHub = View.OnClickListener {
             val (sheet, root) = createStyledSheet(hostContext)
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(R.string.profile_edit_profile_title),
                     subtitle = hostContext.getString(R.string.profile_edit_profile_sub),
-                    iconRes = R.drawable.ic_auth_user,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
-            val group = lg.makeGlassGroupCard(hostContext)
-            group.addView(lg.makeGlassOptionRow(hostContext, hostContext.getString(R.string.profile_edit_display_name), iconRes = R.drawable.ic_auth_edit, showChevron = true) {
+            val (secWrap, secCard) = cu.makeSettingsSection(hostContext)
+            secCard.addView(cu.makeSettingsNavRow(hostContext, hostContext.getString(R.string.profile_edit_display_name), iconRes = R.drawable.ic_auth_edit, badgeColor = cm.BadgeBlue) {
                 sheet.dismiss(); openEditDisplayNameSheet()
             })
-            group.addView(lg.makeHairlineDivider(hostContext))
-            group.addView(lg.makeGlassOptionRow(hostContext, hostContext.getString(R.string.profile_edit_username), iconRes = R.drawable.ic_set_friends, showChevron = true) {
+            secCard.addView(cu.makeSettingsDivider(hostContext))
+            secCard.addView(cu.makeSettingsNavRow(hostContext, hostContext.getString(R.string.profile_edit_username), iconRes = R.drawable.ic_set_friends, badgeColor = cm.BadgeViolet) {
                 sheet.dismiss(); openEditUsernameSheet()
             })
-            group.addView(lg.makeHairlineDivider(hostContext))
-            group.addView(lg.makeGlassOptionRow(hostContext, hostContext.getString(R.string.profile_avatar_title), iconRes = R.drawable.ic_auth_camera, showChevron = true) {
+            secCard.addView(cu.makeSettingsDivider(hostContext))
+            secCard.addView(cu.makeSettingsNavRow(hostContext, hostContext.getString(R.string.profile_avatar_title), iconRes = R.drawable.ic_auth_camera, badgeColor = cm.BadgeEmerald) {
                 sheet.dismiss(); openPhotoSheet.onClick(root)
             })
-            root.addView(group)
+            root.addView(secWrap)
             sheet.show()
         }
         rootView.findViewById<View>(R.id.btnEditProfileInfo)?.setOnClickListener(openEditProfileHub)
 
-        // Dedicated External Notification Preferences Sheet (100% Liquid Glass grouped card + GlassSwitchView)
+        // Notifications Preferences Sheet (100% literal CineMax NotificationsAndTooltip.kt + SettingsToggleRow + PermissionDialog)
         rootView.findViewById<View>(R.id.cardSectionNotifPrefs)?.setOnClickListener {
             val nc = com.primeott.app.presentation.common.ReyzoNotificationCenter
-            val (sheet, root) = createStyledSheet(hostContext)
+            val (sheet, root) = createStyledSheet(hostContext, scrollable = true)
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(R.string.settings_notif_title),
                     subtitle = hostContext.getString(R.string.settings_notif_sheet_sub),
-                    iconRes = R.drawable.ic_set_bell,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
 
-            val scroll = ScrollView(hostContext).apply {
-                isVerticalScrollBarEnabled = false
-                overScrollMode = View.OVER_SCROLL_NEVER
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { weight = 1f }
+            // System Notifications Off Warning Banner (literal from NotificationsAndTooltip.kt: #F87171 @ 14% + 35% border)
+            if (!nc.hasSystemPermission(hostContext)) {
+                val warnColor = 0xFFF87171.toInt()
+                root.addView(TextView(hostContext).apply {
+                    text = pTr(
+                        "إشعارات الهاتف مطفأة · لن يصلك شيء خارج التطبيق",
+                        "Notifications système désactivées · Aucune alerte hors de l'app",
+                        "Phone notifications are off · You won't receive alerts outside the app"
+                    )
+                    setTextColor(warnColor)
+                    textSize = 12f
+                    typeface = fontBold
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(16).toFloat()
+                        setColor(cm.alpha(warnColor, 0.14f))
+                        setStroke(dp(1).coerceAtLeast(1), cm.alpha(warnColor, 0.35f))
+                    }
+                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(14) }
+                    setOnClickListener {
+                        cu.showPermissionDialog(
+                            context = hostContext,
+                            title = pTr("الإشعارات", "Notifications", "Notifications"),
+                            subtitle = pTr(
+                                "حتى لا يفوتك شيء مما تتابعه — بلا إزعاج، ويمكنك اختيار ما يصلك من الإعدادات.",
+                                "Ne manquez rien — sans spam, personnalisable à tout moment.",
+                                "Never miss a release — no spam, and you control what arrives."
+                            ),
+                            bullets = listOf(
+                                pTr("إشعارات وتحديثات REYZO TV", "Actualités et mises à jour REYZO TV", "REYZO TV news & updates"),
+                                pTr("دعوات المشاهدة من أصدقائك", "Invitations Watch Together", "Watch Party invites from friends"),
+                                pTr("طلبات الصداقة الجديدة", "Nouvelles demandes d'amis", "New friend requests"),
+                                pTr("اكتمال تحميلاتك", "Téléchargements terminés", "Completed downloads")
+                            ),
+                            onAllow = {
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && hostActivity != null) {
+                                    androidx.core.app.ActivityCompat.requestPermissions(
+                                        hostActivity,
+                                        arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                                        912
+                                    )
+                                }
+                            }
+                        )
+                    }
+                })
             }
-            val group = lg.makeGlassGroupCard(hostContext)
 
-            fun addNotifRow(title: String, iconRes: Int, initial: Boolean, divider: Boolean, onChange: (Boolean) -> Unit) {
-                val (row, _) = lg.makeGlassSwitchRow(
-                    context = hostContext,
-                    title = title,
-                    iconRes = iconRes,
-                    checked = initial,
-                    onChanged = onChange
-                )
-                group.addView(row)
-                if (divider) group.addView(lg.makeHairlineDivider(hostContext))
+            val (secWrap, secCard) = cu.makeSettingsSection(hostContext, pTr("تفضيلات التنبيهات", "Préférences", "Preferences"))
+            fun addNotifRow(title: String, initial: Boolean, divider: Boolean, onChange: (Boolean) -> Unit) {
+                secCard.addView(cu.makeSettingsToggleRow(hostContext, title, checked = initial, onCheckedChange = onChange))
+                if (divider) secCard.addView(cu.makeSettingsDivider(hostContext))
             }
 
-            addNotifRow(hostContext.getString(R.string.settings_notif_master), R.drawable.ic_set_bell, nc.isMasterEnabled(hostContext), true) { enabled ->
+            addNotifRow(hostContext.getString(R.string.settings_notif_master), nc.isMasterEnabled(hostContext), true) { enabled ->
                 nc.setMasterEnabled(hostContext, enabled)
                 if (enabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && !nc.hasSystemPermission(hostContext)) {
                     hostActivity?.let {
@@ -1157,24 +1265,22 @@ object ProfileSettingsBinder {
                 }
                 refreshProfileHeader()
             }
-            addNotifRow(hostContext.getString(R.string.settings_notif_admin), R.drawable.ic_ai_sparkle, nc.isAdminAlertsEnabled(hostContext), true) {
+            addNotifRow(hostContext.getString(R.string.settings_notif_admin), nc.isAdminAlertsEnabled(hostContext), true) {
                 nc.setAdminAlertsEnabled(hostContext, it); refreshProfileHeader()
             }
-            addNotifRow(hostContext.getString(R.string.settings_notif_invites), R.drawable.ic_wt_tv, nc.isRoomInvitesEnabled(hostContext), true) {
+            addNotifRow(hostContext.getString(R.string.settings_notif_invites), nc.isRoomInvitesEnabled(hostContext), true) {
                 nc.setRoomInvitesEnabled(hostContext, it); refreshProfileHeader()
             }
-            addNotifRow(hostContext.getString(R.string.settings_notif_friends), R.drawable.ic_set_friends, nc.isFriendRequestsEnabled(hostContext), true) {
+            addNotifRow(hostContext.getString(R.string.settings_notif_friends), nc.isFriendRequestsEnabled(hostContext), true) {
                 nc.setFriendRequestsEnabled(hostContext, it); refreshProfileHeader()
             }
-            addNotifRow(hostContext.getString(R.string.settings_notif_sound), R.drawable.ic_wt_speaker_on, nc.isSoundEnabled(hostContext), true) {
+            addNotifRow(hostContext.getString(R.string.settings_notif_sound), nc.isSoundEnabled(hostContext), true) {
                 nc.setSoundEnabled(hostContext, it)
             }
-            addNotifRow(hostContext.getString(R.string.settings_notif_vibrate), R.drawable.ic_set_audio, nc.isVibrateEnabled(hostContext), false) {
+            addNotifRow(hostContext.getString(R.string.settings_notif_vibrate), nc.isVibrateEnabled(hostContext), false) {
                 nc.setVibrateEnabled(hostContext, it)
             }
-
-            scroll.addView(group)
-            root.addView(scroll)
+            root.addView(secWrap)
 
             root.addView(
                 makeActionPairRow(
@@ -1215,7 +1321,7 @@ object ProfileSettingsBinder {
             sheet.show()
         }
 
-        // 1. Account & Security Sheet (Grouped Frosted Liquid Glass Card)
+        // 1. Account & Security Sheet (CineMax)
         rootView.findViewById<View>(R.id.cardSectionAccount)?.setOnClickListener {
             val acc = getCurrentAccountObject(prefs)
             val isGuest = prefs.getBoolean("is_guest", false)
@@ -1226,106 +1332,94 @@ object ProfileSettingsBinder {
 
             val (sheet, root) = createStyledSheet(hostContext)
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(R.string.profile_sec_account),
                     subtitle = if (email.isNotBlank() && !email.endsWith("@royaltv.local")) email else hostContext.getString(R.string.profile_sec_account_sub),
-                    iconRes = R.drawable.ic_set_shield,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
-            val group = lg.makeGlassGroupCard(hostContext)
+            val (secWrap, secCard) = cu.makeSettingsSection(hostContext)
             if (isGoogleNoPass) {
-                group.addView(
-                    lg.makeGlassOptionRow(
+                secCard.addView(
+                    cu.makeSettingsNavRow(
                         context = hostContext,
                         title = hostContext.getString(R.string.profile_create_pass_google),
                         iconRes = R.drawable.ic_wt_lock,
-                        selected = true,
-                        showChevron = true
+                        badgeColor = cm.BadgeRed
                     ) {
                         sheet.dismiss()
                         showCreateOrChangePasswordSheet(isCreatingFirstTime = true)
                     }
                 )
-                group.addView(lg.makeHairlineDivider(hostContext))
+                secCard.addView(cu.makeSettingsDivider(hostContext))
             }
-            group.addView(lg.makeGlassOptionRow(hostContext, hostContext.getString(R.string.profile_edit_display_name), iconRes = R.drawable.ic_auth_edit, showChevron = true) {
+            secCard.addView(cu.makeSettingsNavRow(hostContext, hostContext.getString(R.string.profile_edit_display_name), iconRes = R.drawable.ic_auth_edit, badgeColor = cm.BadgeBlue) {
                 sheet.dismiss(); openEditDisplayNameSheet()
             })
-            group.addView(lg.makeHairlineDivider(hostContext))
-            group.addView(lg.makeGlassOptionRow(hostContext, hostContext.getString(R.string.profile_edit_username), iconRes = R.drawable.ic_set_friends, showChevron = true) {
+            secCard.addView(cu.makeSettingsDivider(hostContext))
+            secCard.addView(cu.makeSettingsNavRow(hostContext, hostContext.getString(R.string.profile_edit_username), iconRes = R.drawable.ic_set_friends, badgeColor = cm.BadgeViolet) {
                 sheet.dismiss(); openEditUsernameSheet()
             })
-            group.addView(lg.makeHairlineDivider(hostContext))
-            group.addView(lg.makeGlassOptionRow(hostContext, hostContext.getString(R.string.profile_avatar_title), iconRes = R.drawable.ic_auth_camera, showChevron = true) {
+            secCard.addView(cu.makeSettingsDivider(hostContext))
+            secCard.addView(cu.makeSettingsNavRow(hostContext, hostContext.getString(R.string.profile_avatar_title), iconRes = R.drawable.ic_auth_camera, badgeColor = cm.BadgeEmerald) {
                 sheet.dismiss(); openPhotoSheet.onClick(root)
             })
             if (!isGoogleNoPass) {
-                group.addView(lg.makeHairlineDivider(hostContext))
-                group.addView(
-                    lg.makeGlassOptionRow(
+                secCard.addView(cu.makeSettingsDivider(hostContext))
+                secCard.addView(
+                    cu.makeSettingsNavRow(
                         context = hostContext,
                         title = hostContext.getString(if (hasPass) R.string.profile_pass_change_title else R.string.profile_pass_set_title),
                         iconRes = R.drawable.ic_wt_lock,
-                        showChevron = true
+                        badgeColor = cm.BadgeTeal
                     ) {
                         sheet.dismiss()
                         showCreateOrChangePasswordSheet(isCreatingFirstTime = !hasPass)
                     }
                 )
             }
-            root.addView(group)
+            root.addView(secWrap)
             sheet.show()
         }
 
-        // 2. Playback Quality Sheet (Grouped Frosted Liquid Glass Card with Refractive Resolution Pills)
+        // 2. Playback Quality Sheet (100% literal CineMax QualityPickerBottomSheet)
         val openQualitySheet = View.OnClickListener {
             val acc = getCurrentAccountObject(prefs)
             val savedQ = acc?.optInt("prefQualityIdx", 0) ?: 0
             val qualities = listOf(
-                Triple(
+                Pair(
                     hostContext.getString(R.string.profile_q_auto),
-                    pTr("اختيار تلقائي ذكي حسب سرعة الإنترنت", "Qualité adaptative intelligente", "Smart adaptive bitrate for zero buffering"),
-                    "AUTO"
+                    pTr("الأفضل حسب سرعتك", "Qualité adaptative intelligente", "Best for your connection speed")
                 ),
-                Triple(
+                Pair(
                     hostContext.getString(R.string.profile_q_1080),
-                    pTr("دقة سينمائية عالية Full HD", "Haute définition cinématique", "Crisp cinema Full HD playback"),
-                    "FHD"
+                    pTr("دقة سينمائية عالية Full HD", "Haute définition cinématique", "Crisp cinema Full HD playback")
                 ),
-                Triple(
+                Pair(
                     hostContext.getString(R.string.profile_q_720),
-                    pTr("توازن ممتاز بين الجودة وتوفير البيانات", "Équilibre qualité & données", "Balanced HD clarity & data usage"),
-                    "HD"
+                    pTr("توازن ممتاز بين الجودة وتوفير البيانات", "Équilibre qualité & données", "Balanced HD clarity & data usage")
                 ),
-                Triple(
+                Pair(
                     hostContext.getString(R.string.profile_q_480),
-                    pTr("توفير أقصى لبيانات الإنترنت البطيء", "Économie maximale de données", "Data-saver mode for slower networks"),
-                    "SD"
+                    pTr("توفير أقصى لبيانات الإنترنت البطيء", "Économie maximale de données", "Data-saver mode for slower networks")
                 )
             )
             val (sheet, root) = createStyledSheet(hostContext)
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(R.string.profile_quality_title),
                     subtitle = hostContext.getString(R.string.profile_quality_sub),
-                    iconRes = R.drawable.ic_set_quality,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
-            val group = lg.makeGlassGroupCard(hostContext)
-            qualities.forEachIndexed { idx, (label, sub, badge) ->
-                group.addView(
-                    lg.makeGlassOptionRow(
+            qualities.forEachIndexed { idx, (label, sub) ->
+                root.addView(
+                    cu.makeOptionRow(
                         context = hostContext,
                         title = label,
                         subtitle = sub,
-                        iconRes = R.drawable.ic_set_quality,
-                        badgeText = badge,
                         selected = idx == savedQ
                     ) {
                         updateCurrentAccountInStorage(hostContext) { it.put("prefQualityIdx", idx) }
@@ -1334,9 +1428,7 @@ object ProfileSettingsBinder {
                         Toast.makeText(hostContext, hostContext.getString(R.string.profile_quality_saved, label), Toast.LENGTH_SHORT).show()
                     }
                 )
-                if (idx < qualities.lastIndex) group.addView(lg.makeHairlineDivider(hostContext))
             }
-            root.addView(group)
             sheet.show()
         }
         rootView.findViewById<View>(R.id.cardSectionPlayback)?.setOnClickListener(openQualitySheet)
@@ -1344,7 +1436,7 @@ object ProfileSettingsBinder {
             FriendsBottomSheet.show(hostContext)
         }
 
-        // 3. Audio & Voice Chat Sheet (Liquid Glass Grouped Panel + GlassSwitchView)
+        // 3. Audio & Voice Chat Sheet (CineMax)
         rootView.findViewById<View>(R.id.cardSectionAudioNotif)?.setOnClickListener {
             val acc = getCurrentAccountObject(prefs)
             var voice = acc?.optBoolean("voiceClear", true) ?: true
@@ -1352,39 +1444,36 @@ object ProfileSettingsBinder {
 
             val (sheet, root) = createStyledSheet(hostContext)
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(R.string.settings_audio_title),
                     subtitle = hostContext.getString(R.string.settings_audio_sheet_sub),
-                    iconRes = R.drawable.ic_set_audio,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
 
-            val group = lg.makeGlassGroupCard(hostContext)
-            val (voiceRow, _) = lg.makeGlassSwitchRow(
-                context = hostContext,
-                title = hostContext.getString(R.string.settings_audio_voice_clear),
-                subtitle = pTr("تقليل الضوضاء وتحسين نقاء الصوت في الغرف", "Réduction du bruit et voix cristalline", "Noise reduction & crystal-clear voice chat"),
-                iconRes = R.drawable.ic_wt_mic_on,
-                checked = voice
-            ) { voice = it }
-            group.addView(voiceRow)
-            group.addView(lg.makeHairlineDivider(hostContext))
-
-            val (autoRow, _) = lg.makeGlassSwitchRow(
-                context = hostContext,
-                title = hostContext.getString(R.string.settings_audio_autoplay),
-                subtitle = pTr("تشغيل الصوت تلقائياً عند دخول الأفلام والمباشر", "Démarrer l'audio automatiquement à la lecture", "Automatically unmute audio on playback"),
-                iconRes = R.drawable.ic_wt_speaker_on,
-                checked = autoAudio
-            ) { autoAudio = it }
-            group.addView(autoRow)
-            root.addView(group)
+            val (secWrap, secCard) = cu.makeSettingsSection(hostContext)
+            secCard.addView(
+                cu.makeSettingsToggleRow(
+                    context = hostContext,
+                    title = hostContext.getString(R.string.settings_audio_voice_clear),
+                    subtitle = pTr("تقليل الضوضاء وتحسين نقاء الصوت في الغرف", "Réduction du bruit et voix cristalline", "Noise reduction & crystal-clear voice chat"),
+                    checked = voice
+                ) { voice = it }
+            )
+            secCard.addView(cu.makeSettingsDivider(hostContext))
+            secCard.addView(
+                cu.makeSettingsToggleRow(
+                    context = hostContext,
+                    title = hostContext.getString(R.string.settings_audio_autoplay),
+                    subtitle = pTr("تشغيل الصوت تلقائياً عند دخول الأفلام والمباشر", "Démarrer l'audio automatiquement à la lecture", "Automatically unmute audio on playback"),
+                    checked = autoAudio
+                ) { autoAudio = it }
+            )
+            root.addView(secWrap)
 
             root.addView(
-                lg.makeGlassButton(hostContext, hostContext.getString(R.string.settings_save_prefs), tinted = true) {
+                cu.makeButton(hostContext, hostContext.getString(R.string.settings_save_prefs), primary = true, heightDp = 48) {
                     updateCurrentAccountInStorage(hostContext) { accObj ->
                         accObj.put("voiceClear", voice)
                         accObj.put("autoAudio", autoAudio)
@@ -1392,45 +1481,34 @@ object ProfileSettingsBinder {
                     sheet.dismiss()
                     refreshProfileHeader()
                     Toast.makeText(hostContext, hostContext.getString(R.string.settings_saved_toast), Toast.LENGTH_SHORT).show()
-                }.apply {
-                    (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(4)
                 }
             )
             sheet.show()
         }
 
-        // 4. Language & Cache Sheet (Official Country Flags inside Frosted Liquid Glass Card)
+        // 4. Language & Cache Sheet (CineMax)
         rootView.findViewById<View>(R.id.cardSectionLanguageApp)?.setOnClickListener {
             val currentLang = SessionManager.getLanguage(hostContext)
             val (sheet, root) = createStyledSheet(hostContext)
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(R.string.profile_sec_lang),
                     subtitle = pTr("اختر لغة التطبيق والترجمة أو نظّف الذاكرة المؤقتة", "Choisissez la langue de l'app ou videz le cache", "Choose app language or clear temporary cache"),
-                    iconRes = R.drawable.ic_set_globe,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
             val langs = listOf(
-                Triple("ar", "العربية", R.drawable.ic_flag_dz),
-                Triple("fr", "Français", R.drawable.ic_flag_fr),
-                Triple("en", "English", R.drawable.ic_flag_gb)
+                Triple("ar", "العربية", "الجزائر / العربية"),
+                Triple("fr", "Français", "France / Français"),
+                Triple("en", "English", "United Kingdom / English")
             )
-            val group = lg.makeGlassGroupCard(hostContext)
-            langs.forEachIndexed { idx, (code, label, flagRes) ->
-                group.addView(
-                    lg.makeGlassOptionRow(
+            langs.forEach { (code, label, sub) ->
+                root.addView(
+                    cu.makeOptionRow(
                         context = hostContext,
                         title = label,
-                        subtitle = when (code) {
-                            "ar" -> "الجزائر / العربية"
-                            "fr" -> "France / Français"
-                            else -> "United Kingdom / English"
-                        },
-                        iconRes = flagRes,
-                        iconTintHex = null,
+                        subtitle = sub,
                         selected = currentLang == code
                     ) {
                         updateCurrentAccountInStorage(hostContext) { it.put("appLang", code) }
@@ -1446,23 +1524,16 @@ object ProfileSettingsBinder {
                         com.primeott.app.presentation.common.ReyzoNotificationCenter.ensureChannels(hostContext)
                     }
                 )
-                if (idx < langs.lastIndex) group.addView(lg.makeHairlineDivider(hostContext))
             }
-            root.addView(group)
 
             root.addView(
-                lg.makeGlassButton(
-                    context = hostContext,
-                    label = hostContext.getString(R.string.profile_clear_cache),
-                    tinted = false,
-                    iconRes = R.drawable.ic_wt_refresh
-                ) {
+                cu.makeButton(hostContext, hostContext.getString(R.string.profile_clear_cache), primary = false, heightDp = 46) {
                     try { hostContext.cacheDir.deleteRecursively() } catch (_: Exception) {}
                     OttRepository.clearLanguageDependentCaches(hostContext)
                     sheet.dismiss()
                     Toast.makeText(hostContext, hostContext.getString(R.string.profile_cache_cleared), Toast.LENGTH_SHORT).show()
                 }.apply {
-                    (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(2)
+                    (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(8)
                 }
             )
             sheet.show()
@@ -1474,74 +1545,68 @@ object ProfileSettingsBinder {
             runCatching { hostContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tgUrl))) }
         }
 
-        // 5. Support & About Sheet (Unified Liquid Glass Grouped Card — zero clashing colored boxes)
+        // 5. Support & About Sheet (CineMax)
         rootView.findViewById<View>(R.id.cardSectionSupport)?.setOnClickListener {
             val (sheet, root) = createStyledSheet(hostContext)
             val versionLabel = hostContext.getString(R.string.profile_version_label, com.primeott.app.BuildConfig.VERSION_NAME)
 
             root.addView(
-                lg.makeSheetHeader(
+                cu.makeSheetHeader(
                     context = hostContext,
                     title = hostContext.getString(R.string.profile_sec_support),
                     subtitle = versionLabel,
-                    iconRes = R.drawable.ic_set_support,
-                    accentHex = "#FF3B47",
                     onClose = { sheet.dismiss() }
                 )
             )
 
-            val group = lg.makeGlassGroupCard(hostContext)
-            group.addView(
-                lg.makeGlassOptionRow(
+            val (secWrap, secCard) = cu.makeSettingsSection(hostContext)
+            secCard.addView(
+                cu.makeSettingsNavRow(
                     context = hostContext,
                     title = hostContext.getString(R.string.support_card_telegram_channel),
                     subtitle = AuthUiHelper.telegramChannelHandle(),
                     iconRes = R.drawable.ic_telegram_channel,
-                    iconTintHex = "#E2E8F0",
-                    showChevron = true
+                    badgeColor = cm.TelegramBlue
                 ) {
                     sheet.dismiss()
                     AuthUiHelper.openTelegramChannel(hostContext)
                 }
             )
-            group.addView(lg.makeHairlineDivider(hostContext))
-            group.addView(
-                lg.makeGlassOptionRow(
+            secCard.addView(cu.makeSettingsDivider(hostContext))
+            secCard.addView(
+                cu.makeSettingsNavRow(
                     context = hostContext,
                     title = hostContext.getString(R.string.support_card_telegram_support),
                     subtitle = AuthUiHelper.telegramSupportHandle(),
                     iconRes = R.drawable.ic_auth_help,
-                    iconTintHex = "#E2E8F0",
-                    showChevron = true
+                    badgeColor = cm.BadgeSky
                 ) {
                     sheet.dismiss()
                     AuthUiHelper.openTelegramSupport(hostContext)
                 }
             )
-            group.addView(lg.makeHairlineDivider(hostContext))
-            group.addView(
-                lg.makeGlassOptionRow(
+            secCard.addView(cu.makeSettingsDivider(hostContext))
+            secCard.addView(
+                cu.makeSettingsNavRow(
                     context = hostContext,
                     title = hostContext.getString(R.string.support_card_email),
                     subtitle = AuthUiHelper.SUPPORT_EMAIL,
                     iconRes = R.drawable.ic_auth_mail,
-                    iconTintHex = "#E2E8F0",
-                    showChevron = true
+                    badgeColor = cm.BadgeViolet
                 ) {
                     sheet.dismiss()
                     AuthUiHelper.openSupportEmail(hostContext)
                 }
             )
-            group.addView(lg.makeHairlineDivider(hostContext))
-            group.addView(
-                lg.makeGlassOptionRow(
+            secCard.addView(cu.makeSettingsDivider(hostContext))
+            secCard.addView(
+                cu.makeSettingsNavRow(
                     context = hostContext,
                     title = hostContext.getString(R.string.updater_check_now),
                     subtitle = versionLabel,
                     iconRes = R.drawable.ic_download_cloud,
-                    iconTintHex = "#34D399",
-                    badgeText = "v${com.primeott.app.BuildConfig.VERSION_NAME}",
-                    showChevron = true
+                    badgeColor = cm.BadgeEmerald,
+                    trailingBadge = "v${com.primeott.app.BuildConfig.VERSION_NAME}"
                 ) {
                     sheet.dismiss()
                     Toast.makeText(hostContext, hostContext.getString(R.string.updater_checking), Toast.LENGTH_SHORT).show()
@@ -1571,7 +1636,7 @@ object ProfileSettingsBinder {
                     }
                 }
             )
-            root.addView(group)
+            root.addView(secWrap)
             sheet.show()
         }
 
@@ -1632,7 +1697,7 @@ object ProfileSettingsBinder {
             }
         }
 
-        // Full-Screen Netflix-Style Downloads Center
+        // Full-Screen CineMax Downloads Center
         rootView.findViewById<View>(R.id.cardSectionDownloads)?.apply {
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
                 view = this,
@@ -1652,45 +1717,32 @@ object ProfileSettingsBinder {
             FriendsBottomSheet.show(hostContext)
         }
 
-        // Logout Sheet (Apple HIG Liquid Glass Confirmation — Cancel leading clear, Logout trailing crimson tinted)
+        // Logout Confirm Dialog (100% literal CineMaxConfirmDialog)
         rootView.findViewById<View>(R.id.btnLogoutFromProfile)?.setOnClickListener {
-            val (sheet, root) = createStyledSheet(hostContext)
-            root.addView(
-                lg.makeSheetHeader(
-                    context = hostContext,
-                    title = hostContext.getString(R.string.profile_logout),
-                    subtitle = hostContext.getString(R.string.profile_logout_confirm_sub),
-                    iconRes = R.drawable.ic_wt_exit,
-                    accentHex = "#E50914",
-                    onClose = { sheet.dismiss() }
-                )
-            )
-            root.addView(
-                makeActionPairRow(
-                    cancelLabel = hostContext.getString(R.string.common_cancel),
-                    primaryLabel = hostContext.getString(R.string.profile_logout_confirm_yes),
-                    primaryTintHex = "#E50914",
-                    onCancel = { sheet.dismiss() },
-                    onPrimary = {
-                        sheet.dismiss()
-                        com.primeott.app.presentation.friends.FriendsManager.sendOfflineAsync(hostContext)
-                        prefs.edit()
-                            .putBoolean("session_active", false)
-                            .putBoolean("is_guest", false)
-                            .remove("current_user")
-                            .remove("current_account_email")
-                            .remove("auth_jwt_token")
-                            .apply()
-                        val i = Intent(hostContext, LoginActivity::class.java).apply {
-                            putExtra("force_login", true)
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                        }
-                        hostContext.startActivity(i)
-                        hostActivity?.finish()
+            cu.showConfirmDialog(
+                context = hostContext,
+                title = hostContext.getString(R.string.profile_logout),
+                message = hostContext.getString(R.string.profile_logout_confirm_sub),
+                confirmText = hostContext.getString(R.string.profile_logout_confirm_yes),
+                cancelText = hostContext.getString(R.string.common_cancel),
+                isDestructive = true,
+                onConfirm = {
+                    com.primeott.app.presentation.friends.FriendsManager.sendOfflineAsync(hostContext)
+                    prefs.edit()
+                        .putBoolean("session_active", false)
+                        .putBoolean("is_guest", false)
+                        .remove("current_user")
+                        .remove("current_account_email")
+                        .remove("auth_jwt_token")
+                        .apply()
+                    val i = Intent(hostContext, LoginActivity::class.java).apply {
+                        putExtra("force_login", true)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                     }
-                )
+                    hostContext.startActivity(i)
+                    hostActivity?.finish()
+                }
             )
-            sheet.show()
         }
     }
 

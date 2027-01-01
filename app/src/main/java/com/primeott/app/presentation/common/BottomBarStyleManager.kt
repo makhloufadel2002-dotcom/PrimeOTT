@@ -35,9 +35,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 object BottomBarStyleManager {
 
-    const val STYLE_LIQUID_GLASS_PRO = "liquid_glass_pro"
     const val STYLE_OBSIDIAN_DOCK = "obsidian_dock"
-    const val STYLE_LIQUID_GLASS = "liquid_glass"
     const val STYLE_FROSTED_BLUR = "frosted_blur"
     const val STYLE_MINIMAL_ISLAND = "minimal_island"
     const val STYLE_ROYAL_HALO = "royal_halo"
@@ -73,15 +71,6 @@ object BottomBarStyleManager {
 
     val ALL_STYLES = listOf(
         StyleSpec(
-            id = STYLE_LIQUID_GLASS_PRO,
-            nameAr = "الزجاج السائل الكامل (Liquid Glass Pro)",
-            nameFr = "Liquid Glass Pro (Apple)",
-            nameEn = "Liquid Glass Pro Bar",
-            descAr = "شريط زجاجي سائل فائق النقاء بعدسة مكبّرة شفافة ولمعة كرستالية فاخرة (بدون أزرق)",
-            descFr = "Barre verre liquide pur à lentille réfractive claire et rebord prismatique",
-            descEn = "Flagship Apple-style hybrid glass dock with clear magnifying liquid lens"
-        ),
-        StyleSpec(
             id = STYLE_OBSIDIAN_DOCK,
             nameAr = "كبسولة أوبسيديان الفخمة",
             nameFr = "Capsule Obsidienne",
@@ -89,15 +78,6 @@ object BottomBarStyleManager {
             descAr = "تصميم عائم داكن أنيق مع شريط أحمر خفيف أسفل التبويب النشط",
             descFr = "Barre flottante sombre avec capsule active fumée et lueur rouge",
             descEn = "Matte obsidian floating capsule with smoked active pill"
-        ),
-        StyleSpec(
-            id = STYLE_LIQUID_GLASS,
-            nameAr = "الزجاج السائل الشفاف (Liquid Glass)",
-            nameFr = "Verre Liquide Pur",
-            nameEn = "Liquid Glass Crystal",
-            descAr = "زجاج سائل نقي خفيف بدون أي لون أزرق بلمعة كريستالية صافية",
-            descFr = "Verre liquide clair et léger sans teinte bleue avec reflets cristal",
-            descEn = "Ultra-light pure neutral crystal liquid glass with clean specular refraction"
         ),
         StyleSpec(
             id = STYLE_FROSTED_BLUR,
@@ -289,14 +269,6 @@ object BottomBarStyleManager {
 
     fun createBarBackgroundDrawable(styleId: String, density: Float): Drawable {
         return when (styleId) {
-            STYLE_LIQUID_GLASS_PRO -> LiquidGlassKit.GlassSurfaceDrawable(
-                density = density,
-                cornerRadiusDp = 99f,
-                surface = LiquidGlassKit.Surface.HYBRID,
-                strokeWidthDp = 1.25f,
-                pillShape = true
-            )
-            STYLE_LIQUID_GLASS -> LiquidGlassCrystalBarDrawable(density)
             STYLE_FROSTED_BLUR -> FrostedBlurBarDrawable(density)
             STYLE_MINIMAL_ISLAND -> MinimalIslandProBarDrawable(density)
             STYLE_ROYAL_HALO -> RoyalHaloBarDrawable(density)
@@ -321,14 +293,6 @@ object BottomBarStyleManager {
 
     fun createActiveIndicatorDrawable(styleId: String, density: Float): Drawable {
         return when (styleId) {
-            STYLE_LIQUID_GLASS_PRO -> LiquidGlassKit.GlassSurfaceDrawable(
-                density = density,
-                cornerRadiusDp = 99f,
-                surface = LiquidGlassKit.Surface.LIQUID,
-                strokeWidthDp = 1.35f,
-                pillShape = true
-            )
-            STYLE_LIQUID_GLASS -> LiquidGlassCrystalBubbleDrawable(density)
             STYLE_FROSTED_BLUR -> FrostedBlurRedActivePillDrawable(density)
             STYLE_MINIMAL_ISLAND -> MinimalIslandProWhiteChipDrawable(density)
             STYLE_ROYAL_HALO -> RoyalHaloRadialActiveDrawable(density)
@@ -352,8 +316,6 @@ object BottomBarStyleManager {
     }
 
     fun activeIconTintHex(styleId: String): String = when (styleId) {
-        STYLE_LIQUID_GLASS_PRO -> "#FFFFFF"
-        STYLE_LIQUID_GLASS -> "#FFFFFF"
         STYLE_FROSTED_BLUR -> "#FF2A36"
         STYLE_MINIMAL_ISLAND -> "#0B0D12"
         STYLE_ROYAL_HALO -> "#FF4D57"
@@ -376,8 +338,6 @@ object BottomBarStyleManager {
     }
 
     fun inactiveIconTintHex(styleId: String): String = when (styleId) {
-        STYLE_LIQUID_GLASS_PRO -> "#D2D7E0"
-        STYLE_LIQUID_GLASS -> "#D6DAE2"
         STYLE_FROSTED_BLUR -> "#B4B8C4"
         STYLE_MINIMAL_ISLAND -> "#8F9BB0"
         STYLE_ROYAL_HALO -> "#A8B2C5"
@@ -481,11 +441,6 @@ object BottomBarStyleManager {
                     indLp.height = dp(58)
                     indLp.gravity = Gravity.TOP or Gravity.LEFT
                 }
-                styleId == STYLE_LIQUID_GLASS_PRO -> {
-                    indLp.width = dp(64)
-                    indLp.height = dp(46)
-                    indLp.gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
-                }
                 styleId == STYLE_MINIMAL_ISLAND || styleId == STYLE_VELVET_CRIMSON_PILL -> {
                     indLp.width = dp(62)
                     indLp.height = dp(42)
@@ -530,34 +485,30 @@ object BottomBarStyleManager {
     }
 
     /**
-     * Live Interactive Preview Picker Sheet for Settings — shows REAL live miniature bars
-     * for all 21 genuinely different Bottom Bar architectures inside our Liquid Glass sheet.
+     * Live Interactive Preview Picker Sheet for Settings — styled 100% with CineMaxDesignSystem.
      */
     fun showBottomBarPickerSheet(context: Context, onApplied: (String) -> Unit = {}) {
         val d = context.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         val fontBold = AppFontManager.getBold(context)
         val fontReg = AppFontManager.getRegular(context)
-        val glass = LiquidGlassKit.isGlassMode(context)
         val lang = SessionManager.getLanguage(context)
         fun tr(ar: String, fr: String, en: String) = when (lang) {
             "ar" -> ar; "fr" -> fr; else -> en
         }
 
-        val (sheet, root) = LiquidGlassKit.createGlassBottomSheet(context)
+        val (sheet, root) = CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f)
         var selectedId = UserPreferencesManager.getBottomBarStyle(context)
 
         root.addView(
-            LiquidGlassKit.makeSheetHeader(
+            CineMaxUiKit.makeSheetHeader(
                 context = context,
                 title = tr("تصميم شريط التنقل السفلي", "Style de la barre inférieure", "Bottom Navigation Bar"),
                 subtitle = tr(
-                    "21 تصميماً مختلفاً مع معاينة حية فورية — يتضمن الزجاج السائل الاحترافي",
-                    "21 designs distincts avec aperçu en direct — inclut Liquid Glass Pro",
-                    "21 distinct designs with live preview — includes Liquid Glass Pro"
+                    "اختر تصميم الشريط السفلي مع معاينة حية فورية",
+                    "Choisissez votre barre inférieure avec aperçu en direct",
+                    "Choose your bottom navigation bar with live preview"
                 ),
-                iconRes = R.drawable.ic_nav_home,
-                accentHex = "#FF3B47",
                 onClose = { sheet.dismiss() }
             )
         )
@@ -589,8 +540,6 @@ object BottomBarStyleManager {
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
                     when (styleId) {
-                        STYLE_LIQUID_GLASS_PRO -> intArrayOf("#3B1620".toColorInt(), "#241928".toColorInt(), "#111218".toColorInt())
-                        STYLE_LIQUID_GLASS -> intArrayOf("#2B2C32".toColorInt(), "#1A1B20".toColorInt(), "#0F1014".toColorInt())
                         STYLE_FROSTED_BLUR -> intArrayOf("#261518".toColorInt(), "#171417".toColorInt(), "#0D0B0E".toColorInt())
                         STYLE_AURORA_VELVET -> intArrayOf("#1B1938".toColorInt(), "#11182C".toColorInt(), "#090C16".toColorInt())
                         STYLE_GOLD_MONOLITH, STYLE_SUNSET_AMBER -> intArrayOf("#241E14".toColorInt(), "#151310".toColorInt(), "#0B0A08".toColorInt())
@@ -615,10 +564,7 @@ object BottomBarStyleManager {
                 clipToOutline = true
             }
 
-            // Ambient soft glow orb behind bar to demonstrate real glass/blur/transparency
             val orbColor = when (styleId) {
-                STYLE_LIQUID_GLASS_PRO -> "#70FF3B47"
-                STYLE_LIQUID_GLASS -> "#59FFFFFF"
                 STYLE_FROSTED_BLUR, STYLE_VELVET_CRIMSON_PILL, STYLE_CARBON_NOTCH, STYLE_RUBY_GLASS, STYLE_NEON_HORIZON -> "#66E50914"
                 STYLE_AURORA_VELVET -> "#77A855F7"
                 STYLE_GOLD_MONOLITH, STYLE_SUNSET_AMBER -> "#55F59E0B"
@@ -718,23 +664,10 @@ object BottomBarStyleManager {
                 val isSel = spec.id == selectedId
                 val card = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = when {
-                        glass && isSel -> LiquidGlassKit.GlassSurfaceDrawable(
-                            d, 20f, LiquidGlassKit.Surface.TINTED,
-                            tintColor = "#2E1218".toColorInt(), strokeWidthDp = 1.25f
-                        )
-                        glass -> LiquidGlassKit.GlassSurfaceDrawable(
-                            d, 20f, LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f
-                        )
-                        else -> GradientDrawable(
-                            GradientDrawable.Orientation.TL_BR,
-                            if (isSel) intArrayOf("#24151A".toColorInt(), "#150D11".toColorInt())
-                            else intArrayOf("#14161E".toColorInt(), "#0E1017".toColorInt())
-                        ).apply {
-                            shape = GradientDrawable.RECTANGLE
-                            cornerRadius = 18f * d
-                            setStroke(dp(1), if (isSel) "#CCE50914".toColorInt() else "#1E2534".toColorInt())
-                        }
+                    background = GradientDrawable().apply {
+                        cornerRadius = 18f * d
+                        setColor(if (isSel) CineMaxColors.alpha(CineMaxColors.accentPrimary, 0.16f) else CineMaxColors.OptionFill)
+                        setStroke(dp(1).coerceAtLeast(1), if (isSel) CineMaxColors.accentPrimary else CineMaxColors.OptionBorder)
                     }
                     setPadding(dp(14), dp(13), dp(14), dp(13))
                     layoutParams = LinearLayout.LayoutParams(
@@ -845,68 +778,7 @@ object BottomBarStyleManager {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** 2. Liquid Glass Crystal — ZERO BLUE: ultra-light pure neutral water-crystal glass */
-    private class LiquidGlassCrystalBarDrawable(private val d: Float) : Drawable() {
-        private val glass = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val topSheen = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val bottomBounce = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d }
-        private val innerRim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.7f * d }
-        private val r = RectF()
-        private val sr = RectF()
-        override fun draw(canvas: Canvas) {
-            val w = bounds.width().toFloat().coerceAtLeast(1f)
-            val h = bounds.height().toFloat().coerceAtLeast(1f)
-            val rad = h / 2f
-            r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
-            // Pure neutral transparent crystal glass — zero blue cast
-            glass.shader = LinearGradient(
-                0f, 0f, w, h,
-                intArrayOf("#30FFFFFF".toColorInt(), "#2616171C".toColorInt(), "#26FFFFFF".toColorInt()),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
-            )
-            canvas.drawRoundRect(r, rad, rad, glass)
-            sr.set(d * 6f, d * 1.4f, w - d * 6f, h * 0.40f)
-            topSheen.shader = LinearGradient(0f, 0f, 0f, h * 0.40f, intArrayOf("#4DFFFFFF".toColorInt(), "#00FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(sr, rad, rad, topSheen)
-            sr.set(d * 10f, h * 0.70f, w - d * 10f, h - d * 1.5f)
-            bottomBounce.shader = LinearGradient(0f, h * 0.70f, 0f, h, intArrayOf("#00FFFFFF".toColorInt(), "#24FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(sr, rad, rad, bottomBounce)
-            rim.shader = LinearGradient(0f, 0f, w, h, intArrayOf("#A6FFFFFF".toColorInt(), "#38FFFFFF".toColorInt(), "#99FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(r, rad, rad, rim)
-            r.inset(1.5f * d, 1.5f * d)
-            innerRim.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#3DFFFFFF".toColorInt(), "#10FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(r, rad, rad, innerRim)
-        }
-        override fun setAlpha(a: Int) { glass.alpha = a; rim.alpha = a }
-        override fun setColorFilter(cf: ColorFilter?) { glass.colorFilter = cf }
-        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
-    }
-
-    private class LiquidGlassCrystalBubbleDrawable(private val d: Float) : Drawable() {
-        private val bubble = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val spec = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f * d }
-        private val r = RectF()
-        private val sr = RectF()
-        override fun draw(canvas: Canvas) {
-            val w = bounds.width().toFloat().coerceAtLeast(1f)
-            val h = bounds.height().toFloat().coerceAtLeast(1f)
-            r.set(d * 0.6f, d * 0.6f, w - d * 0.6f, h - d * 0.6f)
-            bubble.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#4AFFFFFF".toColorInt(), "#1EFFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(r, h / 2f, h / 2f, bubble)
-            sr.set(d * 5f, d * 1.4f, w - d * 5f, h * 0.44f)
-            spec.shader = LinearGradient(0f, 0f, 0f, h * 0.44f, intArrayOf("#5EFFFFFF".toColorInt(), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(sr, h / 2f, h / 2f, spec)
-            rim.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf("#B8FFFFFF".toColorInt(), "#38FFFFFF".toColorInt()), null, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(r, h / 2f, h / 2f, rim)
-        }
-        override fun setAlpha(a: Int) { bubble.alpha = a }
-        override fun setColorFilter(cf: ColorFilter?) { bubble.colorFilter = cf }
-        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
-    }
-
-    /** 3. Deep Frosted Blur — ZERO BLUE: neutral smoked charcoal blur with CRIMSON RED active focus */
+    /** 2. Deep Frosted Blur — ZERO BLUE: neutral smoked charcoal blur with CRIMSON RED active focus */
     private class FrostedBlurBarDrawable(private val d: Float) : Drawable() {
         private val base = Paint(Paint.ANTI_ALIAS_FLAG)
         private val mist = Paint(Paint.ANTI_ALIAS_FLAG)

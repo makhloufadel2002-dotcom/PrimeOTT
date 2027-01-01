@@ -100,7 +100,7 @@ object ReyzoCastManager {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         var scanJob: Job? = null
 
-        val (dialog, sheetCard) = com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(context)
+        val (dialog, sheetCard) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f)
         dialog.setOnDismissListener { scanJob?.cancel() }
 
         val scroll = ScrollView(context).apply {

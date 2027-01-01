@@ -35,15 +35,15 @@ import com.primeott.app.domain.model.VodItem
 import com.primeott.app.domain.model.WatchHistoryEntry
 import com.primeott.app.presentation.common.AnimUtils
 import com.primeott.app.presentation.common.AppFontManager
+import com.primeott.app.presentation.common.CineMaxColors
+import com.primeott.app.presentation.common.CineMaxGlass
+import com.primeott.app.presentation.common.CineMaxUiKit
 import com.primeott.app.presentation.common.DeviceDisplayUtils
 import com.primeott.app.presentation.common.LocaleHelper
-import com.primeott.app.presentation.common.ReyzoPremiumPopups
 import com.primeott.app.presentation.detail.VectorIcons
 
 /**
- * Flagship Netflix / HBO-grade full-screen Continue Watching & My List experiences (v4.0.1).
- * Shared cleanly by HomeFragment and ProfileSettingsActivity so every entry point uses the same
- * obsidian luxury design, filter pills, sorting, progress indicators, and one-tap Undo bar.
+ * Continue Watching & My List full-screen pages styled literally with CineMaxDesignSystem.
  */
 object ContinueWatchingAndMyListPages {
 
@@ -80,13 +80,15 @@ object ContinueWatchingAndMyListPages {
     }
 
     private fun configureFullscreenDialog(dialog: Dialog, contentRoot: View) {
+        val ctx = contentRoot.context
+        CineMaxColors.ensureLoaded(ctx)
         dialog.window?.apply {
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            setBackgroundDrawableResource(R.drawable.wt_bg_screen)
+            setBackgroundDrawable(CineMaxGlass.screenBackgroundDrawable(ctx))
             clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             statusBarColor = Color.TRANSPARENT
-            navigationBarColor = Color.TRANSPARENT
+            navigationBarColor = CineMaxColors.background
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 attributes = attributes.apply {
                     layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -113,85 +115,15 @@ object ContinueWatchingAndMyListPages {
         confirmLabel: String,
         onConfirm: () -> Unit
     ) {
-        val d = ctx.resources.displayMetrics.density
-        val fontBold = AppFontManager.getBold(ctx)
-        val fontReg = AppFontManager.getRegular(ctx)
-        val dialog = Dialog(ctx)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(ctx)
-            background = ReyzoPremiumPopups.makeObsidianCardBg(d, 22f, "#33FFFFFF")
-            setPadding(dp(ctx, 22), dp(ctx, 16), dp(ctx, 22), dp(ctx, 20))
-        }
-        card.addView(View(ctx).apply {
-            background = ReyzoPremiumPopups.makeAccentBar(d, Color.parseColor("#E50914"))
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 48), dp(ctx, 3)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(ctx, 14)
-            }
-        })
-        card.addView(TextView(ctx).apply {
-            text = title
-            setTextColor(Color.WHITE)
-            textSize = 17.5f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(ctx, 8))
-        })
-        card.addView(TextView(ctx).apply {
-            text = message
-            setTextColor(Color.parseColor("#B4B8C5"))
-            textSize = 13.5f
-            typeface = fontReg
-            gravity = Gravity.CENTER
-            setLineSpacing(dpF(ctx, 2.5f), 1f)
-            setPadding(0, 0, 0, dp(ctx, 18))
-        })
-
-        val btnRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        val btnCancel = TextView(ctx).apply {
-            text = ctx.getString(R.string.common_cancel)
-            setTextColor(Color.parseColor("#E5E7EB"))
-            textSize = 13.5f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            background = ReyzoPremiumPopups.makeSecondaryBtnBg(d, 13f)
-            layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 44), 1f).apply { marginEnd = dp(ctx, 10) }
-            setOnClickListener { dialog.dismiss() }
-        }
-        val btnConfirm = TextView(ctx).apply {
-            text = confirmLabel
-            setTextColor(Color.WHITE)
-            textSize = 13.5f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            background = ReyzoPremiumPopups.makePrimaryBtnBg(d, Color.parseColor("#E50914"), 13f)
-            layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 44), 1f)
-            setOnClickListener {
-                dialog.dismiss()
-                onConfirm()
-            }
-        }
-        AnimUtils.attachPressBounce(btnCancel)
-        AnimUtils.attachPressBounce(btnConfirm)
-        DeviceDisplayUtils.attachTvFocusEffect(btnCancel, 1.04f, 13f, true)
-        DeviceDisplayUtils.attachTvFocusEffect(btnConfirm, 1.04f, 13f, true)
-        btnRow.addView(btnCancel)
-        btnRow.addView(btnConfirm)
-        card.addView(btnRow)
-
-        dialog.setContentView(card)
-        AppFontManager.applyToDialog(dialog, dialog.context)
-        dialog.show()
-        val widthPx = minOf((ctx.resources.displayMetrics.widthPixels * 0.88).toInt(), dp(ctx, 400))
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        ReyzoPremiumPopups.animatePopupEntrance(card)
+        CineMaxUiKit.showConfirmDialog(
+            context = ctx,
+            title = title,
+            message = message,
+            confirmText = confirmLabel,
+            cancelText = ctx.getString(R.string.common_cancel),
+            isDestructive = true,
+            onConfirm = onConfirm
+        )
     }
 
     private fun formatRemainingText(ctx: Context, entry: WatchHistoryEntry): String {
@@ -241,7 +173,7 @@ object ContinueWatchingAndMyListPages {
 
         val overlayRoot = FrameLayout(ctx).apply {
             layoutDirection = LocaleHelper.layoutDirection(ctx)
-            setBackgroundResource(R.drawable.wt_bg_screen)
+            background = CineMaxGlass.screenBackgroundDrawable(ctx)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -257,7 +189,7 @@ object ContinueWatchingAndMyListPages {
             )
         }
 
-        // 1. Luxury Top Header Bar
+        // 1. CineMax Top Header Bar
         val topBar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -265,11 +197,11 @@ object ContinueWatchingAndMyListPages {
         }
 
         val btnBack = FrameLayout(ctx).apply {
-            background = roundedBg(ctx, Color.parseColor("#1AFFFFFF"), 999f, Color.parseColor("#2AFFFFFF"))
+            background = CineMaxGlass.glassLightDrawable(ctx, 999f)
             layoutParams = LinearLayout.LayoutParams(dp(ctx, 40), dp(ctx, 40)).apply { marginEnd = dp(ctx, 12) }
             addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_back_chevron)
-                setColorFilter(Color.WHITE)
+                setColorFilter(CineMaxColors.TextPrimary)
                 layoutParams = FrameLayout.LayoutParams(dp(ctx, 20), dp(ctx, 20), Gravity.CENTER)
             })
             setOnClickListener { dialog.dismiss() }
@@ -283,14 +215,14 @@ object ContinueWatchingAndMyListPages {
         }
         val tvHeaderTitle = TextView(ctx).apply {
             text = tr(ctx, "متابعة المشاهدة", "Reprendre la lecture", "Continue Watching")
-            setTextColor(Color.WHITE)
+            setTextColor(CineMaxColors.TextPrimary)
             textSize = 21f
             typeface = fontBold
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
         val tvHeaderSub = TextView(ctx).apply {
-            setTextColor(Color.parseColor("#9CA3AF"))
+            setTextColor(CineMaxColors.TextMuted)
             textSize = 12f
             typeface = fontReg
             setPadding(0, dp(ctx, 2), 0, 0)
@@ -299,12 +231,12 @@ object ContinueWatchingAndMyListPages {
         titleCol.addView(tvHeaderSub)
 
         val btnSelectMode = FrameLayout(ctx).apply {
-            background = roundedBg(ctx, Color.parseColor("#18FFFFFF"), 12f, Color.parseColor("#28FFFFFF"))
+            background = CineMaxGlass.haloChipDrawable(ctx, 12f)
             layoutParams = LinearLayout.LayoutParams(dp(ctx, 40), dp(ctx, 40)).apply { marginEnd = dp(ctx, 8) }
         }
         val ivSelectIcon = ImageView(ctx).apply {
             setImageResource(R.drawable.ic_edit_select)
-            setColorFilter(Color.WHITE)
+            setColorFilter(CineMaxColors.TextPrimary)
             layoutParams = FrameLayout.LayoutParams(dp(ctx, 19), dp(ctx, 19), Gravity.CENTER)
         }
         btnSelectMode.addView(ivSelectIcon)
@@ -312,11 +244,11 @@ object ContinueWatchingAndMyListPages {
         DeviceDisplayUtils.attachTvFocusEffect(btnSelectMode, 1.06f, 12f, true)
 
         val btnTrashAction = FrameLayout(ctx).apply {
-            background = roundedBg(ctx, Color.parseColor("#24E50914"), 12f, Color.parseColor("#55E50914"))
+            background = roundedBg(ctx, CineMaxColors.BadgeDangerBg, 12f, CineMaxColors.BadgeDangerBorder)
             layoutParams = LinearLayout.LayoutParams(dp(ctx, 40), dp(ctx, 40))
             addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_trash_bin)
-                setColorFilter(Color.parseColor("#FF5C66"))
+                setColorFilter(CineMaxColors.BadgeDangerText)
                 layoutParams = FrameLayout.LayoutParams(dp(ctx, 18), dp(ctx, 18), Gravity.CENTER)
             })
         }
@@ -339,15 +271,15 @@ object ContinueWatchingAndMyListPages {
         val chipMovies = TextView(ctx)
         val chipSeries = TextView(ctx)
         listOf(chipAll, chipMovies, chipSeries).forEachIndexed { idx, chip ->
-            chip.textSize = 12.5f
+            chip.textSize = 13f
             chip.typeface = fontBold
-            chip.setPadding(dp(ctx, 14), dp(ctx, 7), dp(ctx, 14), dp(ctx, 7))
+            chip.setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8))
             chip.layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { if (idx < 2) marginEnd = dp(ctx, 8) }
             AnimUtils.attachPressBounce(chip)
-            DeviceDisplayUtils.attachTvFocusEffect(chip, 1.05f, 20f, true)
+            DeviceDisplayUtils.attachTvFocusEffect(chip, 1.05f, 14f, true)
             filterRow.addView(chip)
         }
         pageCol.addView(filterRow)
@@ -375,24 +307,26 @@ object ContinueWatchingAndMyListPages {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             visibility = View.GONE
-            setPadding(dp(ctx, 24), dp(ctx, 40), dp(ctx, 24), dp(ctx, 40))
+            background = CineMaxGlass.surfaceCardDrawable(ctx, 20f)
+            setPadding(dp(ctx, 24), dp(ctx, 38), dp(ctx, 24), dp(ctx, 38))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
             )
             addView(FrameLayout(ctx).apply {
-                background = roundedBg(ctx, Color.parseColor("#18FFFFFF"), 999f, Color.parseColor("#2AFFFFFF"))
-                layoutParams = LinearLayout.LayoutParams(dp(ctx, 64), dp(ctx, 64)).apply { bottomMargin = dp(ctx, 14) }
+                background = CineMaxGlass.haloChipDrawable(ctx, 999f)
+                layoutParams = LinearLayout.LayoutParams(dp(ctx, 68), dp(ctx, 68)).apply { bottomMargin = dp(ctx, 14) }
                 addView(ImageView(ctx).apply {
                     setImageResource(R.drawable.ic_ui_play_filled)
-                    setColorFilter(Color.parseColor("#E50914"))
-                    layoutParams = FrameLayout.LayoutParams(dp(ctx, 26), dp(ctx, 26), Gravity.CENTER)
+                    setColorFilter(CineMaxColors.haloOrTextPrimary)
+                    layoutParams = FrameLayout.LayoutParams(dp(ctx, 28), dp(ctx, 28), Gravity.CENTER)
                 })
             })
             addView(TextView(ctx).apply {
                 text = tr(ctx, "لا توجد عناصر لمتابعة المشاهدة", "Aucun titre en cours", "Nothing to continue watching")
-                setTextColor(Color.WHITE)
-                textSize = 16f
+                setTextColor(CineMaxColors.TextPrimary)
+                textSize = 17f
                 typeface = fontBold
                 gravity = Gravity.CENTER
             })
@@ -403,7 +337,7 @@ object ContinueWatchingAndMyListPages {
                     "Les films et séries commencés apparaîtront ici pour reprendre là où vous vous êtes arrêté.",
                     "Movies and series you start watching will appear here so you can resume right where you left off."
                 )
-                setTextColor(Color.parseColor("#9CA3AF"))
+                setTextColor(CineMaxColors.TextMuted)
                 textSize = 13f
                 typeface = fontReg
                 gravity = Gravity.CENTER
@@ -416,11 +350,11 @@ object ContinueWatchingAndMyListPages {
         pageCol.addView(contentHost)
         overlayRoot.addView(pageCol)
 
-        // 4. Floating Obsidian Undo Bar
+        // 4. Floating CineMax Glass Undo Bar
         val undoBar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ReyzoPremiumPopups.makeObsidianCardBg(d, 16f, "#44FFFFFF")
+            background = CineMaxGlass.glassBarDrawable(ctx, 18f)
             setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
             elevation = dpF(ctx, 14f)
             visibility = View.GONE
@@ -435,7 +369,7 @@ object ContinueWatchingAndMyListPages {
             }
         }
         val tvUndoMsg = TextView(ctx).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(CineMaxColors.TextPrimary)
             textSize = 13f
             typeface = fontReg
             maxLines = 1
@@ -446,11 +380,11 @@ object ContinueWatchingAndMyListPages {
         }
         val btnUndo = TextView(ctx).apply {
             text = tr(ctx, "تراجع", "Annuler", "UNDO")
-            setTextColor(Color.parseColor("#FF4D57"))
+            setTextColor(CineMaxColors.accentSoftTint)
             textSize = 13f
             typeface = fontBold
-            setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
-            background = roundedBg(ctx, Color.parseColor("#24E50914"), 10f, Color.parseColor("#66E50914"))
+            setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6))
+            background = CineMaxGlass.haloChipDrawable(ctx, 10f)
         }
         undoBar.addView(tvUndoMsg)
         undoBar.addView(btnUndo)
@@ -462,7 +396,7 @@ object ContinueWatchingAndMyListPages {
             textSize = 14.5f
             typeface = fontBold
             gravity = Gravity.CENTER
-            background = ReyzoPremiumPopups.makePrimaryBtnBg(d, Color.parseColor("#E50914"), 16f)
+            background = CineMaxGlass.accentSurfaceDrawable(ctx, 14f)
             elevation = dpF(ctx, 14f)
             visibility = View.GONE
             layoutParams = FrameLayout.LayoutParams(
@@ -479,11 +413,11 @@ object ContinueWatchingAndMyListPages {
 
         fun styleFilterChip(chip: TextView, label: String, selected: Boolean) {
             chip.text = label
-            chip.setTextColor(if (selected) Color.WHITE else Color.parseColor("#B4B8C5"))
+            chip.setTextColor(if (selected) Color.WHITE else CineMaxColors.TextSecondary)
             chip.background = if (selected) {
-                roundedBg(ctx, Color.parseColor("#E50914"), 999f, Color.parseColor("#55FFFFFF"))
+                CineMaxGlass.accentSurfaceDrawable(ctx, 14f)
             } else {
-                roundedBg(ctx, Color.parseColor("#16FFFFFF"), 999f, Color.parseColor("#24FFFFFF"))
+                roundedBg(ctx, 0x12FFFFFF, 14f, CineMaxColors.HairlineBorder)
             }
         }
 
@@ -969,7 +903,7 @@ object ContinueWatchingAndMyListPages {
 
         val overlayRoot = FrameLayout(ctx).apply {
             layoutDirection = LocaleHelper.layoutDirection(ctx)
-            setBackgroundResource(R.drawable.wt_bg_screen)
+            background = CineMaxGlass.screenBackgroundDrawable(ctx)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -985,7 +919,7 @@ object ContinueWatchingAndMyListPages {
             )
         }
 
-        // 1. Luxury Top Header
+        // 1. CineMax Top Header
         val topBar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -993,11 +927,11 @@ object ContinueWatchingAndMyListPages {
         }
 
         val btnBack = FrameLayout(ctx).apply {
-            background = roundedBg(ctx, Color.parseColor("#1AFFFFFF"), 999f, Color.parseColor("#2AFFFFFF"))
+            background = CineMaxGlass.glassLightDrawable(ctx, 999f)
             layoutParams = LinearLayout.LayoutParams(dp(ctx, 40), dp(ctx, 40)).apply { marginEnd = dp(ctx, 12) }
             addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_back_chevron)
-                setColorFilter(Color.WHITE)
+                setColorFilter(CineMaxColors.TextPrimary)
                 layoutParams = FrameLayout.LayoutParams(dp(ctx, 20), dp(ctx, 20), Gravity.CENTER)
             })
             setOnClickListener { dialog.dismiss() }
@@ -1011,13 +945,13 @@ object ContinueWatchingAndMyListPages {
         }
         titleCol.addView(TextView(ctx).apply {
             text = ctx.getString(R.string.home_my_favorites)
-            setTextColor(Color.WHITE)
+            setTextColor(CineMaxColors.TextPrimary)
             textSize = 21f
             typeface = fontBold
             maxLines = 1
         })
         val tvHeaderSub = TextView(ctx).apply {
-            setTextColor(Color.parseColor("#9CA3AF"))
+            setTextColor(CineMaxColors.TextMuted)
             textSize = 12f
             typeface = fontReg
             setPadding(0, dp(ctx, 2), 0, 0)
@@ -1025,14 +959,14 @@ object ContinueWatchingAndMyListPages {
         titleCol.addView(tvHeaderSub)
 
         val btnSortCycle = TextView(ctx).apply {
-            setTextColor(Color.WHITE)
-            textSize = 12f
+            setTextColor(CineMaxColors.TextPrimary)
+            textSize = 12.5f
             typeface = fontBold
-            background = roundedBg(ctx, Color.parseColor("#18FFFFFF"), 999f, Color.parseColor("#2EFFFFFF"))
-            setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8))
+            background = CineMaxGlass.haloChipDrawable(ctx, 14f)
+            setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8))
         }
         AnimUtils.attachPressBounce(btnSortCycle)
-        DeviceDisplayUtils.attachTvFocusEffect(btnSortCycle, 1.05f, 20f, true)
+        DeviceDisplayUtils.attachTvFocusEffect(btnSortCycle, 1.05f, 14f, true)
 
         topBar.addView(btnBack)
         topBar.addView(titleCol)
@@ -1049,15 +983,15 @@ object ContinueWatchingAndMyListPages {
         val chipMovies = TextView(ctx)
         val chipSeries = TextView(ctx)
         listOf(chipAll, chipMovies, chipSeries).forEachIndexed { idx, chip ->
-            chip.textSize = 12.5f
+            chip.textSize = 13f
             chip.typeface = fontBold
-            chip.setPadding(dp(ctx, 14), dp(ctx, 7), dp(ctx, 14), dp(ctx, 7))
+            chip.setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8))
             chip.layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { if (idx < 2) marginEnd = dp(ctx, 8) }
             AnimUtils.attachPressBounce(chip)
-            DeviceDisplayUtils.attachTvFocusEffect(chip, 1.05f, 20f, true)
+            DeviceDisplayUtils.attachTvFocusEffect(chip, 1.05f, 14f, true)
             filterRow.addView(chip)
         }
         pageCol.addView(filterRow)
@@ -1082,24 +1016,26 @@ object ContinueWatchingAndMyListPages {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             visibility = View.GONE
-            setPadding(dp(ctx, 24), dp(ctx, 40), dp(ctx, 24), dp(ctx, 40))
+            background = CineMaxGlass.surfaceCardDrawable(ctx, 20f)
+            setPadding(dp(ctx, 24), dp(ctx, 38), dp(ctx, 24), dp(ctx, 38))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
             )
             addView(FrameLayout(ctx).apply {
-                background = roundedBg(ctx, Color.parseColor("#18FFFFFF"), 999f, Color.parseColor("#2AFFFFFF"))
-                layoutParams = LinearLayout.LayoutParams(dp(ctx, 64), dp(ctx, 64)).apply { bottomMargin = dp(ctx, 14) }
+                background = CineMaxGlass.haloChipDrawable(ctx, 999f)
+                layoutParams = LinearLayout.LayoutParams(dp(ctx, 68), dp(ctx, 68)).apply { bottomMargin = dp(ctx, 14) }
                 addView(ImageView(ctx).apply {
                     setImageResource(R.drawable.ic_mylist_check)
-                    setColorFilter(Color.parseColor("#E50914"))
+                    setColorFilter(CineMaxColors.haloOrTextPrimary)
                     layoutParams = FrameLayout.LayoutParams(dp(ctx, 28), dp(ctx, 28), Gravity.CENTER)
                 })
             })
             addView(TextView(ctx).apply {
                 text = ctx.getString(R.string.fav_empty_list)
-                setTextColor(Color.WHITE)
-                textSize = 16f
+                setTextColor(CineMaxColors.TextPrimary)
+                textSize = 17f
                 typeface = fontBold
                 gravity = Gravity.CENTER
             })
@@ -1110,7 +1046,7 @@ object ContinueWatchingAndMyListPages {
                     "Ajoutez vos films et séries à Ma liste pour les retrouver ici rapidement.",
                     "Save movies and series to My List to access them anytime."
                 )
-                setTextColor(Color.parseColor("#9CA3AF"))
+                setTextColor(CineMaxColors.TextMuted)
                 textSize = 13f
                 typeface = fontReg
                 gravity = Gravity.CENTER
@@ -1123,11 +1059,11 @@ object ContinueWatchingAndMyListPages {
         pageCol.addView(contentHost)
         overlayRoot.addView(pageCol)
 
-        // 4. Floating Obsidian Undo Bar for instant remove/undo UX
+        // 4. Floating CineMax Glass Undo Bar
         val undoBar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ReyzoPremiumPopups.makeObsidianCardBg(d, 16f, "#44FFFFFF")
+            background = CineMaxGlass.glassBarDrawable(ctx, 18f)
             setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
             elevation = dpF(ctx, 14f)
             visibility = View.GONE
@@ -1142,7 +1078,7 @@ object ContinueWatchingAndMyListPages {
             }
         }
         val tvUndoMsg = TextView(ctx).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(CineMaxColors.TextPrimary)
             textSize = 13f
             typeface = fontReg
             maxLines = 1
@@ -1153,11 +1089,11 @@ object ContinueWatchingAndMyListPages {
         }
         val btnUndo = TextView(ctx).apply {
             text = tr(ctx, "تراجع", "Annuler", "UNDO")
-            setTextColor(Color.parseColor("#FF4D57"))
+            setTextColor(CineMaxColors.accentSoftTint)
             textSize = 13f
             typeface = fontBold
-            setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
-            background = roundedBg(ctx, Color.parseColor("#24E50914"), 10f, Color.parseColor("#66E50914"))
+            setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6))
+            background = CineMaxGlass.haloChipDrawable(ctx, 10f)
         }
         undoBar.addView(tvUndoMsg)
         undoBar.addView(btnUndo)
@@ -1165,11 +1101,11 @@ object ContinueWatchingAndMyListPages {
 
         fun styleFilterChip(chip: TextView, label: String, selected: Boolean) {
             chip.text = label
-            chip.setTextColor(if (selected) Color.WHITE else Color.parseColor("#B4B8C5"))
+            chip.setTextColor(if (selected) Color.WHITE else CineMaxColors.TextSecondary)
             chip.background = if (selected) {
-                roundedBg(ctx, Color.parseColor("#E50914"), 999f, Color.parseColor("#55FFFFFF"))
+                CineMaxGlass.accentSurfaceDrawable(ctx, 14f)
             } else {
-                roundedBg(ctx, Color.parseColor("#16FFFFFF"), 999f, Color.parseColor("#24FFFFFF"))
+                roundedBg(ctx, 0x12FFFFFF, 14f, CineMaxColors.HairlineBorder)
             }
         }
 
