@@ -175,10 +175,12 @@ class ContentDetailActivity : AppCompatActivity() {
     private var silentHdUpgradeAttemptedCount: Int = 0
     private val attemptedUpgradeProviderIndices = HashSet<Int>()
     private val discoveredVerifiedDirectByIdx = LinkedHashMap<Int, StreamSource>()
+    private val originalProviderEmbeds = LinkedHashMap<Int, StreamSource>()
     private val unavailableProviderIndices = LinkedHashSet<Int>()
     @Volatile
     private var backgroundScanCompleted: Boolean = false
     private val shortClipRejectedUrls = HashSet<String>()
+    private var tokenRefreshAttemptsForCurrentProvider: Int = 0
     private var isPlayerModeActive: Boolean = false
     private var isSnifferInitialized: Boolean = false
 
@@ -586,8 +588,8 @@ class ContentDetailActivity : AppCompatActivity() {
                             knownMaxHeight = maxAvailableHeight
                         )
                     }
-                    // إذا كان السيرفر المختار يبث SD فقط (<= 480p بدون جودات أعلى) نبحث في الخلفية بصمت عن سيرفر FHD/HD ونرقّيه تلقائياً!
-                    if (maxAvailableHeight in 1..480 && variantCount <= 1) {
+                    // إذا كان السيرفر المختار يبث SD فقط (<= 480p بدون جودات أعلى) نبحث في الخلفية بصمت عن سيرفر FHD/HD ونرقّيه تلقائياً (دون سحب الأولوية من السيرفر #1 المختار في اللوحة إذا كانت له جودات متعددة)
+                    if (maxAvailableHeight in 1..480 && variantCount <= 1 && currentProviderIndex != 0) {
                         needsHdUpgradeAfterSd = true
                         trySilentUpgradeFromSdInBackground()
                     } else if (maxAvailableHeight >= 720) {
@@ -609,6 +611,8 @@ class ContentDetailActivity : AppCompatActivity() {
                     if (v.isSeries) return@runOnUiThread
                     val expectedMins = parseExpectedRuntimeMinutes(fullDetails?.runtimeText.orEmpty())
                     val activeSrc = resolvedDirectStreams.firstOrNull() ?: return@runOnUiThread
+                    val isVidoraEmbed = originalProviderEmbeds[currentProviderIndex]?.url?.contains("vidora", ignoreCase = true) == true
+                    if (isVidoraEmbed) return@runOnUiThread
                     // إذا كان الفيلم الحقيقي أطول من 60 دقيقة وعرض السيرفر مقطعاً قصيراً (أقل من 22 دقيقة مثل 15:02) نرفضه تلقائياً وننتقل للسيرفر التالي!
                     val isSuspiciousShortClip = expectedMins >= 60 && durationMs in 1_000L..(22L * 60_000L)
                     if (isSuspiciousShortClip && triedServersCount < (providerTargets.size - 1).coerceAtLeast(1)) {
@@ -621,6 +625,55 @@ class ContentDetailActivity : AppCompatActivity() {
                         hasLockedPrimaryStream = false
                         tryNextProviderInBackground()
                     }
+                }
+            },
+            onStreamTokenExpired = { resumePosMs ->
+                val embedOrig = originalProviderEmbeds[currentProviderIndex]
+                if (embedOrig != null &&
+                    tokenRefreshAttemptsForCurrentProvider < 2 &&
+                    !embedOrig.isDirectStream &&
+                    currentProviderIndex in providerTargets.indices &&
+                    !isDestroyed && !isFinishing
+                ) {
+                    tokenRefreshAttemptsForCurrentProvider++
+                    val refreshIdx = currentProviderIndex
+                    val safePos = resumePosMs.coerceAtLeast(pendingResumePositionMs)
+                    pendingResumePositionMs = safePos
+                    runOnUiThread {
+                        if (isDestroyed || isFinishing) return@runOnUiThread
+                        val expiredUrl = resolvedDirectStreams.firstOrNull()?.url
+                        if (!expiredUrl.isNullOrBlank()) {
+                            resolvedDirectStreams.removeAll { it.url == expiredUrl }
+                        }
+                        currentVod?.let { v ->
+                            val cacheKey = "${v.id}_${selectedSeason}_$selectedEpisode"
+                            resolvedStreamCache.remove(cacheKey)
+                            PrimeVodExtractor.evictCachedDirectStream(v.id, v.isSeries, selectedSeason, selectedEpisode)
+                        }
+                        discoveredVerifiedDirectByIdx.remove(refreshIdx)
+                        val mutable = providerTargets.toMutableList()
+                        if (refreshIdx in mutable.indices) {
+                            mutable[refreshIdx] = embedOrig
+                            providerTargets = mutable
+                        }
+                        hasLockedPrimaryStream = false
+                        extractionSessionToken++
+                        stopAllSniffersSafely()
+                        if (isPlayerModeActive) {
+                            moviePlayerController.setLoadingState(true)
+                            moviePlayerController.showStreamStageTelemetry(
+                                telemetryTr(
+                                    "جاري تجديد بث ${embedOrig.label}...",
+                                    "Actualisation de ${embedOrig.label}...",
+                                    "Refreshing ${embedOrig.label}..."
+                                )
+                            )
+                        }
+                        loadProviderInHeadlessSniffer(refreshIdx, allowParallelRace = false)
+                    }
+                    true
+                } else {
+                    false
                 }
             }
         )
@@ -2555,7 +2608,13 @@ class ContentDetailActivity : AppCompatActivity() {
             decoded.contains("/240p/") ||
             decoded.contains("_240p.") ||
             decoded.contains("/360p/") ||
-            decoded.contains("_360p.")
+            decoded.contains("_360p.") ||
+            decoded.contains("/subs/") ||
+            decoded.contains("subtitles") ||
+            decoded.contains("captions") ||
+            decoded.contains("storyboard") ||
+            decoded.contains("thumbnails") ||
+            Regex("([/_.-])(audio|aud)([/_.-]|\\.)").containsMatchIn(decoded)
         ) {
             return false
         }
@@ -2647,9 +2706,6 @@ class ContentDetailActivity : AppCompatActivity() {
             var origSend = XMLHttpRequest.prototype.send;
             XMLHttpRequest.prototype.open = function(method, url) {
                 this.__reqUrl = url;
-                if (typeof url === 'string' && (url.indexOf('.m3u8') !== -1 || url.indexOf('master.txt') !== -1 || url.indexOf('/playlist/') !== -1)) {
-                    reportUrl(url, false);
-                }
                 return origOpen.apply(this, arguments);
             };
             XMLHttpRequest.prototype.send = function() {
@@ -2657,9 +2713,15 @@ class ContentDetailActivity : AppCompatActivity() {
                     if (this.readyState === 4 && this.status >= 200 && this.status < 300) {
                         try {
                             if (!this.responseType || this.responseType === 'text') {
-                                var txt = (this.responseText || '').substring(0, 140).trim();
-                                if (txt.indexOf('#EXTM3U') === 0) {
-                                    reportUrl(this.responseURL || this.__reqUrl, true);
+                                var fullTxt = (this.responseText || '');
+                                var txt = fullTxt.substring(0, 140).trim();
+                                if (txt.indexOf('#EXTM3U') === 0 &&
+                                    (fullTxt.indexOf('#EXT-X-STREAM-INF') !== -1 || fullTxt.indexOf('#EXTINF') !== -1)) {
+                                    var finalUrl = this.responseURL || this.__reqUrl;
+                                    var low = (finalUrl || '').toLowerCase();
+                                    if (low.indexOf('audio') === -1 && low.indexOf('sub') === -1 && low.indexOf('vtt') === -1) {
+                                        reportUrl(finalUrl, true);
+                                    }
                                 }
                             }
                         } catch(e) {}
@@ -2672,20 +2734,23 @@ class ContentDetailActivity : AppCompatActivity() {
                 var origFetch = window.fetch;
                 window.fetch = function(input, init) {
                     var reqUrl = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
-                    if (reqUrl && (reqUrl.indexOf('.m3u8') !== -1 || reqUrl.indexOf('master.txt') !== -1 || reqUrl.indexOf('/playlist/') !== -1)) {
-                        reportUrl(reqUrl, false);
-                    }
                     return origFetch.apply(this, arguments).then(function(res) {
                         try {
-                            var fUrl = res.url || reqUrl;
-                            if (fUrl && (fUrl.indexOf('.m3u8') !== -1 || fUrl.indexOf('master.txt') !== -1)) {
-                                reportUrl(fUrl, false);
-                            } else {
-                                res.clone().text().then(function(t) {
-                                    if (t && t.substring(0, 140).trim().indexOf('#EXTM3U') === 0) {
-                                        reportUrl(fUrl, true);
+                            if (res && res.ok) {
+                                var fUrl = res.url || reqUrl;
+                                var low = (fUrl || '').toLowerCase();
+                                if (low.indexOf('audio') === -1 && low.indexOf('sub') === -1 && low.indexOf('vtt') === -1) {
+                                    if (fUrl && (low.indexOf('.m3u8') !== -1 || low.indexOf('master.txt') !== -1)) {
+                                        reportUrl(fUrl, false);
+                                    } else {
+                                        res.clone().text().then(function(t) {
+                                            if (t && t.substring(0, 140).trim().indexOf('#EXTM3U') === 0 &&
+                                                (t.indexOf('#EXT-X-STREAM-INF') !== -1 || t.indexOf('#EXTINF') !== -1)) {
+                                                reportUrl(fUrl, true);
+                                            }
+                                        }).catch(function(){});
                                     }
-                                }).catch(function(){});
+                                }
                             }
                         } catch(e) {}
                         return res;
@@ -2696,7 +2761,7 @@ class ContentDetailActivity : AppCompatActivity() {
             var count = 0;
             var timer = setInterval(function() {
                 count++;
-                if (count > 22) { clearInterval(timer); return; }
+                if (count > 28) { clearInterval(timer); return; }
                 if (window.Hls && window.Hls.prototype && !window.Hls.prototype.__hooked) {
                     window.Hls.prototype.__hooked = true;
                     var origLoadSource = window.Hls.prototype.loadSource;
@@ -2705,7 +2770,7 @@ class ContentDetailActivity : AppCompatActivity() {
                         return origLoadSource.apply(this, arguments);
                     };
                 }
-                if (count >= 2 && document.body) {
+                if (count >= 4 && document.body) {
                     var bodyTxt = (document.body.innerText || '').toLowerCase();
                     if (bodyTxt.length > 0 && bodyTxt.length < 320 &&
                         (bodyTxt.indexOf('404 not found') !== -1 ||
@@ -2729,7 +2794,7 @@ class ContentDetailActivity : AppCompatActivity() {
                         return;
                     }
                 }
-                var btns = document.querySelectorAll('.play-btn, .jw-icon-display, .vjs-big-play-button, [aria-label="Play"], #play-button, .plyr__control--overlaid, .art-state, [data-testid="play-button"]');
+                var btns = document.querySelectorAll('.play-btn, .jw-icon-display, .vjs-big-play-button, [aria-label="Play"], button[aria-label*="play" i], button[title*="play" i], #play-button, .plyr__control--overlaid, .art-state, [data-testid="play-button"]');
                 for (var i = 0; i < btns.length && i < 6; i++) {
                     try { btns[i].click(); } catch(e) {}
                 }
@@ -2766,13 +2831,13 @@ class ContentDetailActivity : AppCompatActivity() {
                     val currentProvider = providerTargets.getOrNull(slotIdx)
                     val label = currentProvider?.label ?: "REYZO ${slotIdx + 1}"
                     val validOrigin = if (pageOrigin.startsWith("http", ignoreCase = true)) {
-                        pageOrigin
+                        pageOrigin.trimEnd('/')
                     } else {
-                        currentProvider?.origin.orEmpty()
+                        currentProvider?.origin.orEmpty().trimEnd('/')
                     }
                     val validReferer = when {
-                        pageHref.startsWith("http", ignoreCase = true) -> pageHref
                         validOrigin.isNotEmpty() -> "$validOrigin/"
+                        pageHref.startsWith("http", ignoreCase = true) -> pageHref
                         else -> currentProvider?.referer.orEmpty()
                     }
                     onRawStreamIntercepted(
@@ -2798,13 +2863,13 @@ class ContentDetailActivity : AppCompatActivity() {
                 val currentProvider = providerTargets.getOrNull(slotIdx)
                 val label = currentProvider?.label ?: "REYZO ${slotIdx + 1}"
                 val validOrigin = if (pageOrigin.startsWith("http", ignoreCase = true)) {
-                    pageOrigin
+                    pageOrigin.trimEnd('/')
                 } else {
-                    currentProvider?.origin.orEmpty()
+                    currentProvider?.origin.orEmpty().trimEnd('/')
                 }
                 val validReferer = when {
-                    pageHref.startsWith("http", ignoreCase = true) -> pageHref
                     validOrigin.isNotEmpty() -> "$validOrigin/"
+                    pageHref.startsWith("http", ignoreCase = true) -> pageHref
                     else -> currentProvider?.referer.orEmpty()
                 }
                 onRawStreamIntercepted(
@@ -3410,9 +3475,11 @@ class ContentDetailActivity : AppCompatActivity() {
         silentHdUpgradeAttemptedCount = 0
         attemptedUpgradeProviderIndices.clear()
         discoveredVerifiedDirectByIdx.clear()
+        originalProviderEmbeds.clear()
         unavailableProviderIndices.clear()
         backgroundScanCompleted = false
         shortClipRejectedUrls.clear()
+        tokenRefreshAttemptsForCurrentProvider = 0
         triedProviderIndices.clear()
         triedServersCount = 0
         currentRankPointer = 0
@@ -3432,8 +3499,9 @@ class ContentDetailActivity : AppCompatActivity() {
         )
 
         if (isPlayerModeActive) {
+            val defaultLabel = SessionManager.getEnabledPanelVodServers().firstOrNull()?.name ?: "REYZO"
             moviePlayerController.showStreamStageTelemetry(
-                telemetryTr("جاري الاتصال بـ REYZO Multi...", "Connexion à REYZO Multi...", "Connecting to REYZO Multi...")
+                telemetryTr("جاري الاتصال بـ $defaultLabel...", "Connexion à $defaultLabel...", "Connecting to $defaultLabel...")
             )
         }
 
@@ -3505,6 +3573,9 @@ class ContentDetailActivity : AppCompatActivity() {
                             val listChanged = earlyServers.map { it.url } != providerTargets.map { it.url }
                             if (earlyServers.isNotEmpty() && (providerTargets.isEmpty() || listChanged || earlyServers.first().isDirectStream)) {
                                 if (listChanged) discoveredVerifiedDirectByIdx.clear()
+                                earlyServers.forEachIndexed { idx, srv ->
+                                    if (!srv.isDirectStream) originalProviderEmbeds[idx] = srv
+                                }
                                 providerTargets = earlyServers.mapIndexed { idx, srv ->
                                     discoveredVerifiedDirectByIdx[idx] ?: srv
                                 }
@@ -3552,6 +3623,9 @@ class ContentDetailActivity : AppCompatActivity() {
             if (activeToken != extractionSessionToken || isDestroyed || isFinishing) return@launch
 
             val panelServers = smartSelection.servers
+            panelServers.forEachIndexed { idx, srv ->
+                if (!srv.isDirectStream) originalProviderEmbeds[idx] = srv
+            }
             providerTargets = panelServers.mapIndexed { idx, srv ->
                 discoveredVerifiedDirectByIdx[idx] ?: srv
             }
@@ -3623,7 +3697,9 @@ class ContentDetailActivity : AppCompatActivity() {
         triedProviderIndices.add(currentProviderIndex)
 
         val target = providerTargets[currentProviderIndex]
-        val isMulti = isReyzoMultiProvider(target)
+        val isProtectedPrimary = (currentProviderIndex == 0) ||
+            isReyzoMultiProvider(target) ||
+            target.url.contains("vidora", ignoreCase = true)
         moviePlayerController.setServerBadgeLabel(target.label)
         moviePlayerController.setLoadingState(isPlayerModeActive)
         if (isPlayerModeActive) {
@@ -3644,12 +3720,12 @@ class ContentDetailActivity : AppCompatActivity() {
             smartRankedIndices.firstOrNull { it != currentProviderIndex && it in providerTargets.indices && it !in triedProviderIndices } ?: -1
         }
 
-        // CRITICAL: When primary is REYZO Multi, backup WebView ONLY pre-warms silently (backupPrewarmOnly = true)
-        // so REYZO Ultra NEVER steals first-choice priority from REYZO Multi!
+        // CRITICAL: When primary is Admin Panel Default #1 (e.g. Vidora / REYZO Multi), backup WebView ONLY pre-warms silently
+        // (backupPrewarmOnly = true) so secondary servers NEVER steal #1 priority!
         if (allowParallelRace && secondCandidateIdx != -1) {
             val backupTarget = providerTargets[secondCandidateIdx]
             if (!backupTarget.isDirectStream) {
-                backupPrewarmOnly = isMulti
+                backupPrewarmOnly = isProtectedPrimary
                 parallelSnifferProviderIndex = secondCandidateIdx
                 parallelBackupSnifferWebView?.let { wv ->
                     wv.stopLoading()
@@ -3665,8 +3741,8 @@ class ContentDetailActivity : AppCompatActivity() {
             stopParallelBackupSniffer()
         }
 
-        // Give REYZO Multi a clean 5.8s window to complete JS stream extraction (others 4.2s)
-        val timeoutMs = if (isMulti) 5_800L else 4_200L
+        // Give Admin Panel Default #1 / Vidora a generous 7.5s window to complete internal multi-source resolution
+        val timeoutMs = if (isProtectedPrimary) 7_500L else 4_800L
         snifferTimeoutJob?.cancel()
         snifferTimeoutJob = lifecycleScope.launch {
             delay(timeoutMs)
@@ -3683,6 +3759,7 @@ class ContentDetailActivity : AppCompatActivity() {
         playbackStallWatchdogJob?.cancel()
         backupPrewarmOnly = false
         hasLockedPrimaryStream = false
+        tokenRefreshAttemptsForCurrentProvider = 0
         triedProviderIndices.add(currentProviderIndex)
         triedServersCount = triedProviderIndices.size
 

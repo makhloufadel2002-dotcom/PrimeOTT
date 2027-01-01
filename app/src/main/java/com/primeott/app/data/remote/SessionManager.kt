@@ -162,8 +162,12 @@ object SessionManager {
                 )
             )
         }
+        val changed = PANEL_VOD_SERVERS != parsed
         PANEL_VOD_SERVERS = parsed
         PANEL_VOD_SERVERS_SYNCED = true
+        if (changed) {
+            runCatching { com.primeott.app.data.repository.PrimeVodExtractor.clearCaches() }
+        }
         val ctx = context?.applicationContext ?: cachedAppContext
         if (ctx != null) {
             runCatching {

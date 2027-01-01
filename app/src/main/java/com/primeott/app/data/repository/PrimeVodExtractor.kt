@@ -408,12 +408,19 @@ object PrimeVodExtractor {
         episode: Int
     ): String {
         val effectiveImdb = imdbId.ifBlank { cleanTmdbId }
-        return template
+        var resolved = template
             .replace("{tmdb_id}", cleanTmdbId, ignoreCase = true)
+            .replace("{tmdbId}", cleanTmdbId, ignoreCase = true)
             .replace("{imdb_id}", effectiveImdb, ignoreCase = true)
+            .replace("{imdbId}", effectiveImdb, ignoreCase = true)
             .replace("{season}", season.toString(), ignoreCase = true)
             .replace("{episode}", episode.toString(), ignoreCase = true)
             .trim()
+        if (resolved.contains("vidora.ac/", ignoreCase = true) && !resolved.contains("autoplay=", ignoreCase = true)) {
+            val sep = if (resolved.contains("?")) "&" else "?"
+            resolved += "${sep}autoplay=true&poster=false&title=false"
+        }
+        return resolved
     }
 
     private fun buildDefaultFallbackPoolUrls(

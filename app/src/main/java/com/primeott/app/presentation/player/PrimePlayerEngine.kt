@@ -67,7 +67,10 @@ import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -85,20 +88,22 @@ class PrimePlayerEngine(
     private val onStreamQualityAnalyzed: (maxAvailableHeight: Int, variantCount: Int) -> Unit = { _, _ -> },
     private val onReconnectStateChanged: (attempt: Int, maxAttempts: Int, failed: Boolean) -> Unit = { _, _, _ -> },
     private val onDurationValidated: (durationMs: Long) -> Unit = {},
-    private val onRebufferAfterPlay: () -> Unit = {}
+    private val onRebufferAfterPlay: () -> Unit = {},
+    private val onStreamTokenExpired: (resumePositionMs: Long) -> Boolean = { false }
 ) {
     companion object {
         private const val TAG = "PrimePlayerEngine"
         private const val MAX_RETRIES = 3
         private val RETRY_BACKOFF_DELAYS_MS = longArrayOf(1_200L, 2_800L, 5_000L)
-        const val INITIAL_STALL_TIMEOUT_MS = 8_500L
-        const val STALL_TIMEOUT_MS = 13_500L
+        const val INITIAL_STALL_TIMEOUT_MS = 10_500L
+        const val STALL_TIMEOUT_MS = 18_000L
         private const val VOD_CACHE_MAX_BYTES = 120L * 1024L * 1024L
         private const val TS_FLAGS =
             DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
                     DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
 
         private val cookieStore = ConcurrentHashMap<String, ConcurrentHashMap<String, Cookie>>()
+        private val fmp4InitLenCache = ConcurrentHashMap<String, Int>()
 
         private val sessionCookieJar = object : CookieJar {
             override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
@@ -113,6 +118,190 @@ class PrimePlayerEngine(
             }
         }
 
+        private val probeOnlyHttpClient: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(6, TimeUnit.SECONDS)
+            .cookieJar(sessionCookieJar)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+
+        private fun resolveRelativeHlsUrl(baseUrl: String, ref: String): String {
+            return runCatching { java.net.URI(baseUrl).resolve(ref).toString() }.getOrDefault(ref)
+        }
+
+        private fun extractHlsAttr(line: String, attr: String): String? {
+            val regex = Regex("""(?:^|[:,])$attr=("([^"]*)"|[^,]*)""")
+            val m = regex.find(line) ?: return null
+            return m.groupValues[2].ifEmpty { m.groupValues[1] }
+        }
+
+        private fun parseMp4InitLength(bytes: ByteArray): Int {
+            var offset = 0
+            val len = bytes.size
+            while (offset + 8 <= len) {
+                val size32 = ((bytes[offset].toInt() and 0xFF) shl 24) or
+                        ((bytes[offset + 1].toInt() and 0xFF) shl 16) or
+                        ((bytes[offset + 2].toInt() and 0xFF) shl 8) or
+                        (bytes[offset + 3].toInt() and 0xFF)
+                val type = String(bytes, offset + 4, 4, Charsets.US_ASCII)
+                val boxSize = if (size32 == 1 && offset + 16 <= len) {
+                    var s = 0L
+                    for (i in 0 until 8) s = (s shl 8) or (bytes[offset + 8 + i].toLong() and 0xFFL)
+                    s.toInt()
+                } else {
+                    size32
+                }
+                if (boxSize < 8 || offset + boxSize > len) break
+                offset += boxSize
+                if (type == "moov") {
+                    return offset
+                }
+                if (type == "moof" || type == "mdat") {
+                    break
+                }
+            }
+            return 0
+        }
+
+        private fun probeFmp4InitLength(fileUrl: String, reqHeaders: okhttp3.Headers): Int {
+            fmp4InitLenCache[fileUrl]?.let { return it }
+            val result = runCatching {
+                val rb = Request.Builder()
+                    .url(fileUrl)
+                    .header("Range", "bytes=0-65535")
+                reqHeaders["User-Agent"]?.let { rb.header("User-Agent", it) }
+                reqHeaders["Referer"]?.let { rb.header("Referer", it) }
+                reqHeaders["Origin"]?.let { rb.header("Origin", it) }
+                probeOnlyHttpClient.newCall(rb.build()).execute().use { resp ->
+                    if (resp.code == 206 || resp.code == 200) {
+                        val data = resp.body?.bytes() ?: return@use 0
+                        parseMp4InitLength(data)
+                    } else 0
+                }
+            }.getOrDefault(0)
+            if (result > 0) fmp4InitLenCache[fileUrl] = result
+            return result
+        }
+
+        /**
+         * يطبّق إصلاح Vidora fMP4 لقوائم HLS التي تحتوي على #EXT-X-BYTERANGE و #EXT-X-MAP
+         * وتنتقل بين عدة ملفات fMP4 بدون حقن #EXT-X-DISCONTINUITY و #EXT-X-MAP الجديد
+         * (ما كان يسبب تشغيل الفيديو لبضع ثوانٍ ثم توقف ExoPlayer فجأة عند بداية الملف الثاني).
+         */
+        private val vidoraHlsPlaylistFixInterceptor = Interceptor { chain ->
+            val req = chain.request()
+            val resp = chain.proceed(req)
+            val contentType = resp.header("Content-Type").orEmpty().lowercase(Locale.ROOT)
+            val urlLower = req.url.toString().lowercase(Locale.ROOT)
+            val looksLikePlaylist = contentType.contains("mpegurl") ||
+                    urlLower.contains(".m3u8") ||
+                    urlLower.contains("master.txt") ||
+                    urlLower.contains("index.txt") ||
+                    urlLower.contains("/playlist") ||
+                    (contentType.contains("text/plain") && req.header("Range") == null)
+            if (!resp.isSuccessful || !looksLikePlaylist) return@Interceptor resp
+            val body = resp.body ?: return@Interceptor resp
+            val rawText = runCatching { body.string() }.getOrNull() ?: return@Interceptor resp
+            val patched = runCatching {
+                if (!rawText.startsWith("#EXTM3U") ||
+                    !rawText.contains("#EXT-X-BYTERANGE") ||
+                    !rawText.contains("#EXT-X-MAP") ||
+                    (rawText.contains("#EXT-X-KEY") && Regex("METHOD=(?!NONE)").containsMatchIn(rawText))
+                ) {
+                    rawText
+                } else {
+                    val baseUrl = resp.request.url.toString()
+                    val lines = rawText.split(Regex("\\r?\\n"))
+                    var currentMapBase: String? = null
+                    var prevFileBase: String? = null
+                    var lastExtInfIdx = -1
+                    var curLen = -1L
+                    var curOffset = -1L
+                    val nextOffsetByFile = HashMap<String, Long>()
+                    val seenFiles = HashSet<String>()
+                    data class Transition(val insertAt: Int, val fileUrl: String)
+                    val transitions = ArrayList<Transition>()
+
+                    for (i in lines.indices) {
+                        val line = lines[i].trim()
+                        if (line.isEmpty()) continue
+                        if (line.startsWith("#EXT-X-MAP:")) {
+                            val u = extractHlsAttr(line, "URI")
+                            val abs = u?.let { resolveRelativeHlsUrl(baseUrl, it) }
+                            currentMapBase = abs?.substringBefore("#")?.substringBefore("?")
+                            continue
+                        }
+                        if (line.startsWith("#EXTINF:")) {
+                            lastExtInfIdx = i
+                            continue
+                        }
+                        if (line.startsWith("#EXT-X-BYTERANGE:")) {
+                            val parts = line.substring(17).split("@")
+                            curLen = parts.getOrNull(0)?.trim()?.toLongOrNull() ?: -1L
+                            curOffset = parts.getOrNull(1)?.trim()?.toLongOrNull() ?: -1L
+                            continue
+                        }
+                        if (line.startsWith("#")) continue
+
+                        val absSeg = resolveRelativeHlsUrl(baseUrl, line)
+                        val segBase = absSeg.substringBefore("#").substringBefore("?")
+                        if (curLen >= 0L && curOffset < 0L) {
+                            curOffset = nextOffsetByFile[segBase] ?: 0L
+                        }
+                        if (curLen >= 0L) {
+                            nextOffsetByFile[segBase] = curOffset + curLen
+                        }
+                        if (prevFileBase != null &&
+                            segBase != prevFileBase &&
+                            curLen >= 0L &&
+                            curOffset > 0L &&
+                            segBase != currentMapBase &&
+                            segBase !in seenFiles &&
+                            lastExtInfIdx >= 0
+                        ) {
+                            transitions.add(Transition(lastExtInfIdx, absSeg))
+                        }
+                        seenFiles.add(segBase)
+                        prevFileBase = segBase
+                        curLen = -1L
+                        curOffset = -1L
+                    }
+
+                    if (transitions.isEmpty() || transitions.size > 16) {
+                        rawText
+                    } else {
+                        val insertions = HashMap<Int, List<String>>()
+                        for (tr in transitions) {
+                            val initLen = probeFmp4InitLength(tr.fileUrl, req.headers)
+                            if (initLen > 0) {
+                                insertions[tr.insertAt] = listOf(
+                                    "#EXT-X-DISCONTINUITY",
+                                    "#EXT-X-MAP:URI=\"${tr.fileUrl}\",BYTERANGE=\"${initLen}@0\""
+                                )
+                            }
+                        }
+                        if (insertions.isEmpty()) {
+                            rawText
+                        } else {
+                            val out = ArrayList<String>(lines.size + insertions.size * 2)
+                            for (i in lines.indices) {
+                                insertions[i]?.let { out.addAll(it) }
+                                out.add(lines[i])
+                            }
+                            out.joinToString("\n")
+                        }
+                    }
+                }
+            }.getOrDefault(rawText)
+
+            val newBody = patched.toResponseBody(body.contentType())
+            resp.newBuilder()
+                .body(newBody)
+                .removeHeader("Content-Length")
+                .build()
+        }
+
         // محرك OkHttp عالي الأداء مع Dispatcher موسّع و ConnectionPool لإقلاع الفيديو في جزء من الثانية
         val vodOkHttpClient: OkHttpClient = OkHttpClient.Builder()
             .dispatcher(Dispatcher().apply {
@@ -120,10 +309,11 @@ class PrimePlayerEngine(
                 maxRequestsPerHost = 16
             })
             .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(16, TimeUnit.SECONDS)
+            .readTimeout(18, TimeUnit.SECONDS)
             .writeTimeout(10, TimeUnit.SECONDS)
             .connectionPool(ConnectionPool(24, 5, TimeUnit.MINUTES))
             .cookieJar(sessionCookieJar)
+            .addInterceptor(vidoraHlsPlaylistFixInterceptor)
             .followRedirects(true)
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
@@ -181,6 +371,7 @@ class PrimePlayerEngine(
     private var retryJob: Job? = null
     private var stallJob: Job? = null
     private var hlsSubtitleProbeJob: Job? = null
+    private var headerlessRetryAttemptedForUrl: String? = null
     @Volatile private var knownOfflineDurationMs: Long = 0L
 
     fun getKnownOfflineDurationMs(): Long = knownOfflineDurationMs
@@ -249,13 +440,8 @@ class PrimePlayerEngine(
             val w = videoSize.width.takeIf { it > 0 } ?: (player?.videoFormat?.width ?: 0)
             val h = videoSize.height.takeIf { it > 0 } ?: (player?.videoFormat?.height ?: 0)
             if (w > 0 || h > 0) {
-                val (effH, _) = classifyResolution(w, h)
                 currentDetectedQualityLabel = formatResolutionToQualityLabel(w, h)
                 onRealQualityDetected(currentDetectedQualityLabel, availableQualityTracks)
-                if (!hasReportedQualityAnalysisForLink && availableQualityTracks.isEmpty()) {
-                    hasReportedQualityAnalysisForLink = true
-                    onStreamQualityAnalyzed(effH, 1)
-                }
             }
         }
 
@@ -343,6 +529,37 @@ class PrimePlayerEngine(
             }
             val httpCode = httpResponseCodeOf(error)
             Log.w(TAG, "PlayerError code=${error.errorCodeName}, httpCode=$httpCode")
+            val active = currentLink
+            val savedPos = (player?.currentPosition ?: 0L).coerceAtLeast(0L)
+
+            // 1. إذا رفض CDN ترويسة Origin/Referer (401/403/410) نجرب مرة واحدة بدون Origin/Referer في نفس الثانية!
+            if (active != null &&
+                !isLocalOfflineUri(active.url) &&
+                httpCode in listOf(401, 403, 410) &&
+                headerlessRetryAttemptedForUrl != active.url &&
+                (active.referer.isNotBlank() || active.origin.isNotBlank())
+            ) {
+                headerlessRetryAttemptedForUrl = active.url
+                val stripped = active.copy(referer = "", origin = "")
+                prepareOrSwitchPlayer(stripped, if (isLiveStreamUrl(active.url)) 0L else savedPos, autoPlay = true)
+                return
+            }
+
+            // 2. إذا كان البث يعمل بالفعل ثم توقف (مثلاً انتهاء صلاحية توكن Vidora أو انقطاع CDN)،
+            // نطلب تجديد رابط نفس السيرفر بصمت واستكمال التشغيل من نفس الثانية!
+            val isRecoverableMidStreamFailure = hasRenderedFirstFrameForLink &&
+                active != null &&
+                !isLocalOfflineUri(active.url) &&
+                !isLiveStreamUrl(active.url) &&
+                (httpCode in listOf(401, 403, 404, 410, 502, 503) ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED)
+            if (isRecoverableMidStreamFailure && onStreamTokenExpired(savedPos)) {
+                return
+            }
+
             val skipSame = httpCode != null && (httpCode in listOf(401, 403, 404, 410, 451))
             handleFailure(skipSameLinkRetry = skipSame)
         }
@@ -771,16 +988,31 @@ class PrimePlayerEngine(
         val rawUrl = link.url.trim()
         val cleanUrl = rawUrl.substringBefore("|Referer=").trim()
         val inlineRef = if (rawUrl.contains("|Referer=")) rawUrl.substringAfter("|Referer=").trim() else ""
-        val effectiveReferer = when {
+        val rawReferer = when {
             inlineRef.startsWith("http", ignoreCase = true) -> inlineRef
             link.referer.startsWith("http", ignoreCase = true) -> link.referer.trim()
             else -> ""
+        }
+        val isVixSrc = cleanUrl.contains("vixsrc.to", ignoreCase = true)
+        val effectiveReferer = if (rawReferer.isNotBlank() && !isVixSrc) {
+            runCatching {
+                val rUri = Uri.parse(rawReferer)
+                val uUri = Uri.parse(cleanUrl)
+                if (!rUri.scheme.isNullOrEmpty() && !rUri.host.isNullOrEmpty() &&
+                    !rUri.host.equals(uUri.host, ignoreCase = true)
+                ) {
+                    "${rUri.scheme}://${rUri.host}/"
+                } else {
+                    rawReferer
+                }
+            }.getOrDefault(rawReferer)
+        } else {
+            rawReferer
         }
 
         val sanitizedLink = link.copy(url = cleanUrl, referer = effectiveReferer)
         currentLink = sanitizedLink
 
-        val isVixSrc = cleanUrl.contains("vixsrc.to", ignoreCase = true)
         val ua = when {
             sanitizedLink.userAgent.isNotBlank() -> sanitizedLink.userAgent
             isVixSrc -> "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -826,13 +1058,15 @@ class PrimePlayerEngine(
         httpFactory = okHttpDataSourceFactory
 
         val isLocalOffline = isLocalOfflineUri(cleanUrl)
+        val isAdaptiveHlsOrDash = isHlsUrl(cleanUrl) || cleanUrl.contains(".mpd", ignoreCase = true)
         val baseDataSourceFactory: DataSource.Factory = if (isLocalOffline) {
             DefaultDataSource.Factory(appCtx)
         } else {
             DefaultDataSource.Factory(appCtx, okHttpDataSourceFactory)
         }
+        // لا نستخدم CacheDataSource مع بث HLS/DASH لأن #EXT-X-BYTERANGE والروابط الموقّتة (مثل Vidora) تتعطل مع كاش القرص!
         val effectiveDataSourceFactory: DataSource.Factory =
-            if (!isLocalOffline && !isLiveStreamUrl(cleanUrl)) {
+            if (!isLocalOffline && !isLiveStreamUrl(cleanUrl) && !isAdaptiveHlsOrDash) {
                 val cache = getOrCreateVodCache(appCtx)
                 if (cache != null) {
                     CacheDataSource.Factory()
@@ -1183,14 +1417,14 @@ class PrimePlayerEngine(
             itemBuilder.setMimeType(mimeType)
         }
         val mediaItem = itemBuilder.build()
-        val errorPolicy = DefaultLoadErrorHandlingPolicy(3)
+        val errorPolicy = DefaultLoadErrorHandlingPolicy(6)
 
         return when {
             isLocalHls || (!isLocalOffline && isHlsUrl(normalizedUri)) -> {
                 val hlsExtractor = DefaultHlsExtractorFactory(TS_FLAGS, true)
                 HlsMediaSource.Factory(dataSourceFactory)
                     .setExtractorFactory(hlsExtractor)
-                    .setAllowChunklessPreparation(true)
+                    .setAllowChunklessPreparation(false)
                     .setLoadErrorHandlingPolicy(errorPolicy)
                     .createMediaSource(mediaItem)
             }
