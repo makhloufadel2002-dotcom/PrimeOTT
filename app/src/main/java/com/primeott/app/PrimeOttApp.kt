@@ -18,5 +18,6 @@ class PrimeOttApp : Application() {
         val lang = SessionManager.getLanguage(this)
         Locale.setDefault(Locale(lang))
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(lang))
+        com.primeott.app.design.cinemax.CineMaxColors.loadFromPrefs(this)
     }
 }
