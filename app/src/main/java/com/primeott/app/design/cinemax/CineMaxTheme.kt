@@ -180,6 +180,10 @@ object CineMaxComposeColors {
     var isHaloStyle: Boolean by mutableStateOf(true)
     var currentAccent: CineMaxComposeAccent by mutableStateOf(Cinematic)
 
+    fun ensureLoaded(context: Context) {
+        syncFromXmlState(context)
+    }
+
     fun syncFromXmlState(context: Context? = null) {
         if (context != null) {
             XmlCineMaxColors.loadFromPrefs(context)
