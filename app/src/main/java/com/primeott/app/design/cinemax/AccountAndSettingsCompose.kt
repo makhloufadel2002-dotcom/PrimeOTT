@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -45,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -84,6 +86,7 @@ private enum class AccountSubPage {
     Appearance,
     Notifications,
     Player,
+    Privacy,
 }
 
 private data class SettingsNavSpec(
@@ -174,6 +177,12 @@ fun AccountAndSettingsComposeRoot(
             )
             AccountSubPage.Player -> PlayerSettingsFullScreen(
                 context = context,
+                lang = lang,
+                onBack = { subPage = AccountSubPage.Hub },
+            )
+            AccountSubPage.Privacy -> PrivacyLockFullScreen(
+                context = context,
+                hostActivity = hostActivity,
                 lang = lang,
                 onBack = { subPage = AccountSubPage.Hub },
             )
@@ -483,7 +492,7 @@ private fun AccountHubScreen(
                                 onRefreshCompleted()
                             }
                             "language" -> showLanguageComposeSheet(context, hostActivity, lang)
-                            "privacy" -> showPrivacyLockComposeSheet(context, lang)
+                            "privacy" -> onNavigateSubPage(AccountSubPage.Privacy)
                         }
                     }
                     if (idx < appItems.lastIndex) CineMaxSettingsDivider()
@@ -1636,6 +1645,182 @@ private fun PlayerSettingsFullScreen(
 }
 
 // =============================================================================
+// FULL-SCREEN SUBPAGE 4: LOCK & PRIVACY ("القفل والخصوصية") — Exact match to Screenshot 193347
+// =============================================================================
+@Composable
+private fun PrivacyLockFullScreen(
+    context: Context,
+    hostActivity: Activity?,
+    lang: String,
+    onBack: () -> Unit,
+) {
+    val lockPrefs = remember { context.getSharedPreferences("cmx_lock", Context.MODE_PRIVATE) }
+    var lockMode by remember {
+        mutableStateOf(
+            lockPrefs.getString("mode", null)
+                ?: if (lockPrefs.getBoolean("app", false)) "bio" else "none",
+        )
+    }
+    var lockScope by remember { mutableStateOf(lockPrefs.getString("scope", "all") ?: "all") }
+    var hideRecent by remember { mutableStateOf(lockPrefs.getBoolean("recent", false)) }
+
+    fun persistLock(mode: String = lockMode, scope: String = lockScope, recent: Boolean = hideRecent) {
+        lockPrefs.edit()
+            .putString("mode", mode)
+            .putBoolean("app", mode != "none")
+            .putString("scope", scope)
+            .putBoolean("recent", recent)
+            .apply()
+        val window = hostActivity?.window ?: (context as? Activity)?.window
+        if (recent) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    val modeOptions = listOf(
+        "none" to trAcc(lang, "بلا قفل", "Aucun", "No Lock"),
+        "bio" to trAcc(lang, "البصمة أو الوجه", "Biométrie", "Biometrics"),
+        "pin" to trAcc(lang, "رمز PIN", "Code PIN", "PIN Code"),
+    )
+    val scopeOptions = listOf(
+        "all" to trAcc(lang, "التطبيق كله", "Toute l'application", "Entire App"),
+        "history" to trAcc(lang, "سجل المشاهدة فقط", "Historique uniquement", "Watch History Only"),
+    )
+    val cardShape = RoundedCornerShape(22.dp)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .cinemaxScreenBackground()
+            .statusBarsPadding(),
+    ) {
+        CineMaxSubPageTopBar(
+            title = trAcc(lang, "القفل والخصوصية", "Verrouillage et confidentialité", "Lock & Privacy"),
+            onBackClick = onBack,
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(CineMaxComposeColors.surface, cardShape)
+                    .border(1.dp, CineMaxComposeColors.HairlineBorder, cardShape),
+            ) {
+                // 1. قفل التطبيق
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = trAcc(lang, "قفل التطبيق", "Verrouillage de l'application", "App Lock"),
+                        color = CineMaxComposeColors.TextPrimary,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = ReyzoCineMaxFontFamily,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = trAcc(
+                            lang,
+                            "اختر طريقة لحماية ما تشاهده",
+                            "Choisissez comment protéger ce que vous regardez",
+                            "Choose how to protect what you watch",
+                        ),
+                        color = CineMaxComposeColors.TextMuted,
+                        fontSize = 12.5.sp,
+                        fontFamily = ReyzoCineMaxFontFamily,
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        modeOptions.forEach { (key, label) ->
+                            ReyzoPillChip(
+                                label = label,
+                                selected = lockMode == key,
+                                onClick = {
+                                    lockMode = key
+                                    persistLock(mode = key)
+                                },
+                            )
+                        }
+                    }
+                }
+
+                CineMaxSettingsDivider()
+
+                // 2. ما الذي يُقفل
+                val scopeEnabled = lockMode != "none"
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(if (scopeEnabled) 1f else 0.42f)
+                        .padding(16.dp),
+                ) {
+                    Text(
+                        text = trAcc(lang, "ما الذي يُقفل", "Ce qui est verrouillé", "What gets locked"),
+                        color = CineMaxComposeColors.TextPrimary,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = ReyzoCineMaxFontFamily,
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        scopeOptions.forEach { (key, label) ->
+                            ReyzoPillChip(
+                                label = label,
+                                selected = lockScope == key,
+                                onClick = {
+                                    if (scopeEnabled) {
+                                        lockScope = key
+                                        persistLock(scope = key)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+
+                CineMaxSettingsDivider()
+
+                // 3. إخفاء المحتوى في التطبيقات الأخيرة
+                CineMaxSettingsToggleRow(
+                    title = trAcc(
+                        lang,
+                        "إخفاء المحتوى في التطبيقات الأخيرة",
+                        "Masquer le contenu dans les apps récentes",
+                        "Hide content in recent apps",
+                    ),
+                    subtitle = trAcc(
+                        lang,
+                        "تظهر شاشة فارغة بدل ما تشاهده عند التنقل بين التطبيقات (وتُمنع لقطات الشاشة)",
+                        "Affiche un écran vide lors du changement d'application (bloque les captures d'écran)",
+                        "Shows a blank screen when switching apps (and blocks screenshots)",
+                    ),
+                    checked = hideRecent,
+                    onCheckedChange = {
+                        hideRecent = it
+                        persistLock(recent = it)
+                    },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(92.dp))
+        }
+    }
+}
+
+// =============================================================================
 // COMPOSE POPUP SHEETS FOR SETTINGS (LANGUAGE, CACHE/STORAGE, PRIVACY, ABOUT, AUTH, CONFIRM)
 // =============================================================================
 fun showLanguageComposeSheet(
@@ -1827,7 +2012,7 @@ fun showAboutReyzoComposeSheet(context: Context, lang: String) {
             onDone = dismiss,
             onClose = dismiss,
         ) {
-            val tgUrl = SessionManager.TELEGRAM_CHANNEL_URL.ifBlank { "https://t.me/reyzotv" }
+            val tgUrl = SessionManager.TELEGRAM_CHANNEL_URL.ifBlank { "https://t.me/reyzo_official" }
             val tgIcon = rememberSvgIcon(CineMaxIconPaths.TELEGRAM, filled = false, strokeWidth = 2.0f)
             val rowShape = RoundedCornerShape(16.dp)
             Row(
