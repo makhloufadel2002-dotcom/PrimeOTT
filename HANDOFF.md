@@ -1,3 +1,12 @@
+# REYZO v4.2.0 — Hybrid Jetpack Compose (CineMaxDesignSystem) Official Release (versionCode 80)
+
+- **Jetpack Compose + `ComposeView` Hybrid Architecture**: Full Compose integration (`CineMaxTheme.kt`, `CineMaxVectorIcons.kt` with 100% pure SVG vectors / zero emojis, `CineMaxControls.kt` with iOS green toggles `#22C55E`, sticky white `تم / Done` sheet footers, and `ReyzoComposePullToRefresh` orbiting `R` ring).
+- **Floating Glass Bottom Bar Style #2 (`FloatingGlassBottomBar.kt`)**: Native 60/120 FPS Compose floating glass bottom bar with `550ms` bouncing sliding capsule across all 5 tabs (`Home`, `Library`, `Live`, `Watch`, `Account`).
+- **Full-Screen Compose Account, Settings, Subpages & Downloads (`AccountAndSettingsCompose.kt`, `DownloadsCompose.kt`)**: Full-screen Account & Settings hub + in-place full-screen subpages for Appearance (`هالة/صافي`, `داكن/OLED`, 6 accents), Notifications, Player Settings, and Privacy & Lock (`PrivacyLockFullScreen` with `بلا قفل / البصمة أو الوجه / رمز PIN`, `ما الذي يُقفل`, and `FLAG_SECURE`), plus full-screen Compose Downloads (`PhoneStorageCard`, `SmartDownloadsCard`, `showDownloadsSettingsComposeSheet`).
+- **Global Compose Popups, Library Sliding Focus & Full Arabic RTL (`CineMaxPopupsCompose.kt`, `LibraryFragment.kt`, `OttRepository.kt`)**: Unified Compose option pickers, filter sheets, player server/quality/audio/speed/season sheets, update/notice/permission dialogs, animated Library Movies/Series segmented pill, automatic `LayoutDirection.Rtl`, and TMDB `ar-SA` primary details with English fallback — while preserving `Home` and `Movie Details` layouts untouched.
+
+---
+
 # REYZO v4.1.5 — 100% Literal CineMax Design System, Pull-to-Refresh, Guest Mode, Zero-Emoji Vectors & Full Arabic RTL (versionCode 79)
 
 - **0. Complete Liquid Glass Removal**: Deleted `LiquidGlassDrawable.kt` and removed all remaining imports/usages across `AppSectionsFragments.kt`, `StreamingPlatformHub.kt`, `TrailersReelsActivity.kt`, `OnboardingActivity.kt`, `WelcomeMagicActivity.kt`, and `WatchPartyMatchSheet.kt` (0 references left).

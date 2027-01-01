@@ -36,9 +36,9 @@
 ---
 
 ## 3. [TODO ⏳]
-- Optional future task (if requested by user): Build & publish signed release APK / OTA update to Cloudflare.
+- None — **`v4.2.0` (`versionCode = 80`)** bumped, tagged, built & signed via GitHub Actions (`release-apk.yml`), published to GitHub Releases with Delta Patches (`79 → 80`), and synced to Cloudflare D1 (`reyzo-db`).
 
 ---
 
 ## 4. [NEXT STEP ➡️]
-- Ready for on-device QA testing on phone & Android TV, or building/publishing the release APK whenever requested.
+- Monitor live user rollout of **`v4.2.0`** via `reyzo-admin` and GitHub Releases.
