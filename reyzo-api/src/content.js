@@ -400,7 +400,203 @@ export async function handlePublicContentRoutes(request, env, url, path, helpers
     return jsonResp({ status: "success", source: "reyzo-api", subtitles });
   }
 
-  // 5. POST /api/app/activate (Native activation endpoint)
+  // 5. GET /api/v2/stream-proxy (CORS & HTTPS HLS/media proxy so Live TV plays in all browsers)
+  if (path === "/api/v2/stream-proxy" && (request.method === "GET" || request.method === "HEAD")) {
+    const rawTarget = (url.searchParams.get("url") || "").trim();
+    const refHdr = (url.searchParams.get("referer") || "").trim();
+    if (!rawTarget || !/^https?:\/\//i.test(rawTarget)) {
+      return jsonResp({ status: "error", message: "Valid http(s) url required" }, 400);
+    }
+    let parsedTarget;
+    try {
+      parsedTarget = new URL(rawTarget);
+    } catch (_) {
+      return jsonResp({ status: "error", message: "Invalid url" }, 400);
+    }
+    const host = (parsedTarget.hostname || "").toLowerCase();
+    if (
+      host === "localhost" ||
+      host.startsWith("127.") ||
+      host.startsWith("10.") ||
+      host.startsWith("169.254.") ||
+      host.startsWith("192.168.") ||
+      host === "::1" ||
+      host.endsWith(".local")
+    ) {
+      return jsonResp({ status: "error", message: "Blocked host" }, 403);
+    }
+
+    try {
+      const fwdHeaders = new Headers({
+        "User-Agent": "ExoPlayerLib/2.19.1 (Linux; Android 14) ReyzoWeb/4.0",
+        "Accept": "*/*"
+      });
+      const rangeHdr = request.headers.get("Range");
+      if (rangeHdr) fwdHeaders.set("Range", rangeHdr);
+      if (refHdr && /^https?:\/\//i.test(refHdr)) {
+        fwdHeaders.set("Referer", refHdr);
+        try { fwdHeaders.set("Origin", new URL(refHdr).origin); } catch (_) {}
+      }
+
+      const upstream = await fetch(parsedTarget.toString(), {
+        method: request.method,
+        headers: fwdHeaders,
+        redirect: "follow"
+      });
+
+      const finalUrl = upstream.url || parsedTarget.toString();
+      const ct = (upstream.headers.get("Content-Type") || "").toLowerCase();
+      const isPlaylist =
+        ct.includes("mpegurl") ||
+        ct.includes("x-mpegurl") ||
+        /\.m3u8(\?|$)/i.test(finalUrl);
+
+      if (isPlaylist && request.method === "GET") {
+        const text = await upstream.text();
+        if (text.trimStart().startsWith("#EXTM3U")) {
+          const proxyBase = `${url.origin}/api/v2/stream-proxy`;
+          const wrapUrl = (raw) => {
+            try {
+              const abs = new URL(raw.trim(), finalUrl).toString();
+              const qs = new URLSearchParams({ url: abs });
+              if (refHdr) qs.set("referer", refHdr);
+              return `${proxyBase}?${qs.toString()}`;
+            } catch (_) {
+              return raw;
+            }
+          };
+          const rewritten = text
+            .split(/\r?\n/)
+            .map((line) => {
+              const trimmed = line.trim();
+              if (!trimmed) return line;
+              if (trimmed.startsWith("#")) {
+                return line.replace(/URI="([^"]+)"/g, (_, u) => `URI="${wrapUrl(u)}"`);
+              }
+              return wrapUrl(trimmed);
+            })
+            .join("\n");
+
+          return new Response(rewritten, {
+            status: upstream.status,
+            headers: {
+              "Content-Type": "application/vnd.apple.mpegurl; charset=utf-8",
+              "Access-Control-Allow-Origin": "*",
+              "Cache-Control": "no-store"
+            }
+          });
+        }
+        return new Response(text, {
+          status: upstream.status,
+          headers: {
+            "Content-Type": upstream.headers.get("Content-Type") || "text/plain",
+            "Access-Control-Allow-Origin": "*"
+          }
+        });
+      }
+
+      const outHeaders = new Headers({
+        "Content-Type": upstream.headers.get("Content-Type") || "application/octet-stream",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
+        "Cache-Control": "public, max-age=10"
+      });
+      const cl = upstream.headers.get("Content-Length");
+      const cr = upstream.headers.get("Content-Range");
+      const ar = upstream.headers.get("Accept-Ranges");
+      if (cl) outHeaders.set("Content-Length", cl);
+      if (cr) outHeaders.set("Content-Range", cr);
+      if (ar) outHeaders.set("Accept-Ranges", ar);
+      return new Response(upstream.body, { status: upstream.status, headers: outHeaders });
+    } catch (e) {
+      return jsonResp({ status: "error", message: e.message || "Upstream unreachable" }, 502);
+    }
+  }
+
+  // 6. GET /api/v2/matches-feed (CORS-safe ESPN Football Scoreboard aggregator for Web Match Center)
+  if (path === "/api/v2/matches-feed" && request.method === "GET") {
+    const leagues = [
+      { code: "uefa.champions", name: "UEFA Champions League" },
+      { code: "eng.1", name: "Premier League" },
+      { code: "esp.1", name: "LaLiga" },
+      { code: "ita.1", name: "Serie A" },
+      { code: "ger.1", name: "Bundesliga" },
+      { code: "fra.1", name: "Ligue 1" },
+      { code: "caf.champions", name: "CAF Champions League" },
+      { code: "all", name: "World Football" }
+    ];
+    try {
+      const batches = await Promise.all(
+        leagues.map(async (lg) => {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 3500);
+            const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard`, {
+              signal: ctrl.signal,
+              headers: { "User-Agent": "Mozilla/5.0 ReyzoWeb/4.0" }
+            });
+            clearTimeout(timer);
+            if (!r.ok) return [];
+            const data = await r.json();
+            const evs = Array.isArray(data.events) ? data.events : [];
+            return evs.map((ev) => {
+              const comp = ev.competitions?.[0];
+              const competitors = comp?.competitors || [];
+              if (competitors.length < 2) return null;
+              let home = competitors[0];
+              let away = competitors[1];
+              if (home.homeAway === "away") [home, away] = [away, home];
+              const st = ev.status?.type?.state || "pre";
+              const clock = ev.status?.displayClock || "";
+              const detail = ev.status?.type?.shortDetail || "";
+              const broadcasts = [];
+              (comp?.broadcasts || []).forEach(b => (b.names || []).forEach(n => n && broadcasts.push(n)));
+              (comp?.geoBroadcasts || []).forEach(g => g.media?.shortName && broadcasts.push(g.media.shortName));
+              return {
+                id: String(ev.id || ""),
+                league: lg.code === "all" ? (ev.league?.name || lg.name) : lg.name,
+                leagueCode: lg.code,
+                homeTeam: home.team?.shortDisplayName || home.team?.displayName || "Home",
+                homeLogo: home.team?.logo || "",
+                awayTeam: away.team?.shortDisplayName || away.team?.displayName || "Away",
+                awayLogo: away.team?.logo || "",
+                homeScore: String(home.score ?? "0"),
+                awayScore: String(away.score ?? "0"),
+                state: st,
+                clock,
+                detail,
+                date: ev.date || "",
+                broadcasts: Array.from(new Set(broadcasts)).slice(0, 4)
+              };
+            }).filter(Boolean);
+          } catch (_) {
+            return [];
+          }
+        })
+      );
+      const merged = new Map();
+      for (const list of batches) {
+        for (const m of list) {
+          if (!m.id) continue;
+          if (!merged.has(m.id)) merged.set(m.id, m);
+          else if (merged.get(m.id).broadcasts.length === 0 && m.broadcasts.length > 0) {
+            merged.get(m.id).broadcasts = m.broadcasts;
+          }
+        }
+      }
+      const order = { in: 0, pre: 1, post: 2 };
+      const matches = Array.from(merged.values()).sort((a, b) =>
+        (order[a.state] ?? 1) - (order[b.state] ?? 1) ||
+        (a.leagueCode === "all" ? 1 : 0) - (b.leagueCode === "all" ? 1 : 0) ||
+        String(a.date).localeCompare(String(b.date))
+      );
+      return jsonResp({ status: "success", matches });
+    } catch (e) {
+      return jsonResp({ status: "success", matches: [] });
+    }
+  }
+
+  // 7. POST /api/app/activate (Native activation endpoint)
   if (path === "/api/app/activate" && request.method === "POST") {
     return jsonResp({
       status: "success",

@@ -1069,6 +1069,20 @@
 - **Duplicate Verified Badge Fix:**
   - إزالة الشارة المكررة على زاوية الصور الدائرية في شريط الأصدقاء (`WatchLobbyManager.kt`) وبطاقات المشاركين والأصدقاء (`WatchRoomDialogs.kt`) والملف العام (`PublicProfileSheet.kt`) لتظهر شارة واحدة نظيفة بجانب الاسم فقط.
 
+### REYZO TV WEB APP — Full 1:1 Web Replica (`https://reyzo-app.pages.dev`) COMPLETED ✅
+- **Date:** 2027-01-01
+- **Live URL (Cloudflare Pages):** `https://reyzo-app.pages.dev` (PWA-ready + Desktop / Mobile / Smart TV browser responsive + AR RTL / FR / EN).
+- **Folder:** `reyzo-webapp/` (`index.html`, `manifest.json`, `_headers`, `css/app.css`, `js/{config,i18n,api,state,home,livetv,watch,social,profile,app}.js`).
+- **Backend Enhancements (`reyzo-api/src/content.js`):**
+  - `GET /api/v2/stream-proxy`: بروكسي HLS/Media آمن (مع حماية SSRF وحذف مشاكل CORS وHTTP) لتشغيل قنوات البث المباشر IPTV داخل المتصفح عبر `HLS.js`.
+  - `GET /api/v2/matches-feed`: مجمّع مباريات اليوم المباشرة عبر ESPN لمركز المباريات في المتصفح.
+- **100% 1:1 Android Parity Features Connected Live to `reyzo-api` + D1 + `RoomHubDO`:**
+  - الرئيسية (Hero Carousel، المنصات العالمية، أكمل المشاهدة السحابية، صفوف TMDB، توصيات الذكاء الاصطناعي، شريط الإعلانات، وضع الصيانة).
+  - تفاصيل الأفلام والمسلسلات (مشغّل بـ 8 سيرفرات REYZO + سيرفرات الآدمن المباشرة + الترجمة المجتمعية + المواسم والحلقات + التريلر + ملخص AI بدون حرق + أفلام الممثلين + مشاركة).
+  - البث المباشر IPTV (قنوات D1 + تعدد الجودات/السيرفرات + مفضلة + مزامنة لحظية) + مركز المباريات (`⚽` تنبيهات الأهداف + توقعات النتائج + المتصدرون `🏆`).
+  - المشاهدة الجماعية (متوافقة لحظياً مع تطبيق الأندرويد عبر `wss://reyzo-api.reyzo-app.workers.dev/ws/room`: الدردشة، شارات التوثيق، الدردشة الصوتية Web Audio `8kHz u-law`، تصويت الفيلم الحي 20 ثانية، احتفال `⚽ GOAL!`، Match de soirée، وقفل الزوار).
+  - الريلز (تريلرات TikTok بوضع `16:9` و`9:16`)، مساعد **✦ REYZO AI**، الأصدقاء، الملف السينمائي العام وأفضل 3 أفلام، نظام الدعوات المحمي بالتوثيق الأزرق (30 يوم)، توليد بطاقة **Story 9:16 PNG** على Canvas، وتسجيل الدخول عبر البريد / Google / رمز استعادة OTP.
+
 ---
 
 ## REYZO v4.0.4 (`versionCode = 68`) — Email OTP Verification, Configurable Referral Badge, Gemini 2.5 Flash Upgrade, Crash & Stability Fixes COMPLETED ✅

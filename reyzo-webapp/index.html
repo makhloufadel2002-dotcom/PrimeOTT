@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#07080C" />
+  <meta name="description" content="Reyzo TV Web — شاهد الأفلام والمسلسلات والقنوات المباشرة ومباريات اليوم وغرف المشاهدة الجماعية بالصوت والدردشة الحية ومساعد REYZO AI." />
+  <title>Reyzo TV — Cinema, Live TV & Watch Together</title>
+  <link rel="icon" type="image/png" href="https://reyzo-api.reyzo-app.workers.dev/assets/reyzo-logo.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/app.css" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <!-- Global Maintenance Screen Overlay -->
+  <div id="maintenanceOverlay" class="maintenance-overlay hidden" role="dialog" aria-modal="true">
+    <div class="maintenance-card">
+      <img src="https://reyzo-api.reyzo-app.workers.dev/assets/reyzo-logo.png" alt="Reyzo TV" class="maintenance-logo" />
+      <h2 id="maintenanceTitle">وضع الصيانة</h2>
+      <p id="maintenanceMsg"></p>
+      <div class="maintenance-actions">
+        <a id="maintenanceTelegram" href="https://t.me/reyzo_official" target="_blank" rel="noopener" class="btn btn-primary">قناة تيليغرام الرسمية</a>
+        <button id="btnRetryMaintenance" type="button" class="btn btn-glass">إعادة المحاولة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header id="topHeader" class="top-header">
+    <div class="header-inner">
+      <div class="header-start">
+        <button id="btnBrandHome" type="button" class="brand-btn" aria-label="Reyzo TV Home">
+          <img src="https://reyzo-api.reyzo-app.workers.dev/assets/reyzo-logo.png" alt="Reyzo TV" class="brand-logo" />
+          <span class="brand-name">REYZO <span class="brand-tv">TV</span></span>
+        </button>
+
+        <!-- Desktop Primary Navigation -->
+        <nav class="desktop-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-tab="home" data-i18n="nav_home">الرئيسية</button>
+          <button class="nav-link" data-tab="livetv" data-i18n="nav_livetv">البث المباشر</button>
+          <button class="nav-link" data-tab="watch" data-i18n="nav_watch">المشاهدة الجماعية</button>
+          <button class="nav-link" data-tab="mylist" data-i18n="nav_mylist">قائمتي</button>
+          <button class="nav-link" data-tab="profile" data-i18n="nav_account">حسابي</button>
+        </nav>
+      </div>
+
+      <div class="header-actions">
+        <!-- Quick Search Trigger -->
+        <button id="btnOpenSearch" type="button" class="icon-btn" title="Search" aria-label="Search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+
+        <!-- Reels Trigger (same top slot as Android v3.8+) -->
+        <button id="btnOpenReels" type="button" class="icon-btn" title="Trailers Reels" aria-label="Trailers Reels">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m10 8 6 4-6 4V8z"/></svg>
+        </button>
+
+        <!-- Today's Matches Trigger -->
+        <button id="btnOpenMatches" type="button" class="icon-btn" title="Today's Matches" aria-label="Today's Matches">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m12 7 3 2.5-1.2 3.5H10.2L9 9.5 12 7z"/><path d="M12 3v4M19.5 9l-4.5.5M17.5 19l-3.7-6M6.5 19l3.7-6M4.5 9l4.5.5"/></svg>
+        </button>
+
+        <!-- Notifications Bell -->
+        <button id="btnOpenNotifs" type="button" class="icon-btn has-badge" title="Notifications" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span id="notifBadgeCount" class="dot-badge hidden">0</span>
+        </button>
+
+        <!-- Language Switcher -->
+        <button id="btnHeaderLang" type="button" class="lang-chip" aria-label="Switch Language">AR</button>
+
+        <!-- User Avatar / Sign-in Chip -->
+        <button id="btnHeaderAuth" type="button" class="user-chip" aria-label="Account">
+          <span id="headerAvatar" class="user-chip-avatar">R</span>
+          <span id="headerUserName" class="user-chip-name" data-i18n="common_sign_in">تسجيل الدخول</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Admin Announcement Strip (hidden unless enabled in D1 app_config) -->
+  <div id="announcementStrip" class="announcement-strip hidden">
+    <div class="announcement-inner">
+      <span class="announcement-dot"></span>
+      <p id="announcementText"></p>
+      <button id="btnDismissAnnouncement" type="button" class="announcement-close" aria-label="Close">×</button>
+    </div>
+  </div>
+
+  <!-- Live Incoming Room Invite Toast Banner -->
+  <div id="roomInviteBanner" class="invite-toast hidden">
+    <div class="invite-toast-info">
+      <strong id="inviteToastTitle"></strong>
+      <span id="inviteToastSub"></span>
+    </div>
+    <div class="invite-toast-actions">
+      <button id="btnAcceptRoomInvite" type="button" class="btn btn-primary btn-sm" data-i18n="common_join">انضمام</button>
+      <button id="btnDismissRoomInvite" type="button" class="btn btn-glass btn-sm">×</button>
+    </div>
+  </div>
+
+  <!-- Main Single-Page App Views -->
+  <main id="appMain" class="app-main">
+    <section id="view-home" class="app-view active" aria-label="Home"></section>
+    <section id="view-livetv" class="app-view" aria-label="Live TV"></section>
+    <section id="view-watch" class="app-view" aria-label="Watch Together"></section>
+    <section id="view-mylist" class="app-view" aria-label="My List"></section>
+    <section id="view-profile" class="app-view" aria-label="Account & Settings"></section>
+  </main>
+
+  <!-- Floating REYZO AI Orb (bottom-end, exactly like Android v3.8+) -->
+  <button id="fabReyzoAi" type="button" class="fab-ai" title="REYZO AI" aria-label="Open REYZO AI">
+    <span class="fab-ai-ring"></span>
+    <span class="fab-ai-star">✦</span>
+    <span class="fab-ai-label">AI</span>
+  </button>
+
+  <!-- Mobile Floating Bottom Navigation Bar (5 Tabs) -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <button class="mnav-item active" data-tab="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span data-i18n="nav_home">الرئيسية</span>
+    </button>
+    <button class="mnav-item" data-tab="livetv">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+      <span data-i18n="nav_livetv">البث المباشر</span>
+    </button>
+    <button class="mnav-item" data-tab="watch">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span data-i18n="nav_watch">جماعية</span>
+    </button>
+    <button class="mnav-item" data-tab="mylist">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      <span data-i18n="nav_mylist">قائمتي</span>
+    </button>
+    <button class="mnav-item" data-tab="profile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+      <span data-i18n="nav_account">حسابي</span>
+    </button>
+  </nav>
+
+  <!-- Global Modal Stack Container (Detail, Search, AI, Matches, Reels, Friends, Profile, Auth, Polls) -->
+  <div id="modalRoot" class="modal-root"></div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- App Modules -->
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

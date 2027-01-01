@@ -1,0 +1,18 @@
+{
+  "name": "Reyzo TV — Cinema, Live TV & Watch Together",
+  "short_name": "Reyzo TV",
+  "description": "Watch movies, series, Live IPTV channels, football matches & Watch Together rooms with live chat and voice sync.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07080C",
+  "theme_color": "#07080C",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "https://reyzo-api.reyzo-app.workers.dev/assets/reyzo-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
