@@ -358,7 +358,7 @@ class WelcomeMagicActivity : AppCompatActivity() {
         }
         magicStage.addView(tvMagicSub)
 
-        // Sleek frosted Liquid-Glass progress sweep indicator
+        // Sleek frosted progress sweep indicator
         loadingTrack = FrameLayout(this).apply {
             alpha = 0f
             background = GradientDrawable().apply {

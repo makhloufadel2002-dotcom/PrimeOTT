@@ -279,7 +279,7 @@ object FriendsBottomSheet {
             return wrap
         }
 
-        // Helper: Uniform compact Liquid Glass action pill button
+        // Helper: Uniform compact frosted action pill button
         fun makeActionPill(
             label: String,
             bgRes: Int,

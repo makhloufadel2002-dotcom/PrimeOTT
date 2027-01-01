@@ -378,7 +378,7 @@ object StreamingProFilters {
     }
 
     /**
-     * Literal CineMax Option Picker Bottom Sheet (32dp cinemaxGlassBar, makeSheetHeader, makeOptionRow).
+     * Jetpack Compose CineMax Option Picker Bottom Sheet (Sticky White Done Footer).
      */
     fun showObsidianPickerDialog(
         ctx: Context,
@@ -389,33 +389,17 @@ object StreamingProFilters {
         onSelected: (String) -> Unit
     ) {
         CineMaxColors.ensureLoaded(ctx)
-        val (sheet, root) = CineMaxUiKit.createCineMaxBottomSheet(ctx, cornerRadiusDp = 32f, scrollable = true)
-        root.addView(
-            CineMaxUiKit.makeSheetHeader(
-                context = ctx,
-                title = title,
-                onClose = { sheet.dismiss() }
-            )
+        com.primeott.app.design.cinemax.showCineMaxOptionPickerComposeSheet(
+            context = ctx,
+            title = title,
+            options = options,
+            selectedCode = selectedCode,
+            onSelected = onSelected
         )
-        options.forEach { (code, label) ->
-            val isSel = code == selectedCode
-            val row = CineMaxUiKit.makeOptionRow(
-                context = ctx,
-                title = label,
-                selected = isSel,
-                accentColor = CineMaxColors.accentPrimary
-            ) {
-                sheet.dismiss()
-                onSelected(code)
-            }
-            DeviceDisplayUtils.attachTvFocusEffect(row, 1.03f, 18f, true)
-            root.addView(row)
-        }
-        sheet.show()
     }
 
     /**
-     * Literal CineMax Unified Filters Bottom Sheet (32dp cinemaxGlassBar, 14dp CineMax chips, Done CTA).
+     * Jetpack Compose CineMax Unified Filters Bottom Sheet (Pill Chips + Sticky White Done Footer).
      */
     fun showUnifiedFiltersModal(
         ctx: Context,
@@ -426,136 +410,12 @@ object StreamingProFilters {
         onApply: (FilterState) -> Unit
     ) {
         CineMaxColors.ensureLoaded(ctx)
-        val fontBold = AppFontManager.getBold(ctx)
-        val fontReg = AppFontManager.getRegular(ctx)
-        var draft = currentState
-
-        val (sheet, root) = CineMaxUiKit.createCineMaxBottomSheet(ctx, cornerRadiusDp = 32f, scrollable = true)
-        root.addView(
-            CineMaxUiKit.makeSheetHeader(
-                context = ctx,
-                title = tr(ctx, "تصفية المكتبة", "Filtrer la bibliothèque", "Filters"),
-                onClose = { sheet.dismiss() }
-            )
+        com.primeott.app.design.cinemax.showCineMaxUnifiedFiltersComposeSheet(
+            context = ctx,
+            isSeries = isSeries,
+            currentState = currentState,
+            extraSortOptions = extraSortOptions,
+            onApply = onApply
         )
-
-        val body = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-        root.addView(body)
-
-        fun rebuildBody() {
-            body.removeAllViews()
-
-            fun addSection(title: String, items: List<Pair<String, String>>, activeCode: String, onPick: (String) -> Unit) {
-                body.addView(TextView(ctx).apply {
-                    text = title
-                    setTextColor(CineMaxColors.TextDim)
-                    textSize = 13f
-                    typeface = fontBold
-                    setPadding(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 8))
-                })
-                val rowScroll = HorizontalScrollView(ctx).apply {
-                    isHorizontalScrollBarEnabled = false
-                    overScrollMode = View.OVER_SCROLL_NEVER
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(ctx, 14) }
-                }
-                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-                items.forEach { (code, label) ->
-                    val sel = code == activeCode
-                    val chip = TextView(ctx).apply {
-                        text = label
-                        setTextColor(if (sel) Color.WHITE else CineMaxColors.TextSecondary)
-                        textSize = 13f
-                        typeface = if (sel) fontBold else fontReg
-                        background = if (sel) {
-                            CineMaxGlass.accentSurfaceDrawable(ctx, 14f)
-                        } else {
-                            GradientDrawable().apply {
-                                shape = GradientDrawable.RECTANGLE
-                                cornerRadius = dpF(ctx, 14f)
-                                setColor(0x12FFFFFF)
-                                setStroke(dp(ctx, 1).coerceAtLeast(1), CineMaxColors.HairlineBorder)
-                            }
-                        }
-                        setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8))
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply { marginEnd = dp(ctx, 8) }
-                        setOnClickListener {
-                            onPick(code)
-                            rebuildBody()
-                        }
-                    }
-                    AnimUtils.attachPressBounce(chip)
-                    DeviceDisplayUtils.attachTvFocusEffect(chip, 1.04f, 14f, true)
-                    row.addView(chip)
-                }
-                rowScroll.addView(row)
-                body.addView(rowScroll)
-            }
-
-            val sorts = extraSortOptions ?: getSortOptions(ctx)
-            addSection(tr(ctx, "الترتيب حسب", "Trier par", "Sort By"), sorts, draft.sortMode) {
-                draft = draft.copy(sortMode = it)
-            }
-            addSection(tr(ctx, "التصنيف", "Genre", "Genre"), getGenreOptions(ctx, isSeries), draft.genreId) {
-                draft = draft.copy(genreId = it)
-            }
-            addSection(tr(ctx, "سنة الإصدار", "Année de sortie", "Release Year"), getYearOptions(ctx), draft.yearCode) {
-                draft = draft.copy(yearCode = it)
-            }
-            addSection(tr(ctx, "اللغة", "Langue", "Language"), getLanguageOptions(ctx), draft.languageCode) {
-                draft = draft.copy(languageCode = it)
-            }
-        }
-
-        rebuildBody()
-
-        val btnRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(ctx, 8)
-            }
-        }
-        val btnReset = CineMaxUiKit.makeButton(
-            context = ctx,
-            label = tr(ctx, "إعادة ضبط", "Réinitialiser", "Reset"),
-            primary = false,
-            heightDp = 48
-        ) {
-            draft = FilterState()
-            rebuildBody()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 48), 0.9f).apply { marginEnd = dp(ctx, 10) }
-        }
-        val btnApply = CineMaxUiKit.makeButton(
-            context = ctx,
-            label = tr(ctx, "تطبيق الفلاتر", "Appliquer", "Apply Filters"),
-            primary = true,
-            heightDp = 48
-        ) {
-            sheet.dismiss()
-            onApply(draft)
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 48), 1.4f)
-        }
-        AnimUtils.attachPressBounce(btnReset)
-        AnimUtils.attachPressBounce(btnApply)
-        DeviceDisplayUtils.attachTvFocusEffect(btnReset, 1.03f, 14f, true)
-        DeviceDisplayUtils.attachTvFocusEffect(btnApply, 1.03f, 14f, true)
-        btnRow.addView(btnReset)
-        btnRow.addView(btnApply)
-        root.addView(btnRow)
-
-        sheet.show()
     }
 }

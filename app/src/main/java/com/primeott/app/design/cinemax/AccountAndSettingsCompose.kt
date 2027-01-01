@@ -1976,9 +1976,11 @@ fun showCineMaxConfirmComposeDialog(
     confirmText: String,
     cancelText: String = "إلغاء",
     isDestructive: Boolean = true,
+    cancelable: Boolean = true,
     onConfirm: () -> Unit,
-) {
-    showCineMaxComposeDialog(context) { dismiss ->
+    onCancel: () -> Unit = {},
+): android.app.Dialog {
+    return showCineMaxComposeDialog(context = context, cancelable = cancelable) { dismiss ->
         val shape = RoundedCornerShape(26.dp)
         val confirmBg = if (isDestructive) Color(0x24E50914) else CineMaxComposeColors.accentPrimary
         val confirmFg = if (isDestructive) Color(0xFFFF6B70) else Color.White
@@ -2015,7 +2017,10 @@ fun showCineMaxConfirmComposeDialog(
                         .height(46.dp)
                         .clip(CircleShape)
                         .background(Color(0x16FFFFFF), CircleShape)
-                        .clickable { dismiss() },
+                        .clickable {
+                            dismiss()
+                            onCancel()
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

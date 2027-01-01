@@ -6,21 +6,27 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import com.primeott.app.R
+import com.primeott.app.design.cinemax.CineMaxComposeColors
+import com.primeott.app.design.cinemax.CineMaxSegmentedTabBarCompose
+import com.primeott.app.design.cinemax.ReyzoCineMaxTheme
 import com.primeott.app.presentation.common.CineMaxColors
 import com.primeott.app.presentation.common.CineMaxGlass
-import com.primeott.app.presentation.common.CineMaxUiKit
 import com.primeott.app.presentation.common.LocaleHelper
 import com.primeott.app.presentation.common.NavTransitions
 
 /**
- * LibraryFragment — CineMaxDesignSystem implementation combining Movies & Series tabs
- * with literal CineMax screenBackgroundDrawable and 44dp segmented pill tab bar.
+ * LibraryFragment — Hybrid Jetpack Compose segmented sliding-focus switcher (Movies / Series)
+ * paired with smooth cached child VodFragments.
  */
 class LibraryFragment : Fragment() {
 
     private var showingSeries = false
+    private val selectedTabState = mutableIntStateOf(0)
     private var rootLayout: LinearLayout? = null
     private var switcherContainer: FrameLayout? = null
     private val containerId = View.generateViewId()
@@ -28,7 +34,9 @@ class LibraryFragment : Fragment() {
     private val themeListener: () -> Unit = {
         activity?.runOnUiThread {
             if (!isAdded || view == null) return@runOnUiThread
-            refreshCineMaxChrome()
+            val ctx = context ?: return@runOnUiThread
+            CineMaxComposeColors.ensureLoaded(ctx)
+            rootLayout?.background = CineMaxGlass.screenBackgroundDrawable(ctx)
         }
     }
 
@@ -39,6 +47,7 @@ class LibraryFragment : Fragment() {
     ): View {
         val ctx = requireContext()
         CineMaxColors.ensureLoaded(ctx)
+        CineMaxComposeColors.ensureLoaded(ctx)
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
 
@@ -60,6 +69,26 @@ class LibraryFragment : Fragment() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
+        val composeSwitcher = ComposeView(ctx).apply {
+            layoutDirection = LocaleHelper.layoutDirection(ctx)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                ReyzoCineMaxTheme {
+                    CineMaxSegmentedTabBarCompose(
+                        tabs = listOf(getString(R.string.lib_movies), getString(R.string.lib_series)),
+                        selectedIndex = selectedTabState.intValue,
+                        onSelect = { idx -> selectTab(series = idx == 1) },
+                    )
+                }
+            }
+        }
+        switcherWrap.addView(
+            composeSwitcher,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
         switcherContainer = switcherWrap
         root.addView(switcherWrap)
 
@@ -79,7 +108,7 @@ class LibraryFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         showingSeries = savedInstanceState?.getBoolean("showing_series", false) ?: false
-        rebuildSegmentedSwitcher()
+        selectedTabState.intValue = if (showingSeries) 1 else 0
         selectTab(showingSeries)
         CineMaxColors.addThemeChangeListener(themeListener)
         NavTransitions.animateTopBarEntrance(
@@ -95,27 +124,6 @@ class LibraryFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private fun refreshCineMaxChrome() {
-        val ctx = context ?: return
-        rootLayout?.background = CineMaxGlass.screenBackgroundDrawable(ctx)
-        rebuildSegmentedSwitcher()
-    }
-
-    private fun rebuildSegmentedSwitcher() {
-        val ctx = context ?: return
-        val wrap = switcherContainer ?: return
-        wrap.removeAllViews()
-        wrap.addView(
-            CineMaxUiKit.makeSegmentedTabBar(
-                context = ctx,
-                tabs = listOf(getString(R.string.lib_movies), getString(R.string.lib_series)),
-                selectedIndex = if (showingSeries) 1 else 0
-            ) { idx ->
-                selectTab(series = idx == 1)
-            }
-        )
-    }
-
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("showing_series", showingSeries)
@@ -123,6 +131,7 @@ class LibraryFragment : Fragment() {
 
     private fun selectTab(series: Boolean) {
         showingSeries = series
+        selectedTabState.intValue = if (series) 1 else 0
 
         val targetTag = if (series) "LIB_SERIES" else "LIB_MOVIES"
         val otherTag = if (series) "LIB_MOVIES" else "LIB_SERIES"

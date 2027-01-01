@@ -45,7 +45,7 @@ import com.primeott.app.presentation.common.LocaleHelper
 
 /**
  * OnboardingActivity — تجربة الترحيب التفاعلية الفاخرة VIP بعد شاشة الـ Splash مباشرة وقبل تسجيل الدخول:
- * تصميم Liquid Glass فاتح متوهج بدون أي زروقية داكنة وخفيف الأداء على كل الأجهزة:
+ * تصميم CineMax أنيق داكن بدون أي زروقية داكنة وخفيف الأداء على كل الأجهزة:
  * 1. اختيار اللغة بأعلام رسمية (🇩🇿 الجزائر للعربية • 🇫🇷 فرنسا للفرنسية • 🇬🇧 بريطانيا للإنجليزية) وشعار التطبيق الرسمي
  * 2. تحديد الاهتمامات بأيقونات ثلاثية الأبعاد حقيقية (أفلام، مسلسلات، بث مباشر ورياضة، أنمي، سهرات جماعية)
  * 3. اختيار لغة الترجمة المفضلة بأعلام مع شارة CC + أجواء المشاهدة
@@ -143,7 +143,7 @@ class OnboardingActivity : AppCompatActivity() {
             )
         }
 
-        // Static frosted ambient light-refraction orbs behind Liquid Glass cards (0 FPS overhead during scroll)
+        // Static frosted ambient light-refraction orbs behind frosted dark cards (0 FPS overhead during scroll)
         val ambientBackdrop = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -461,7 +461,7 @@ class OnboardingActivity : AppCompatActivity() {
 
     // ==================== STEP 1: VIP WELCOME & LANGUAGE (OFFICIAL FLAGS + APP LOGO) ====================
     private fun buildStep1Language() {
-        // Official REYZO App Logo inside luminous Liquid-Glass frame (refined compact proportion)
+        // Official REYZO App Logo inside luminous frosted frame (refined compact proportion)
         val logoWrap = FrameLayout(this).apply {
             background = CineMaxGlass.glassLightDrawable(this@OnboardingActivity, 22f)
             elevation = dpF(12f)
@@ -589,7 +589,7 @@ class OnboardingActivity : AppCompatActivity() {
         }
     }
 
-    // ==================== STEP 2: CONTENT INTERESTS (REAL 3D STUDIO ICONS + LIQUID GLASS) ====================
+    // ==================== STEP 2: CONTENT INTERESTS (REAL 3D STUDIO ICONS + CINEMAX GLASS) ====================
     private fun buildStep2Interests() {
         stepContentHost.addView(makeStepBadge(tr("اهتماماتك", "VOS CENTRES D'INTÉRÊT", "YOUR INTERESTS")))
         stepContentHost.addView(
@@ -850,7 +850,7 @@ class OnboardingActivity : AppCompatActivity() {
             stepContentHost.addView(card)
         }
 
-        // Watch Vibe mini section with real 3D icons inside Liquid Glass tiles
+        // Watch Vibe mini section with real 3D icons inside frosted dark tiles
         stepContentHost.addView(TextView(this).apply {
             text = tr("كيف تشاهد غالباً؟", "Comment regardez-vous ?", "How do you usually watch?")
             textSize = 13.5f
@@ -1271,7 +1271,7 @@ class OnboardingActivity : AppCompatActivity() {
             )
         )
 
-        // Luminous Liquid Glass Profile Summary Card
+        // Luminous Profile Summary Card
         val summaryCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = CineMaxGlass.haloChipDrawable(this@OnboardingActivity, 22f)
@@ -1401,7 +1401,7 @@ class OnboardingActivity : AppCompatActivity() {
         finish()
     }
 
-    // ==================== LIQUID GLASS UI FACTORY HELPERS ====================
+    // ==================== CINEMAX GLASS UI FACTORY HELPERS ====================
     private fun make3dIconPod(
         @DrawableRes iconRes: Int,
         selected: Boolean,

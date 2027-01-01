@@ -1419,9 +1419,6 @@ class MovieInlinePlayerController(
     }
 
     private fun showServersOnlyPopup(providers: List<StreamSource>, currentIdx: Int) {
-        val cm = com.primeott.app.presentation.common.CineMaxColors
-        val cu = com.primeott.app.presentation.common.CineMaxUiKit
-        val boldTf = com.primeott.app.presentation.common.AppFontManager.getBold(activity)
         val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
         val readyCount = providers.count { it.isDirectStream }
         val subtitleText = if (readyCount > 0) {
@@ -1437,86 +1434,26 @@ class MovieInlinePlayerController(
                 else -> "Choose the fastest server for instant playback"
             }
         }
-
-        val (sheet, root) = cu.createCineMaxBottomSheet(activity, cornerRadiusDp = 34f, scrollable = true)
-        root.addView(
-            cu.makeSheetHeader(
-                context = activity,
-                title = activity.getString(R.string.player_servers_title),
-                subtitle = subtitleText,
-                onClose = { sheet.dismiss() }
+        val options = providers.mapIndexed { idx, srv ->
+            com.primeott.app.design.cinemax.ComposeServerOption(
+                index = idx,
+                label = srv.label,
+                isPrimary = idx == 0 && srv.label.contains("multi", ignoreCase = true),
+                isDirectFast = srv.isDirectStream
             )
-        )
-
-        providers.forEachIndexed { idx, srv ->
-            val isSel = idx == currentIdx
-            val row = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(activity)
-                background = cu.makeOptionCardDrawable(activity, isSel, 20f)
-                setPadding(dp(14), dp(14), dp(14), dp(14))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(10) }
-                setOnClickListener {
-                    selectedQualityHeight = null
-                    onServerSelected(idx, srv)
-                    sheet.dismiss()
-                }
-            }
-            val nameTv = TextView(activity).apply {
-                text = srv.label
-                setTextColor(cm.TextPrimary)
-                textSize = 15f
-                typeface = boldTf
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            row.addView(nameTv)
-            if (idx == 0 && srv.label.contains("multi", ignoreCase = true)) {
-                val primaryPill = TextView(activity).apply {
-                    text = when (lang) {
-                        "ar" -> "أساسي"
-                        "fr" -> "Principal"
-                        else -> "Primary"
-                    }
-                    textSize = 10f
-                    typeface = boldTf
-                    setTextColor(Color.WHITE)
-                    background = makeRoundedBg(cm.alpha(cm.accentPrimary, 0.24f), 99f, cm.alpha(cm.accentPrimary, 0.48f), 0.8f)
-                    setPadding(dp(8), dp(2), dp(8), dp(2))
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { marginEnd = dp(6) }
-                }
-                row.addView(primaryPill)
-            }
-            if (srv.isDirectStream) {
-                val readyPill = TextView(activity).apply {
-                    text = when (lang) {
-                        "ar" -> "جاهز"
-                        "fr" -> "Prêt"
-                        else -> "Fast"
-                    }
-                    textSize = 10f
-                    typeface = boldTf
-                    setTextColor(cm.SuccessGreen)
-                    background = makeRoundedBg(cm.alpha(cm.SuccessGreen, 0.16f), 99f, cm.alpha(cm.SuccessGreen, 0.35f), 0.8f)
-                    setPadding(dp(8), dp(2), dp(8), dp(2))
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { marginEnd = dp(6) }
-                }
-                row.addView(readyPill)
-            }
-            row.addView(cu.makeRadioIndicator(activity, isSel, cm.accentPrimary))
-            root.addView(row)
         }
-
-        sheet.show()
+        com.primeott.app.design.cinemax.showCineMaxServerPickerComposeSheet(
+            context = activity,
+            title = activity.getString(R.string.player_servers_title),
+            subtitle = subtitleText,
+            servers = options,
+            selectedIndex = currentIdx
+        ) { pickedIdx ->
+            providers.getOrNull(pickedIdx)?.let { srv ->
+                selectedQualityHeight = null
+                onServerSelected(pickedIdx, srv)
+            }
+        }
     }
 
     private fun triggerQualitySwitchFeedback(targetLabel: String) {
@@ -1540,112 +1477,33 @@ class MovieInlinePlayerController(
     }
 
     private fun showQualityOnlyPopup(engine: PrimePlayerEngine) {
-        val cm = com.primeott.app.presentation.common.CineMaxColors
-        val cu = com.primeott.app.presentation.common.CineMaxUiKit
-        val boldTf = com.primeott.app.presentation.common.AppFontManager.getBold(activity)
-        val regTf = com.primeott.app.presentation.common.AppFontManager.getRegular(activity)
         val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
-
-        val (sheet, root) = cu.createCineMaxBottomSheet(activity, cornerRadiusDp = 34f, scrollable = true)
-        root.addView(
-            cu.makeSheetHeader(
-                context = activity,
-                title = activity.getString(R.string.player_quality_title),
-                subtitle = when (lang) {
-                    "ar" -> "اختر دقة العرض المناسبة لسرعة اتصالك"
-                    "fr" -> "Choisissez la qualité adaptée à votre connexion"
-                    else -> "Choose playback quality for your connection"
-                },
-                onClose = { sheet.dismiss() }
-            )
-        )
-
         val realQualities = engine.getAvailableQualityTracks()
         val detectedBadge = engine.getLiveActualQualityShortBadge()
-
-        fun buildQualityRow(
-            title: String,
-            subtitle: String,
-            badge: String,
-            isSelected: Boolean,
-            onTap: () -> Unit
-        ): View {
-            return LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(activity)
-                background = cu.makeOptionCardDrawable(activity, isSelected, 20f)
-                setPadding(dp(14), dp(14), dp(14), dp(14))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(10) }
-
-                val textCol = LinearLayout(activity).apply {
-                    orientation = LinearLayout.VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                }
-                textCol.addView(TextView(activity).apply {
-                    text = title
-                    setTextColor(cm.TextPrimary)
-                    textSize = 15f
-                    typeface = boldTf
-                })
-                if (subtitle.isNotBlank()) {
-                    textCol.addView(TextView(activity).apply {
-                        text = subtitle
-                        setTextColor(cm.TextMuted)
-                        textSize = 12f
-                        typeface = regTf
-                        setPadding(0, dp(2), 0, 0)
-                    })
-                }
-                addView(textCol)
-
-                if (badge.isNotBlank()) {
-                    addView(TextView(activity).apply {
-                        text = badge
-                        textSize = 10.5f
-                        typeface = boldTf
-                        setTextColor(cm.TextSecondary)
-                        background = makeRoundedBg(0x14FFFFFF, 8f, 0x1FFFFFFF, 0.8f)
-                        setPadding(dp(8), dp(3), dp(8), dp(3))
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        )
-                    })
-                }
-
-                addView(cu.makeRadioIndicator(activity, isSelected, cm.accentPrimary))
-                setOnClickListener { onTap() }
-            }
-        }
-
         val isAutoSelected = selectedQualityHeight == null
+
         val autoSubtitle = when (lang) {
             "ar" -> "تكيّف ذكي حسب سرعة الإنترنت"
             "fr" -> "Adaptatif selon votre connexion"
             else -> "Smart adaptive quality"
         }
-        root.addView(
-            buildQualityRow(
-                title = "Auto",
+
+        val options = ArrayList<com.primeott.app.design.cinemax.ComposeQualityOption>()
+        options.add(
+            com.primeott.app.design.cinemax.ComposeQualityOption(
+                id = "AUTO",
+                title = when (lang) {
+                    "ar" -> "تلقائي (Auto)"
+                    "fr" -> "Auto"
+                    else -> "Auto"
+                },
                 subtitle = autoSubtitle,
                 badge = detectedBadge.ifBlank { "AUTO" },
                 isSelected = isAutoSelected
-            ) {
-                selectedQualityHeight = null
-                engine.selectVideoQualityHeight(null)
-                val finalBadge = engine.getLiveActualQualityShortBadge()
-                btnTopQualityOnly.text = finalBadge
-                updateBottomHudBadges()
-                sheet.dismiss()
-                triggerQualitySwitchFeedback("Auto ($finalBadge)")
-            }
+            )
         )
-
-        realQualities.forEach { qTrack ->
+        val heightById = LinkedHashMap<String, Pair<Int, String>>()
+        realQualities.forEachIndexed { i, qTrack ->
             val (effH, _) = engine.classifyResolution(qTrack.width, qTrack.height)
             val qLabel = when {
                 effH >= 2160 -> "4K Ultra HD"
@@ -1665,61 +1523,82 @@ class MovieInlinePlayerController(
                 effH >= 720 -> "HD"
                 else -> "SD"
             }
-            val isSel = selectedQualityHeight == effH || selectedQualityHeight == qTrack.height
-            root.addView(
-                buildQualityRow(
+            val id = "Q_${effH}_$i"
+            heightById[id] = effH to shortBadge
+            options.add(
+                com.primeott.app.design.cinemax.ComposeQualityOption(
+                    id = id,
                     title = qLabel,
                     subtitle = mbpsSuffix,
                     badge = shortBadge,
-                    isSelected = isSel
-                ) {
-                    selectedQualityHeight = effH
-                    engine.selectVideoQualityHeight(effH)
-                    btnTopQualityOnly.text = shortBadge
-                    updateBottomHudBadges()
-                    sheet.dismiss()
-                    triggerQualitySwitchFeedback("$qLabel (${effH}p)")
-                }
+                    isSelected = selectedQualityHeight == effH || selectedQualityHeight == qTrack.height
+                )
             )
         }
 
-        sheet.show()
+        com.primeott.app.design.cinemax.showCineMaxQualityPickerComposeSheet(
+            context = activity,
+            title = activity.getString(R.string.player_quality_title),
+            subtitle = when (lang) {
+                "ar" -> "اختر دقة العرض المناسبة لسرعة اتصالك"
+                "fr" -> "Choisissez la qualité adaptée à votre connexion"
+                else -> "Choose playback quality for your connection"
+            },
+            options = options
+        ) { picked ->
+            if (picked.id == "AUTO") {
+                selectedQualityHeight = null
+                engine.selectVideoQualityHeight(null)
+                val finalBadge = engine.getLiveActualQualityShortBadge()
+                btnTopQualityOnly.text = finalBadge
+                updateBottomHudBadges()
+                triggerQualitySwitchFeedback("Auto ($finalBadge)")
+            } else {
+                val (effH, shortBadge) = heightById[picked.id] ?: return@showCineMaxQualityPickerComposeSheet
+                selectedQualityHeight = effH
+                engine.selectVideoQualityHeight(effH)
+                btnTopQualityOnly.text = shortBadge
+                updateBottomHudBadges()
+                triggerQualitySwitchFeedback("${picked.title} (${effH}p)")
+            }
+        }
     }
 
     private fun showAudioTracksDialog(engine: PrimePlayerEngine) {
-        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(activity, cornerRadiusDp = 32f, scrollable = true)
-        root.addView(
-            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
-                context = activity,
-                title = activity.getString(R.string.player_audio_title),
-                onClose = { sheet.dismiss() }
-            )
-        )
+        val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
         val audioTracks = engine.getAvailableAudioTracks()
-        if (audioTracks.isEmpty()) {
-            root.addView(
-                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
-                    context = activity,
-                    title = "Original Audio Track",
-                    selected = true
-                ) { sheet.dismiss() }
+        val options = if (audioTracks.isEmpty()) {
+            listOf(
+                com.primeott.app.design.cinemax.ComposeAudioOption(
+                    id = "ORIG",
+                    label = when (lang) {
+                        "ar" -> "المسار الصوتي الأصلي"
+                        "fr" -> "Piste audio originale"
+                        else -> "Original Audio Track"
+                    },
+                    isSelected = true
+                )
             )
         } else {
-            audioTracks.forEach { track ->
-                root.addView(
-                    com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
-                        context = activity,
-                        title = track.label,
-                        selected = track.isSelected
-                    ) {
-                        engine.selectAudioTrack(track)
-                        Toast.makeText(activity, "Audio: ${track.label}", Toast.LENGTH_SHORT).show()
-                        sheet.dismiss()
-                    }
+            audioTracks.mapIndexed { idx, track ->
+                com.primeott.app.design.cinemax.ComposeAudioOption(
+                    id = idx.toString(),
+                    label = track.label,
+                    isSelected = track.isSelected
                 )
             }
         }
-        sheet.show()
+        com.primeott.app.design.cinemax.showCineMaxAudioTrackComposeSheet(
+            context = activity,
+            title = activity.getString(R.string.player_audio_title),
+            tracks = options
+        ) { picked ->
+            val idx = picked.id.toIntOrNull() ?: return@showCineMaxAudioTrackComposeSheet
+            audioTracks.getOrNull(idx)?.let { track ->
+                engine.selectAudioTrack(track)
+                Toast.makeText(activity, "Audio: ${track.label}", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun showSubtitlesDialog() {
@@ -2350,47 +2229,19 @@ class MovieInlinePlayerController(
     }
 
     private fun showPlaybackSpeedDialog(engine: PrimePlayerEngine) {
-        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(activity, cornerRadiusDp = 32f, scrollable = true)
-        val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
-        val title = when (lang) {
-            "ar" -> "سرعة التشغيل"
-            "fr" -> "Vitesse de lecture"
-            else -> "Playback Speed"
-        }
-        root.addView(
-            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
-                context = activity,
-                title = title,
-                onClose = { sheet.dismiss() }
-            )
+        com.primeott.app.design.cinemax.showCineMaxPlaybackSpeedComposeSheet(
+            context = activity,
+            currentSpeed = currentPlaybackSpeed,
+            onSelectSpeed = { spd ->
+                currentPlaybackSpeed = spd
+                engine.player?.playbackParameters = PlaybackParameters(spd)
+                val shortLbl = if (spd == 1.0f) "1x" else "${spd}x"
+                tvBottomSpeedLabel.text = shortLbl
+            },
+            onOpenSubtitlesClick = {
+                openReyzoSideSheet(ReyzoPlayerSideSheet.InitialTab.SUBTITLES)
+            }
         )
-
-        val speeds = listOf(
-            0.5f to "0.5x",
-            0.75f to "0.75x",
-            1.0f to "1x (Normal)",
-            1.25f to "1.25x",
-            1.5f to "1.5x",
-            1.75f to "1.75x",
-            2.0f to "2x"
-        )
-
-        speeds.forEach { (spd, label) ->
-            root.addView(
-                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
-                    context = activity,
-                    title = label,
-                    selected = spd == currentPlaybackSpeed
-                ) {
-                    currentPlaybackSpeed = spd
-                    engine.player?.playbackParameters = PlaybackParameters(spd)
-                    val shortLbl = if (spd == 1.0f) "1x" else "${spd}x"
-                    tvBottomSpeedLabel.text = shortLbl
-                    sheet.dismiss()
-                }
-            )
-        }
-        sheet.show()
     }
 
     private fun updateNetworkBufferTelemetry(p: Player, posMs: Long) {

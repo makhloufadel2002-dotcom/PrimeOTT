@@ -689,9 +689,9 @@ fun showDownloadsSettingsComposeSheet(
     completedCount: Int,
     onClearAll: () -> Unit,
     onChanged: () -> Unit,
-) {
+): com.google.android.material.bottomsheet.BottomSheetDialog {
     val prefs = context.getSharedPreferences("cmx_dl", Context.MODE_PRIVATE)
-    showCineMaxComposeBottomSheet(context) { dismiss ->
+    return showCineMaxComposeBottomSheet(context) { dismiss ->
         var wifiOnly by remember { mutableStateOf(prefs.getBoolean("wifi_only", true)) }
         var parallel by remember { mutableIntStateOf(prefs.getInt("par", 2)) }
         var defaultQuality by remember { mutableStateOf(prefs.getString("dq", "تلقائي") ?: "تلقائي") }

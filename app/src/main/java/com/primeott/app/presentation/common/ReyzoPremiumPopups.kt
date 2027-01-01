@@ -377,179 +377,28 @@ object ReyzoPremiumPopups {
         onSecondary: ((Dialog) -> Unit)? = null
     ): Dialog {
         CineMaxColors.ensureLoaded(activity)
-        val d = activity.resources.displayMetrics.density
-        fun dp(v: Int) = (v * d).toInt()
-        val fontBold = AppFontManager.getBold(activity)
-        val fontReg = AppFontManager.getRegular(activity)
-        val lang = SessionManager.getLanguage(activity)
-
-        val dialog = Dialog(activity)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setCancelable(cancelable)
-        dialog.setCanceledOnTouchOutside(cancelable)
-
-        val card = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(activity)
-            background = CineMaxGlass.dialogSurfaceDrawable(activity, 28f)
-            setPadding(dp(22), dp(22), dp(22), dp(22))
-            gravity = Gravity.CENTER_HORIZONTAL
+        val iconPath = when (iconRes) {
+            R.drawable.ic_download_cloud -> com.primeott.app.design.cinemax.CineMaxIconPaths.DOWNLOAD
+            R.drawable.ic_wt_settings -> com.primeott.app.design.cinemax.CineMaxIconPaths.SETTINGS_GEAR
+            R.drawable.ic_cm_bell -> com.primeott.app.design.cinemax.CineMaxIconPaths.BELL
+            R.drawable.ic_cm_lock -> com.primeott.app.design.cinemax.CineMaxIconPaths.LOCK
+            else -> com.primeott.app.design.cinemax.CineMaxIconPaths.SPARKLE
         }
-        CineMaxUiKit.clipRounded(card, 28f)
-
-        // CineMax Double-Ring Icon (76dp outer @ 12%, 58dp inner @ 22%)
-        val iconOuter = FrameLayout(activity).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(CineMaxColors.alpha(accentColor, 0.12f))
-                setStroke(dp(1).coerceAtLeast(1), CineMaxColors.alpha(accentColor, 0.24f))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(76), dp(76)).apply { bottomMargin = dp(14) }
-        }
-        val iconInner = FrameLayout(activity).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(CineMaxColors.alpha(accentColor, 0.22f))
-                setStroke(dp(1).coerceAtLeast(1), CineMaxColors.alpha(accentColor, 0.45f))
-            }
-            layoutParams = FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER)
-        }
-        iconInner.addView(ImageView(activity).apply {
-            setImageResource(iconRes)
-            setColorFilter(Color.WHITE)
-            layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
-        })
-        iconOuter.addView(iconInner)
-        card.addView(iconOuter)
-
-        // Category / Version Pill
-        if (badgeLabel.isNotBlank()) {
-            card.addView(TextView(activity).apply {
-                text = badgeLabel
-                setTextColor(accentColor)
-                textSize = 11.5f
-                typeface = fontBold
-                background = GradientDrawable().apply {
-                    cornerRadius = 999f * d
-                    setColor(CineMaxColors.alpha(accentColor, 0.14f))
-                    setStroke(dp(1).coerceAtLeast(1), CineMaxColors.alpha(accentColor, 0.26f))
-                }
-                setPadding(dp(13), dp(5), dp(13), dp(5))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(12) }
-            })
-        }
-
-        // Title (20sp Bold TextPrimary)
-        card.addView(TextView(activity).apply {
-            text = title
-            setTextColor(CineMaxColors.TextPrimary)
-            textSize = 20f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
-        })
-
-        // Body message (14sp TextMuted)
-        if (subtitleMessage.isNotBlank()) {
-            card.addView(TextView(activity).apply {
-                text = subtitleMessage
-                setTextColor(CineMaxColors.TextMuted)
-                textSize = 14f
-                typeface = fontReg
-                setLineSpacing(dp(3).toFloat(), 1f)
-                gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = if (changelogText.isNotBlank()) dp(14) else dp(20) }
-            })
-        }
-
-        // Structured Changelog Card (18dp #1C1C1F)
-        if (changelogText.isNotBlank()) {
-            val changelogBox = LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                background = makeSubtleSurfaceBg(d, 18f)
-                setPadding(dp(16), dp(14), dp(16), dp(14))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(20) }
-            }
-            changelogBox.addView(TextView(activity).apply {
-                text = when (lang) {
-                    "ar" -> "الجديد في هذا الإصدار"
-                    "fr" -> "Nouveautés de cette version"
-                    else -> "What's New"
-                }
-                setTextColor(CineMaxColors.TextPrimary)
-                textSize = 12.5f
-                typeface = fontBold
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(6) }
-            })
-            val changelogScroll = ScrollView(activity).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            }
-            changelogScroll.addView(TextView(activity).apply {
-                text = changelogText
-                setTextColor(CineMaxColors.TextSecondary)
-                textSize = 12.5f
-                typeface = fontReg
-                setLineSpacing(dp(3).toFloat(), 1f)
-                maxLines = 8
-            })
-            changelogBox.addView(changelogScroll)
-            card.addView(changelogBox)
-        }
-
-        // Primary 52dp Glossy CTA Button
-        card.addView(
-            CineMaxUiKit.makeButton(
-                context = activity,
-                label = primaryLabel,
-                glossy = true,
-                heightDp = 52
-            ) { onPrimary(dialog) }.apply {
-                DeviceDisplayUtils.attachTvFocusEffect(this, 1.03f, 26f, true)
-                AnimUtils.attachPressBounce(this)
-            }
+        return com.primeott.app.design.cinemax.showCineMaxNoticeComposeDialog(
+            context = activity,
+            badgeLabel = badgeLabel,
+            accentColor = androidx.compose.ui.graphics.Color(accentColor),
+            title = title,
+            body = subtitleMessage,
+            changelogText = changelogText,
+            iconPath = iconPath,
+            isForceUpdate = !cancelable,
+            primaryActionText = primaryLabel,
+            secondaryActionText = secondaryLabel,
+            showImmediately = false,
+            onPrimaryAction = onPrimary,
+            onSecondaryAction = onSecondary
         )
-
-        // Secondary Button
-        if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
-            card.addView(
-                CineMaxUiKit.makeButton(
-                    context = activity,
-                    label = secondaryLabel,
-                    primary = false,
-                    heightDp = 46
-                ) { onSecondary(dialog) }.apply {
-                    (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10)
-                    DeviceDisplayUtils.attachTvFocusEffect(this, 1.03f, 14f, true)
-                    AnimUtils.attachPressBounce(this)
-                }
-            )
-        }
-
-        dialog.setContentView(card)
-        CineMaxGlass.applyDialogWindowScrim(dialog.window, activity)
-        val dialogWidth = minOf((activity.resources.displayMetrics.widthPixels * 0.90).toInt(), dp(420))
-        dialog.window?.setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
-        AppFontManager.applyToDialog(dialog, activity)
-        animatePopupEntrance(card)
-        return dialog
     }
 
     /**

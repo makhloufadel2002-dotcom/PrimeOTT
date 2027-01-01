@@ -656,6 +656,7 @@ fun showCineMaxComposeBottomSheet(
 fun showCineMaxComposeDialog(
     context: Context,
     cancelable: Boolean = true,
+    showImmediately: Boolean = true,
     content: @Composable (dismiss: () -> Unit) -> Unit,
 ): Dialog {
     val dialog = Dialog(context)
@@ -687,6 +688,8 @@ fun showCineMaxComposeDialog(
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         setDimAmount(0.78f)
     }
-    dialog.show()
+    if (showImmediately) {
+        dialog.show()
+    }
     return dialog
 }

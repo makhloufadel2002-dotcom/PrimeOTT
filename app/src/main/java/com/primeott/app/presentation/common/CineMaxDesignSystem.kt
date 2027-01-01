@@ -286,8 +286,8 @@ object CineMaxColors {
 }
 
 object CineMaxGlass {
-    // Calibrated 1:1 to CineMax rendered Haze (#0B0B0D tint) + GlassBar surface (#1A1A1D -> #151517)
-    private val GlassBarGradient = intArrayOf(0xF01C1C1F.toInt(), 0xF5151518.toInt())
+    // Solid cohesive dark sheet background (#141418 / #0B0B0D — zero background text bleed-through)
+    private val GlassBarGradient = intArrayOf(0xFA18181D.toInt(), 0xFC111115.toInt())
     private const val GlassBarBorder = 0x21FFFFFF
 
     // Calibrated 1:1 to CineMax subtle frosted dark close button / icon pill (#242428 over #1A1A1D)
@@ -649,7 +649,15 @@ object CineMaxUiKit {
             scroll.addView(contentRoot)
             card.addView(scroll)
         } else {
-            contentRoot = card
+            contentRoot = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = LocaleHelper.layoutDirection(context)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+            card.addView(contentRoot)
         }
 
         if (!pinnedDoneLabel.isNullOrBlank()) {
@@ -1422,7 +1430,7 @@ object CineMaxUiKit {
         return root
     }
 
-    /** Exact CineMax Confirm / Destructive Glass Dialog (AppDialogsAndSheets.kt: 24dp cinemaxGlassBar, 20dp padding) */
+    /** Jetpack Compose CineMax Confirm / Destructive Dialog */
     fun showConfirmDialog(
         context: Context,
         title: String,
@@ -1435,95 +1443,20 @@ object CineMaxUiKit {
         onCancel: () -> Unit = {}
     ): Dialog {
         CineMaxColors.ensureLoaded(context)
-        val dialog = Dialog(context)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setCancelable(cancelable)
-        dialog.setCanceledOnTouchOutside(cancelable)
-
-        val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(context)
-            background = CineMaxGlass.glassBarDrawable(context, 24f)
-            setPadding(dp(context, 20), dp(context, 20), dp(context, 20), dp(context, 20))
-        }
-        clipRounded(root, 24f)
-
-        root.addView(TextView(context).apply {
-            text = title
-            setTextColor(CineMaxColors.TextPrimary)
-            textSize = 17f
-            typeface = fontBold(context)
-        })
-        root.addView(TextView(context).apply {
-            text = message
-            setTextColor(CineMaxColors.TextMuted)
-            textSize = 13f
-            typeface = fontRegular(context)
-            setLineSpacing(dpF(context, 3f), 1f)
-            setPadding(0, dp(context, 6), 0, dp(context, 18))
-        })
-
-        val btnRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-        val btnCancel = TextView(context).apply {
-            text = cancelText
-            setTextColor(CineMaxColors.TextPrimary)
-            textSize = 13f
-            typeface = fontBold(context)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                cornerRadius = dpF(context, 12f)
-                setColor(0x14FFFFFF)
-            }
-            layoutParams = LinearLayout.LayoutParams(0, dp(context, 44), 1f).apply {
-                marginEnd = dp(context, 10)
-            }
-            setOnClickListener {
-                dialog.dismiss()
-                onCancel()
-            }
-        }
-        val btnConfirm = TextView(context).apply {
-            text = confirmText
-            setTextColor(if (isDestructive) 0xFFFF6B70.toInt() else Color.WHITE)
-            textSize = 13f
-            typeface = fontBold(context)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                cornerRadius = dpF(context, 12f)
-                setColor(if (isDestructive) 0x1FE50914 else CineMaxColors.accentPrimary)
-            }
-            layoutParams = LinearLayout.LayoutParams(0, dp(context, 44), 1f)
-            setOnClickListener {
-                dialog.dismiss()
-                onConfirm()
-            }
-        }
-        btnRow.addView(btnCancel)
-        btnRow.addView(btnConfirm)
-        root.addView(btnRow)
-
-        val wrap = FrameLayout(context).apply {
-            setPadding(dp(context, 20), 0, dp(context, 20), 0)
-            addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        dialog.setContentView(wrap)
-        dialog.window?.let { w ->
-            CineMaxGlass.applyDialogWindowScrim(w, context)
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            w.setGravity(Gravity.CENTER)
-        }
-        AppFontManager.applyToDialog(dialog, context)
-        dialog.show()
-        return dialog
+        return com.primeott.app.design.cinemax.showCineMaxConfirmComposeDialog(
+            context = context,
+            title = title,
+            message = message,
+            confirmText = confirmText,
+            cancelText = cancelText,
+            isDestructive = isDestructive,
+            cancelable = cancelable,
+            onConfirm = onConfirm,
+            onCancel = onCancel
+        )
     }
 
-    /** Exact CineMax Permission Dialog (28dp #141416, double-ring 76/58dp icon, 18dp #1C1C1F checklist, 52dp glossy CTA) */
+    /** Jetpack Compose CineMax Permission Dialog (Double-ring SVG Vector icon + Checklist + Glossy CTA) */
     fun showPermissionDialog(
         context: Context,
         title: String,
@@ -1538,155 +1471,27 @@ object CineMaxUiKit {
         onDismiss: () -> Unit = {}
     ): Dialog {
         CineMaxColors.ensureLoaded(context)
-        val dialog = Dialog(context)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setCancelable(true)
-        dialog.setCanceledOnTouchOutside(true)
-
-        val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            layoutDirection = LocaleHelper.layoutDirection(context)
-            background = CineMaxGlass.dialogSurfaceDrawable(context, 28f, CineMaxColors.DialogBorder)
-            setPadding(dp(context, 22), dp(context, 22), dp(context, 22), dp(context, 22))
+        val iconPath = when (iconRes) {
+            R.drawable.ic_cm_lock -> com.primeott.app.design.cinemax.CineMaxIconPaths.LOCK
+            R.drawable.ic_download_cloud -> com.primeott.app.design.cinemax.CineMaxIconPaths.DOWNLOAD
+            else -> com.primeott.app.design.cinemax.CineMaxIconPaths.BELL
         }
-
-        // Double-ring icon (76dp / 58dp) with clean Vector (zero emoji)
-        val outerRing = FrameLayout(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(CineMaxColors.alpha(accentColor, 0.14f))
-                setStroke(dp(context, 1).coerceAtLeast(1), CineMaxColors.alpha(accentColor, 0.25f))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(context, 76), dp(context, 76))
-        }
-        val innerCircle = FrameLayout(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(accentColor)
-            }
-            layoutParams = FrameLayout.LayoutParams(dp(context, 58), dp(context, 58), Gravity.CENTER)
-        }
-        innerCircle.addView(ImageView(context).apply {
-            setImageResource(iconRes)
-            setColorFilter(Color.WHITE)
-            layoutParams = FrameLayout.LayoutParams(dp(context, 26), dp(context, 26), Gravity.CENTER)
-        })
-        outerRing.addView(innerCircle)
-        root.addView(outerRing)
-
-        root.addView(TextView(context).apply {
-            text = title
-            setTextColor(CineMaxColors.TextPrimary)
-            textSize = 22f
-            typeface = fontBold(context)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(context, 16), 0, dp(context, 8))
-        })
-        root.addView(TextView(context).apply {
-            text = subtitle
-            setTextColor(CineMaxColors.TextMuted)
-            textSize = 13f
-            typeface = fontRegular(context)
-            gravity = Gravity.CENTER
-            setLineSpacing(dpF(context, 3f), 1f)
-            setPadding(0, 0, 0, dp(context, 18))
-        })
-
-        if (bullets.isNotEmpty()) {
-            val checklist = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                background = GradientDrawable().apply {
-                    cornerRadius = dpF(context, 18f)
-                    setColor(CineMaxColors.ChecklistCardFill)
-                    setStroke(dp(context, 1).coerceAtLeast(1), 0x12FFFFFF)
-                }
-                setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 14))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(context, 20) }
-            }
-            bullets.forEachIndexed { idx, line ->
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { if (idx < bullets.lastIndex) bottomMargin = dp(context, 12) }
-                }
-                row.addView(TextView(context).apply {
-                    text = "✓"
-                    setTextColor(accentColor)
-                    textSize = 11f
-                    typeface = fontBold(context)
-                    gravity = Gravity.CENTER
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(CineMaxColors.alpha(accentColor, 0.20f))
-                    }
-                    layoutParams = LinearLayout.LayoutParams(dp(context, 20), dp(context, 20)).apply {
-                        marginEnd = dp(context, 12)
-                    }
-                })
-                row.addView(TextView(context).apply {
-                    text = line
-                    setTextColor(CineMaxColors.TextPrimary)
-                    textSize = 14f
-                    typeface = fontRegular(context)
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                checklist.addView(row)
-            }
-            root.addView(checklist)
-        }
-
-        // 52dp Glossy CTA pill
-        root.addView(makeButton(context, primaryButtonText, glossy = true, heightDp = 52) {
-            dialog.dismiss()
-            onAllow()
-        })
-
-        root.addView(TextView(context).apply {
-            text = secondaryButtonText
-            setTextColor(CineMaxColors.TextSecondary)
-            textSize = 14f
-            typeface = fontBold(context)
-            gravity = Gravity.CENTER
-            setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 8))
-            setOnClickListener {
-                dialog.dismiss()
-                onDismiss()
-            }
-        })
-
-        if (footerHint.isNotBlank()) {
-            root.addView(TextView(context).apply {
-                text = footerHint
-                setTextColor(CineMaxColors.TextDim)
-                textSize = 11f
-                typeface = fontRegular(context)
-                gravity = Gravity.CENTER
-            })
-        }
-
-        val wrap = FrameLayout(context).apply {
-            setPadding(dp(context, 18), 0, dp(context, 18), 0)
-            addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        dialog.setContentView(wrap)
-        dialog.window?.let { w ->
-            CineMaxGlass.applyDialogWindowScrim(w, context)
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            w.setGravity(Gravity.CENTER)
-        }
-        AppFontManager.applyToDialog(dialog, context)
-        dialog.show()
-        return dialog
+        return com.primeott.app.design.cinemax.showCineMaxPermissionComposeDialog(
+            context = context,
+            title = title,
+            subtitle = subtitle,
+            bullets = bullets,
+            iconPath = iconPath,
+            accentColor = androidx.compose.ui.graphics.Color(accentColor),
+            primaryButtonText = primaryButtonText,
+            secondaryButtonText = secondaryButtonText,
+            footerHint = footerHint,
+            onAllow = onAllow,
+            onDismiss = onDismiss
+        )
     }
 
-    /** Exact CineMax Notice / Update / Maintenance / Announcement Dialog (AppDialogsAndSheets.kt) */
+    /** Jetpack Compose CineMax Notice / Update / Maintenance / Announcement Dialog */
     fun showNoticeDialog(
         context: Context,
         type: NoticeType,
@@ -1700,115 +1505,30 @@ object CineMaxUiKit {
         onDismiss: () -> Unit = {}
     ): Dialog {
         CineMaxColors.ensureLoaded(context)
-        val dialog = Dialog(context)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setCancelable(!isForceUpdate)
-        dialog.setCanceledOnTouchOutside(!isForceUpdate)
-
-        val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(context)
-            background = CineMaxGlass.dialogSurfaceDrawable(context, 28f, CineMaxColors.alpha(type.color, 0.35f))
-            setPadding(dp(context, 22), dp(context, 22), dp(context, 22), dp(context, 22))
-        }
-
         val badgeText = if (!versionLabel.isNullOrBlank()) {
             "${type.localizedBadge(context)} · $versionLabel"
         } else {
             type.localizedBadge(context)
         }
-        root.addView(TextView(context).apply {
-            text = badgeText
-            setTextColor(type.color)
-            textSize = 12f
-            typeface = fontBold(context)
-            background = GradientDrawable().apply {
-                cornerRadius = dpF(context, 999f)
-                setColor(CineMaxColors.alpha(type.color, 0.18f))
-                setStroke(dp(context, 1).coerceAtLeast(1), CineMaxColors.alpha(type.color, 0.35f))
-            }
-            setPadding(dp(context, 12), dp(context, 4), dp(context, 12), dp(context, 4))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(context, 14) }
-        })
-
-        root.addView(TextView(context).apply {
-            text = title
-            setTextColor(CineMaxColors.TextPrimary)
-            textSize = 18f
-            typeface = fontBold(context)
-            setPadding(0, 0, 0, dp(context, 8))
-        })
-
-        root.addView(TextView(context).apply {
-            text = body
-            setTextColor(CineMaxColors.TextSecondary)
-            textSize = 14f
-            typeface = fontRegular(context)
-            setLineSpacing(dpF(context, 4f), 1f)
-            setPadding(0, 0, 0, dp(context, 20))
-        })
-
-        val btnRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-        if (!isForceUpdate) {
-            btnRow.addView(TextView(context).apply {
-                text = secondaryActionText
-                setTextColor(CineMaxColors.TextSecondary)
-                textSize = 14f
-                typeface = fontBold(context)
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    cornerRadius = dpF(context, 14f)
-                    setColor(0x14FFFFFF)
-                }
-                layoutParams = LinearLayout.LayoutParams(0, dp(context, 46), 1f).apply {
-                    marginEnd = dp(context, 10)
-                }
-                setOnClickListener {
-                    dialog.dismiss()
-                    onDismiss()
-                }
-            })
-        }
-        btnRow.addView(TextView(context).apply {
-            text = primaryActionText
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = fontBold(context)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                cornerRadius = dpF(context, 14f)
-                setColor(type.color)
-            }
-            layoutParams = LinearLayout.LayoutParams(0, dp(context, 46), 1f)
-            setOnClickListener {
-                if (!isForceUpdate) dialog.dismiss()
+        return com.primeott.app.design.cinemax.showCineMaxNoticeComposeDialog(
+            context = context,
+            badgeLabel = badgeText,
+            accentColor = androidx.compose.ui.graphics.Color(type.color),
+            title = title,
+            body = body,
+            isForceUpdate = isForceUpdate,
+            primaryActionText = primaryActionText,
+            secondaryActionText = if (isForceUpdate) null else secondaryActionText,
+            showImmediately = true,
+            onPrimaryAction = { dlg ->
+                if (!isForceUpdate) dlg.dismiss()
                 onPrimaryAction()
+            },
+            onSecondaryAction = { dlg ->
+                dlg.dismiss()
+                onDismiss()
             }
-        })
-        root.addView(btnRow)
-
-        val wrap = FrameLayout(context).apply {
-            setPadding(dp(context, 18), 0, dp(context, 18), 0)
-            addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        dialog.setContentView(wrap)
-        dialog.window?.let { w ->
-            CineMaxGlass.applyDialogWindowScrim(w, context)
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            w.setGravity(Gravity.CENTER)
-        }
-        AppFontManager.applyToDialog(dialog, context)
-        dialog.show()
-        return dialog
+        )
     }
 
     /** Exact CineMax Feature Tooltip / Coachmark (NotificationsAndTooltip.kt: 18dp cinemaxGlassBar + accent border) */
