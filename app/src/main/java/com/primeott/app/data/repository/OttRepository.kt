@@ -1374,7 +1374,7 @@ object OttRepository {
 
             var finalLocalizedTitle = localizedTitle
             var overview = root.optString("overview", "").trim()
-            if (overview.isBlank() && tmdbLanguageCode() != "en-US") {
+            if ((overview.isBlank() || finalLocalizedTitle.isBlank()) && tmdbLanguageCode() != "en-US") {
                 runCatching {
                     val enUrl = "https://api.themoviedb.org/3/$type/${vod.id}?api_key=$TMDB_API_KEY&language=en-US"
                     val enRoot = JSONObject(fastGet(enUrl))

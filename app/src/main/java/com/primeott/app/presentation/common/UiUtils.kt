@@ -67,7 +67,7 @@ object LocaleHelper {
         val locale = Locale(normalized)
         Locale.setDefault(locale)
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(normalized))
-        OttRepository.clearHomeCache()
+        OttRepository.clearLanguageDependentCaches(context)
 
         if (restartToMain) {
             val intent = Intent(context, MainActivity::class.java).apply {

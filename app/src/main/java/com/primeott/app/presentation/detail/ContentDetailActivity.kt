@@ -1403,8 +1403,17 @@ class ContentDetailActivity : AppCompatActivity() {
                 isGrid = true,
                 isSeries = false
             )
-            tvActorMoviesTab.text = "Movies • ..."
-            tvActorSeriesTab.text = "Series • ..."
+            val tabLang = SessionManager.getLanguage(this)
+            tvActorMoviesTab.text = when (tabLang) {
+                "ar" -> "أفلام • ..."
+                "fr" -> "Films • ..."
+                else -> "Movies • ..."
+            }
+            tvActorSeriesTab.text = when (tabLang) {
+                "ar" -> "مسلسلات • ..."
+                "fr" -> "Séries • ..."
+                else -> "Series • ..."
+            }
             lifecycleScope.launch {
                 val credits = withContext(Dispatchers.IO) {
                     PrimeVodExtractor.fetchActorCredits(actor.id)
@@ -4445,7 +4454,14 @@ class ContentDetailActivity : AppCompatActivity() {
         moviePlayerController.setTitle(vod.title)
         tvMovieTitle.text = vod.title
 
-        val initialGenres = vod.category.ifEmpty { if (vod.isSeries) "TV Series • Drama" else "Movie • Action" }
+        val initLang = SessionManager.getLanguage(this)
+        val initialGenres = vod.category.ifEmpty {
+            when (initLang) {
+                "ar" -> if (vod.isSeries) "مسلسل • دراما" else "فيلم • أكشن"
+                "fr" -> if (vod.isSeries) "Série TV • Drame" else "Film • Action"
+                else -> if (vod.isSeries) "TV Series • Drama" else "Movie • Action"
+            }
+        }
         tvMovieGenresLine.text = initialGenres
 
         val initialPlot = vod.description.ifEmpty { "" }
@@ -5048,38 +5064,26 @@ class ContentDetailActivity : AppCompatActivity() {
         onPicked: (Int) -> Unit
     ) {
         val lang = SessionManager.getLanguage(this)
-        val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f, scrollable = true)
-        root.addView(
-            com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
-                context = this,
-                title = when (lang) {
-                    "ar" -> "اختر الموسم"
-                    "fr" -> "Choisir la saison"
-                    else -> "Select Season"
-                },
-                onClose = { sheet.dismiss() }
-            )
-        )
-
-        for (s in 1..totalSeasons) {
-            val isSel = s == currentSeason
-            root.addView(
-                com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
-                    context = this,
-                    title = when (lang) {
-                        "ar" -> "الموسم $s"
-                        "fr" -> "Saison $s"
-                        else -> "Season $s"
-                    },
-                    subtitle = "S${s.toString().padStart(2, '0')}",
-                    selected = isSel
-                ) {
-                    sheet.dismiss()
-                    onPicked(s)
-                }
-            )
+        val options = (1..totalSeasons).map { s ->
+            val label = when (lang) {
+                "ar" -> "الموسم $s"
+                "fr" -> "Saison $s"
+                else -> "Season $s"
+            }
+            s.toString() to label
         }
-        sheet.show()
+        com.primeott.app.design.cinemax.showCineMaxOptionPickerComposeSheet(
+            context = this,
+            title = when (lang) {
+                "ar" -> "اختر الموسم"
+                "fr" -> "Choisir la saison"
+                else -> "Select Season"
+            },
+            options = options,
+            selectedCode = currentSeason.toString()
+        ) { pickedCode ->
+            pickedCode.toIntOrNull()?.let { onPicked(it) }
+        }
     }
 
     private suspend fun autoSelectPreferredSubtitle(subs: List<SubtitleTrack>) {
@@ -6632,13 +6636,19 @@ class EpisodesHorizontalAdapter(
         }
 
         if (ep.runtime > 0 && released) {
-            holder.tvEpDurationPill.text = "${ep.runtime}m"
+            holder.tvEpDurationPill.text = if (lang == "ar") "${ep.runtime} د" else "${ep.runtime}m"
             holder.tvEpDurationPill.visibility = View.VISIBLE
         } else {
             holder.tvEpDurationPill.visibility = View.GONE
         }
 
-        val cleanName = ep.name.ifBlank { "Episode ${ep.episodeNumber}" }
+        val cleanName = ep.name.ifBlank {
+            when (lang) {
+                "ar" -> "الحلقة ${ep.episodeNumber}"
+                "fr" -> "Épisode ${ep.episodeNumber}"
+                else -> "Episode ${ep.episodeNumber}"
+            }
+        }
         holder.tvEpTitle.text = cleanName
         holder.tvEpTitle.setTextColor(
             when {
