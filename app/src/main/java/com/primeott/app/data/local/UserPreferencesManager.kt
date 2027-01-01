@@ -101,7 +101,7 @@ object UserPreferencesManager {
     fun getBottomBarStyle(context: Context): String {
         val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .getString(KEY_BOTTOM_BAR_STYLE, "obsidian_dock") ?: "obsidian_dock"
-        return if (raw == "liquid_glass_pro" || raw == "liquid_glass") "obsidian_dock" else raw
+        return if (raw == "liquid_glass_pro" || raw == "liquid_glass") "cinemax_glass" else raw
     }
 
     fun setBottomBarStyle(context: Context, styleId: String) {

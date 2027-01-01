@@ -23,6 +23,7 @@ import android.view.animation.OvershootInterpolator
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.core.graphics.ColorUtils
 import androidx.core.widget.ImageViewCompat
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
@@ -47,8 +48,31 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private var activeTag: String = ""
     private val tabOrder = listOf("HOME", "LIBRARY", "LIVE", "ROOMS", "PROFILE")
+    private val composeSelectedTabState = androidx.compose.runtime.mutableStateOf(
+        com.primeott.app.design.cinemax.ReyzoBottomTab.Home
+    )
     private var circleSlideAnimator: ValueAnimator? = null
     private var ambientColorAnimator: ValueAnimator? = null
+
+    private fun mainTagToComposeTab(tag: String): com.primeott.app.design.cinemax.ReyzoBottomTab = when (tag) {
+        "LIBRARY" -> com.primeott.app.design.cinemax.ReyzoBottomTab.Library
+        "LIVE" -> com.primeott.app.design.cinemax.ReyzoBottomTab.Live
+        "ROOMS" -> com.primeott.app.design.cinemax.ReyzoBottomTab.Watch
+        "PROFILE" -> com.primeott.app.design.cinemax.ReyzoBottomTab.Account
+        else -> com.primeott.app.design.cinemax.ReyzoBottomTab.Home
+    }
+
+    private fun composeTabToMainTag(tab: com.primeott.app.design.cinemax.ReyzoBottomTab): String = when (tab) {
+        com.primeott.app.design.cinemax.ReyzoBottomTab.Home -> "HOME"
+        com.primeott.app.design.cinemax.ReyzoBottomTab.Library -> "LIBRARY"
+        com.primeott.app.design.cinemax.ReyzoBottomTab.Live -> "LIVE"
+        com.primeott.app.design.cinemax.ReyzoBottomTab.Watch -> "ROOMS"
+        com.primeott.app.design.cinemax.ReyzoBottomTab.Account -> "PROFILE"
+    }
+
+    private fun isUsingComposeBottomBarStyle(): Boolean =
+        com.primeott.app.data.local.UserPreferencesManager.getBottomBarStyle(this) ==
+            com.primeott.app.presentation.common.BottomBarStyleManager.STYLE_CINEMAX_GLASS
 
     private lateinit var ambientBgDrawable: FlixVisionStandardBgDrawable
     private lateinit var bottomBarGlassDrawable: BottomBarHarmonyGlassDrawable
@@ -104,6 +128,7 @@ class MainActivity : AppCompatActivity() {
         binding.navTabsRow.layoutDirection = appDir
 
         com.primeott.app.data.remote.SessionManager.loadCachedHomeBgMode(this)
+        com.primeott.app.design.cinemax.CineMaxComposeColors.syncFromXmlState(this)
 
         val d = resources.displayMetrics.density
         ambientBgDrawable = FlixVisionStandardBgDrawable()
@@ -114,6 +139,27 @@ class MainActivity : AppCompatActivity() {
 
         binding.floatingBottomBar.background = bottomBarGlassDrawable
         binding.liveTvCircleBg.background = activePillGlowDrawable
+
+        // Style #2: Native Jetpack Compose FloatingGlassBottomBar (60/120 FPS sliding frosted pill)
+        binding.composeFloatingBottomBar.setViewCompositionStrategy(
+            androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        binding.composeFloatingBottomBar.setContent {
+            com.primeott.app.design.cinemax.ReyzoCineMaxTheme {
+                androidx.compose.foundation.layout.Box(
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                    contentAlignment = androidx.compose.ui.Alignment.BottomCenter
+                ) {
+                    com.primeott.app.design.cinemax.FloatingGlassBottomBar(
+                        selectedTab = composeSelectedTabState.value,
+                        onSelect = { tab ->
+                            switchToTab(composeTabToMainTag(tab), animate = true)
+                        }
+                    )
+                }
+            }
+        }
+
         applyResponsiveBottomNavLayout()
         setupFloatingAiOrb()
         com.primeott.app.presentation.common.KeyboardInsetsHelper.attachImeListener(
@@ -122,6 +168,7 @@ class MainActivity : AppCompatActivity() {
         ) { imeVisible, _ ->
             if (imeVisible) {
                 binding.floatingBottomBar.visibility = View.GONE
+                binding.composeFloatingBottomBar.visibility = View.GONE
                 binding.bottomNavVignette.visibility = View.GONE
                 binding.fabReyzoAiContainer.visibility = View.GONE
             } else {
@@ -1080,19 +1127,30 @@ class MainActivity : AppCompatActivity() {
         bottomBarScrollHandler.removeCallbacks(expandBottomBarRunnable)
         isBottomBarCompact = false
         val showAiFab = visible && com.primeott.app.data.remote.SessionManager.AI_ENABLED && activeTag != "LIVE"
+        val useComposeBar = isUsingComposeBottomBarStyle()
         if (visible) {
             binding.bottomNavVignette.visibility = View.VISIBLE
-            binding.floatingBottomBar.animate().cancel()
-            binding.floatingBottomBar.visibility = View.VISIBLE
-            binding.floatingBottomBar.alpha = 1f
-            binding.floatingBottomBar.scaleX = 1f
-            binding.floatingBottomBar.scaleY = 1f
-            binding.floatingBottomBar.isEnabled = true
-            binding.floatingBottomBar.translationY = 0f
-            binding.floatingBottomBar.bringToFront()
-            binding.floatingBottomBar.requestLayout()
+            if (useComposeBar) {
+                binding.floatingBottomBar.animate().cancel()
+                binding.floatingBottomBar.visibility = View.GONE
+                binding.composeFloatingBottomBar.visibility = View.VISIBLE
+                binding.composeFloatingBottomBar.alpha = 1f
+                binding.composeFloatingBottomBar.bringToFront()
+            } else {
+                binding.composeFloatingBottomBar.visibility = View.GONE
+                binding.floatingBottomBar.animate().cancel()
+                binding.floatingBottomBar.visibility = View.VISIBLE
+                binding.floatingBottomBar.alpha = 1f
+                binding.floatingBottomBar.scaleX = 1f
+                binding.floatingBottomBar.scaleY = 1f
+                binding.floatingBottomBar.isEnabled = true
+                binding.floatingBottomBar.translationY = 0f
+                binding.floatingBottomBar.bringToFront()
+                binding.floatingBottomBar.requestLayout()
+            }
         } else {
             binding.bottomNavVignette.visibility = View.GONE
+            binding.composeFloatingBottomBar.visibility = View.GONE
             binding.floatingBottomBar.animate().cancel()
             binding.floatingBottomBar.visibility = View.GONE
             binding.floatingBottomBar.alpha = 0f
@@ -1346,6 +1404,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateBottomBarIcons(tag: String, animate: Boolean, tabDistance: Int) {
+        composeSelectedTabState.value = mainTagToComposeTab(tag)
         val barStyleId = com.primeott.app.data.local.UserPreferencesManager.getBottomBarStyle(this)
         val isCineMaxGlass = barStyleId == com.primeott.app.presentation.common.BottomBarStyleManager.STYLE_CINEMAX_GLASS
         val activeColor = Color.parseColor(com.primeott.app.presentation.common.BottomBarStyleManager.activeIconTintHex(barStyleId))
