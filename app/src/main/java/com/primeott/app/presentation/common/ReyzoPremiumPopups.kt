@@ -431,6 +431,7 @@ object ReyzoPremiumPopups {
     ): Dialog {
         val d = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
+        val isGlass = LiquidGlassKit.isGlassMode(activity)
         val fontBold = AppFontManager.getBold(activity)
         val fontReg = AppFontManager.getRegular(activity)
         val lang = SessionManager.getLanguage(activity)
@@ -441,13 +442,20 @@ object ReyzoPremiumPopups {
         dialog.setCanceledOnTouchOutside(cancelable)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(0.76f)
+            setDimAmount(if (isGlass) 0.56f else 0.76f)
+        }
+        if (isGlass) {
+            LiquidGlassKit.applyGlassWindowBlur(dialog.window, activity)
         }
 
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = LocaleHelper.layoutDirection(activity)
-            background = makeObsidianCardBg(d, 26f, "#28FFFFFF")
+            background = if (isGlass) {
+                LiquidGlassKit.GlassSurfaceDrawable(d, 28f, LiquidGlassKit.Surface.HYBRID, strokeWidthDp = 1.25f)
+            } else {
+                makeObsidianCardBg(d, 26f, "#28FFFFFF")
+            }
             setPadding(dp(22), dp(0), dp(22), dp(22))
             gravity = Gravity.CENTER_HORIZONTAL
         }
@@ -465,10 +473,14 @@ object ReyzoPremiumPopups {
             layoutParams = LinearLayout.LayoutParams(dp(66), dp(66)).apply { bottomMargin = dp(12) }
         }
         val iconRing = FrameLayout(activity).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.argb(38, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                setStroke((1.3f * d).toInt().coerceAtLeast(1), Color.argb(140, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+            background = if (isGlass) {
+                LiquidGlassKit.GlassSurfaceDrawable(d, 99f, LiquidGlassKit.Surface.TINTED, tintColor = accentColor, strokeWidthDp = 1.25f, pillShape = true)
+            } else {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.argb(38, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                    setStroke((1.3f * d).toInt().coerceAtLeast(1), Color.argb(140, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                }
             }
             layoutParams = FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER)
         }
@@ -484,14 +496,18 @@ object ReyzoPremiumPopups {
         if (badgeLabel.isNotBlank()) {
             card.addView(TextView(activity).apply {
                 text = badgeLabel
-                setTextColor(accentColor)
+                setTextColor(if (isGlass) Color.WHITE else accentColor)
                 textSize = 11f
                 letterSpacing = 0.06f
                 typeface = fontBold
-                background = GradientDrawable().apply {
-                    cornerRadius = 999f * d
-                    setColor(Color.argb(32, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                    setStroke(dp(1), Color.argb(95, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                background = if (isGlass) {
+                    LiquidGlassKit.GlassSurfaceDrawable(d, 99f, LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1f, pillShape = true)
+                } else {
+                    GradientDrawable().apply {
+                        cornerRadius = 999f * d
+                        setColor(Color.argb(32, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                        setStroke(dp(1), Color.argb(95, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                    }
                 }
                 setPadding(dp(13), dp(5), dp(13), dp(5))
                 layoutParams = LinearLayout.LayoutParams(
@@ -518,7 +534,7 @@ object ReyzoPremiumPopups {
         if (subtitleMessage.isNotBlank()) {
             card.addView(TextView(activity).apply {
                 text = subtitleMessage
-                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextColor(Color.parseColor("#D6DCE6"))
                 textSize = 13.8f
                 typeface = fontReg
                 setLineSpacing(dp(3).toFloat(), 1f)
@@ -534,7 +550,11 @@ object ReyzoPremiumPopups {
         if (changelogText.isNotBlank()) {
             val changelogBox = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
-                background = makeSubtleSurfaceBg(d, 16f)
+                background = if (isGlass) {
+                    LiquidGlassKit.GlassSurfaceDrawable(d, 18f, LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f)
+                } else {
+                    makeSubtleSurfaceBg(d, 16f)
+                }
                 setPadding(dp(14), dp(12), dp(14), dp(12))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -563,7 +583,7 @@ object ReyzoPremiumPopups {
             }
             val tvLog = TextView(activity).apply {
                 text = changelogText
-                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextColor(Color.parseColor("#D6DCE6"))
                 textSize = 12.5f
                 typeface = fontReg
                 setLineSpacing(dp(3).toFloat(), 1f)
@@ -581,9 +601,14 @@ object ReyzoPremiumPopups {
             textSize = 14.8f
             typeface = fontBold
             gravity = Gravity.CENTER
-            background = makePrimaryBtnBg(d, Color.parseColor("#E50914"), 14f)
+            background = if (isGlass) {
+                LiquidGlassKit.GlassSurfaceDrawable(d, 99f, LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#E50914"), strokeWidthDp = 1.2f, pillShape = true)
+            } else {
+                makePrimaryBtnBg(d, Color.parseColor("#E50914"), 14f)
+            }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
             DeviceDisplayUtils.attachTvFocusEffect(this, 1.03f, 14f, true)
+            AnimUtils.attachPressBounce(this)
             setOnClickListener { onPrimary(dialog) }
         })
 
@@ -591,15 +616,20 @@ object ReyzoPremiumPopups {
         if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
             card.addView(TextView(activity).apply {
                 text = secondaryLabel
-                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextColor(Color.parseColor("#E2E8F0"))
                 textSize = 13.5f
                 typeface = fontBold
                 gravity = Gravity.CENTER
-                background = makeSecondaryBtnBg(d, 14f)
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply {
+                background = if (isGlass) {
+                    LiquidGlassKit.GlassSurfaceDrawable(d, 99f, LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1.1f, pillShape = true)
+                } else {
+                    makeSecondaryBtnBg(d, 14f)
+                }
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
                     topMargin = dp(10)
                 }
                 DeviceDisplayUtils.attachTvFocusEffect(this, 1.03f, 14f, true)
+                AnimUtils.attachPressBounce(this)
                 setOnClickListener { onSecondary(dialog) }
             })
         }

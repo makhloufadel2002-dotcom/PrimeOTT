@@ -327,106 +327,77 @@ object AuthUiHelper {
      */
     fun showSupportBottomSheet(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
-        val d = activity.resources.displayMetrics.density
-        fun dp(v: Int) = (v * d).toInt()
-        val dir = LocaleHelper.layoutDirection(activity)
-        val sheet = BottomSheetDialog(activity)
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
+        val (sheet, root) = lg.createGlassBottomSheet(activity)
 
-        val root = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = dir
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(22), dp(12), dp(22), dp(26))
-        }
-
-        // Drag handle
-        root.addView(View(activity).apply {
-            setBackgroundResource(R.drawable.wt_bg_chat_system)
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(16)
-            }
-        })
-
-        // Header with title, 24h subtitle, and compact top-end ✕ button
         root.addView(
-            buildSheetHeaderWithClose(
+            lg.makeSheetHeader(
                 context = activity,
                 title = activity.getString(R.string.support_sheet_title),
                 subtitle = activity.getString(R.string.support_sheet_subtitle),
+                iconRes = R.drawable.ic_set_support,
+                accentHex = "#FF3B47",
                 onClose = { sheet.dismiss() }
             )
         )
 
-        // Card 1: Telegram Support
-        root.addView(
-            buildSupportActionCard(
+        val group = lg.makeGlassGroupCard(activity)
+        group.addView(
+            lg.makeGlassOptionRow(
                 context = activity,
-                iconRes = R.drawable.ic_telegram_channel,
                 title = activity.getString(R.string.support_card_telegram_support),
                 subtitle = telegramSupportHandle(),
-                accentHex = "#38BDF8",
-                trailingSymbol = "↗",
-                subtitleIsLtr = true
+                iconRes = R.drawable.ic_telegram_channel,
+                iconTintHex = "#E2E8F0",
+                showChevron = true
             ) {
                 sheet.dismiss()
                 openTelegramSupport(activity)
             }
         )
-
-        // Card 2: Email Support
-        root.addView(
-            buildSupportActionCard(
+        group.addView(lg.makeHairlineDivider(activity))
+        group.addView(
+            lg.makeGlassOptionRow(
                 context = activity,
-                iconRes = R.drawable.ic_auth_mail,
                 title = activity.getString(R.string.support_card_email),
                 subtitle = SUPPORT_EMAIL,
-                accentHex = "#60A5FA",
-                trailingSymbol = "↗",
-                subtitleIsLtr = true
+                iconRes = R.drawable.ic_auth_mail,
+                iconTintHex = "#E2E8F0",
+                showChevron = true
             ) {
                 sheet.dismiss()
                 openSupportEmail(activity)
             }
         )
-
-        presentFullSheet(activity, sheet, root)
+        root.addView(group)
+        sheet.show()
     }
 
     fun showPrivacyBottomSheet(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed) return
         val d = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val sheet = BottomSheetDialog(activity)
-        val root = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(activity)
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(22), dp(12), dp(22), dp(26))
-        }
-        root.addView(View(activity).apply {
-            setBackgroundResource(R.drawable.wt_bg_chat_system)
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(16)
-            }
-        })
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
+        val (sheet, root) = lg.createGlassBottomSheet(activity)
         root.addView(
-            buildSheetHeaderWithClose(
+            lg.makeSheetHeader(
                 context = activity,
                 title = activity.getString(R.string.auth_privacy),
-                subtitle = "",
+                iconRes = R.drawable.ic_set_shield,
+                accentHex = "#FF3B47",
                 onClose = { sheet.dismiss() }
             )
         )
-        root.addView(TextView(activity).apply {
+        val group = lg.makeGlassGroupCard(activity)
+        group.addView(TextView(activity).apply {
             text = activity.getString(R.string.auth_privacy_info)
-            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextColor(Color.parseColor("#D6DCE6"))
             textSize = 13.5f
             setLineSpacing(dp(4).toFloat(), 1.0f)
-            setPadding(0, 0, 0, dp(8))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
         })
-        presentFullSheet(activity, sheet, root)
+        root.addView(group)
+        sheet.show()
     }
 
     fun presentFullSheet(context: Context, sheet: BottomSheetDialog, content: View) {

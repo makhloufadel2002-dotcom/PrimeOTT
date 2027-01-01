@@ -35,6 +35,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 object BottomBarStyleManager {
 
+    const val STYLE_LIQUID_GLASS_PRO = "liquid_glass_pro"
     const val STYLE_OBSIDIAN_DOCK = "obsidian_dock"
     const val STYLE_LIQUID_GLASS = "liquid_glass"
     const val STYLE_FROSTED_BLUR = "frosted_blur"
@@ -71,6 +72,15 @@ object BottomBarStyleManager {
     )
 
     val ALL_STYLES = listOf(
+        StyleSpec(
+            id = STYLE_LIQUID_GLASS_PRO,
+            nameAr = "الزجاج السائل الكامل (Liquid Glass Pro)",
+            nameFr = "Liquid Glass Pro (Apple)",
+            nameEn = "Liquid Glass Pro Bar",
+            descAr = "شريط زجاجي سائل فائق النقاء بعدسة مكبّرة شفافة ولمعة كرستالية فاخرة (بدون أزرق)",
+            descFr = "Barre verre liquide pur à lentille réfractive claire et rebord prismatique",
+            descEn = "Flagship Apple-style hybrid glass dock with clear magnifying liquid lens"
+        ),
         StyleSpec(
             id = STYLE_OBSIDIAN_DOCK,
             nameAr = "كبسولة أوبسيديان الفخمة",
@@ -279,6 +289,13 @@ object BottomBarStyleManager {
 
     fun createBarBackgroundDrawable(styleId: String, density: Float): Drawable {
         return when (styleId) {
+            STYLE_LIQUID_GLASS_PRO -> LiquidGlassKit.GlassSurfaceDrawable(
+                density = density,
+                cornerRadiusDp = 99f,
+                surface = LiquidGlassKit.Surface.HYBRID,
+                strokeWidthDp = 1.25f,
+                pillShape = true
+            )
             STYLE_LIQUID_GLASS -> LiquidGlassCrystalBarDrawable(density)
             STYLE_FROSTED_BLUR -> FrostedBlurBarDrawable(density)
             STYLE_MINIMAL_ISLAND -> MinimalIslandProBarDrawable(density)
@@ -304,6 +321,13 @@ object BottomBarStyleManager {
 
     fun createActiveIndicatorDrawable(styleId: String, density: Float): Drawable {
         return when (styleId) {
+            STYLE_LIQUID_GLASS_PRO -> LiquidGlassKit.GlassSurfaceDrawable(
+                density = density,
+                cornerRadiusDp = 99f,
+                surface = LiquidGlassKit.Surface.LIQUID,
+                strokeWidthDp = 1.35f,
+                pillShape = true
+            )
             STYLE_LIQUID_GLASS -> LiquidGlassCrystalBubbleDrawable(density)
             STYLE_FROSTED_BLUR -> FrostedBlurRedActivePillDrawable(density)
             STYLE_MINIMAL_ISLAND -> MinimalIslandProWhiteChipDrawable(density)
@@ -328,6 +352,7 @@ object BottomBarStyleManager {
     }
 
     fun activeIconTintHex(styleId: String): String = when (styleId) {
+        STYLE_LIQUID_GLASS_PRO -> "#FFFFFF"
         STYLE_LIQUID_GLASS -> "#FFFFFF"
         STYLE_FROSTED_BLUR -> "#FF2A36"
         STYLE_MINIMAL_ISLAND -> "#0B0D12"
@@ -351,6 +376,7 @@ object BottomBarStyleManager {
     }
 
     fun inactiveIconTintHex(styleId: String): String = when (styleId) {
+        STYLE_LIQUID_GLASS_PRO -> "#D2D7E0"
         STYLE_LIQUID_GLASS -> "#D6DAE2"
         STYLE_FROSTED_BLUR -> "#B4B8C4"
         STYLE_MINIMAL_ISLAND -> "#8F9BB0"
@@ -455,6 +481,11 @@ object BottomBarStyleManager {
                     indLp.height = dp(58)
                     indLp.gravity = Gravity.TOP or Gravity.LEFT
                 }
+                styleId == STYLE_LIQUID_GLASS_PRO -> {
+                    indLp.width = dp(64)
+                    indLp.height = dp(46)
+                    indLp.gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
+                }
                 styleId == STYLE_MINIMAL_ISLAND || styleId == STYLE_VELVET_CRIMSON_PILL -> {
                     indLp.width = dp(62)
                     indLp.height = dp(42)
@@ -500,86 +531,42 @@ object BottomBarStyleManager {
 
     /**
      * Live Interactive Preview Picker Sheet for Settings — shows REAL live miniature bars
-     * for all 20 genuinely different Bottom Bar architectures.
+     * for all 21 genuinely different Bottom Bar architectures inside our Liquid Glass sheet.
      */
     fun showBottomBarPickerSheet(context: Context, onApplied: (String) -> Unit = {}) {
         val d = context.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         val fontBold = AppFontManager.getBold(context)
         val fontReg = AppFontManager.getRegular(context)
+        val glass = LiquidGlassKit.isGlassMode(context)
         val lang = SessionManager.getLanguage(context)
         fun tr(ar: String, fr: String, en: String) = when (lang) {
             "ar" -> ar; "fr" -> fr; else -> en
         }
 
-        val sheet = BottomSheetDialog(context)
+        val (sheet, root) = LiquidGlassKit.createGlassBottomSheet(context)
         var selectedId = UserPreferencesManager.getBottomBarStyle(context)
 
-        val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(context)
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(18), dp(12), dp(18), dp(24))
-        }
-
-        root.addView(View(context).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = 99f * d
-                setColor("#44FFFFFF".toColorInt())
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(14)
-            }
-        })
-
-        val headerRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val titleCol = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        titleCol.addView(TextView(context).apply {
-            text = tr("تصميم شريط التنقل السفلي", "Style de la barre inférieure", "Bottom Navigation Bar")
-            setTextColor(Color.WHITE)
-            textSize = 18.5f
-            typeface = fontBold
-        })
-        titleCol.addView(TextView(context).apply {
-            text = tr(
-                "20 تصميماً مختلفاً كلياً مع معاينة حية فورية — جرّب واختر المفضل لديك",
-                "20 designs distincts avec aperçu réel en direct — application immédiate",
-                "20 genuinely distinct designs with real live preview — applies instantly"
+        root.addView(
+            LiquidGlassKit.makeSheetHeader(
+                context = context,
+                title = tr("تصميم شريط التنقل السفلي", "Style de la barre inférieure", "Bottom Navigation Bar"),
+                subtitle = tr(
+                    "21 تصميماً مختلفاً مع معاينة حية فورية — يتضمن الزجاج السائل الاحترافي",
+                    "21 designs distincts avec aperçu en direct — inclut Liquid Glass Pro",
+                    "21 distinct designs with live preview — includes Liquid Glass Pro"
+                ),
+                iconRes = R.drawable.ic_nav_home,
+                accentHex = "#FF3B47",
+                onClose = { sheet.dismiss() }
             )
-            setTextColor("#94A3B8".toColorInt())
-            textSize = 12f
-            typeface = fontReg
-            setPadding(0, dp(3), 0, 0)
-        })
-        headerRow.addView(titleCol)
-        headerRow.addView(TextView(context).apply {
-            text = "✕"
-            setTextColor("#E2E8F0".toColorInt())
-            textSize = 14f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor("#1C2230".toColorInt())
-                setStroke(dp(1), "#2A3346".toColorInt())
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginStart = dp(10) }
-            setOnClickListener { sheet.dismiss() }
-        })
-        root.addView(headerRow)
+        )
 
         val scroll = ScrollView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                minOf((context.resources.displayMetrics.heightPixels * 0.72f).toInt(), dp(620))
-            ).apply { topMargin = dp(14) }
+                minOf((context.resources.displayMetrics.heightPixels * 0.68f).toInt(), dp(580))
+            )
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
         }
@@ -602,6 +589,7 @@ object BottomBarStyleManager {
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
                     when (styleId) {
+                        STYLE_LIQUID_GLASS_PRO -> intArrayOf("#3B1620".toColorInt(), "#241928".toColorInt(), "#111218".toColorInt())
                         STYLE_LIQUID_GLASS -> intArrayOf("#2B2C32".toColorInt(), "#1A1B20".toColorInt(), "#0F1014".toColorInt())
                         STYLE_FROSTED_BLUR -> intArrayOf("#261518".toColorInt(), "#171417".toColorInt(), "#0D0B0E".toColorInt())
                         STYLE_AURORA_VELVET -> intArrayOf("#1B1938".toColorInt(), "#11182C".toColorInt(), "#090C16".toColorInt())
@@ -629,6 +617,7 @@ object BottomBarStyleManager {
 
             // Ambient soft glow orb behind bar to demonstrate real glass/blur/transparency
             val orbColor = when (styleId) {
+                STYLE_LIQUID_GLASS_PRO -> "#70FF3B47"
                 STYLE_LIQUID_GLASS -> "#59FFFFFF"
                 STYLE_FROSTED_BLUR, STYLE_VELVET_CRIMSON_PILL, STYLE_CARBON_NOTCH, STYLE_RUBY_GLASS, STYLE_NEON_HORIZON -> "#66E50914"
                 STYLE_AURORA_VELVET -> "#77A855F7"
@@ -729,20 +718,29 @@ object BottomBarStyleManager {
                 val isSel = spec.id == selectedId
                 val card = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        if (isSel) intArrayOf("#24151A".toColorInt(), "#150D11".toColorInt())
-                        else intArrayOf("#14161E".toColorInt(), "#0E1017".toColorInt())
-                    ).apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 18f * d
-                        setStroke(dp(1), if (isSel) "#CCE50914".toColorInt() else "#1E2534".toColorInt())
+                    background = when {
+                        glass && isSel -> LiquidGlassKit.GlassSurfaceDrawable(
+                            d, 20f, LiquidGlassKit.Surface.TINTED,
+                            tintColor = "#2E1218".toColorInt(), strokeWidthDp = 1.25f
+                        )
+                        glass -> LiquidGlassKit.GlassSurfaceDrawable(
+                            d, 20f, LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f
+                        )
+                        else -> GradientDrawable(
+                            GradientDrawable.Orientation.TL_BR,
+                            if (isSel) intArrayOf("#24151A".toColorInt(), "#150D11".toColorInt())
+                            else intArrayOf("#14161E".toColorInt(), "#0E1017".toColorInt())
+                        ).apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = 18f * d
+                            setStroke(dp(1), if (isSel) "#CCE50914".toColorInt() else "#1E2534".toColorInt())
+                        }
                     }
                     setPadding(dp(14), dp(13), dp(14), dp(13))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(12) }
+                    ).apply { bottomMargin = dp(10) }
                     setOnClickListener {
                         selectedId = spec.id
                         UserPreferencesManager.setBottomBarStyle(context, spec.id)
@@ -802,17 +800,6 @@ object BottomBarStyleManager {
         }
 
         rebuildList()
-
-        sheet.setContentView(root)
-        sheet.behavior.apply {
-            skipCollapsed = true
-            state = BottomSheetBehavior.STATE_EXPANDED
-        }
-        sheet.setOnShowListener {
-            sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
-        }
-        AppFontManager.applyToDialog(sheet, context)
         sheet.show()
     }
 

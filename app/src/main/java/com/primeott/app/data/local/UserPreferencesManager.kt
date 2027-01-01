@@ -21,6 +21,10 @@ object UserPreferencesManager {
     private const val KEY_HOME_BACKDROP = "pref_home_backdrop"
     private const val KEY_START_TAB = "pref_start_tab"
     private const val KEY_BOTTOM_BAR_STYLE = "pref_bottom_bar_style_v1"
+    private const val KEY_UI_DESIGN_MODE = "pref_ui_design_mode_v1"
+
+    const val UI_MODE_LIQUID_GLASS = "liquid_glass"
+    const val UI_MODE_CLASSIC = "classic"
 
     fun isOnboardingCompleted(context: Context): Boolean {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -100,13 +104,27 @@ object UserPreferencesManager {
 
     fun getBottomBarStyle(context: Context): String =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_BOTTOM_BAR_STYLE, "obsidian_dock") ?: "obsidian_dock"
+            .getString(KEY_BOTTOM_BAR_STYLE, "liquid_glass_pro") ?: "liquid_glass_pro"
 
     fun setBottomBarStyle(context: Context, styleId: String) {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
             .putString(KEY_BOTTOM_BAR_STYLE, styleId)
             .apply()
     }
+
+    fun getUiDesignMode(context: Context): String =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_UI_DESIGN_MODE, UI_MODE_LIQUID_GLASS) ?: UI_MODE_LIQUID_GLASS
+
+    fun setUiDesignMode(context: Context, mode: String) {
+        val clean = if (mode == UI_MODE_CLASSIC) UI_MODE_CLASSIC else UI_MODE_LIQUID_GLASS
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_UI_DESIGN_MODE, clean)
+            .apply()
+    }
+
+    fun isLiquidGlassMode(context: Context): Boolean =
+        getUiDesignMode(context) == UI_MODE_LIQUID_GLASS
 
     fun getContentFocus(context: Context): Set<String> {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)

@@ -1891,12 +1891,18 @@ class ContentDetailActivity : AppCompatActivity() {
     }
 
     private fun makeDownloadSheetContainer(widthPx: Int): LinearLayout = LinearLayout(this).apply {
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
+        val d = resources.displayMetrics.density
         orientation = LinearLayout.VERTICAL
-        background = com.primeott.app.presentation.common.LiquidGlassDrawable(
-            cornerRadiusPx = dp(22).toFloat(),
-            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.AUTH_SHEET,
-            strokeWidthPx = (1.1f * resources.displayMetrics.density).coerceAtLeast(1.5f)
-        )
+        background = if (lg.isGlassMode(this@ContentDetailActivity)) {
+            com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 26f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.HYBRID, strokeWidthDp = 1.25f)
+        } else {
+            com.primeott.app.presentation.common.LiquidGlassDrawable(
+                cornerRadiusPx = dp(22).toFloat(),
+                style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.AUTH_SHEET,
+                strokeWidthPx = (1.1f * d).coerceAtLeast(1.5f)
+            )
+        }
         setPadding(dp(20), dp(18), dp(20), dp(18))
         layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
@@ -4883,89 +4889,53 @@ class ContentDetailActivity : AppCompatActivity() {
         currentSeason: Int,
         onPicked: (Int) -> Unit
     ) {
-        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
         val lang = SessionManager.getLanguage(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(18), dp(12), dp(18), dp(24))
-        }
-        root.addView(View(this).apply {
-            setBackgroundResource(R.drawable.wt_bg_chat_system)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(14)
-            }
-        })
-        root.addView(TextView(this).apply {
-            text = when (lang) {
-                "ar" -> "اختر الموسم"
-                "fr" -> "Choisir la saison"
-                else -> "Select Season"
-            }
-            setTextColor(Color.WHITE)
-            textSize = 16.5f
-            typeface = fontProductBold
-            setPadding(dp(4), 0, dp(4), dp(12))
-        })
+        val (sheet, root) = lg.createGlassBottomSheet(this)
+        root.addView(
+            lg.makeSheetHeader(
+                context = this,
+                title = when (lang) {
+                    "ar" -> "اختر الموسم"
+                    "fr" -> "Choisir la saison"
+                    else -> "Select Season"
+                },
+                iconRes = R.drawable.ic_wt_tv,
+                accentHex = "#FF3B47",
+                onClose = { sheet.dismiss() }
+            )
+        )
 
         val scroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                minOf(dp(340), dp(totalSeasons * 54 + 16))
+                minOf(dp(360), dp(totalSeasons * 56 + 16))
             )
             overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
         }
-        val listCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val group = lg.makeGlassGroupCard(this)
         for (s in 1..totalSeasons) {
             val isSel = s == currentSeason
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = makeRoundedBg(
-                    if (isSel) "#2AE50914".toColorInt() else "#12FFFFFF".toColorInt(),
-                    14f,
-                    if (isSel) "#88E50914".toColorInt() else "#1EFFFFFF".toColorInt(),
-                    1f
-                )
-                setPadding(dp(16), dp(13), dp(16), dp(13))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8) }
-                setOnClickListener {
+            group.addView(
+                lg.makeGlassOptionRow(
+                    context = this,
+                    title = when (lang) {
+                        "ar" -> "الموسم $s"
+                        "fr" -> "Saison $s"
+                        else -> "Season $s"
+                    },
+                    badgeText = "S${s.toString().padStart(2, '0')}",
+                    selected = isSel
+                ) {
                     sheet.dismiss()
                     onPicked(s)
                 }
-            }
-            row.addView(TextView(this).apply {
-                text = when (lang) {
-                    "ar" -> "الموسم $s"
-                    "fr" -> "Saison $s"
-                    else -> "Season $s"
-                }
-                setTextColor(if (isSel) Color.WHITE else "#CBD5E1".toColorInt())
-                textSize = 14.5f
-                typeface = fontProductBold
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            if (isSel) {
-                row.addView(ImageView(this).apply {
-                    setImageResource(R.drawable.ic_watched_check)
-                    setColorFilter("#FF3B47".toColorInt())
-                    layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
-                })
-            }
-            listCol.addView(row)
+            )
+            if (s < totalSeasons) group.addView(lg.makeHairlineDivider(this, startInsetDp = 16))
         }
-        scroll.addView(listCol)
+        scroll.addView(group)
         root.addView(scroll)
-        sheet.setContentView(root)
-        sheet.setOnShowListener {
-            sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
-        }
-        com.primeott.app.presentation.common.AppFontManager.applyToDialog(sheet, this)
         sheet.show()
     }
 
@@ -5083,54 +5053,38 @@ class ContentDetailActivity : AppCompatActivity() {
             return
         }
 
-        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this).apply {
-            setOnShowListener {
-                findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-                    ?.setBackgroundColor(Color.TRANSPARENT)
-            }
-        }
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
+        val (sheet, sheetCard) = lg.createGlassBottomSheet(this)
         val layoutDir = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this)
         val fontBold = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
         val fontReg = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
 
+        sheetCard.addView(
+            lg.makeSheetHeader(
+                context = this,
+                title = getString(R.string.ai_detail_sheet_title),
+                subtitle = vod.title,
+                iconRes = R.drawable.ic_ai_sparkle,
+                accentHex = "#FF3B47",
+                onClose = { sheet.dismiss() }
+            )
+        )
+
         val scroll = android.widget.ScrollView(this).apply {
             layoutDirection = layoutDir
             isVerticalScrollBarEnabled = false
-            setBackgroundResource(R.drawable.wt_bg_dialog_card)
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                minOf((resources.displayMetrics.heightPixels * 0.62f).toInt(), dp(520))
+            )
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = layoutDir
-            setPadding(dp(18), dp(14), dp(18), dp(24))
         }
         scroll.addView(root)
-
-        // Drag handle
-        root.addView(View(this).apply {
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#475569"))
-                cornerRadius = dp(4).toFloat()
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(14)
-            }
-        })
-
-        // Header
-        root.addView(TextView(this).apply {
-            text = getString(R.string.ai_detail_sheet_title)
-            setTextColor(Color.WHITE)
-            textSize = 17.5f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-        })
-        root.addView(TextView(this).apply {
-            text = vod.title
-            setTextColor(Color.parseColor("#F5D0FE"))
-            textSize = 13f
-            typeface = fontReg ?: Typeface.DEFAULT
-            setPadding(0, dp(2), 0, dp(14))
-        })
+        sheetCard.addView(scroll)
 
         // Dynamic body container (starts with spinner)
         val bodyBox = LinearLayout(this).apply {
@@ -5140,7 +5094,7 @@ class ContentDetailActivity : AppCompatActivity() {
         val loadingRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.bg_ai_card_oled)
+            background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(resources.displayMetrics.density, 18f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f)
             setPadding(dp(14), dp(14), dp(14), dp(14))
         }
         loadingRow.addView(ProgressBar(this).apply {
@@ -5157,7 +5111,6 @@ class ContentDetailActivity : AppCompatActivity() {
         bodyBox.addView(loadingRow)
         root.addView(bodyBox)
 
-        sheet.setContentView(scroll)
         sheet.show()
 
         val details = fullDetails

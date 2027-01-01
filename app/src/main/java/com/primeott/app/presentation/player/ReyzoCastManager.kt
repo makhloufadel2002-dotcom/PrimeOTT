@@ -100,37 +100,23 @@ object ReyzoCastManager {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         var scanJob: Job? = null
 
-        val dialog = BottomSheetDialog(context)
-        dialog.setOnShowListener {
-            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
-        }
+        val (dialog, sheetCard) = com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(context)
         dialog.setOnDismissListener { scanJob?.cancel() }
 
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                minOf((context.resources.displayMetrics.heightPixels * 0.72f).toInt(), dp(560))
+            )
+        }
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(14), dp(20), dp(24))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#0D1018"))
-                cornerRadii = floatArrayOf(
-                    dp(24).toFloat(), dp(24).toFloat(),
-                    dp(24).toFloat(), dp(24).toFloat(),
-                    0f, 0f, 0f, 0f
-                )
-            }
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
-
-        // Top handle
-        root.addView(View(context).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(4).toFloat()
-                setColor(Color.parseColor("#38FFFFFF"))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(14)
-            }
-        })
+        scroll.addView(root)
+        sheetCard.addView(scroll)
 
         // Header row
         val headerRow = LinearLayout(context).apply {
@@ -548,8 +534,6 @@ object ReyzoCastManager {
             }
         }
 
-        val scroll = ScrollView(context).apply { addView(root) }
-        dialog.setContentView(scroll)
         dialog.show()
     }
 

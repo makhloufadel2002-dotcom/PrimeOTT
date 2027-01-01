@@ -512,143 +512,79 @@ class DownloadsActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
         var wifiOnly = prefs.getBoolean("dl_wifi_only", false)
         var selectedQuality = prefs.getString("dl_pref_quality", "auto") ?: "auto"
-        val dir = if (lang == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
 
-        val sheet = BottomSheetDialog(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = dir
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(22), dp(14), dp(22), dp(26))
-            minimumWidth = resources.displayMetrics.widthPixels
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+        val (sheet, root) = lg.createGlassBottomSheet(this)
+        root.addView(
+            lg.makeSheetHeader(
+                context = this,
+                title = tr("إعدادات التحميل الذكي", "Paramètres de téléchargement", "Download Settings"),
+                subtitle = tr(
+                    "تحكّم في استهلاك البيانات وجودة الحفظ للمشاهدة بدون إنترنت",
+                    "Contrôlez vos données mobiles et la qualité hors ligne",
+                    "Control data usage and preferred offline video quality"
+                ),
+                iconRes = R.drawable.ic_set_downloads,
+                accentHex = "#FF3B47",
+                onClose = { sheet.dismiss() }
             )
-        }
-        root.addView(View(this).apply {
-            setBackgroundResource(R.drawable.wt_bg_chat_system)
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(16)
-            }
-        })
-        root.addView(TextView(this).apply {
-            text = tr("إعدادات التحميل الذكي", "Paramètres de téléchargement", "Download Settings")
-            setTextColor(Color.WHITE)
-            textSize = 18f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-        })
-        root.addView(TextView(this).apply {
-            text = tr(
-                "تحكّم في استهلاك البيانات وجودة الحفظ للمشاهدة بدون إنترنت",
-                "Contrôlez vos données mobiles et la qualité hors ligne",
-                "Control data usage and preferred offline video quality"
-            )
-            setTextColor(Color.parseColor("#8D99AE"))
-            textSize = 12f
-            typeface = fontReg ?: Typeface.DEFAULT
-            setPadding(0, dp(3), 0, dp(16))
-        })
+        )
 
-        // Wi-Fi Only Row
-        val wifiRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.wt_bg_glass_card)
-            setPadding(dp(16), dp(13), dp(16), dp(13))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(14) }
-        }
-        val wifiTextCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(12)
-            }
-        }
-        wifiTextCol.addView(TextView(this).apply {
-            text = tr("التحميل عبر Wi-Fi فقط", "Télécharger en Wi-Fi uniquement", "Wi-Fi Only Downloads")
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-        })
-        wifiTextCol.addView(TextView(this).apply {
-            text = tr(
+        // Wi-Fi Only Grouped Switch Card
+        val wifiGroup = lg.makeGlassGroupCard(this)
+        val (wifiRow, _) = lg.makeGlassSwitchRow(
+            context = this,
+            title = tr("التحميل عبر Wi-Fi فقط", "Télécharger en Wi-Fi uniquement", "Wi-Fi Only Downloads"),
+            subtitle = tr(
                 "تجنّب استهلاك رصيد الإنترنت عند تحميل الأفلام",
                 "Économisez vos données mobiles lors des téléchargements",
                 "Avoid using mobile data when downloading titles"
-            )
-            setTextColor(Color.parseColor("#8D99AE"))
-            textSize = 11f
-            typeface = fontReg ?: Typeface.DEFAULT
-        })
-        val swWifi = Switch(this).apply {
-            isChecked = wifiOnly
-            setOnCheckedChangeListener { _, checked -> wifiOnly = checked }
-        }
-        wifiRow.addView(wifiTextCol)
-        wifiRow.addView(swWifi)
-        root.addView(wifiRow)
+            ),
+            iconRes = R.drawable.ic_download_cloud,
+            checked = wifiOnly
+        ) { checked -> wifiOnly = checked }
+        wifiGroup.addView(wifiRow)
+        root.addView(wifiGroup)
 
-        // Preferred Quality Section
+        // Preferred Quality Grouped Card
         root.addView(TextView(this).apply {
             text = tr("جودة التحميل المفضلة", "Qualité de téléchargement préférée", "Preferred Download Quality")
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#A3AEBF"))
             textSize = 11.5f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            setPadding(dp(2), 0, dp(2), dp(8))
+            setPadding(dp(4), dp(2), dp(4), dp(8))
         })
 
         val qualityOptions = listOf(
-            "auto" to tr("تلقائي ذكي (الأفضل لمساحتك)", "Auto intelligent (recommandé)", "Smart Auto (Recommended)"),
-            "1080p" to tr("جودة عالية جداً (1080p Full HD)", "Très haute qualité (1080p FHD)", "High Definition (1080p Full HD)"),
-            "720p" to tr("جودة متوازنة (720p HD)", "Qualité équilibrée (720p HD)", "Balanced (720p HD)"),
-            "480p" to tr("توفير المساحة والبيانات (480p)", "Économie d'espace (480p)", "Storage Saver (480p)")
+            Triple("auto", tr("تلقائي ذكي (الأفضل لمساحتك)", "Auto intelligent (recommandé)", "Smart Auto (Recommended)"), "AUTO"),
+            Triple("1080p", tr("جودة عالية جداً (1080p Full HD)", "Très haute qualité (1080p FHD)", "High Definition (1080p Full HD)"), "FHD"),
+            Triple("720p", tr("جودة متوازنة (720p HD)", "Qualité équilibrée (720p HD)", "Balanced (720p HD)"), "HD"),
+            Triple("480p", tr("توفير المساحة والبيانات (480p)", "Économie d'espace (480p)", "Storage Saver (480p)"), "SD")
         )
-        val optionViews = mutableListOf<Pair<String, TextView>>()
-        fun refreshOptionStyles() {
-            optionViews.forEach { (key, tv) ->
-                val active = key == selectedQuality
-                tv.setBackgroundResource(if (active) R.drawable.wt_bg_feature_crimson else R.drawable.wt_bg_glass_card)
-                tv.setTextColor(if (active) Color.WHITE else Color.parseColor("#CBD5E1"))
+        val qGroup = lg.makeGlassGroupCard(this)
+        fun rebuildQualityGroup() {
+            qGroup.removeAllViews()
+            qualityOptions.forEachIndexed { idx, (key, label, badge) ->
+                qGroup.addView(
+                    lg.makeGlassOptionRow(
+                        context = this,
+                        title = label,
+                        iconRes = R.drawable.ic_set_quality,
+                        badgeText = badge,
+                        selected = key == selectedQuality
+                    ) {
+                        selectedQuality = key
+                        rebuildQualityGroup()
+                    }
+                )
+                if (idx < qualityOptions.lastIndex) qGroup.addView(lg.makeHairlineDivider(this))
             }
         }
-        qualityOptions.forEach { (key, label) ->
-            val tv = TextView(this).apply {
-                text = label
-                textSize = 13.5f
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                setPadding(dp(16), dp(13), dp(16), dp(13))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8) }
-                setOnClickListener {
-                    selectedQuality = key
-                    refreshOptionStyles()
-                }
-            }
-            AnimUtils.attachPressBounce(tv)
-            optionViews.add(key to tv)
-            root.addView(tv)
-        }
-        refreshOptionStyles()
+        rebuildQualityGroup()
+        root.addView(qGroup)
 
-        val btnSave = TextView(this).apply {
-            text = tr("حفظ الإعدادات", "Enregistrer", "Save Settings")
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(46)
-            ).apply { topMargin = dp(8) }
-            setOnClickListener {
+        root.addView(
+            lg.makeGlassButton(this, tr("حفظ الإعدادات", "Enregistrer", "Save Settings"), tinted = true) {
                 prefs.edit()
                     .putBoolean("dl_wifi_only", wifiOnly)
                     .putString("dl_pref_quality", selectedQuality)
@@ -660,22 +596,10 @@ class DownloadsActivity : AppCompatActivity() {
                     tr("تم حفظ إعدادات التحميل", "Paramètres enregistrés", "Download settings saved"),
                     Toast.LENGTH_SHORT
                 ).show()
+            }.apply {
+                (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(4)
             }
-        }
-        AnimUtils.attachPressBounce(btnSave)
-        root.addView(btnSave)
-
-        sheet.setContentView(root)
-        sheet.setOnShowListener {
-            val bs = sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-            if (bs != null) {
-                bs.setBackgroundColor(Color.TRANSPARENT)
-                BottomSheetBehavior.from(bs).apply {
-                    skipCollapsed = true
-                    state = BottomSheetBehavior.STATE_EXPANDED
-                }
-            }
-        }
+        )
         sheet.show()
     }
 

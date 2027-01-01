@@ -183,37 +183,8 @@ object RoomPollAndCelebrationHelper {
             val fontBold = AppFontManager.getBold(context)
             val fontReg = AppFontManager.getRegular(context)
 
-            val dlg = BottomSheetDialog(context)
-            dlg.setOnShowListener {
-                val bs = dlg.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-                bs?.setBackgroundColor(Color.TRANSPARENT)
-                if (bs != null) {
-                    BottomSheetBehavior.from(bs).apply {
-                        skipCollapsed = true
-                        state = BottomSheetBehavior.STATE_EXPANDED
-                    }
-                }
-            }
+            val (dlg, root) = com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(context)
             sheet = dlg
-
-            val root = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutDirection = LocaleHelper.layoutDirection(context)
-                setBackgroundResource(R.drawable.wt_bg_sheet)
-                setPadding(dp(18), dp(12), dp(18), dp(24))
-            }
-
-            // Sleek handle
-            root.addView(View(context).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = 999f
-                    setColor(Color.parseColor("#3DFFFFFF"))
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    bottomMargin = dp(14)
-                }
-            })
 
             // Luxury Header Row
             val head = LinearLayout(context).apply {
@@ -440,9 +411,7 @@ object RoomPollAndCelebrationHelper {
                 root.addView(cardWrap)
             }
 
-            dlg.setContentView(root)
             dlg.setOnDismissListener { timer?.cancel() }
-            AppFontManager.applyToDialog(dlg, context)
             dlg.show()
 
             timer = object : CountDownTimer(20_000L, 1000L) {

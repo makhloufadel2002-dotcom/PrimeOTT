@@ -40,112 +40,39 @@ class WatchRoomDialogs(
     private val fontRegular = runCatching { ResourcesCompat.getFont(hostContext, R.font.product_sans_egular) }.getOrNull()
     private fun dp(v: Int) = WatchRoomUtils.dp(hostContext, v)
 
-    private fun createStyledSheet(): Pair<BottomSheetDialog, LinearLayout> {
-        val screenW = hostContext.resources.displayMetrics.widthPixels
-        val sheet = BottomSheetDialog(hostContext)
-        val root = LinearLayout(hostContext).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(hostContext)
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(20), dp(12), dp(20), dp(24))
-            minimumWidth = screenW
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        // Drag handle pill
-        val handle = View(hostContext).apply {
-            setBackgroundResource(R.drawable.wt_bg_chat_system)
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(16)
-            }
-        }
-        root.addView(handle)
-
-        sheet.setContentView(root)
-        com.primeott.app.presentation.common.KeyboardInsetsHelper.configureBottomSheetForKeyboard(sheet, root)
-        sheet.behavior.apply {
-            skipCollapsed = true
-            state = BottomSheetBehavior.STATE_EXPANDED
-        }
-        sheet.setOnShowListener {
-            val bottomSheet = sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-            if (bottomSheet != null) {
-                bottomSheet.setBackgroundColor(Color.TRANSPARENT)
-                bottomSheet.layoutParams = bottomSheet.layoutParams.apply { width = ViewGroup.LayoutParams.MATCH_PARENT }
-                bottomSheet.requestLayout()
-                BottomSheetBehavior.from(bottomSheet).apply {
-                    skipCollapsed = true
-                    state = BottomSheetBehavior.STATE_EXPANDED
-                }
-            }
-            com.primeott.app.presentation.common.AppFontManager.applyToDialog(sheet, hostContext)
-        }
-        return sheet to root
-    }
+    private fun createStyledSheet(): Pair<BottomSheetDialog, LinearLayout> =
+        com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(hostContext)
 
     private fun makeSheetTitle(
         title: String,
         subtitle: String = "",
         iconRes: Int = 0,
         accentHex: String = "#E50914"
-    ): LinearLayout {
-        return LinearLayout(hostContext).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(16))
-
-            if (iconRes != 0) {
-                val accentColor = Color.parseColor(accentHex)
-                val bgFill = Color.argb(46, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-                val bgStroke = Color.argb(115, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-                addView(FrameLayout(hostContext).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) }
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        cornerRadius = dp(13).toFloat()
-                        setColor(bgFill)
-                        setStroke(dp(1), bgStroke)
-                    }
-                    addView(ImageView(hostContext).apply {
-                        setImageResource(iconRes)
-                        setColorFilter(accentColor)
-                        layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
-                    })
-                })
-            }
-
-            addView(LinearLayout(hostContext).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                addView(TextView(hostContext).apply {
-                    text = title
-                    setTextColor(Color.WHITE)
-                    textSize = 18f
-                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                })
-                if (subtitle.isNotEmpty()) {
-                    addView(TextView(hostContext).apply {
-                        text = subtitle
-                        setTextColor(Color.parseColor("#8D99AE"))
-                        textSize = 12f
-                        typeface = fontRegular ?: Typeface.DEFAULT
-                        setPadding(0, dp(3), 0, 0)
-                    })
-                }
-            })
-        }
-    }
+    ): LinearLayout = com.primeott.app.presentation.common.LiquidGlassKit.makeSheetHeader(
+        context = hostContext,
+        title = title,
+        subtitle = subtitle,
+        iconRes = iconRes,
+        accentHex = accentHex
+    )
 
     private fun makeInput(hintText: String, initial: String = "", isPassword: Boolean = false): EditText {
+        val d = hostContext.resources.displayMetrics.density
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
         return EditText(hostContext).apply {
             hint = hintText
             setText(initial)
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#6E7B91"))
+            setHintTextColor(Color.parseColor("#8A94A6"))
             textSize = 13.5f
             typeface = fontRegular ?: Typeface.DEFAULT
             setSingleLine(true)
-            setBackgroundResource(R.drawable.wt_bg_pill_input)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            if (lg.isGlassMode(hostContext)) {
+                background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1.05f, pillShape = true)
+            } else {
+                setBackgroundResource(R.drawable.wt_bg_pill_input)
+            }
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             if (isPassword) {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             }
@@ -157,13 +84,19 @@ class WatchRoomDialogs(
     }
 
     private fun makePrimaryButton(label: String, onClick: () -> Unit): TextView {
+        val d = hostContext.resources.displayMetrics.density
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
         return TextView(hostContext).apply {
             text = label
             setTextColor(Color.WHITE)
             textSize = 14f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+            if (lg.isGlassMode(hostContext)) {
+                background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#E50914"), strokeWidthDp = 1.2f, pillShape = true)
+            } else {
+                setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+            }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
                 topMargin = dp(6)
             }
@@ -172,14 +105,20 @@ class WatchRoomDialogs(
         }
     }
 
-    private fun makeSecondaryButton(label: String, textColorHex: String = "#D0D7E2", onClick: () -> Unit): TextView {
+    private fun makeSecondaryButton(label: String, textColorHex: String = "#E2E8F0", onClick: () -> Unit): TextView {
+        val d = hostContext.resources.displayMetrics.density
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
         return TextView(hostContext).apply {
             text = label
             setTextColor(Color.parseColor(textColorHex))
             textSize = 13.5f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_glass)
+            if (lg.isGlassMode(hostContext)) {
+                background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1.1f, pillShape = true)
+            } else {
+                setBackgroundResource(R.drawable.wt_bg_btn_glass)
+            }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
                 topMargin = dp(8)
             }
@@ -1278,31 +1217,19 @@ class WatchRoomDialogs(
         )
 
         val makeSwitchRow = { iconRes: Int, label: String, checked: Boolean, onChanged: (Boolean) -> Unit ->
-            LinearLayout(hostContext).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.wt_bg_glass_card)
-                setPadding(dp(14), dp(11), dp(14), dp(11))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(9)
-                }
-                addView(ImageView(hostContext).apply {
-                    setImageResource(iconRes)
-                    setColorFilter(Color.parseColor("#CBD5E1"))
-                    layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(11) }
-                })
-                addView(TextView(hostContext).apply {
-                    text = label
-                    setTextColor(Color.WHITE)
-                    textSize = 13.5f
-                    typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                addView(Switch(hostContext).apply {
-                    isChecked = checked
-                    setOnCheckedChangeListener { _, isChecked -> onChanged(isChecked) }
-                })
+            val lg = com.primeott.app.presentation.common.LiquidGlassKit
+            val card = lg.makeGlassGroupCard(hostContext).apply {
+                (layoutParams as? LinearLayout.LayoutParams)?.bottomMargin = dp(10)
             }
+            val (row, _) = lg.makeGlassSwitchRow(
+                context = hostContext,
+                title = label,
+                iconRes = iconRes,
+                checked = checked,
+                onChanged = onChanged
+            )
+            card.addView(row)
+            card
         }
 
         root.addView(makeSwitchRow(R.drawable.ic_wt_lock, hostContext.getString(R.string.wt_host_lock_chat), room.isChatLocked) { locked ->

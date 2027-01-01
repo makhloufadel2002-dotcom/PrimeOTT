@@ -759,22 +759,8 @@ class MainActivity : AppCompatActivity() {
         val fontBold = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_bold) }.getOrNull()
         val fontReg = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
 
-        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-        val root = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this@MainActivity)
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(20), dp(12), dp(20), dp(24))
-            gravity = android.view.Gravity.CENTER_HORIZONTAL
-        }
-
-        // Drag handle
-        root.addView(View(this).apply {
-            setBackgroundResource(R.drawable.wt_bg_chat_system)
-            layoutParams = android.widget.LinearLayout.LayoutParams(dp(42), dp(4)).apply {
-                bottomMargin = dp(16)
-            }
-        })
+        val (sheet, root) = com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(this)
+        root.gravity = android.view.Gravity.CENTER_HORIZONTAL
 
         // Glowing Live Invite Pill
         val pill = android.widget.LinearLayout(this).apply {
@@ -947,11 +933,6 @@ class MainActivity : AppCompatActivity() {
         btnRow.addView(btnLater)
         root.addView(btnRow)
 
-        sheet.setContentView(root)
-        sheet.setOnShowListener {
-            sheet.findViewById<android.widget.FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
-        }
         sheet.show()
     }
 

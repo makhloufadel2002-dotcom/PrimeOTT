@@ -447,26 +447,7 @@ class LoginActivity : AppCompatActivity() {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         val screenW = resources.displayMetrics.widthPixels
-        val dir = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this)
-        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = dir
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(22), dp(14), dp(22), dp(26))
-            minimumWidth = screenW
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        // Drag handle
-        root.addView(View(this).apply {
-            setBackgroundResource(R.drawable.wt_bg_chat_system)
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(16)
-            }
-        })
+        val (sheet, root) = com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(this)
 
         // Key Icon Badge
         val iconWrap = FrameLayout(this).apply {
@@ -780,24 +761,6 @@ class LoginActivity : AppCompatActivity() {
             }.start()
         }
 
-        sheet.setContentView(root)
-        com.primeott.app.presentation.common.KeyboardInsetsHelper.configureBottomSheetForKeyboard(sheet, root)
-        sheet.behavior.apply {
-            skipCollapsed = true
-            state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
-        }
-        sheet.setOnShowListener {
-            val bs = sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-            if (bs != null) {
-                bs.setBackgroundColor(Color.TRANSPARENT)
-                bs.layoutParams = bs.layoutParams.apply { width = ViewGroup.LayoutParams.MATCH_PARENT }
-                bs.requestLayout()
-                com.google.android.material.bottomsheet.BottomSheetBehavior.from(bs).apply {
-                    skipCollapsed = true
-                    state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
-                }
-            }
-        }
         sheet.show()
     }
 

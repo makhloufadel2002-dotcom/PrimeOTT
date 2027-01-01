@@ -60,104 +60,76 @@ object FriendsBottomSheet {
         val dir = LocaleHelper.layoutDirection(context)
         fun dp(v: Int) = WatchRoomUtils.dp(context, v)
 
-        val sheet = BottomSheetDialog(context)
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
+        val d = context.resources.displayMetrics.density
+        val isGlass = lg.isGlassMode(context)
         val screenH = context.resources.displayMetrics.heightPixels
 
         val targetSheetHeight = (screenH * 0.84).toInt()
-        val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = dir
-            setBackgroundResource(R.drawable.wt_bg_sheet)
-            setPadding(dp(18), dp(12), dp(18), dp(20))
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, targetSheetHeight)
-        }
+        val (sheet, root) = lg.createGlassBottomSheet(context, targetSheetHeight)
 
-        // Drag handle
-        root.addView(View(context).apply {
-            setBackgroundResource(R.drawable.wt_bg_chat_system)
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(14)
-            }
-        })
-
-        // Header Row: Title on start + Tappable @handle chip on end
+        // Header Row: Liquid Glass Header + Tappable @handle crystal pill + Close button
         val myHandle = FriendsManager.getCurrentUserKey(context)
-        val headerRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = dir
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(12)
-            }
-        }
-        headerRow.addView(TextView(context).apply {
-            text = if (activeRoomCode != null) context.getString(R.string.friends_invite_title, activeRoomCode) else context.getString(R.string.friends_title)
-            setTextColor(Color.WHITE)
-            textSize = 18f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            layoutDirection = dir
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(8)
-            }
-        })
-        headerRow.addView(TextView(context).apply {
+        val handlePill = TextView(context).apply {
             text = "@$myHandle"
-            setTextColor(Color.parseColor("#93C5FD"))
+            setTextColor(Color.WHITE)
             textSize = 11.5f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_glass)
-            setPadding(dp(10), dp(5), dp(10), dp(5))
+            background = if (isGlass) {
+                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1f, pillShape = true)
+            } else {
+                GradientDrawable().apply {
+                    cornerRadius = 999f
+                    setColor(Color.parseColor("#1AFFFFFF"))
+                    setStroke(dp(1), Color.parseColor("#2AFFFFFF"))
+                }
+            }
+            setPadding(dp(11), dp(6), dp(11), dp(6))
             setOnClickListener {
                 val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cb.setPrimaryClip(ClipData.newPlainText("ReyzoHandle", myHandle))
                 Toast.makeText(context, "@$myHandle", Toast.LENGTH_SHORT).show()
             }
-        })
-        root.addView(headerRow)
+        }
+        root.addView(
+            lg.makeSheetHeader(
+                context = context,
+                title = if (activeRoomCode != null) context.getString(R.string.friends_invite_title, activeRoomCode) else context.getString(R.string.friends_title),
+                iconRes = R.drawable.ic_set_friends,
+                accentHex = "#FF3B47",
+                trailingView = handlePill,
+                onClose = { sheet.dismiss() }
+            )
+        )
 
-        // Add Friend Input Bar
+        // Add Friend Input Bar (`GlassInput` + `GlassButton` uniform 48dp height with 8dp gap)
         val addRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = dir
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
                 bottomMargin = dp(12)
             }
         }
-        val etAddFriend = EditText(context).apply {
-            hint = context.getString(R.string.friends_add_hint)
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#6E7B91"))
-            textSize = 13f
-            typeface = fontRegular ?: Typeface.DEFAULT
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            layoutDirection = dir
-            setSingleLine(true)
-            setBackgroundResource(R.drawable.wt_bg_pill_input)
-            setPadding(dp(14), 0, dp(14), 0)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-        }
-        val btnSendReq = TextView(context).apply {
-            text = context.getString(R.string.friends_add_btn)
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            typeface = fontBold ?: Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.wt_bg_btn_crimson)
-            setPadding(dp(18), 0, dp(18), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            ).apply { marginStart = dp(8) }
-        }
-        addRow.addView(etAddFriend)
+        val (inputWrap, etAddFriend) = lg.makeGlassInput(
+            context = context,
+            hintText = context.getString(R.string.friends_add_hint),
+            leadingIconRes = R.drawable.ic_wt_search
+        )
+        inputWrap.layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
+        val btnSendReq = lg.makeGlassButton(
+            context = context,
+            label = context.getString(R.string.friends_add_btn),
+            tinted = true,
+            tintHex = "#E50914",
+            heightDp = 48
+        ) {}
+        btnSendReq.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            dp(48)
+        ).apply { marginStart = dp(8) }
+        addRow.addView(inputWrap)
         addRow.addView(btnSendReq)
         root.addView(addRow)
 
@@ -165,11 +137,15 @@ object FriendsBottomSheet {
         val searchResultsWrap = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = dir
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(14).toFloat()
-                setColor(Color.parseColor("#E6101726"))
-                setStroke(dp(1), Color.parseColor("#3360A5FA"))
+            background = if (isGlass) {
+                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 20f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.HYBRID, strokeWidthDp = 1.1f)
+            } else {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(16).toFloat()
+                    setColor(Color.parseColor("#E614161F"))
+                    setStroke(dp(1), Color.parseColor("#2AFFFFFF"))
+                }
             }
             setPadding(dp(10), dp(8), dp(10), dp(8))
             visibility = View.GONE
@@ -197,35 +173,25 @@ object FriendsBottomSheet {
         searchResultsWrap.addView(searchResultsScroll)
         root.addView(searchResultsWrap)
 
-        // Sleek Segmented 3-Tab Container (Friends / Requests / Room Invites)
+        // Liquid Glass Segmented 3-Tab Bar with travelling refractive lens
         var currentTab = 0
-        val tabBar = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutDirection = dir
-            setBackgroundResource(R.drawable.wt_bg_lang_bar)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
-                bottomMargin = dp(12)
-            }
+        lateinit var renderList: () -> Unit
+        lateinit var reloadData: () -> Unit
+
+        val segTabs = com.primeott.app.presentation.common.LiquidGlassKit.GlassSegmentedTabs(
+            context = context,
+            labels = listOf(
+                context.getString(R.string.friends_tab_friends),
+                context.getString(R.string.friends_tab_requests),
+                context.getString(R.string.friends_tab_invites)
+            ),
+            initialIndex = 0
+        ) { idx ->
+            currentTab = idx
+            renderList()
         }
-        val makeTab = { label: String ->
-            TextView(context).apply {
-                text = label
-                textSize = 12f
-                typeface = fontBold ?: Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-            }
-        }
-        val tabFriends = makeTab(context.getString(R.string.friends_tab_friends))
-        val tabRequests = makeTab(context.getString(R.string.friends_tab_requests))
-        val tabInvites = makeTab(context.getString(R.string.friends_tab_invites))
-        tabBar.addView(tabFriends)
-        tabBar.addView(tabRequests)
-        tabBar.addView(tabInvites)
-        root.addView(tabBar)
+        (segTabs.layoutParams as? LinearLayout.LayoutParams)?.bottomMargin = dp(12)
+        root.addView(segTabs)
 
         // Loading spinner + scrollable list container
         val progressBar = ProgressBar(context).apply {
@@ -345,7 +311,7 @@ object FriendsBottomSheet {
             return wrap
         }
 
-        // Helper: Uniform compact action pill button
+        // Helper: Uniform compact Liquid Glass action pill button
         fun makeActionPill(
             label: String,
             bgRes: Int,
@@ -360,20 +326,33 @@ object FriendsBottomSheet {
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             minWidth = dp(minWidthDp)
-            setBackgroundResource(bgRes)
+            if (isGlass) {
+                background = when (bgRes) {
+                    R.drawable.wt_bg_btn_crimson -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#E50914"), strokeWidthDp = 1.05f, pillShape = true)
+                    R.drawable.wt_bg_btn_green -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#10B981"), strokeWidthDp = 1.05f, pillShape = true)
+                    else -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1f, pillShape = true)
+                }
+            } else {
+                setBackgroundResource(bgRes)
+            }
             setPadding(dp(12), 0, dp(12), 0)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
                 if (marginEndDp > 0) marginEnd = dp(marginEndDp)
             }
+            com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
             setOnClickListener { onClick(this) }
         }
 
-        // Helper: Base row card
+        // Helper: Base frosted glass row card
         fun createRowCard(): LinearLayout = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = dir
-            setBackgroundResource(R.drawable.wt_bg_glass_card)
+            if (isGlass) {
+                background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 18f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f)
+            } else {
+                setBackgroundResource(R.drawable.wt_bg_glass_card)
+            }
             setPadding(dp(12), dp(10), dp(12), dp(10))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -382,54 +361,56 @@ object FriendsBottomSheet {
         }
 
         fun styleTabs() {
-            val all = listOf(tabFriends, tabRequests, tabInvites)
-            all.forEachIndexed { idx, tv ->
-                val active = idx == currentTab
-                tv.setBackgroundResource(if (active) R.drawable.wt_bg_lang_pill_active else 0)
-                tv.setTextColor(if (active) Color.WHITE else Color.parseColor("#94A3B8"))
-            }
             val onlineCount = latestSnapshot.friends.count { it.isOnline }
             val fLbl = context.getString(R.string.friends_tab_friends)
             val rLbl = context.getString(R.string.friends_tab_requests)
             val iLbl = context.getString(R.string.friends_tab_invites)
-            tabFriends.text = if (latestSnapshot.friends.isNotEmpty()) "$fLbl ($onlineCount/${latestSnapshot.friends.size})" else fLbl
-            tabRequests.text = if (latestSnapshot.incomingRequests.isNotEmpty()) "$rLbl (${latestSnapshot.incomingRequests.size})" else rLbl
-            tabInvites.text = if (latestSnapshot.roomInvites.isNotEmpty()) "$iLbl (${latestSnapshot.roomInvites.size})" else iLbl
+            segTabs.updateLabel(0, if (latestSnapshot.friends.isNotEmpty()) "$fLbl ($onlineCount/${latestSnapshot.friends.size})" else fLbl)
+            segTabs.updateLabel(1, if (latestSnapshot.incomingRequests.isNotEmpty()) "$rLbl (${latestSnapshot.incomingRequests.size})" else rLbl)
+            segTabs.updateLabel(2, if (latestSnapshot.roomInvites.isNotEmpty()) "$iLbl (${latestSnapshot.roomInvites.size})" else iLbl)
         }
 
         fun addEmptyView(iconRes: Int, msg: String) {
             val box = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setBackgroundResource(R.drawable.wt_bg_glass_card)
-                setPadding(dp(20), dp(28), dp(20), dp(28))
+                if (isGlass) {
+                    background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 20f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f)
+                } else {
+                    setBackgroundResource(R.drawable.wt_bg_glass_card)
+                }
+                setPadding(dp(20), dp(30), dp(20), dp(30))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { topMargin = dp(6) }
             }
             val iconCircle = FrameLayout(context).apply {
-                setBackgroundResource(R.drawable.wt_bg_circle_glass)
-                layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply { bottomMargin = dp(10) }
+                background = if (isGlass) {
+                    com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1f, pillShape = true)
+                } else {
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.parseColor("#1AFFFFFF"))
+                    }
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { bottomMargin = dp(12) }
             }
             iconCircle.addView(ImageView(context).apply {
                 setImageResource(iconRes)
-                setColorFilter(Color.parseColor("#93C5FD"))
+                setColorFilter(Color.WHITE)
                 layoutParams = FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)
             })
             box.addView(iconCircle)
             box.addView(TextView(context).apply {
                 text = msg
-                setTextColor(Color.parseColor("#8D99AE"))
+                setTextColor(Color.parseColor("#9AA4B5"))
                 textSize = 13f
                 typeface = fontRegular ?: Typeface.DEFAULT
                 gravity = Gravity.CENTER
             })
             listContainer.addView(box)
         }
-
-        lateinit var renderList: () -> Unit
-        lateinit var reloadData: () -> Unit
 
         renderList = {
             styleTabs()
@@ -712,10 +693,6 @@ object FriendsBottomSheet {
             }
         }
 
-        tabFriends.setOnClickListener { currentTab = 0; renderList() }
-        tabRequests.setOnClickListener { currentTab = 1; renderList() }
-        tabInvites.setOnClickListener { currentTab = 2; renderList() }
-
         // Instant Live Search (300ms debounce, >= 2 chars)
         var searchJob: Job? = null
 
@@ -798,7 +775,7 @@ object FriendsBottomSheet {
                         )
                     }
                 )
-                infoCol.addView(makeStartText("@${user.username}", "#93C5FD", 11.5f, bold = false).apply {
+                infoCol.addView(makeStartText("@${user.username}", "#A3AEBF", 11.5f, bold = false).apply {
                     textDirection = View.TEXT_DIRECTION_LTR
                     setPadding(0, dp(1), 0, 0)
                 })
@@ -831,7 +808,11 @@ object FriendsBottomSheet {
                                 typeface = fontBold ?: Typeface.DEFAULT_BOLD
                                 gravity = Gravity.CENTER
                                 minWidth = dp(72)
-                                setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+                                if (isGlass) {
+                                    background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = Color.parseColor("#E50914"), strokeWidthDp = 1.05f, pillShape = true)
+                                } else {
+                                    setBackgroundResource(R.drawable.wt_bg_btn_crimson)
+                                }
                                 setPadding(dp(14), dp(7), dp(14), dp(7))
                                 DeviceDisplayUtils.attachTvFocusEffect(this, scaleOnFocus = 1.05f, cornerRadiusDp = 12f, makeFocusable = true)
                                 setOnClickListener { btn ->
@@ -878,7 +859,7 @@ object FriendsBottomSheet {
                 searchResultsList.removeAllViews()
                 searchResultsList.addView(TextView(context).apply {
                     text = context.getString(R.string.friends_search_searching)
-                    setTextColor(Color.parseColor("#93C5FD"))
+                    setTextColor(Color.parseColor("#CBD5E1"))
                     textSize = 12.5f
                     typeface = fontRegular ?: Typeface.DEFAULT
                     gravity = Gravity.CENTER
@@ -913,28 +894,6 @@ object FriendsBottomSheet {
             }
         }
 
-        sheet.setContentView(root)
-        com.primeott.app.presentation.common.KeyboardInsetsHelper.configureBottomSheetForKeyboard(sheet, root)
-        sheet.behavior.apply {
-            peekHeight = targetSheetHeight
-            skipCollapsed = true
-            isFitToContents = true
-            state = BottomSheetBehavior.STATE_EXPANDED
-        }
-        sheet.setOnShowListener {
-            val bs = sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-            if (bs != null) {
-                bs.setBackgroundColor(Color.TRANSPARENT)
-                bs.layoutParams = bs.layoutParams.apply { height = targetSheetHeight }
-                bs.requestLayout()
-                BottomSheetBehavior.from(bs).apply {
-                    peekHeight = targetSheetHeight
-                    skipCollapsed = true
-                    isFitToContents = true
-                    state = BottomSheetBehavior.STATE_EXPANDED
-                }
-            }
-        }
         sheet.setOnDismissListener { scope.cancel() }
         sheet.show()
         reloadData()

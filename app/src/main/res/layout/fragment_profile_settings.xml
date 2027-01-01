@@ -463,7 +463,74 @@
             android:orientation="vertical"
             android:paddingVertical="2dp">
 
-            <!-- 0.1 Bottom Navigation Bar Style (20 Distinct Designs + Live Preview) -->
+            <!-- 0.0 Global UI & Popup Design Mode (Liquid Glass vs Classic) -->
+            <LinearLayout
+                android:id="@+id/cardSectionUiDesignMode"
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="13dp">
+
+                <FrameLayout
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/wt_bg_circle_glass">
+
+                    <ImageView
+                        android:layout_width="17dp"
+                        android:layout_height="17dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_ai_sparkle"
+                        app:tint="#FFFFFF" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvTitleUiDesignMode"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/product_sans_bold"
+                        android:text="Interface &amp; Popup Design"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13.5sp" />
+
+                    <TextView
+                        android:id="@+id/tvSubUiDesignMode"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/product_sans_egular"
+                        android:maxLines="1"
+                        android:text="Liquid Glass"
+                        android:textColor="#7D899C"
+                        android:textSize="10.5sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:src="@drawable/ic_auth_chevron_left"
+                    app:tint="#64748B" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginStart="59dp"
+                android:layout_marginEnd="13dp"
+                android:background="#10FFFFFF" />
+
+            <!-- 0.1 Bottom Navigation Bar Style (21 Distinct Designs + Live Preview) -->
             <LinearLayout
                 android:id="@+id/cardSectionBottomBarStyle"
                 android:layout_width="match_parent"

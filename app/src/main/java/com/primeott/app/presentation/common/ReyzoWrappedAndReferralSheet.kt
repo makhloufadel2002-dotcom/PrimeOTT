@@ -68,36 +68,7 @@ object ReyzoWrappedAndReferralSheet {
         val handle = FriendsManager.getCurrentUserKey(context).trim().lowercase(Locale.US)
         val fallbackLink = if (handle.isNotEmpty()) "https://reyzo-tv.pages.dev/?ref=$handle" else "https://reyzo-tv.pages.dev/"
 
-        val sheet = BottomSheetDialog(context)
-        sheet.setOnShowListener {
-            sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
-        }
-
-        val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = LocaleHelper.layoutDirection(context)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#111726"), Color.parseColor("#080B12"))
-            ).apply {
-                cornerRadii = floatArrayOf(dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), 0f, 0f, 0f, 0f)
-            }
-            setPadding(dp(20), dp(12), dp(20), dp(26))
-        }
-        KeyboardInsetsHelper.configureBottomSheetForKeyboard(sheet, root)
-
-        // Handle pill
-        root.addView(View(context).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = 999f
-                setColor(Color.parseColor("#38FFFFFF"))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(16)
-            }
-        })
+        val (sheet, root) = LiquidGlassKit.createGlassBottomSheet(context)
 
         // Official Blue Verified Badge Hero Halo (Vector — matches actual 30-day Blue Badge reward!)
         val heroHalo = FrameLayout(context).apply {
@@ -422,9 +393,6 @@ object ReyzoWrappedAndReferralSheet {
         claimContainer.addView(claimRow)
         root.addView(claimContainer)
 
-        sheet.setContentView(root)
-        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        sheet.behavior.skipCollapsed = true
         sheet.show()
 
         CoroutineScope(Dispatchers.Main).launch {

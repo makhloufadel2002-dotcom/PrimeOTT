@@ -90,35 +90,48 @@ object ReyzoPlayerSideSheet {
             if (stroke != null) setStroke(dp(ctx, 1), stroke)
         }
 
-    private fun optionCardBg(ctx: Context, active: Boolean, radiusDp: Float = 15f): GradientDrawable =
-        GradientDrawable(
+    private fun optionCardBg(ctx: Context, active: Boolean, radiusDp: Float = 16f): android.graphics.drawable.Drawable {
+        val d = ctx.resources.displayMetrics.density
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
+        if (lg.isGlassMode(ctx)) {
+            return if (active) {
+                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, radiusDp, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = "#3B141A".toColorInt(), strokeWidthDp = 1.2f)
+            } else {
+                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, radiusDp, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 0.95f)
+            }
+        }
+        return GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            if (active) intArrayOf("#1E2C42".toColorInt(), "#131D2E".toColorInt())
-            else intArrayOf("#141824".toColorInt(), "#10131D".toColorInt())
+            if (active) intArrayOf("#24151A".toColorInt(), "#150D11".toColorInt())
+            else intArrayOf("#16171E".toColorInt(), "#101116".toColorInt())
         ).apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dpF(ctx, radiusDp)
             setStroke(
                 dp(ctx, 1),
-                if (active) "#8C38BDF8".toColorInt() else "#1E2534".toColorInt()
+                if (active) "#CCE50914".toColorInt() else "#22FFFFFF".toColorInt()
             )
         }
+    }
 
     private fun buildCheckBadge(ctx: Context, fontBold: Typeface): View = FrameLayout(ctx).apply {
+        val d = ctx.resources.displayMetrics.density
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
         layoutParams = LinearLayout.LayoutParams(dp(ctx, 24), dp(ctx, 24)).apply {
             marginStart = dp(ctx, 8)
         }
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor("#38BDF8".toColorInt())
+        background = if (lg.isGlassMode(ctx)) {
+            com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED, tintColor = "#E50914".toColorInt(), strokeWidthDp = 1f, pillShape = true)
+        } else {
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor("#E50914".toColorInt())
+            }
         }
-        addView(TextView(ctx).apply {
-            text = "✓"
-            setTextColor("#0B0D12".toColorInt())
-            textSize = 13f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_watched_check)
+            setColorFilter(Color.WHITE)
+            layoutParams = FrameLayout.LayoutParams(dp(ctx, 13), dp(ctx, 13), Gravity.CENTER)
         })
     }
 
@@ -145,6 +158,9 @@ object ReyzoPlayerSideSheet {
         callbacks: Callbacks
     ): Dialog {
         val ctx: Context = activity
+        val d = ctx.resources.displayMetrics.density
+        val lg = com.primeott.app.presentation.common.LiquidGlassKit
+        val isGlass = lg.isGlassMode(ctx)
         val fontBold = AppFontManager.getBold(ctx)
         val fontReg = AppFontManager.getRegular(ctx)
 
@@ -152,13 +168,16 @@ object ReyzoPlayerSideSheet {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(0.56f)
+            setDimAmount(if (isGlass) 0.48f else 0.56f)
             if (snapshot.isFullscreen) {
                 setFlags(
                     WindowManager.LayoutParams.FLAG_FULLSCREEN,
                     WindowManager.LayoutParams.FLAG_FULLSCREEN
                 )
             }
+        }
+        if (isGlass) {
+            lg.applyGlassWindowBlur(dialog.window, ctx)
         }
 
         val dm = ctx.resources.displayMetrics
@@ -176,8 +195,9 @@ object ReyzoPlayerSideSheet {
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            if (snapshot.isFullscreen) {
-                background = GradientDrawable(
+            background = when {
+                isGlass -> com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 26f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.HYBRID, strokeWidthDp = 1.25f)
+                snapshot.isFullscreen -> GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf("#FA111218".toColorInt(), "#FF06070A".toColorInt())
                 ).apply {
@@ -186,8 +206,7 @@ object ReyzoPlayerSideSheet {
                     cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
                     setStroke(dp(ctx, 1), "#26FFFFFF".toColorInt())
                 }
-            } else {
-                setBackgroundResource(R.drawable.wt_bg_sheet)
+                else -> androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.wt_bg_sheet)
             }
             layoutParams = ViewGroup.LayoutParams(sheetW, sheetH)
         }
@@ -195,7 +214,7 @@ object ReyzoPlayerSideSheet {
         // Sleek drag pill in portrait
         if (!snapshot.isFullscreen) {
             panel.addView(View(ctx).apply {
-                background = pillBg(ctx, "#44FFFFFF".toColorInt(), 99f)
+                background = pillBg(ctx, "#55FFFFFF".toColorInt(), 99f)
                 layoutParams = LinearLayout.LayoutParams(dp(ctx, 42), dp(ctx, 4)).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
                     topMargin = dp(ctx, 10)
@@ -204,7 +223,7 @@ object ReyzoPlayerSideSheet {
             })
         }
 
-        // Top Header: Title + Circular Close Button
+        // Top Header: Title + Circular Liquid Glass Close Button
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -217,25 +236,29 @@ object ReyzoPlayerSideSheet {
             typeface = fontBold
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val btnClose = TextView(ctx).apply {
-            text = "✕"
-            setTextColor("#E2E8F0".toColorInt())
-            textSize = 14f
-            typeface = fontBold
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor("#1C2230".toColorInt())
-                setStroke(dp(ctx, 1), "#2A3346".toColorInt())
+        val btnClose = FrameLayout(ctx).apply {
+            background = if (isGlass) {
+                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.LIQUID, strokeWidthDp = 1f, pillShape = true)
+            } else {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor("#1AFFFFFF".toColorInt())
+                    setStroke(dp(ctx, 1), "#2AFFFFFF".toColorInt())
+                }
             }
             layoutParams = LinearLayout.LayoutParams(dp(ctx, 34), dp(ctx, 34))
+            addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_wt_close)
+                setColorFilter("#E2E8F0".toColorInt())
+                layoutParams = FrameLayout.LayoutParams(dp(ctx, 14), dp(ctx, 14), Gravity.CENTER)
+            })
             setOnClickListener { dialog.dismiss() }
         }
         header.addView(tvHeaderTitle)
         header.addView(btnClose)
         panel.addView(header)
 
-        // Luxury Segmented Pill Tab Bar (White Active Pill — Apple TV+ Aesthetic)
+        // Liquid Glass Segmented Pill Tab Bar
         var activeTab = initialTab
         val tabDefs = listOf(
             InitialTab.SUBTITLES to tr(ctx, "الترجمة", "Sous-titres", "Subtitles"),
@@ -253,7 +276,11 @@ object ReyzoPlayerSideSheet {
         }
         val tabContainer = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = pillBg(ctx, "#121621".toColorInt(), 99f, "#1E2534".toColorInt())
+            background = if (isGlass) {
+                com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(d, 99f, com.primeott.app.presentation.common.LiquidGlassKit.Surface.FROSTED, strokeWidthDp = 1f, pillShape = true)
+            } else {
+                pillBg(ctx, "#14161D".toColorInt(), 99f, "#22FFFFFF".toColorInt())
+            }
             setPadding(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4))
         }
         tabScroll.addView(tabContainer)

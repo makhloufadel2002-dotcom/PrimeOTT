@@ -387,52 +387,37 @@ class RegisterActivity : AppCompatActivity() {
         val fontReg = runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, R.font.product_sans_egular) }.getOrNull()
             ?: android.graphics.Typeface.DEFAULT
 
-        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val (sheet, sheetCard) = com.primeott.app.presentation.common.LiquidGlassKit.createGlassBottomSheet(this)
         sheet.setCancelable(true)
-        sheet.setOnShowListener {
-            sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
-        }
         sheet.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER_HORIZONTAL
             layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this@RegisterActivity)
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#131A2B"), Color.parseColor("#080B14"))
-            ).apply {
-                cornerRadii = floatArrayOf(dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), 0f, 0f, 0f, 0f)
-                setStroke(dp(1), Color.parseColor("#26FFFFFF"))
-            }
-            setPadding(dp(22), dp(14), dp(22), dp(28))
+            layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
         }
+        sheetCard.addView(scroll)
 
-        // Handle bar
-        root.addView(View(this).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = 999f
-                setColor(Color.parseColor("#38FFFFFF"))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply { bottomMargin = dp(18) }
-        })
-
-        // Mail shield badge
-        root.addView(TextView(this).apply {
-            text = "✉️"
-            textSize = 30f
-            gravity = android.view.Gravity.CENTER
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(Color.parseColor("#24E50914"))
-                setStroke(dp(1), Color.parseColor("#66E50914"))
-            }
+        // Mail shield vector badge (zero emoji)
+        root.addView(FrameLayout(this).apply {
+            background = com.primeott.app.presentation.common.LiquidGlassKit.GlassSurfaceDrawable(
+                resources.displayMetrics.density, 99f,
+                com.primeott.app.presentation.common.LiquidGlassKit.Surface.TINTED,
+                tintColor = Color.parseColor("#E50914"),
+                strokeWidthDp = 1.2f, pillShape = true
+            )
             layoutParams = LinearLayout.LayoutParams(dp(64), dp(64)).apply { bottomMargin = dp(14) }
+            addView(ImageView(this@RegisterActivity).apply {
+                setImageResource(R.drawable.ic_auth_mail)
+                setColorFilter(Color.WHITE)
+                layoutParams = FrameLayout.LayoutParams(dp(28), dp(28), android.view.Gravity.CENTER)
+            })
         })
 
         root.addView(TextView(this).apply {
@@ -678,13 +663,6 @@ class RegisterActivity : AppCompatActivity() {
         }
 
         scroll.addView(root)
-        com.primeott.app.presentation.common.KeyboardInsetsHelper.attachScrollableImeSupport(
-            scrollContainer = scroll,
-            scrollContent = root
-        )
-        sheet.setContentView(scroll)
-        sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
-        sheet.behavior.skipCollapsed = true
         sheet.setOnDismissListener { resendTimer?.cancel() }
         sheet.show()
     }
