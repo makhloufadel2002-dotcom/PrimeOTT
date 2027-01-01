@@ -1,14 +1,3 @@
-# Reyzo TV Web App (`https://reyzo-app.pages.dev`) — Anti-Popup Sandbox Shield & Mobile UI Overhaul
-
-- **VOD Player Popup/Redirect Elimination (`config.js`, `home.js`, `watch.js`)**: Enforced strict HTML5 `sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock"` (explicitly excluding `allow-popups`, `allow-top-navigation`, and `allow-modals`) across both Content Detail and Watch Together VOD iframes, blocking external ad tabs (`1XBET`, `fhvfd.com`, `cdn.ox989.com`) and fake alerts; promoted HTTP-200 verified `REYZO Ultra` (`vidlink.pro`) to Server #1 and demoted dead-redirect `videasy.net` to backup.
-- **Mobile Responsive & Visual Cohesion Overhaul (`index.html`, `css/app.css`, `i18n.js`, `livetv.js`, `home.js`, `profile.js`)**:
-  - Eliminated mobile header overlap (`58px` verified gap on `390px` viewport).
-  - Fixed Live TV & Watch Room CSS Grid horizontal blowout (`grid-template-columns: minmax(0, 1fr)` + `min-width: 0` + non-shrinking search input) so the 16:9 Live TV player, category pills, and 142 channels render cleanly on mobile.
-  - Added single-line mobile bottom-nav labels (`Salons` / `الغرف` / `Rooms`), single-row mobile Hero actions, sleek platform pills, global `color-scheme: dark`, and localized Auth modal divider (`أو` / `OU` / `OR`) + Google Sign-In popup/locale config.
-  - **Google Sign-In Web Note**: To resolve Google OAuth `401: invalid_client` on `https://reyzo-app.pages.dev`, add `https://reyzo-app.pages.dev` to **Authorized JavaScript origins** and **Authorized redirect URIs** for Web Client ID `876632196532-ihkfd36aer78ob1rk89t6ar0bpdqr90d.apps.googleusercontent.com` in Google Cloud Console.
-
----
-
 # REYZO v4.0.5 — Advanced UI/UX Redesign, 5 Bottom Bars, Player/PiP Fixes & Series Overhaul (versionCode 69)
 
 - **Splash & Global Animations**: Genuine Product Sans fonts extracted from user assets, Splash red bottom loader synced to real Home preload stages + one-time subtle cinema startup chime (`reyzo_splash_chime.wav`), unified right-to-left / left-to-right slide transitions (`NavTransitions`), distinct Top Bar entrance choreography, and premium obsidian Exit Confirmation Popup.
@@ -1079,20 +1068,6 @@
   - نقل زرّي **`تصويت فيلم (Movie Poll)`** و**`هدف! (GOAL!)`** من شريط الإيموجي المخفي إلى شريط أنيق ظاهر دائماً أعلى الدردشة داخل الغرفة.
 - **Duplicate Verified Badge Fix:**
   - إزالة الشارة المكررة على زاوية الصور الدائرية في شريط الأصدقاء (`WatchLobbyManager.kt`) وبطاقات المشاركين والأصدقاء (`WatchRoomDialogs.kt`) والملف العام (`PublicProfileSheet.kt`) لتظهر شارة واحدة نظيفة بجانب الاسم فقط.
-
-### REYZO TV WEB APP — Full 1:1 Web Replica (`https://reyzo-app.pages.dev`) COMPLETED ✅
-- **Date:** 2027-01-01
-- **Live URL (Cloudflare Pages):** `https://reyzo-app.pages.dev` (PWA-ready + Desktop / Mobile / Smart TV browser responsive + AR RTL / FR / EN).
-- **Folder:** `reyzo-webapp/` (`index.html`, `manifest.json`, `_headers`, `css/app.css`, `js/{config,i18n,api,state,home,livetv,watch,social,profile,app}.js`).
-- **Backend Enhancements (`reyzo-api/src/content.js`):**
-  - `GET /api/v2/stream-proxy`: بروكسي HLS/Media آمن (مع حماية SSRF وحذف مشاكل CORS وHTTP) لتشغيل قنوات البث المباشر IPTV داخل المتصفح عبر `HLS.js`.
-  - `GET /api/v2/matches-feed`: مجمّع مباريات اليوم المباشرة عبر ESPN لمركز المباريات في المتصفح.
-- **100% 1:1 Android Parity Features Connected Live to `reyzo-api` + D1 + `RoomHubDO`:**
-  - الرئيسية (Hero Carousel، المنصات العالمية، أكمل المشاهدة السحابية، صفوف TMDB، توصيات الذكاء الاصطناعي، شريط الإعلانات، وضع الصيانة).
-  - تفاصيل الأفلام والمسلسلات (مشغّل بـ 8 سيرفرات REYZO + سيرفرات الآدمن المباشرة + الترجمة المجتمعية + المواسم والحلقات + التريلر + ملخص AI بدون حرق + أفلام الممثلين + مشاركة).
-  - البث المباشر IPTV (قنوات D1 + تعدد الجودات/السيرفرات + مفضلة + مزامنة لحظية) + مركز المباريات (`⚽` تنبيهات الأهداف + توقعات النتائج + المتصدرون `🏆`).
-  - المشاهدة الجماعية (متوافقة لحظياً مع تطبيق الأندرويد عبر `wss://reyzo-api.reyzo-app.workers.dev/ws/room`: الدردشة، شارات التوثيق، الدردشة الصوتية Web Audio `8kHz u-law`، تصويت الفيلم الحي 20 ثانية، احتفال `⚽ GOAL!`، Match de soirée، وقفل الزوار).
-  - الريلز (تريلرات TikTok بوضع `16:9` و`9:16`)، مساعد **✦ REYZO AI**، الأصدقاء، الملف السينمائي العام وأفضل 3 أفلام، نظام الدعوات المحمي بالتوثيق الأزرق (30 يوم)، توليد بطاقة **Story 9:16 PNG** على Canvas، وتسجيل الدخول عبر البريد / Google / رمز استعادة OTP.
 
 ---
 
