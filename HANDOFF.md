@@ -1,4 +1,4 @@
-# REYZO v4.1.5 — 100% Literal CineMax Design System, Pull-to-Refresh, Guest Mode, Zero-Emoji Vectors & Full Arabic RTL
+# REYZO v4.1.5 — 100% Literal CineMax Design System, Pull-to-Refresh, Guest Mode, Zero-Emoji Vectors & Full Arabic RTL (versionCode 79)
 
 - **0. Complete Liquid Glass Removal**: Deleted `LiquidGlassDrawable.kt` and removed all remaining imports/usages across `AppSectionsFragments.kt`, `StreamingPlatformHub.kt`, `TrailersReelsActivity.kt`, `OnboardingActivity.kt`, `WelcomeMagicActivity.kt`, and `WatchPartyMatchSheet.kt` (0 references left).
 - **1. FloatingGlassBottomBar as Style #2 (`BottomBarStyleManager.kt`, `MainActivity.kt`)**: Added `STYLE_CINEMAX_GLASS` (`cinemax_glass`) at Index 1 (Style #2 of 20 styles) with exact CineMax `64dp` height / `32dp` radius / `8dp` inner padding / `52dp` pill height / `24dp` elevation, `550ms` bouncing sliding pill (`PathInterpolator(0.28f, 1.35f, 0.42f, 1.0f)`), `220ms` Crossfade tab switching, Halo-filled vs Clean-outline icons, live `CineMaxColors` theme reactivity, and replaced Account nav icon (`ic_nav_profile_filled.xml` / `ic_nav_profile_outline.xml`) with clean CineMax Vector.
