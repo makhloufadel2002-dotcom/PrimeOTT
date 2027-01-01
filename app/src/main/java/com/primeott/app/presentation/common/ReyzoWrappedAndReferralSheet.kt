@@ -506,9 +506,9 @@ object ReyzoWrappedAndReferralSheet {
                 val handle = FriendsManager.getCurrentUserKey(context).trim().lowercase(Locale.US)
                 val shareLink = if (handle.isNotEmpty()) "https://reyzo-tv.pages.dev/?ref=$handle" else "https://reyzo-tv.pages.dev/"
                 val caption = tr(
-                    "🎬 بطاقتي السينمائية على REYZO TV!\nحمّل التطبيق مجاناً: $shareLink",
-                    "🎬 Ma carte Reyzo Wrapped sur REYZO TV !\nTélécharge l'app : $shareLink",
-                    "🎬 My REYZO TV Cinephile Wrapped!\nDownload free: $shareLink"
+                    "بطاقتي السينمائية على REYZO TV!\nحمّل التطبيق مجاناً: $shareLink",
+                    "Ma carte Reyzo Wrapped sur REYZO TV !\nTélécharge l'app : $shareLink",
+                    "My REYZO TV Cinephile Wrapped!\nDownload free: $shareLink"
                 )
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "image/png"
@@ -763,7 +763,7 @@ object ReyzoWrappedAndReferralSheet {
             }
         )
         cursorY += 36f
-        val badgesToDraw = stats.badges.take(3).ifEmpty { listOf("🎬 Reyzo Cinephile") }
+        val badgesToDraw = stats.badges.take(3).ifEmpty { listOf("Reyzo Cinephile") }
         badgesToDraw.forEach { badgeLabel ->
             val bRect = RectF(160f, cursorY, w - 160f, cursorY + 74f)
             canvas.drawRoundRect(bRect, 999f, 999f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#24E50914") })

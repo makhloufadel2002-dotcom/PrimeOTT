@@ -763,6 +763,14 @@ class HomeFragment : Fragment() {
         val binding = FragmentHomeBinding.bind(view)
         _binding = binding
         (activity as? MainActivity)?.attachBottomBarScrollBehavior(binding.homeOnlineScrollView)
+        binding.homePullToRefresh.setOnRefreshListener {
+            OttRepository.clearHomeCache()
+            loadHomeCatalog(binding, forceReload = true)
+            loadAiForYouSection(binding, forceRefresh = true)
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { OttRepository.syncWithCloudflare(SessionManager.getLanguage(requireContext())) }
+            }
+        }
         setupOfflineOverlay(binding)
         registerHomeNetworkCallback(binding)
 
@@ -1458,10 +1466,8 @@ class HomeFragment : Fragment() {
             setStroke(dp(1), Color.parseColor("#7CE50914"))
         }
 
-        binding.homeOfflineCard.background = com.primeott.app.presentation.common.LiquidGlassDrawable(
-            cornerRadiusPx = dp(26).toFloat(),
-            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.AUTH_SHEET,
-            strokeWidthPx = (1.15f * d).coerceAtLeast(1.5f)
+        binding.homeOfflineCard.background = com.primeott.app.presentation.common.CineMaxGlass.dialogSurfaceDrawable(
+            requireContext(), 28f
         )
 
         binding.homeOfflineIconPod.background = GradientDrawable().apply {
@@ -1476,17 +1482,13 @@ class HomeFragment : Fragment() {
             setStroke((1.1f * d).toInt().coerceAtLeast(2), Color.parseColor("#59FF525B"))
         }
 
-        binding.offlineReadyPreviewBox.background = com.primeott.app.presentation.common.LiquidGlassDrawable(
-            cornerRadiusPx = dp(16).toFloat(),
-            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.FROSTED_LIGHT,
-            strokeWidthPx = (1.0f * d).coerceAtLeast(1.2f)
+        binding.offlineReadyPreviewBox.background = com.primeott.app.presentation.common.CineMaxGlass.surfaceCardDrawable(
+            requireContext(), 16f, com.primeott.app.presentation.common.CineMaxColors.SurfaceElevated
         )
 
         binding.btnOfflineGoDownloads.setBackgroundResource(R.drawable.bg_btn_watch_now_luxury)
-        binding.btnOfflineRetry.background = com.primeott.app.presentation.common.LiquidGlassDrawable(
-            cornerRadiusPx = dp(16).toFloat(),
-            style = com.primeott.app.presentation.common.LiquidGlassDrawable.Style.FROSTED_LIGHT,
-            strokeWidthPx = (1.05f * d).coerceAtLeast(1.3f)
+        binding.btnOfflineRetry.background = com.primeott.app.presentation.common.CineMaxGlass.glassLightDrawable(
+            requireContext(), 16f
         )
 
         AnimUtils.attachPressBounce(binding.btnOfflineGoDownloads)
@@ -1833,6 +1835,7 @@ class HomeFragment : Fragment() {
         }
 
         if (!isNetworkOnline(ctx)) {
+            binding.homePullToRefresh.finishRefreshing()
             showOfflineOverlay(binding)
             return
         }
@@ -1850,6 +1853,7 @@ class HomeFragment : Fragment() {
                 }
             } finally {
                 homeCatalogLoading = false
+                _binding?.homePullToRefresh?.finishRefreshing()
             }
         }
     }

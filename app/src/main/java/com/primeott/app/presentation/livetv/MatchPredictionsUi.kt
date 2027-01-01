@@ -73,7 +73,7 @@ object MatchPredictionsUi {
         card.addView(
             com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
                 context = context,
-                title = tr("🎯 توقّع نتيجة المباراة", "🎯 Pronostiquer le score", "🎯 Predict Match Score"),
+                title = tr("توقّع نتيجة المباراة", "Pronostiquer le score", "Predict Match Score"),
                 subtitle = tr(
                     "3 نقاط للنتيجة الدقيقة • 1 نقطة للفائز الصحيح",
                     "3 pts score exact • 1 pt bon vainqueur",
@@ -172,7 +172,7 @@ object MatchPredictionsUi {
                     dialog.dismiss()
                     Toast.makeText(
                         context,
-                        tr("تم حفظ توقعك: $predHome - $predAway 🎯", "Pronostic enregistré : $predHome - $predAway 🎯", "Prediction locked: $predHome - $predAway 🎯"),
+                        tr("تم حفظ توقعك: $predHome - $predAway", "Pronostic enregistré : $predHome - $predAway", "Prediction locked: $predHome - $predAway"),
                         Toast.LENGTH_SHORT
                     ).show()
                     onSaved(predHome, predAway, split)
@@ -202,7 +202,7 @@ object MatchPredictionsUi {
         root.addView(
             com.primeott.app.presentation.common.CineMaxUiKit.makeSheetHeader(
                 context = context,
-                title = tr("🏆 متصدرو توقعات REYZO", "🏆 Top Pronostiqueurs REYZO", "🏆 REYZO Top Predictors"),
+                title = tr("متصدرو توقعات REYZO", "Top Pronostiqueurs REYZO", "REYZO Top Predictors"),
                 onClose = { dialog.dismiss() }
             )
         )
@@ -215,9 +215,9 @@ object MatchPredictionsUi {
         if (leaders.isEmpty()) {
             list.addView(TextView(context).apply {
                 text = tr(
-                    "كن أول من يتوقع نتائج اليوم ويتصدر القائمة! ⚽",
-                    "Soyez le premier à pronostiquer et prendre la 1ère place ! ⚽",
-                    "Be the first to predict today's matches and top the board! ⚽"
+                    "كن أول من يتوقع نتائج اليوم ويتصدر القائمة!",
+                    "Soyez le premier à pronostiquer et prendre la 1ère place !",
+                    "Be the first to predict today's matches and top the board!"
                 )
                 setTextColor(Color.parseColor("#94A3B8"))
                 textSize = 13f
@@ -247,16 +247,18 @@ object MatchPredictionsUi {
                     }
                 }
 
-                val medal = when (entry.rank) {
-                    1 -> "🥇"
-                    2 -> "🥈"
-                    3 -> "🥉"
-                    else -> "#${entry.rank}"
-                }
+                val rankLabel = "#${entry.rank}"
                 row.addView(TextView(context).apply {
-                    text = medal
-                    setTextColor(Color.parseColor("#FCD34D"))
-                    textSize = if (entry.rank <= 3) 16f else 12.5f
+                    text = rankLabel
+                    setTextColor(
+                        when (entry.rank) {
+                            1 -> Color.parseColor("#FBBF24")
+                            2 -> Color.parseColor("#E2E8F0")
+                            3 -> Color.parseColor("#D97706")
+                            else -> Color.parseColor("#94A3B8")
+                        }
+                    )
+                    textSize = 13f
                     typeface = fontBold
                     gravity = Gravity.CENTER
                     layoutParams = LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) }
@@ -310,7 +312,7 @@ object MatchPredictionsUi {
                     ellipsize = TextUtils.TruncateAt.END
                 })
                 nameCol.addView(TextView(context).apply {
-                    text = "@${entry.username} • 🎯 ${entry.exactHits}"
+                    text = "@${entry.username} • ${entry.exactHits} ${tr("دقيق", "exacts", "exact")}"
                     setTextColor(Color.parseColor("#94A3B8"))
                     textSize = 11f
                     typeface = fontReg

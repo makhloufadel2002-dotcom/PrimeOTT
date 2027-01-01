@@ -47,7 +47,7 @@ import com.primeott.app.data.repository.OttRepository
 import com.primeott.app.domain.model.VodItem
 import com.primeott.app.presentation.common.AnimUtils
 import com.primeott.app.presentation.common.DeviceDisplayUtils
-import com.primeott.app.presentation.common.LiquidGlassDrawable
+import com.primeott.app.presentation.common.CineMaxGlass
 import com.primeott.app.presentation.common.LocaleHelper
 import com.primeott.app.presentation.detail.ContentDetailActivity
 import com.primeott.app.presentation.watch.WatchRoomActivity
@@ -315,11 +315,7 @@ class TrailersReelsActivity : AppCompatActivity() {
         }
 
         val btnBack = FrameLayout(this).apply {
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = 999f,
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1f)
-            )
+            background = CineMaxGlass.glassLightDrawable(this@TrailersReelsActivity, 999f)
             layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(10) }
             setOnClickListener { finish() }
         }
@@ -357,11 +353,7 @@ class TrailersReelsActivity : AppCompatActivity() {
             textSize = 11f
             typeface = fontBold ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = 999f,
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1f)
-            )
+            background = CineMaxGlass.glassLightDrawable(this@TrailersReelsActivity, 999f)
             setPadding(dp(11), dp(5), dp(11), dp(5))
             setOnClickListener {
                 isFillMode = !isFillMode
@@ -1381,11 +1373,7 @@ class TrailersReelsActivity : AppCompatActivity() {
                             intArrayOf(Color.parseColor("#FF2E3B"), Color.parseColor("#B80710"))
                         ).apply { shape = GradientDrawable.OVAL }
                     } else {
-                        LiquidGlassDrawable(
-                            cornerRadiusPx = 999f,
-                            style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                            strokeWidthPx = dpF(1f)
-                        )
+                        CineMaxGlass.glassLightDrawable(ctx, 999f)
                     }
                     layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
                 }

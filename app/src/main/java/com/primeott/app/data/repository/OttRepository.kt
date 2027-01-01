@@ -1372,7 +1372,25 @@ object OttRepository {
             val recommendedList = parseTmdbArrayToVodList(recArr, vod.category, vod.isSeries)
             val similarList = parseTmdbArrayToVodList(simArr, vod.category, vod.isSeries)
 
-            val overview = root.optString("overview", vod.description).ifEmpty { vod.description }
+            var finalLocalizedTitle = localizedTitle
+            var overview = root.optString("overview", "").trim()
+            if (overview.isBlank() && tmdbLanguageCode() != "en-US") {
+                runCatching {
+                    val enUrl = "https://api.themoviedb.org/3/$type/${vod.id}?api_key=$TMDB_API_KEY&language=en-US"
+                    val enRoot = JSONObject(fastGet(enUrl))
+                    val enOverview = enRoot.optString("overview", "").trim()
+                    if (enOverview.isNotEmpty()) overview = enOverview
+                    if (finalLocalizedTitle.isBlank()) {
+                        val enTitle = if (vod.isSeries) {
+                            enRoot.optString("name", "").ifBlank { enRoot.optString("original_name", "") }
+                        } else {
+                            enRoot.optString("title", "").ifBlank { enRoot.optString("original_title", "") }
+                        }.trim()
+                        if (enTitle.isNotEmpty()) finalLocalizedTitle = enTitle
+                    }
+                }
+            }
+            if (overview.isBlank()) overview = vod.description
             val backdropPath = root.optString("backdrop_path", "")
             val backdropUrl = if (backdropPath.isNotEmpty() && backdropPath != "null") "$TMDB_BACKDROP_BASE$backdropPath" else vod.posterUrl
             val releaseDateIso = if (vod.isSeries) {
@@ -1385,7 +1403,7 @@ object OttRepository {
             return@withContext MovieFullDetails(
                 id = vod.id,
                 imdbId = imdbId,
-                title = localizedTitle,
+                title = finalLocalizedTitle,
                 rating = vod.rating,
                 year = vod.year,
                 runtimeText = runtimeText,

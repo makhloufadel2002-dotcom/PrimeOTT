@@ -32,7 +32,7 @@ class RegisterActivity : AppCompatActivity() {
 
     private var isPasswordVisible = false
     private var selectedImageUri: Uri? = null
-    private var selectedDefaultAvatar: String? = "👑"
+    private var selectedDefaultAvatar: String? = "R"
 
     private lateinit var ivProfileAvatar: ImageView
     private lateinit var tvEmojiAvatarOverlay: TextView
@@ -161,8 +161,9 @@ class RegisterActivity : AppCompatActivity() {
             root.addView(
                 com.primeott.app.presentation.common.CineMaxUiKit.makeOptionRow(
                     context = this,
-                    title = "👑 اختيار أفاتار افتراضي",
-                    subtitle = "Choose Default Avatar"
+                    title = "اختيار أفاتار افتراضي",
+                    subtitle = "Choose Default Avatar",
+                    iconRes = R.drawable.ic_nav_profile_outline
                 ) {
                     sheet.dismiss()
                     showDefaultAvatarPicker()
@@ -263,7 +264,7 @@ class RegisterActivity : AppCompatActivity() {
                 else -> "جارٍ إرسال رمز التوثيق..."
             }
 
-            val avatarVal = selectedDefaultAvatar ?: "👑"
+            val avatarVal = selectedDefaultAvatar ?: "R"
             val photoUriVal = selectedImageUri?.toString() ?: ""
             val refCodeInput = findViewById<EditText>(R.id.etRegReferralCode)?.text?.toString()?.trim().orEmpty()
                 .removePrefix("@")
@@ -678,11 +679,11 @@ class RegisterActivity : AppCompatActivity() {
 
     private fun showDefaultAvatarPicker() {
         val avatars = listOf(
-            "👑" to "👑 الملكي (Royal)",
-            "🦁" to "🦁 الأسد الذهبي",
-            "⚽" to "⚽ نجم الملاعب",
-            "🎬" to "🎬 عاشق السينما",
-            "🦅" to "🦅 الصقر"
+            "R" to "Reyzo Royal (R)",
+            "C" to "Cinema Club (C)",
+            "S" to "Sport Star (S)",
+            "V" to "VIP Member (V)",
+            "A" to "Action Hero (A)"
         )
         val (sheet, root) = com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(this, cornerRadiusDp = 32f)
         root.addView(

@@ -944,6 +944,65 @@ class ContentDetailActivity : AppCompatActivity() {
         rvMoreLike.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         rvMoreLike.setHasFixedSize(true)
 
+        // Full Arabic / French / English localization + RTL alignment (without changing layout structure)
+        com.primeott.app.presentation.common.LocaleHelper.applyLayoutDirection(this)
+        val detailDir = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(this)
+        rootFrameWrapper.layoutDirection = detailDir
+        rootVerticalLayout.layoutDirection = detailDir
+        detailsScrollView.layoutDirection = detailDir
+        contentSheetColumn.layoutDirection = detailDir
+        rvCast.layoutDirection = detailDir
+        rvRecommended.layoutDirection = detailDir
+        rvMoreLike.layoutDirection = detailDir
+        rvEpisodes.layoutDirection = detailDir
+
+        findViewById<TextView>(R.id.tvDirectorLabel)?.text = when (appLang) {
+            "ar" -> "المخرج"
+            "fr" -> "RÉALISATEUR"
+            else -> "DIRECTOR"
+        }
+        findViewById<TextView>(R.id.tvWritersLabel)?.text = when (appLang) {
+            "ar" -> "تأليف"
+            "fr" -> "SCÉNARIO"
+            else -> "WRITTEN BY"
+        }
+        tvCastHeader.text = when (appLang) {
+            "ar" -> "طاقم العمل"
+            "fr" -> "CASTING"
+            else -> "CAST"
+        }
+        tvRecommendedHeader.text = when (appLang) {
+            "ar" -> "مقترحات لك"
+            "fr" -> "RECOMMANDÉS"
+            else -> "RECOMMENDED"
+        }
+        tvMoreLikeHeader.text = when (appLang) {
+            "ar" -> "قد يعجبك أيضاً"
+            "fr" -> "VOUS AIMEREZ AUSSI"
+            else -> "YOU MAY ALSO LIKE"
+        }
+        findViewById<TextView>(R.id.tvActorFavoriteLabel)?.text = when (appLang) {
+            "ar" -> "المفضلة"
+            "fr" -> "Favori"
+            else -> "Favorite"
+        }
+        listOfNotNull(
+            tvMovieTitle,
+            tvMovieOriginalSubtitle,
+            tvMovieGenresLine,
+            tvOverviewText,
+            tvDirectorValue,
+            tvWritersValue,
+            findViewById<TextView>(R.id.tvDirectorLabel),
+            findViewById<TextView>(R.id.tvWritersLabel),
+            tvCastHeader,
+            tvRecommendedHeader,
+            tvMoreLikeHeader
+        ).forEach { tv ->
+            tv.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            tv.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        }
+
         heroTopActionsRow = findViewById(R.id.heroTopActionsRow)
         btnTopBackHero = findViewById(R.id.btnTopBackHero)
         btnFavBox = findViewById(R.id.btnFavBox)
@@ -953,7 +1012,8 @@ class ContentDetailActivity : AppCompatActivity() {
         btnFavBox.background = topCircleBg()
         btnMarkWatchedBox.background = topCircleBg()
 
-        // Enforce genuine Product Sans Bold on action pills & new content badge
+        // Enforce IBM Plex Arabic / Product Sans across Movie Details
+        com.primeott.app.presentation.common.AppFontManager.applyToViewTree(rootFrameWrapper, this)
         listOfNotNull(
             tvPlayNowBtnLabel,
             findViewById<TextView>(R.id.tvTrailerBtnLabel),
@@ -2001,28 +2061,30 @@ class ContentDetailActivity : AppCompatActivity() {
     }
 
     private fun showActiveDownloadProgressSheet(downloadKey: String) {
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val widthPx = (resources.displayMetrics.widthPixels * 0.90).toInt().coerceAtMost(dp(380))
-        val root = makeDownloadSheetContainer(widthPx)
+        val cm = com.primeott.app.presentation.common.CineMaxColors
+        val cu = com.primeott.app.presentation.common.CineMaxUiKit
+        val (dialog, root) = cu.createCineMaxBottomSheet(
+            context = this,
+            cornerRadiusDp = 34f,
+            scrollable = false,
+            pinnedDoneLabel = dlTr("تم", "Terminé", "Done")
+        )
         val vod = currentVod
 
         val headerSub = dlTr("جاري التحميل للمشاهدة بدون إنترنت", "Téléchargement hors ligne", "Downloading for offline playback")
         root.addView(makeSheetPosterHeader(vod?.posterUrl.orEmpty(), vod?.title ?: getString(R.string.dl_downloading_title), headerSub))
 
         val tvStatus = TextView(this).apply {
-            setTextColor("#E2E8F0".toColorInt())
+            setTextColor(cm.TextSecondary)
             textSize = 12.5f
             typeface = fontProductBold
             setPadding(0, 0, 0, dp(10))
         }
         val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
-            progressTintList = android.content.res.ColorStateList.valueOf("#E50914".toColorInt())
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf("#2EFFFFFF".toColorInt())
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(7)).apply {
+            progressTintList = android.content.res.ColorStateList.valueOf(cm.accentPrimary)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(cm.ProgressTrack)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6)).apply {
                 bottomMargin = dp(16)
             }
         }
@@ -2039,7 +2101,7 @@ class ContentDetailActivity : AppCompatActivity() {
             textSize = 13.5f
             typeface = fontProductBold
             gravity = Gravity.CENTER
-            background = makeRoundedBg("#E50914".toColorInt(), 12f, "#88FF5C66".toColorInt(), 1f)
+            background = makeRoundedBg(cm.accentPrimary, 14f, cm.alpha(cm.accentBright, 0.55f), 1f)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f).apply {
                 marginEnd = dp(8)
@@ -2061,11 +2123,11 @@ class ContentDetailActivity : AppCompatActivity() {
         }
         val btnCancelDl = TextView(this).apply {
             text = getString(R.string.dl_cancel_btn)
-            setTextColor("#FCA5A5".toColorInt())
+            setTextColor(cm.BadgeDangerText)
             textSize = 13f
             typeface = fontProductBold
             gravity = Gravity.CENTER
-            background = makeRoundedBg("#24E50914".toColorInt(), 12f, "#66FF4D57".toColorInt(), 1f)
+            background = makeRoundedBg(cm.BadgeDangerBg, 14f, cm.BadgeDangerBorder, 1f)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.85f)
             setOnClickListener {
@@ -2076,19 +2138,14 @@ class ContentDetailActivity : AppCompatActivity() {
         btnRow.addView(btnPauseResume)
         btnRow.addView(btnCancelDl)
 
-        val btnOpenCenter = TextView(this).apply {
-            text = dlTr("فتح مركز التحميلات", "Ouvrir mes téléchargements", "Open Downloads Center")
-            setTextColor("#E2E8F0".toColorInt())
-            textSize = 13f
-            typeface = fontProductBold
-            gravity = Gravity.CENTER
-            background = makeRoundedBg("#1FFFFFFF".toColorInt(), 12f, "#38FFFFFF".toColorInt(), 1f)
-            setPadding(dp(12), dp(11), dp(12), dp(11))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            setOnClickListener {
-                dialog.dismiss()
-                startActivity(com.primeott.app.presentation.downloads.DownloadsActivity.createIntent(this@ContentDetailActivity))
-            }
+        val btnOpenCenter = cu.makeButton(
+            context = this,
+            label = dlTr("فتح مركز التحميلات", "Ouvrir mes téléchargements", "Open Downloads Center"),
+            primary = false,
+            heightDp = 46
+        ) {
+            dialog.dismiss()
+            startActivity(com.primeott.app.presentation.downloads.DownloadsActivity.createIntent(this@ContentDetailActivity))
         }
 
         root.addView(tvStatus)
@@ -2112,9 +2169,9 @@ class ContentDetailActivity : AppCompatActivity() {
                 progressBar.progress = st.progressPercent
                 progressBar.progressTintList = android.content.res.ColorStateList.valueOf(
                     when {
-                        isPaused -> "#F59E0B".toColorInt()
-                        isFailed -> "#EF4444".toColorInt()
-                        else -> "#E50914".toColorInt()
+                        isPaused -> cm.NoticeMaintenanceColor
+                        isFailed -> cm.NoticeAlertColor
+                        else -> cm.accentPrimary
                     }
                 )
 
@@ -2147,9 +2204,9 @@ class ContentDetailActivity : AppCompatActivity() {
                     dlTr("إيقاف مؤقت", "Pause", "Pause")
                 }
                 btnPauseResume.background = if (isStopped) {
-                    makeRoundedBg("#E50914".toColorInt(), 12f, "#88FF5C66".toColorInt(), 1f)
+                    makeRoundedBg(cm.accentPrimary, 14f, cm.alpha(cm.accentBright, 0.55f), 1f)
                 } else {
-                    makeRoundedBg("#2AFFFFFF".toColorInt(), 12f, "#44FFFFFF".toColorInt(), 1f)
+                    makeRoundedBg("#1FFFFFFF".toColorInt(), 14f, "#2EFFFFFF".toColorInt(), 1f)
                 }
 
                 if (st.status == com.primeott.app.presentation.player.DownloadStatus.COMPLETED) {
@@ -2159,18 +2216,18 @@ class ContentDetailActivity : AppCompatActivity() {
             }
         }
         dialog.setOnDismissListener { collectJob.cancel() }
-        dialog.setContentView(root)
         dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun showDownloadedOptionsSheet(record: com.primeott.app.data.remote.DownloadedVodRecord) {
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val widthPx = (resources.displayMetrics.widthPixels * 0.90).toInt().coerceAtMost(dp(380))
-        val root = makeDownloadSheetContainer(widthPx)
+        val cm = com.primeott.app.presentation.common.CineMaxColors
+        val cu = com.primeott.app.presentation.common.CineMaxUiKit
+        val (dialog, root) = cu.createCineMaxBottomSheet(
+            context = this,
+            cornerRadiusDp = 34f,
+            scrollable = false,
+            pinnedDoneLabel = dlTr("تم", "Terminé", "Done")
+        )
 
         val subNote = if (record.localSubtitlePath.isNotBlank() && java.io.File(record.localSubtitlePath).exists()) "  •  CC" else ""
         val metaLine = "${record.qualityLabel}  •  ${com.primeott.app.presentation.player.MovieDownloadManager.formatBytes(record.fileSizeBytes)}$subNote"
@@ -2179,15 +2236,19 @@ class ContentDetailActivity : AppCompatActivity() {
         fun addActionBtn(
             label: String,
             iconRes: Int?,
-            bgHex: String,
-            strokeHex: String,
+            primary: Boolean = false,
+            destructive: Boolean = false,
             onClick: () -> Unit
         ) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                background = makeRoundedBg(bgHex.toColorInt(), 13f, strokeHex.toColorInt(), 1f)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = when {
+                    primary -> makeRoundedBg(cm.accentPrimary, 16f, cm.alpha(cm.accentBright, 0.55f), 1f)
+                    destructive -> makeRoundedBg(cm.BadgeDangerBg, 16f, cm.BadgeDangerBorder, 1f)
+                    else -> makeRoundedBg(cm.UnselectedCardFill, 16f, cm.UnselectedBorderColor, 1f)
+                }
+                setPadding(dp(14), dp(13), dp(14), dp(13))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
@@ -2200,47 +2261,47 @@ class ContentDetailActivity : AppCompatActivity() {
             if (iconRes != null) {
                 row.addView(ImageView(this).apply {
                     setImageResource(iconRes)
-                    setColorFilter(Color.WHITE)
+                    setColorFilter(if (destructive) cm.BadgeDangerText else Color.WHITE)
                     layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) }
                 })
             }
             row.addView(TextView(this).apply {
                 text = label
-                setTextColor(Color.WHITE)
+                setTextColor(if (destructive) cm.BadgeDangerText else Color.WHITE)
                 textSize = 14f
                 typeface = fontProductBold
             })
             root.addView(row)
         }
 
-        addActionBtn(getString(R.string.dl_play_offline), R.drawable.ic_ui_play_filled, "#E50914", "#88FF6B73") {
+        addActionBtn(getString(R.string.dl_play_offline), R.drawable.ic_ui_play_filled, primary = true) {
             val uri = com.primeott.app.presentation.player.MovieDownloadManager.getPlayableUriForRecord(this, record)
             if (uri != null) playDownloadedLocalVideo(uri, record.qualityLabel, record.localSubtitlePath)
         }
-        addActionBtn(dlTr("فتح صفحة التحميلات", "Ouvrir mes téléchargements", "Open Downloads Page"), R.drawable.ic_ui_download_cinema, "#24FFFFFF", "#33FFFFFF") {
+        addActionBtn(dlTr("فتح صفحة التحميلات", "Ouvrir mes téléchargements", "Open Downloads Page"), R.drawable.ic_cm_download) {
             startActivity(com.primeott.app.presentation.downloads.DownloadsActivity.createIntent(this))
         }
-        addActionBtn(getString(R.string.dl_redownload_other), null, "#18FFFFFF", "#26FFFFFF") {
+        addActionBtn(getString(R.string.dl_redownload_other), null) {
             currentVod?.let { openDownloadQualityPickerFlow(it) }
         }
-        addActionBtn(getString(R.string.common_delete), R.drawable.ic_ui_trash, "#26E50914", "#55FF4D57") {
+        addActionBtn(getString(R.string.common_delete), R.drawable.ic_ui_trash, destructive = true) {
             com.primeott.app.presentation.player.MovieDownloadManager.deleteDownloadedRecord(this, record)
             refreshDownloadButtonVisualState(null)
             Toast.makeText(this, getString(R.string.dl_deleted_ok), Toast.LENGTH_SHORT).show()
         }
 
-        dialog.setContentView(root)
         dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun openDownloadQualityPickerFlow(vod: VodItem) {
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val widthPx = (resources.displayMetrics.widthPixels * 0.92).toInt().coerceAtMost(dp(390))
-        val root = makeDownloadSheetContainer(widthPx)
+        val cm = com.primeott.app.presentation.common.CineMaxColors
+        val cu = com.primeott.app.presentation.common.CineMaxUiKit
+        val (dialog, root) = cu.createCineMaxBottomSheet(
+            context = this,
+            cornerRadiusDp = 34f,
+            scrollable = true,
+            pinnedDoneLabel = dlTr("إغلاق", "Fermer", "Close")
+        )
 
         val epSuffix = if (vod.isSeries) " • S${selectedSeason}E${selectedEpisode}" else ""
         root.addView(
@@ -2257,17 +2318,17 @@ class ContentDetailActivity : AppCompatActivity() {
             val subInfoRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = makeRoundedBg("#1A10B981".toColorInt(), 11f, "#4410B981".toColorInt(), 1f)
-                setPadding(dp(11), dp(8), dp(11), dp(8))
+                background = makeRoundedBg("#1A10B981".toColorInt(), 14f, "#4410B981".toColorInt(), 1f)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(12) }
             }
             subInfoRow.addView(ImageView(this).apply {
-                setImageResource(R.drawable.ic_ui_subtitles_cc)
+                setImageResource(R.drawable.ic_cm_subtitles)
                 setColorFilter("#34D399".toColorInt())
-                layoutParams = LinearLayout.LayoutParams(dp(17), dp(17)).apply { marginEnd = dp(8) }
+                layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) }
             })
             subInfoRow.addView(TextView(this).apply {
                 text = dlTr(
@@ -2284,7 +2345,7 @@ class ContentDetailActivity : AppCompatActivity() {
 
         val tvSub = TextView(this).apply {
             text = getString(R.string.dl_preparing)
-            setTextColor("#94A3B8".toColorInt())
+            setTextColor(cm.TextMuted)
             textSize = 12f
             typeface = fontProductRegular
             setPadding(0, 0, 0, dp(10))
@@ -2296,7 +2357,7 @@ class ContentDetailActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
         val spinner = ProgressBar(this).apply {
-            indeterminateTintList = android.content.res.ColorStateList.valueOf("#E50914".toColorInt())
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(cm.accentPrimary)
             layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
                 topMargin = dp(8)
                 bottomMargin = dp(14)
@@ -2305,9 +2366,7 @@ class ContentDetailActivity : AppCompatActivity() {
         optionsCol.addView(spinner)
         root.addView(optionsCol)
 
-        dialog.setContentView(root)
         dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         var fetchJob: Job? = null
 
@@ -4635,18 +4694,23 @@ class ContentDetailActivity : AppCompatActivity() {
 
     private fun bindMovieFullDetailsToUi(vod: VodItem, details: MovieFullDetails) {
         fullDetails = details
-        // Item 2: Display true TMDB Original Title prominently + localized translation when different
+        val appLang = SessionManager.getLanguage(this)
         val orig = details.originalTitle.trim()
         val loc = details.title.trim()
-        val primaryDisplayTitle = orig.ifBlank { loc.ifBlank { vod.title } }
+        val primaryDisplayTitle = if (appLang == "ar" || appLang == "fr") {
+            loc.ifBlank { orig.ifBlank { vod.title } }
+        } else {
+            orig.ifBlank { loc.ifBlank { vod.title } }
+        }
+        val secondaryDisplayTitle = if (appLang == "ar" || appLang == "fr") orig else loc
         if (ivMovieTitleLogo.visibility != View.VISIBLE) {
             tvMovieTitle.textSize = 26f
             tvMovieTitle.setTextColor(Color.WHITE)
         }
         tvMovieTitle.text = primaryDisplayTitle
         moviePlayerController.setTitle(primaryDisplayTitle)
-        if (loc.isNotBlank() && !loc.equals(primaryDisplayTitle, ignoreCase = true)) {
-            tvMovieOriginalSubtitle.text = loc
+        if (secondaryDisplayTitle.isNotBlank() && !secondaryDisplayTitle.equals(primaryDisplayTitle, ignoreCase = true)) {
+            tvMovieOriginalSubtitle.text = secondaryDisplayTitle
             tvMovieOriginalSubtitle.visibility = View.VISIBLE
         } else {
             tvMovieOriginalSubtitle.visibility = View.GONE
@@ -4658,7 +4722,13 @@ class ContentDetailActivity : AppCompatActivity() {
         val genresFormatted = if (details.genres.isNotEmpty()) {
             details.genres.joinToString(" • ")
         } else {
-            vod.category.ifEmpty { if (vod.isSeries) "TV Series • Drama" else "Movie • Action" }
+            vod.category.ifEmpty {
+                when (appLang) {
+                    "ar" -> if (vod.isSeries) "مسلسل • دراما" else "فيلم • أكشن"
+                    "fr" -> if (vod.isSeries) "Série TV • Drame" else "Film • Action"
+                    else -> if (vod.isSeries) "TV Series • Drama" else "Movie • Action"
+                }
+            }
         }
         tvMovieGenresLine.text = genresFormatted
 
@@ -4684,11 +4754,22 @@ class ContentDetailActivity : AppCompatActivity() {
         }
         updateNewContentBadgeUi(vod, details)
 
+        val seasonsLabel = when (appLang) {
+            "ar" -> if (details.numberOfSeasons == 1) "موسم واحد" else "${details.numberOfSeasons} مواسم"
+            "fr" -> if (details.numberOfSeasons == 1) "1 Saison" else "${details.numberOfSeasons} Saisons"
+            else -> if (details.numberOfSeasons == 1) "1 Season" else "${details.numberOfSeasons} Seasons"
+        }
+        val mediaTypeBadge = when (appLang) {
+            "ar" -> if (vod.isSeries) "مسلسل" else "فيلم"
+            "fr" -> if (vod.isSeries) "Série" else "Film"
+            else -> if (vod.isSeries) "Series" else "Film"
+        }
+
         renderSmallLuxuryInfoCards(
             rating = if (resolvedUpcoming.isUpcoming) "" else details.rating.ifEmpty { vod.rating },
             year = if (resolvedUpcoming.isUpcoming) resolvedUpcoming.formattedDate else details.year.ifEmpty { vod.year },
-            runtime = if (resolvedUpcoming.isUpcoming) "" else if (vod.isSeries) "${details.numberOfSeasons} Seasons" else details.runtimeText,
-            ageBadge = if (vod.isSeries) "Series" else "Film",
+            runtime = if (resolvedUpcoming.isUpcoming) "" else if (vod.isSeries) seasonsLabel else details.runtimeText,
+            ageBadge = mediaTypeBadge,
             qualityBadge = if (resolvedUpcoming.isUpcoming) "" else "FHD",
             isUpcomingBadge = resolvedUpcoming.isUpcoming
         )

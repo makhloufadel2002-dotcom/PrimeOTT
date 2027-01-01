@@ -289,7 +289,7 @@ class LoginActivity : AppCompatActivity() {
                             put("fullName", cloudUserObj?.optString("fullName", finalUsername) ?: finalUsername)
                             put("password", passwordInput)
                             put("hasPassword", true)
-                            put("avatar", cloudUserObj?.optString("avatar", "👑") ?: "👑")
+                            put("avatar", cloudUserObj?.optString("avatar", "R") ?: "R")
                             put("photoUri", cloudUserObj?.optString("photoUri", "") ?: "")
                         }
                         usersArr.put(newAcc)
@@ -856,7 +856,7 @@ class LoginActivity : AppCompatActivity() {
                         put("password", "GOOGLE_OAUTH_ONLY")
                         put("hasPassword", false)
                         put("oauthToken", idToken)
-                        put("avatar", "👑")
+                        put("avatar", "R")
                         put("photoUri", googlePhotoUrl)
                         put("prefQualityIdx", 0)
                         put("notifEnabled", true)
@@ -905,7 +905,7 @@ class LoginActivity : AppCompatActivity() {
 
         val username = targetAccount?.optString("username")?.takeIf { it.isNotEmpty() } ?: cleanEmail.substringBefore("@")
         val displayName = targetAccount?.optString("fullName")?.takeIf { it.isNotEmpty() } ?: username
-        val avatar = targetAccount?.optString("avatar", "👑") ?: "👑"
+        val avatar = targetAccount?.optString("avatar", "R") ?: "R"
         val photoUri = targetAccount?.optString("photoUri", "") ?: ""
         val hasPass = targetAccount?.optBoolean("hasPassword", true) ?: true
 

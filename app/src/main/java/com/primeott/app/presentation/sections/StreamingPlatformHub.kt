@@ -54,7 +54,8 @@ import com.primeott.app.databinding.ActivityStreamingPlatformBinding
 import com.primeott.app.domain.model.VodItem
 import com.primeott.app.presentation.common.AnimUtils
 import com.primeott.app.presentation.common.DeviceDisplayUtils
-import com.primeott.app.presentation.common.LiquidGlassDrawable
+import com.primeott.app.presentation.common.CineMaxColors
+import com.primeott.app.presentation.common.CineMaxGlass
 import com.primeott.app.presentation.common.LocaleHelper
 import com.primeott.app.presentation.detail.ContentDetailActivity
 import kotlinx.coroutines.Job
@@ -443,14 +444,16 @@ class StreamingPlatformsRowAdapter(
         val d = holder.root.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
 
-        holder.root.background = LiquidGlassDrawable(
-            cornerRadiusPx = 16f * d,
-            style = LiquidGlassDrawable.Style.STUDIO_STAGE,
-            accentColor = platform.accentColor,
-            ambientColor = platform.ambientTopColor,
-            strokeWidthPx = (1.05f * d).coerceAtLeast(1.5f),
-            showBottomGlowBar = true
-        )
+        holder.root.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                CineMaxColors.alpha(platform.ambientTopColor, 0.22f),
+                CineMaxColors.surface
+            )
+        ).apply {
+            cornerRadius = 16f * d
+            setStroke((1f * d).toInt().coerceAtLeast(1), CineMaxColors.alpha(platform.accentColor, 0.35f))
+        }
 
         holder.logoView.setPadding(
             dp(platform.widePadH),

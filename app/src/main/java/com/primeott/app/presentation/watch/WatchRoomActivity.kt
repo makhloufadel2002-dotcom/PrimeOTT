@@ -1051,9 +1051,9 @@ class WatchTogetherController(
         reconnectOverlayRef?.hide()
         val lang = com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)
         val msg = when (lang) {
-            "fr" -> if (reasonExhausted) "⚡ Changement automatique vers un serveur rapide..." else "⚡ Serveur optimisé automatiquement pour votre connexion"
-            "en" -> if (reasonExhausted) "⚡ Switching to a faster stream server for you..." else "⚡ Stream server auto-optimized for your connection"
-            else -> if (reasonExhausted) "⚡ جارٍ التحويل لسيرفر بث أسرع لجهازك..." else "⚡ تم تحسين سيرفر البث تلقائياً لجهازك"
+            "fr" -> if (reasonExhausted) "Changement automatique vers un serveur rapide..." else "Serveur optimisé automatiquement pour votre connexion"
+            "en" -> if (reasonExhausted) "Switching to a faster stream server for you..." else "Stream server auto-optimized for your connection"
+            else -> if (reasonExhausted) "جارٍ التحويل لسيرفر بث أسرع لجهازك..." else "تم تحسين سيرفر البث تلقائياً لجهازك"
         }
         Toast.makeText(hostContext, msg, Toast.LENGTH_SHORT).show()
         streamSniffer.extractAndPlayMovie(
@@ -1148,9 +1148,9 @@ class WatchTogetherController(
             lastHardSeekAtMs = System.currentTimeMillis()
             val lang = com.primeott.app.data.remote.SessionManager.getLanguage(hostContext)
             val msg = when (lang) {
-                "fr" -> "⚡ Serveur changé localement pour votre connexion"
-                "en" -> "⚡ Switched stream server locally for your connection"
-                else -> "⚡ تم تبديل السيرفر محلياً لجهازك"
+                "fr" -> "Serveur changé localement pour votre connexion"
+                "en" -> "Switched stream server locally for your connection"
+                else -> "تم تبديل السيرفر محلياً لجهازك"
             }
             Toast.makeText(hostContext, msg, Toast.LENGTH_SHORT).show()
         }

@@ -27,7 +27,7 @@ import com.primeott.app.data.remote.SessionManager
 import com.primeott.app.data.repository.OttRepository
 import com.primeott.app.presentation.common.AnimUtils
 import com.primeott.app.presentation.common.DeviceDisplayUtils
-import com.primeott.app.presentation.common.LiquidGlassDrawable
+import com.primeott.app.presentation.common.CineMaxGlass
 import com.primeott.app.presentation.common.LocaleHelper
 import com.primeott.app.presentation.friends.FriendEntry
 import com.primeott.app.presentation.friends.FriendsManager

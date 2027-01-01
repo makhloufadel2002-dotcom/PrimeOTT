@@ -7,6 +7,14 @@
     android:clipChildren="false"
     android:clipToPadding="false">
 
+<com.primeott.app.presentation.common.ReyzoPullToRefreshLayout
+    android:id="@+id/homePullToRefresh"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
 <ScrollView
     android:id="@+id/homeOnlineScrollView"
     android:layout_width="match_parent"
@@ -14,7 +22,7 @@
     android:background="@android:color/transparent"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:layoutDirection="ltr"
+    android:layoutDirection="locale"
     android:overScrollMode="never"
     android:scrollbars="none">
 
@@ -521,6 +529,7 @@
 
     </LinearLayout>
 </ScrollView>
+</com.primeott.app.presentation.common.ReyzoPullToRefreshLayout>
 
 <!-- Smart Netflix-Style Home Offline Mode Overlay (shows automatically when opening Reyzo TV without internet) -->
 <ScrollView

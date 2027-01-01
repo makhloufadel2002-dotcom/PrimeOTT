@@ -159,7 +159,7 @@ object ReyzoPlayerSideSheet {
 
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(ctx)
             background = com.primeott.app.presentation.common.CineMaxGlass.glassBarDrawable(
                 ctx,
                 if (snapshot.isFullscreen) 26f else 32f

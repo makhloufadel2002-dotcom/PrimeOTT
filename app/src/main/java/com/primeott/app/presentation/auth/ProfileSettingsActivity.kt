@@ -164,12 +164,23 @@ object ProfileSettingsBinder {
         }
     }
 
-    private fun createStyledSheet(context: Context, scrollable: Boolean = false): Pair<BottomSheetDialog, LinearLayout> =
-        com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(context, cornerRadiusDp = 32f, scrollable = scrollable)
+    private fun createStyledSheet(
+        context: Context,
+        scrollable: Boolean = false,
+        pinnedDoneLabel: String? = null,
+        onPinnedDone: (() -> Unit)? = null
+    ): Pair<BottomSheetDialog, LinearLayout> =
+        com.primeott.app.presentation.common.CineMaxUiKit.createCineMaxBottomSheet(
+            context = context,
+            cornerRadiusDp = 34f,
+            scrollable = scrollable,
+            pinnedDoneLabel = pinnedDoneLabel,
+            onPinnedDone = onPinnedDone
+        )
 
     /**
-     * Applies 100% literal CineMaxDesignSystem surfaces, borders, colored 36dp/10dp badge icon boxes,
-     * OLED/Dark + Halo radial screen background, and danger logout styling to fragment_profile_settings.xml.
+     * Applies 100% literal CineMaxDesignSystem surfaces, borders, SOLID vibrant 36dp/10dp badge icon boxes
+     * with crisp white vectors, Guest Mode card, 3 Quick Shortcut tiles, and OLED/Dark + Halo screen glow.
      */
     private fun applyCineMaxAccountTheme(hostContext: Context, rootView: View) {
         val cm = com.primeott.app.presentation.common.CineMaxColors
@@ -179,58 +190,108 @@ object ProfileSettingsBinder {
         val d = hostContext.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
 
-        rootView.background = cg.screenBackgroundDrawable(hostContext, enableHaloGlow = true)
+        val scrollRoot = rootView.findViewById<View>(R.id.rootProfileSettings) ?: rootView
+        scrollRoot.background = cg.screenBackgroundDrawable(hostContext, enableHaloGlow = true)
+        rootView.findViewById<View>(R.id.profilePullToRefresh)?.setBackgroundColor(cm.background)
 
-        val contentCol = rootView.findViewById<LinearLayout>(R.id.profileSettingsContent) ?: return
-        for (i in 0 until contentCol.childCount) {
-            val child = contentCol.getChildAt(i)
-            when {
-                child.id == R.id.btnLogoutFromProfile -> {
-                    child.background = android.graphics.drawable.GradientDrawable().apply {
-                        cornerRadius = 16f * d
-                        setColor(cm.BadgeDangerBg)
-                        setStroke(dp(1).coerceAtLeast(1), cm.BadgeDangerBorder)
-                    }
-                    (child as? TextView)?.apply {
-                        setTextColor(cm.BadgeDangerText)
-                        textSize = 14f
-                        typeface = cu.fontBold(hostContext)
-                    }
-                    child.layoutParams = (child.layoutParams as? LinearLayout.LayoutParams)?.apply {
-                        height = dp(48)
-                    }
-                }
-                child.id == R.id.tvProfileFooterVersion -> {
-                    (child as? TextView)?.setTextColor(cm.TextDim)
-                }
-                child is TextView -> {
-                    // Section Headers (13sp SemiBold TextDim #71717A)
-                    child.setTextColor(cm.TextDim)
-                    child.textSize = 13f
-                    child.typeface = cu.fontBold(hostContext)
-                }
-                child is FrameLayout || (child is LinearLayout && i > 0) -> {
-                    // Hero Card, AI Card, Settings Group Cards, Cinephile Card -> 20dp CineMax surface + 1dp HairlineBorder
-                    child.background = cg.surfaceCardDrawable(hostContext, 20f)
-                    cu.clipRounded(child, 20f)
-                }
+        // Screen Title ("حسابي")
+        rootView.findViewById<TextView>(R.id.tvAccountScreenTitle)?.apply {
+            setTextColor(cm.TextPrimary)
+            typeface = cu.fontBold(hostContext)
+        }
+
+        // Guest Mode Hero Card (1:1 Screenshot 192908)
+        rootView.findViewById<View>(R.id.cardGuestAuthHero)?.let { card ->
+            card.background = cg.surfaceCardDrawable(hostContext, 24f)
+            cu.clipRounded(card, 24f)
+        }
+        rootView.findViewById<View>(R.id.flGuestAvatarBadge)?.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(0xFF232328.toInt())
+        }
+        rootView.findViewById<TextView>(R.id.btnGuestCreateAccount)?.apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                cm.GlossyCtaGradient
+            ).apply {
+                cornerRadius = 999f * d
+            }
+            setTextColor(cm.GlossyCtaText)
+            typeface = cu.fontBold(hostContext)
+        }
+        rootView.findViewById<TextView>(R.id.btnGuestSignIn)?.apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 999f * d
+                setColor(cm.SurfaceElevated)
+                setStroke(dp(1).coerceAtLeast(1), 0x26FFFFFF)
+            }
+            setTextColor(cm.TextPrimary)
+            typeface = cu.fontBold(hostContext)
+        }
+
+        // Logged-in Profile Hero Card
+        rootView.findViewById<View>(R.id.cardLoggedInProfileHero)?.let { card ->
+            card.background = cg.surfaceCardDrawable(hostContext, 24f)
+            cu.clipRounded(card, 24f)
+        }
+
+        // 3 CineMax Quick Shortcut Tiles (السجل | قوائمي | التحميلات)
+        listOf(R.id.tileCardHistory, R.id.tileCardLibrary, R.id.tileCardDownloads).forEach { id ->
+            rootView.findViewById<View>(id)?.let { tile ->
+                tile.background = cg.surfaceCardDrawable(hostContext, 20f)
+                cu.clipRounded(tile, 20f)
+            }
+        }
+        listOf(R.id.ivQuickTileHistory, R.id.ivQuickTileLibrary, R.id.ivQuickTileDownloads).forEach { id ->
+            rootView.findViewById<ImageView>(id)?.setColorFilter(cm.accentPrimary)
+        }
+
+        // Section Group Cards + Cinephile Hub + Section Headers + Logout
+        listOf(R.id.cardGroupViewing, R.id.cardGroupApp, R.id.cardGroupAdvanced, R.id.cardCinephileStats).forEach { id ->
+            rootView.findViewById<View>(id)?.let { card ->
+                card.background = cg.surfaceCardDrawable(hostContext, 20f)
+                cu.clipRounded(card, 20f)
+            }
+        }
+        listOf(R.id.tvSettingsCatViewing, R.id.tvSettingsCatAppearance, R.id.tvSettingsCatAdvanced).forEach { id ->
+            rootView.findViewById<TextView>(id)?.apply {
+                setTextColor(cm.TextDim)
+                textSize = 13f
+                typeface = cu.fontBold(hostContext)
             }
         }
 
-        // Style each Settings Row's 36dp/10dp colored badge icon box with exact SettingsScreenSpecs.Badge* colors
+        rootView.findViewById<View>(R.id.btnLogoutFromProfile)?.let { child ->
+            child.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 16f * d
+                setColor(cm.BadgeDangerBg)
+                setStroke(dp(1).coerceAtLeast(1), cm.BadgeDangerBorder)
+            }
+            (child as? TextView)?.apply {
+                setTextColor(cm.BadgeDangerText)
+                textSize = 14f
+                typeface = cu.fontBold(hostContext)
+            }
+        }
+        rootView.findViewById<TextView>(R.id.tvProfileFooterVersion)?.setTextColor(cm.TextDim)
+
+        // Style each Settings Row's 36dp/10dp SOLID vibrant CineMax badge with crisp PURE WHITE vector icon
         val rowBadgeMap = mapOf(
-            R.id.cardSectionUiDesignMode to cm.BadgePurple,
-            R.id.cardSectionBottomBarStyle to cm.BadgeRed,
-            R.id.cardSectionPersonalization to cm.BadgeViolet,
-            R.id.cardSectionPlayback to cm.BadgeBlue,
-            R.id.cardSectionAudioNotif to cm.BadgeSky,
+            R.id.cardSectionStats to cm.BadgePurple,
+            R.id.cardSectionPlayback to 0xFFEF4444.toInt(),
+            R.id.cardSectionAudioNotif to 0xFFF59E0B.toInt(),
             R.id.cardSectionDownloads to cm.BadgeEmerald,
-            R.id.cardSectionNotifPrefs to cm.BadgeRed,
-            R.id.cardSectionLanguageApp to cm.BadgeTeal,
             R.id.cardSectionFriends to cm.BadgePink,
+            R.id.cardSectionReyzoAi to cm.BadgeViolet,
+            R.id.cardSectionNotifPrefs to 0xFFEF4444.toInt(),
+            R.id.cardSectionUiDesignMode to cm.BadgePurple,
+            R.id.cardSectionBottomBarStyle to cm.accentPrimary,
+            R.id.cardSectionPersonalization to 0xFF6366F1.toInt(),
+            R.id.cardSectionPrivacyLock to cm.BadgeEmerald,
             R.id.cardSectionAccount to cm.BadgeTeal,
-            R.id.cardSectionTelegramChannel to cm.TelegramBlue,
-            R.id.cardSectionSupport to cm.BadgeSky
+            R.id.cardSectionLanguageApp to cm.BadgeSlate,
+            R.id.cardSectionTelegramChannel to cm.BadgeSky,
+            R.id.cardSectionSupport to cm.BadgeSlate
         )
         rowBadgeMap.forEach { (rowId, badgeColor) ->
             val row = rootView.findViewById<ViewGroup>(rowId) ?: return@forEach
@@ -242,10 +303,9 @@ object ProfileSettingsBinder {
                 }
                 iconFrame.background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = 10f * d
-                    setColor(cm.alpha(badgeColor, 0.16f))
-                    setStroke(dp(1).coerceAtLeast(1), cm.alpha(badgeColor, 0.28f))
+                    setColor(badgeColor)
                 }
-                (iconFrame.getChildAt(0) as? ImageView)?.setColorFilter(badgeColor)
+                (iconFrame.getChildAt(0) as? ImageView)?.setColorFilter(Color.WHITE)
             }
         }
 
@@ -268,8 +328,25 @@ object ProfileSettingsBinder {
         com.primeott.app.presentation.common.CineMaxColors.ensureLoaded(hostContext)
         val appDir = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(hostContext)
         rootView.layoutDirection = appDir
+        rootView.findViewById<View>(R.id.rootProfileSettings)?.layoutDirection = appDir
         rootView.findViewById<View>(R.id.profileSettingsContent)?.layoutDirection = appDir
         applyCineMaxAccountTheme(hostContext, rootView)
+
+        // Instant reactive theme updates (Dark / OLED / Halo / Clean / 6 Accents)
+        val liveThemeListener: () -> Unit = {
+            rootView.post {
+                applyCineMaxAccountTheme(hostContext, rootView)
+            }
+        }
+        com.primeott.app.presentation.common.CineMaxColors.addThemeChangeListener(liveThemeListener)
+        rootView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                com.primeott.app.presentation.common.CineMaxColors.addThemeChangeListener(liveThemeListener)
+            }
+            override fun onViewDetachedFromWindow(v: View) {
+                com.primeott.app.presentation.common.CineMaxColors.removeThemeChangeListener(liveThemeListener)
+            }
+        })
 
         val prefs = hostContext.getSharedPreferences("royal_auth_prefs", Context.MODE_PRIVATE)
         val fontBold = com.primeott.app.presentation.common.AppFontManager.getBold(hostContext)
@@ -293,12 +370,14 @@ object ProfileSettingsBinder {
         val tvProfileFooterVersion = rootView.findViewById<TextView>(R.id.tvProfileFooterVersion)
 
         // Ensure floating bottom navigation bar never overlaps Logout on any phone / inset configuration
+        val scrollTarget = rootView.findViewById<View>(R.id.rootProfileSettings) ?: rootView
         rootView.findViewById<View>(R.id.profileSettingsContent)?.let { contentCol ->
-            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(scrollTarget) { _, insets ->
                 val navBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
+                val statusTop = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top
                 contentCol.setPadding(
                     contentCol.paddingLeft,
-                    contentCol.paddingTop,
+                    dp(16) + statusTop,
                     contentCol.paddingRight,
                     dp(156) + navBottom
                 )
@@ -308,6 +387,11 @@ object ProfileSettingsBinder {
 
         // Tactile press bounce on key hero and CTA surfaces
         listOf(
+            R.id.btnGuestCreateAccount,
+            R.id.btnGuestSignIn,
+            R.id.tileCardHistory,
+            R.id.tileCardLibrary,
+            R.id.tileCardDownloads,
             R.id.btnCopyFriendHandle,
             R.id.btnEditProfileInfo,
             R.id.cardSectionReyzoAi,
@@ -320,12 +404,21 @@ object ProfileSettingsBinder {
 
         // Attach Android TV D-Pad focus highlights across all settings rows
         listOf(
+            R.id.btnGuestCreateAccount,
+            R.id.btnGuestSignIn,
+            R.id.tileCardHistory,
+            R.id.tileCardLibrary,
+            R.id.tileCardDownloads,
             R.id.btnCopyFriendHandle,
             R.id.btnEditProfileInfo,
             R.id.tileQuickHistory,
             R.id.tileQuickFriends,
+            R.id.cardSectionStats,
             R.id.cardSectionReyzoAi,
             R.id.cardSectionUiDesignMode,
+            R.id.cardSectionBottomBarStyle,
+            R.id.cardSectionPersonalization,
+            R.id.cardSectionPrivacyLock,
             R.id.cardSectionPlayback,
             R.id.cardSectionAudioNotif,
             R.id.cardSectionDownloads,
@@ -386,9 +479,57 @@ object ProfileSettingsBinder {
             }
         }
 
+        val appUiLang = SessionManager.getLanguage(hostContext)
+        fun pTr(ar: String, fr: String, en: String) = when (appUiLang) {
+            "ar" -> ar; "fr" -> fr; else -> en
+        }
+
         val refreshProfileHeader = {
             val acc = getCurrentAccountObject(prefs)
             val isGuest = prefs.getBoolean("is_guest", false)
+
+            // Toggle CineMax Guest Mode Card vs Logged-in Profile Card
+            rootView.findViewById<View>(R.id.cardGuestAuthHero)?.visibility = if (isGuest) View.VISIBLE else View.GONE
+            rootView.findViewById<View>(R.id.cardLoggedInProfileHero)?.visibility = if (isGuest) View.GONE else View.VISIBLE
+            rootView.findViewById<View>(R.id.cardCinephileStats)?.visibility = if (isGuest) View.GONE else View.VISIBLE
+            rootView.findViewById<View>(R.id.btnLogoutFromProfile)?.visibility = if (isGuest) View.GONE else View.VISIBLE
+
+            // Localize Top Header, Guest Card & Section Headers (1:1 CineMax)
+            rootView.findViewById<TextView>(R.id.tvAccountScreenTitle)?.text =
+                pTr("حسابي", "Mon compte", "Account")
+            rootView.findViewById<TextView>(R.id.tvGuestHeroTitle)?.text =
+                pTr("لم تسجّل الدخول", "Non connecté", "Not signed in")
+            rootView.findViewById<TextView>(R.id.tvGuestHeroSubtitle)?.text = pTr(
+                "سجّل الدخول لتفعيل المفضلة والتقييم ومزامنة السجل مع حسابك",
+                "Connectez-vous pour synchroniser vos favoris, vos listes et votre historique",
+                "Sign in to enable favorites, ratings, and cloud history sync"
+            )
+            rootView.findViewById<TextView>(R.id.btnGuestCreateAccount)?.text =
+                pTr("إنشاء حساب", "Créer un compte", "Create account")
+            rootView.findViewById<TextView>(R.id.btnGuestSignIn)?.text =
+                pTr("تسجيل الدخول", "Se connecter", "Sign in")
+
+            rootView.findViewById<TextView>(R.id.tvSettingsCatViewing)?.text =
+                pTr("المشاهدة", "Lecture", "Viewing")
+            rootView.findViewById<TextView>(R.id.tvSettingsCatAppearance)?.text =
+                pTr("التطبيق", "Application", "App")
+            rootView.findViewById<TextView>(R.id.tvSettingsCatAdvanced)?.text =
+                pTr("متقدم", "Avancé", "Advanced")
+
+            rootView.findViewById<TextView>(R.id.tvTitleStats)?.text =
+                pTr("إحصاءاتك", "Vos statistiques", "Your Stats")
+            rootView.findViewById<TextView>(R.id.tvSubStats)?.text = pTr(
+                "وقتك وعاداتك وتصنيفاتك من السجل كله",
+                "Votre temps, vos habitudes et vos genres",
+                "Your watch time, habits & favorite genres"
+            )
+            rootView.findViewById<TextView>(R.id.tvTitlePlayback)?.text =
+                pTr("المشغّل", "Lecteur", "Player")
+            rootView.findViewById<TextView>(R.id.tvTitleDownloadsSettings)?.text =
+                pTr("إعدادات التحميلات", "Paramètres téléchargements", "Download Settings")
+            rootView.findViewById<TextView>(R.id.tvTitlePrivacyLock)?.text =
+                pTr("القفل والخصوصية", "Verrouillage et confidentialité", "Privacy & Lock")
+
             val displayName = acc?.optString("fullName")?.takeIf { it.isNotEmpty() }
                 ?: prefs.getString("current_display_name", null)?.takeIf { it.isNotEmpty() }
                 ?: acc?.optString("username")?.takeIf { it.isNotEmpty() }
@@ -397,7 +538,7 @@ object ProfileSettingsBinder {
             val email = acc?.optString("email")?.takeIf { it.isNotEmpty() }
                 ?: prefs.getString("current_email", "") ?: ""
             val avatar = acc?.optString("avatar")?.takeIf { it.isNotEmpty() }
-                ?: displayName.trim().take(1).uppercase(Locale.getDefault()).ifEmpty { "P" }
+                ?: displayName.trim().take(1).uppercase(Locale.getDefault()).ifEmpty { "R" }
             val hasPassword = acc?.optBoolean("hasPassword", true) ?: true
 
             val isVerified = !isGuest && com.primeott.app.presentation.common.VerifiedBadgeHelper.isCurrentUserVerified(hostContext)
@@ -483,11 +624,27 @@ object ProfileSettingsBinder {
                 }
             }
 
-            // Refresh live stats & setting subtitles
-            tvStatFav?.text = "${SessionManager.getFavoriteIds(hostContext).size}"
-            tvStatHistory?.text = "${SessionManager.getWatchHistoryList(hostContext).size}"
+            // Refresh live stats & 3 CineMax Quick Shortcut Tiles
+            val favCount = SessionManager.getFavoriteIds(hostContext).size
+            val histCount = SessionManager.getWatchHistoryList(hostContext).size
+            tvStatFav?.text = "$favCount"
+            tvStatHistory?.text = "$histCount"
 
-            // Populate Cinephile Stats & Earned Badges Card (OLED Luxury Hub)
+            rootView.findViewById<TextView>(R.id.tvQuickTileHistoryTitle)?.text = pTr("السجل", "Historique", "History")
+            rootView.findViewById<TextView>(R.id.tvQuickTileHistorySub)?.text = if (histCount > 0) {
+                pTr("$histCount مشاهدات", "$histCount vus", "$histCount watched")
+            } else {
+                pTr("آخر ما شاهدته", "Récemment vu", "Recently watched")
+            }
+            rootView.findViewById<TextView>(R.id.tvQuickTileLibraryTitle)?.text = pTr("قوائمي", "Mes listes", "My Lists")
+            rootView.findViewById<TextView>(R.id.tvQuickTileLibrarySub)?.text = when {
+                isGuest -> pTr("سجّل الدخول", "Se connecter", "Sign in")
+                favCount > 0 -> pTr("$favCount محفوظ", "$favCount favoris", "$favCount saved")
+                else -> pTr("لا شيء بعد", "Rien encore", "Nothing yet")
+            }
+            rootView.findViewById<TextView>(R.id.tvQuickTileDownloadsTitle)?.text = pTr("التحميلات", "Téléchargements", "Downloads")
+
+            // Populate Cinephile Stats & Earned Badges Card
             val cineStats = SessionManager.computeCinephileStats(hostContext)
             val langCode = SessionManager.getLanguage(hostContext)
             rootView.findViewById<TextView>(R.id.tvCinephileTitle)?.text = when (langCode) {
@@ -535,20 +692,45 @@ object ProfileSettingsBinder {
             val activeDlCount = MovieDownloadManager.activeDownloads.value.values.count {
                 it.status == DownloadStatus.PREPARING || it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.MERGING
             }
+            rootView.findViewById<TextView>(R.id.tvQuickTileDownloadsSub)?.text = when {
+                activeDlCount > 0 -> pTr("جارٍ ($activeDlCount)", "En cours ($activeDlCount)", "Active ($activeDlCount)")
+                dlRecords.isNotEmpty() -> pTr("${dlRecords.size} محفوظ", "${dlRecords.size} prêts", "${dlRecords.size} ready")
+                else -> pTr("لا شيء بعد", "Rien encore", "Nothing yet")
+            }
+            val dlPrefs = hostContext.getSharedPreferences("cmx_dl", Context.MODE_PRIVATE)
+            val wifiOnlyDl = dlPrefs.getBoolean("wifi_only", true)
+            val maxGb = dlPrefs.getInt("max_gb", 0)
             tvSubDownloads?.text = when {
-                activeDlCount > 0 -> "${hostContext.getString(R.string.dl_in_progress_short)} ($activeDlCount) • ${dlRecords.size}"
-                dlRecords.isNotEmpty() -> "${dlRecords.size} • ${hostContext.getString(R.string.dl_ready_offline)}"
-                else -> hostContext.getString(R.string.profile_sec_downloads_sub)
+                activeDlCount > 0 -> "${hostContext.getString(R.string.dl_in_progress_short)} ($activeDlCount) · ${dlRecords.size}"
+                else -> {
+                    val netTxt = if (wifiOnlyDl) pTr("Wi-Fi فقط", "Wi-Fi uniquement", "Wi-Fi only") else pTr("أي شبكة", "Tout réseau", "Any network")
+                    val capTxt = if (maxGb <= 0) pTr("بلا حد", "Illimité", "No limit") else "${maxGb} GB"
+                    "$netTxt · $capTxt"
+                }
             }
 
-            val qIdx = acc?.optInt("prefQualityIdx", 0) ?: 0
-            val qFull = when (qIdx) {
-                1 -> hostContext.getString(R.string.profile_q_1080)
-                2 -> hostContext.getString(R.string.profile_q_720)
-                3 -> hostContext.getString(R.string.profile_q_480)
-                else -> hostContext.getString(R.string.profile_q_auto)
+            // Live Player subtitle from cmx_player prefs (CineMax Player Sheet)
+            val playerPrefs = hostContext.getSharedPreferences("cmx_player", Context.MODE_PRIVATE)
+            val qMode = playerPrefs.getString("quality_mode", "auto") ?: "auto"
+            tvSubPlayback?.text = when (qMode) {
+                "highest" -> pTr("أعلى جودة", "Maximale", "Highest")
+                "1080" -> "1080p"
+                "720" -> "720p"
+                "480" -> "480p"
+                "lowest" -> pTr("أقل جودة", "Minimale", "Lowest")
+                else -> pTr("تلقائي", "Automatique", "Auto")
             }
-            tvSubPlayback?.text = qFull
+
+            // Live Privacy & Lock subtitle from cmx_lock prefs
+            val lockPrefs = hostContext.getSharedPreferences("cmx_lock", Context.MODE_PRIVATE)
+            val lockMode = lockPrefs.getString("mode", "none") ?: "none"
+            val hideRecents = lockPrefs.getBoolean("recent", false)
+            rootView.findViewById<TextView>(R.id.tvSubPrivacyLock)?.text = when {
+                lockMode == "biometric" -> pTr("بصمة / قفل الجهاز", "Biométrie", "Biometric lock")
+                lockMode == "pin" -> pTr("رمز PIN مفعّل", "Code PIN actif", "PIN lock enabled")
+                hideRecents -> pTr("إخفاء في التطبيقات الأخيرة", "Masqué dans Récents", "Hidden in recents")
+                else -> pTr("بلا قفل", "Sans verrouillage", "No lock")
+            }
 
             // Notification Preferences live subtitle
             val nc = com.primeott.app.presentation.common.ReyzoNotificationCenter
@@ -591,34 +773,76 @@ object ProfileSettingsBinder {
 
             val lang = SessionManager.getLanguage(hostContext)
             tvSubLang?.text = when (lang) { "fr" -> "Français"; "en" -> "English"; else -> "العربية" }
-            val vText = hostContext.getString(R.string.profile_version_label, com.primeott.app.BuildConfig.VERSION_NAME)
-            tvSubSupport?.text = hostContext.getString(R.string.profile_sec_support_sub)
-            tvProfileFooterVersion?.text = vText
+            val vName = com.primeott.app.BuildConfig.VERSION_NAME
+            tvSubSupport?.text = pTr("الإصدار $vName", "Version $vName", "Version $vName")
+            tvProfileFooterVersion?.text = pTr(
+                "REYZO TV للهاتف · الإصدار $vName",
+                "REYZO TV Mobile · Version $vName",
+                "REYZO TV Mobile · Version $vName"
+            )
         }
         refreshProfileHeader()
 
-        // CineMax Appearance & Personalization (Style: Halo/Clean • Mode: Dark/OLED • 6 Theme Colors)
-        val appUiLang = SessionManager.getLanguage(hostContext)
-        fun pTr(ar: String, fr: String, en: String) = when (appUiLang) {
-            "ar" -> ar; "fr" -> fr; else -> en
+        // Custom Reyzo Pull-to-Refresh Loader on Account / Settings screen (zero default spinner)
+        rootView.findViewById<com.primeott.app.presentation.common.ReyzoPullToRefreshLayout>(R.id.profilePullToRefresh)?.let { ptr ->
+            ptr.setOnRefreshListener {
+                CoroutineScope(Dispatchers.Main).launch {
+                    runCatching {
+                        OttRepository.syncWithCloudflare(SessionManager.getLanguage(hostContext), forceRefresh = true)
+                    }
+                    refreshProfileHeader()
+                    applyCineMaxAccountTheme(hostContext, rootView)
+                    ptr.finishRefreshing()
+                }
+            }
         }
-        rootView.findViewById<TextView>(R.id.tvSettingsCatAppearance)?.text =
-            pTr("التخصيص والمظهر", "Apparence & Navigation", "Appearance & Navigation")
 
-        // Appearance Row (Replaces Liquid Glass with literal CineMax Appearance: Halo/Clean + Dark/OLED + 6 Accents)
+        // Guest Mode CTA buttons (1:1 CineMax)
+        rootView.findViewById<View>(R.id.btnGuestCreateAccount)?.setOnClickListener {
+            hostContext.startActivity(Intent(hostContext, RegisterActivity::class.java))
+        }
+        rootView.findViewById<View>(R.id.btnGuestSignIn)?.setOnClickListener {
+            hostContext.startActivity(Intent(hostContext, LoginActivity::class.java).apply {
+                putExtra("force_login", true)
+            })
+        }
+
+        // Stats Row ("إحصاءاتك")
+        rootView.findViewById<View>(R.id.cardSectionStats)?.setOnClickListener {
+            val isGuest = prefs.getBoolean("is_guest", false)
+            if (isGuest) {
+                hostContext.startActivity(Intent(hostContext, LoginActivity::class.java).apply {
+                    putExtra("force_login", true)
+                })
+            } else {
+                val handle = FriendsManager.getCurrentUserKey(hostContext)
+                if (handle.isNotBlank()) {
+                    com.primeott.app.presentation.common.PublicProfileSheet.show(hostContext, handle)
+                }
+            }
+        }
+
+        // Privacy & Lock Row ("القفل والخصوصية") -> CineMax Privacy & Lock Sheet
+        rootView.findViewById<View>(R.id.cardSectionPrivacyLock)?.setOnClickListener {
+            cu.showPrivacyLockBottomSheet(hostContext) {
+                refreshProfileHeader()
+            }
+        }
+
+        // Appearance Row (Literal CineMax Appearance: Halo/Clean + Dark/OLED + 6 Accents)
         rootView.findViewById<TextView>(R.id.tvTitleUiDesignMode)?.text =
-            pTr("المظهر ولون الواجهة", "Apparence et thème", "Appearance & Theme")
+            pTr("المظهر", "Apparence", "Appearance")
         val tvSubUiDesignMode = rootView.findViewById<TextView>(R.id.tvSubUiDesignMode)
         fun refreshAppearanceSub() {
             val styleLbl = if (cm.isHaloStyle) pTr("هالة", "Halo", "Halo") else pTr("صافي", "Épuré", "Clean")
             val modeLbl = if (cm.isOled) pTr("أسود OLED", "OLED", "OLED") else pTr("داكن", "Sombre", "Dark")
             val accLbl = cm.currentAccent.localizedName(hostContext)
-            tvSubUiDesignMode?.text = "$accLbl · $styleLbl · $modeLbl"
+            tvSubUiDesignMode?.text = "$styleLbl · $accLbl · $modeLbl"
         }
         refreshAppearanceSub()
 
         rootView.findViewById<TextView>(R.id.tvTitleBottomBarStyle)?.text =
-            pTr("تصميم شريط التنقل السفلي", "Barre de navigation", "Bottom Navigation Bar")
+            pTr("شريط التنقل السفلي", "Barre de navigation", "Bottom Navigation Bar")
         val tvSubBottomBar = rootView.findViewById<TextView>(R.id.tvSubBottomBarStyle)
         tvSubBottomBar?.text = com.primeott.app.presentation.common.BottomBarStyleManager.getDisplayName(hostContext)
 
@@ -626,7 +850,11 @@ object ProfileSettingsBinder {
             com.primeott.app.presentation.common.AnimUtils.attachPressBounce(this)
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.02f, 12f, true)
             setOnClickListener {
-                val (sheet, body) = createStyledSheet(hostContext, scrollable = true)
+                val (sheet, body) = createStyledSheet(
+                    context = hostContext,
+                    scrollable = true,
+                    pinnedDoneLabel = pTr("تم", "Terminé", "Done")
+                )
                 body.addView(
                     cu.makeSheetHeader(
                         context = hostContext,
@@ -645,11 +873,6 @@ object ProfileSettingsBinder {
                         applyCineMaxAccountTheme(hostContext, rootView)
                     }
                 )
-                body.addView(cu.makeButton(hostContext, pTr("تم", "Terminé", "Done"), primary = true, heightDp = 48) {
-                    sheet.dismiss()
-                }.apply {
-                    (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(14)
-                })
                 sheet.show()
             }
         }
@@ -689,7 +912,11 @@ object ProfileSettingsBinder {
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(this, 1.02f, 12f, true)
             setOnClickListener {
                 val d = hostContext.resources.displayMetrics.density
-                val (sheet, body) = createStyledSheet(hostContext, scrollable = true)
+                val (sheet, body) = createStyledSheet(
+                    context = hostContext,
+                    scrollable = true,
+                    pinnedDoneLabel = pTr("تم", "Terminé", "Done")
+                )
                 body.addView(
                     cu.makeSheetHeader(
                         context = hostContext,
@@ -827,10 +1054,6 @@ object ProfileSettingsBinder {
                 }
                 rebuildGenresGrid()
                 body.addView(genresHost)
-
-                body.addView(cu.makeButton(hostContext, pTr("حفظ وإغلاق", "Enregistrer", "Done"), primary = true, heightDp = 48) {
-                    sheet.dismiss()
-                })
                 sheet.show()
             }
         }
@@ -1185,7 +1408,11 @@ object ProfileSettingsBinder {
         // Notifications Preferences Sheet (100% literal CineMax NotificationsAndTooltip.kt + SettingsToggleRow + PermissionDialog)
         rootView.findViewById<View>(R.id.cardSectionNotifPrefs)?.setOnClickListener {
             val nc = com.primeott.app.presentation.common.ReyzoNotificationCenter
-            val (sheet, root) = createStyledSheet(hostContext, scrollable = true)
+            val (sheet, root) = createStyledSheet(
+                context = hostContext,
+                scrollable = true,
+                pinnedDoneLabel = pTr("تم", "Terminé", "Done")
+            )
             root.addView(
                 cu.makeSheetHeader(
                     context = hostContext,
@@ -1383,55 +1610,12 @@ object ProfileSettingsBinder {
             sheet.show()
         }
 
-        // 2. Playback Quality Sheet (100% literal CineMax QualityPickerBottomSheet)
-        val openQualitySheet = View.OnClickListener {
-            val acc = getCurrentAccountObject(prefs)
-            val savedQ = acc?.optInt("prefQualityIdx", 0) ?: 0
-            val qualities = listOf(
-                Pair(
-                    hostContext.getString(R.string.profile_q_auto),
-                    pTr("الأفضل حسب سرعتك", "Qualité adaptative intelligente", "Best for your connection speed")
-                ),
-                Pair(
-                    hostContext.getString(R.string.profile_q_1080),
-                    pTr("دقة سينمائية عالية Full HD", "Haute définition cinématique", "Crisp cinema Full HD playback")
-                ),
-                Pair(
-                    hostContext.getString(R.string.profile_q_720),
-                    pTr("توازن ممتاز بين الجودة وتوفير البيانات", "Équilibre qualité & données", "Balanced HD clarity & data usage")
-                ),
-                Pair(
-                    hostContext.getString(R.string.profile_q_480),
-                    pTr("توفير أقصى لبيانات الإنترنت البطيء", "Économie maximale de données", "Data-saver mode for slower networks")
-                )
-            )
-            val (sheet, root) = createStyledSheet(hostContext)
-            root.addView(
-                cu.makeSheetHeader(
-                    context = hostContext,
-                    title = hostContext.getString(R.string.profile_quality_title),
-                    subtitle = hostContext.getString(R.string.profile_quality_sub),
-                    onClose = { sheet.dismiss() }
-                )
-            )
-            qualities.forEachIndexed { idx, (label, sub) ->
-                root.addView(
-                    cu.makeOptionRow(
-                        context = hostContext,
-                        title = label,
-                        subtitle = sub,
-                        selected = idx == savedQ
-                    ) {
-                        updateCurrentAccountInStorage(hostContext) { it.put("prefQualityIdx", idx) }
-                        sheet.dismiss()
-                        refreshProfileHeader()
-                        Toast.makeText(hostContext, hostContext.getString(R.string.profile_quality_saved, label), Toast.LENGTH_SHORT).show()
-                    }
-                )
+        // 2. Player Settings Sheet (100% literal CineMax Player + Gestures Bottom Sheet with iOS switches, chips & pinned Done)
+        rootView.findViewById<View>(R.id.cardSectionPlayback)?.setOnClickListener {
+            cu.showPlayerSettingsBottomSheet(hostContext) {
+                refreshProfileHeader()
             }
-            sheet.show()
         }
-        rootView.findViewById<View>(R.id.cardSectionPlayback)?.setOnClickListener(openQualitySheet)
         rootView.findViewById<View>(R.id.tileQuickFriends)?.setOnClickListener {
             FriendsBottomSheet.show(hostContext)
         }
@@ -1442,7 +1626,19 @@ object ProfileSettingsBinder {
             var voice = acc?.optBoolean("voiceClear", true) ?: true
             var autoAudio = acc?.optBoolean("autoAudio", true) ?: true
 
-            val (sheet, root) = createStyledSheet(hostContext)
+            val (sheet, root) = createStyledSheet(
+                context = hostContext,
+                scrollable = false,
+                pinnedDoneLabel = pTr("تم", "Terminé", "Done"),
+                onPinnedDone = {
+                    updateCurrentAccountInStorage(hostContext) { accObj ->
+                        accObj.put("voiceClear", voice)
+                        accObj.put("autoAudio", autoAudio)
+                    }
+                    refreshProfileHeader()
+                    Toast.makeText(hostContext, hostContext.getString(R.string.settings_saved_toast), Toast.LENGTH_SHORT).show()
+                }
+            )
             root.addView(
                 cu.makeSheetHeader(
                     context = hostContext,
@@ -1471,25 +1667,17 @@ object ProfileSettingsBinder {
                 ) { autoAudio = it }
             )
             root.addView(secWrap)
-
-            root.addView(
-                cu.makeButton(hostContext, hostContext.getString(R.string.settings_save_prefs), primary = true, heightDp = 48) {
-                    updateCurrentAccountInStorage(hostContext) { accObj ->
-                        accObj.put("voiceClear", voice)
-                        accObj.put("autoAudio", autoAudio)
-                    }
-                    sheet.dismiss()
-                    refreshProfileHeader()
-                    Toast.makeText(hostContext, hostContext.getString(R.string.settings_saved_toast), Toast.LENGTH_SHORT).show()
-                }
-            )
             sheet.show()
         }
 
         // 4. Language & Cache Sheet (CineMax)
         rootView.findViewById<View>(R.id.cardSectionLanguageApp)?.setOnClickListener {
             val currentLang = SessionManager.getLanguage(hostContext)
-            val (sheet, root) = createStyledSheet(hostContext)
+            val (sheet, root) = createStyledSheet(
+                context = hostContext,
+                scrollable = false,
+                pinnedDoneLabel = pTr("تم", "Terminé", "Done")
+            )
             root.addView(
                 cu.makeSheetHeader(
                     context = hostContext,
@@ -1547,7 +1735,11 @@ object ProfileSettingsBinder {
 
         // 5. Support & About Sheet (CineMax)
         rootView.findViewById<View>(R.id.cardSectionSupport)?.setOnClickListener {
-            val (sheet, root) = createStyledSheet(hostContext)
+            val (sheet, root) = createStyledSheet(
+                context = hostContext,
+                scrollable = false,
+                pinnedDoneLabel = pTr("تم", "Terminé", "Done")
+            )
             val versionLabel = hostContext.getString(R.string.profile_version_label, com.primeott.app.BuildConfig.VERSION_NAME)
 
             root.addView(
@@ -1640,7 +1832,19 @@ object ProfileSettingsBinder {
             sheet.show()
         }
 
-        // Full-Screen Redesigned My List Page (Movies & Series ONLY)
+        // Full-Screen My List Page (Movies & Series ONLY)
+        val openMyListAction = View.OnClickListener {
+            com.primeott.app.presentation.sections.ContinueWatchingAndMyListPages.showMyListFullPage(
+                ctx = hostContext,
+                onOpenVod = { vod ->
+                    PrimeVodExtractor.prefetchForVod(vod)
+                    hostContext.startActivity(Intent(hostContext, ContentDetailActivity::class.java).apply {
+                        putExtra(ContentDetailActivity.EXTRA_VOD, vod)
+                    })
+                },
+                onDataChanged = { refreshProfileHeader() }
+            )
+        }
         rootView.findViewById<View>(R.id.tileQuickFavorites)?.apply {
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
                 view = this,
@@ -1648,21 +1852,36 @@ object ProfileSettingsBinder {
                 cornerRadiusDp = 12f,
                 makeFocusable = true
             )
-            setOnClickListener {
-                com.primeott.app.presentation.sections.ContinueWatchingAndMyListPages.showMyListFullPage(
-                    ctx = hostContext,
-                    onOpenVod = { vod ->
-                        PrimeVodExtractor.prefetchForVod(vod)
-                        hostContext.startActivity(Intent(hostContext, ContentDetailActivity::class.java).apply {
-                            putExtra(ContentDetailActivity.EXTRA_VOD, vod)
-                        })
-                    },
-                    onDataChanged = { refreshProfileHeader() }
-                )
-            }
+            setOnClickListener(openMyListAction)
         }
+        rootView.findViewById<View>(R.id.tileCardLibrary)?.setOnClickListener(openMyListAction)
 
-        // Full-Screen Redesigned Continue Watching Page
+        // Full-Screen Continue Watching / History Page
+        val openHistoryAction = View.OnClickListener {
+            com.primeott.app.presentation.sections.ContinueWatchingAndMyListPages.showContinueWatchingFullPage(
+                ctx = hostContext,
+                onOpenEntry = { entry ->
+                    val vod = VodItem(
+                        id = entry.id,
+                        title = entry.title,
+                        category = if (entry.isSeries) "Series" else "Movie",
+                        rating = entry.rating,
+                        year = entry.year,
+                        posterUrl = entry.posterUrl,
+                        backdropUrl = entry.backdropUrl,
+                        streamUrls = emptyList(),
+                        isSeries = entry.isSeries,
+                        savedPositionMs = entry.positionMs,
+                        totalDurationMs = entry.durationMs
+                    )
+                    PrimeVodExtractor.prefetchForVod(vod)
+                    hostContext.startActivity(Intent(hostContext, ContentDetailActivity::class.java).apply {
+                        putExtra(ContentDetailActivity.EXTRA_VOD, vod)
+                    })
+                },
+                onDataChanged = { refreshProfileHeader() }
+            )
+        }
         rootView.findViewById<View>(R.id.tileQuickHistory)?.apply {
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
                 view = this,
@@ -1670,34 +1889,18 @@ object ProfileSettingsBinder {
                 cornerRadiusDp = 12f,
                 makeFocusable = true
             )
-            setOnClickListener {
-                com.primeott.app.presentation.sections.ContinueWatchingAndMyListPages.showContinueWatchingFullPage(
-                    ctx = hostContext,
-                    onOpenEntry = { entry ->
-                        val vod = VodItem(
-                            id = entry.id,
-                            title = entry.title,
-                            category = if (entry.isSeries) "Series" else "Movie",
-                            rating = entry.rating,
-                            year = entry.year,
-                            posterUrl = entry.posterUrl,
-                            backdropUrl = entry.backdropUrl,
-                            streamUrls = emptyList(),
-                            isSeries = entry.isSeries,
-                            savedPositionMs = entry.positionMs,
-                            totalDurationMs = entry.durationMs
-                        )
-                        PrimeVodExtractor.prefetchForVod(vod)
-                        hostContext.startActivity(Intent(hostContext, ContentDetailActivity::class.java).apply {
-                            putExtra(ContentDetailActivity.EXTRA_VOD, vod)
-                        })
-                    },
-                    onDataChanged = { refreshProfileHeader() }
-                )
-            }
+            setOnClickListener(openHistoryAction)
+        }
+        rootView.findViewById<View>(R.id.tileCardHistory)?.setOnClickListener(openHistoryAction)
+
+        // Quick Shortcut Tile -> Full-Screen CineMax Downloads Center
+        rootView.findViewById<View>(R.id.tileCardDownloads)?.setOnClickListener {
+            hostContext.startActivity(
+                com.primeott.app.presentation.downloads.DownloadsActivity.createIntent(hostContext)
+            )
         }
 
-        // Full-Screen CineMax Downloads Center
+        // Downloads Settings Row -> 1:1 CineMax Downloads Settings Bottom Sheet (Screenshot 192708)
         rootView.findViewById<View>(R.id.cardSectionDownloads)?.apply {
             com.primeott.app.presentation.common.DeviceDisplayUtils.attachTvFocusEffect(
                 view = this,
@@ -1706,9 +1909,9 @@ object ProfileSettingsBinder {
                 makeFocusable = true
             )
             setOnClickListener {
-                hostContext.startActivity(
-                    com.primeott.app.presentation.downloads.DownloadsActivity.createIntent(hostContext)
-                )
+                cu.showDownloadsSettingsBottomSheet(hostContext) {
+                    refreshProfileHeader()
+                }
             }
         }
 
@@ -1774,7 +1977,7 @@ class ProfileSettingsActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
-            val root = findViewById<View>(R.id.rootProfileSettings)
+            val root = findViewById<View>(R.id.profilePullToRefresh) ?: findViewById(R.id.rootProfileSettings)
             ProfileSettingsBinder.handlePickedPhoto(this, root, res.data?.data)
         }
     }
@@ -1786,11 +1989,14 @@ class ProfileSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.fragment_profile_settings)
-        val root = findViewById<View>(R.id.rootProfileSettings)
+        com.primeott.app.presentation.common.LocaleHelper.applyLayoutDirection(this)
+        val root = findViewById<View>(R.id.profilePullToRefresh) ?: findViewById(R.id.rootProfileSettings)
+        val scroll = findViewById<View>(R.id.rootProfileSettings) ?: root
+        val inner = findViewById<View>(R.id.profileSettingsContent)
         applyTabletCenteredPadding(root)
         com.primeott.app.presentation.common.KeyboardInsetsHelper.attachScrollableImeSupport(
-            scrollContainer = root,
-            scrollContent = (root as? ViewGroup)?.getChildAt(0)
+            scrollContainer = scroll,
+            scrollContent = inner
         )
         ProfileSettingsBinder.bind(this, root, this, isStandalone = true, photoPickLauncher = photoLauncher)
     }
@@ -1802,11 +2008,11 @@ class ProfileSettingsActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        findViewById<View>(R.id.rootProfileSettings)?.let { applyTabletCenteredPadding(it) }
+        findViewById<View>(R.id.profilePullToRefresh)?.let { applyTabletCenteredPadding(it) }
     }
 
     private fun applyTabletCenteredPadding(root: View) {
-        val inner = (root as? ViewGroup)?.getChildAt(0) ?: return
+        val inner = root.findViewById<View>(R.id.profileSettingsContent) ?: return
         com.primeott.app.presentation.common.DeviceDisplayUtils.applyCenteredMaxWidthPadding(inner, maxContentWidthDp = 600, baseHorizontalDp = 16)
     }
 }
@@ -1834,9 +2040,11 @@ class ProfileSettingsFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         rootViewRef = view
         applyTabletCenteredPadding(view)
+        val scroll = view.findViewById<View>(R.id.rootProfileSettings) ?: view
+        val inner = view.findViewById<View>(R.id.profileSettingsContent)
         com.primeott.app.presentation.common.KeyboardInsetsHelper.attachScrollableImeSupport(
-            scrollContainer = view,
-            scrollContent = (view as? ViewGroup)?.getChildAt(0)
+            scrollContainer = scroll,
+            scrollContent = inner
         )
         ProfileSettingsBinder.bind(requireContext(), view, activity, isStandalone = false, photoPickLauncher = photoLauncher)
     }
@@ -1847,7 +2055,7 @@ class ProfileSettingsFragment : Fragment() {
     }
 
     private fun applyTabletCenteredPadding(root: View) {
-        val inner = (root as? ViewGroup)?.getChildAt(0) ?: return
+        val inner = root.findViewById<View>(R.id.profileSettingsContent) ?: return
         com.primeott.app.presentation.common.DeviceDisplayUtils.applyCenteredMaxWidthPadding(inner, maxContentWidthDp = 600, baseHorizontalDp = 16)
     }
 }

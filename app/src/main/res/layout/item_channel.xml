@@ -10,7 +10,7 @@
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_vertical"
-    android:layoutDirection="ltr"
+    android:layoutDirection="locale"
     android:orientation="horizontal"
     android:paddingStart="9dp"
     android:paddingEnd="7dp">

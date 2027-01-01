@@ -144,7 +144,9 @@ class MainActivity : AppCompatActivity() {
         com.primeott.app.data.remote.SessionManager.CURRENT_USER_ROLE =
             royalAuthPrefs.getString("current_role", "USER") ?: "USER"
         com.primeott.app.data.remote.SessionManager.addLiveConfigListener(liveConfigListener)
+        com.primeott.app.presentation.common.CineMaxColors.ensureLoaded(this)
         com.primeott.app.presentation.common.BottomBarStyleManager.addStyleChangeListener(bottomBarStyleListener)
+        com.primeott.app.presentation.common.CineMaxColors.addThemeChangeListener(bottomBarStyleListener)
 
         lifecycleScope.launch {
             runCatching {
@@ -948,6 +950,7 @@ class MainActivity : AppCompatActivity() {
         fabAiAnimators.clear()
         com.primeott.app.data.remote.SessionManager.removeLiveConfigListener(liveConfigListener)
         com.primeott.app.presentation.common.BottomBarStyleManager.removeStyleChangeListener(bottomBarStyleListener)
+        com.primeott.app.presentation.common.CineMaxColors.removeThemeChangeListener(bottomBarStyleListener)
         stopFriendsPresenceLoop()
         dismissActiveGateDialog()
         super.onDestroy()
@@ -1268,22 +1271,37 @@ class MainActivity : AppCompatActivity() {
 
         if (animate) {
             target.view?.let { pageView ->
-                val density = resources.displayMetrics.density
-                val gentleSlidePx = (14f * density) * if (movingForward) 1f else -1f
+                val barStyleId = com.primeott.app.data.local.UserPreferencesManager.getBottomBarStyle(this)
                 pageView.animate().cancel()
-                pageView.scaleX = 0.992f
-                pageView.scaleY = 0.992f
                 pageView.translationY = 0f
-                pageView.alpha = 0f
-                pageView.translationX = gentleSlidePx
-                pageView.animate()
-                    .alpha(1f)
-                    .translationX(0f)
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(360L)
-                    .setInterpolator(DecelerateInterpolator(1.6f))
-                    .start()
+                if (barStyleId == com.primeott.app.presentation.common.BottomBarStyleManager.STYLE_CINEMAX_GLASS) {
+                    // Smooth CineMax Crossfade transition
+                    pageView.translationX = 0f
+                    pageView.scaleX = 1f
+                    pageView.scaleY = 1f
+                    pageView.alpha = 0f
+                    pageView.animate()
+                        .alpha(1f)
+                        .setDuration(220L)
+                        .setInterpolator(DecelerateInterpolator(1.4f))
+                        .start()
+                } else {
+                    val density = resources.displayMetrics.density
+                    val rtlSign = if (com.primeott.app.presentation.common.LocaleHelper.isRtl(this)) -1f else 1f
+                    val gentleSlidePx = (14f * density) * (if (movingForward) 1f else -1f) * rtlSign
+                    pageView.scaleX = 0.992f
+                    pageView.scaleY = 0.992f
+                    pageView.alpha = 0f
+                    pageView.translationX = gentleSlidePx
+                    pageView.animate()
+                        .alpha(1f)
+                        .translationX(0f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(300L)
+                        .setInterpolator(DecelerateInterpolator(1.6f))
+                        .start()
+                }
             }
         }
 
@@ -1329,6 +1347,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateBottomBarIcons(tag: String, animate: Boolean, tabDistance: Int) {
         val barStyleId = com.primeott.app.data.local.UserPreferencesManager.getBottomBarStyle(this)
+        val isCineMaxGlass = barStyleId == com.primeott.app.presentation.common.BottomBarStyleManager.STYLE_CINEMAX_GLASS
         val activeColor = Color.parseColor(com.primeott.app.presentation.common.BottomBarStyleManager.activeIconTintHex(barStyleId))
         val inactiveColor = Color.parseColor(com.primeott.app.presentation.common.BottomBarStyleManager.inactiveIconTintHex(barStyleId))
         val activeTint = ColorStateList.valueOf(activeColor)
@@ -1349,9 +1368,18 @@ class MainActivity : AppCompatActivity() {
 
         tabs.forEach { item ->
             val isSelected = (item.tag == tag)
-            item.icon.isSelected = isSelected
+            // CineMax FloatingGlassBottomBar: filled in Halo mode, crisp outline in Clean ("صافي") mode
+            item.icon.isSelected = if (isCineMaxGlass) {
+                isSelected && com.primeott.app.presentation.common.CineMaxColors.isHaloStyle
+            } else {
+                isSelected
+            }
             ImageViewCompat.setImageTintList(item.icon, if (isSelected) activeTint else inactiveTint)
             item.label.setTextColor(if (isSelected) activeColor else inactiveColor)
+            if (isCineMaxGlass) {
+                item.label.typeface = com.primeott.app.presentation.common.CineMaxUiKit.fontBold(this)
+                item.label.textSize = 10.5f
+            }
             item.label.visibility = if (minimalIslandMode) {
                 if (isSelected) View.VISIBLE else View.GONE
             } else {
@@ -1397,29 +1425,54 @@ class MainActivity : AppCompatActivity() {
     private fun moveActiveCircleToTab(targetTab: View, animate: Boolean, tabDistance: Int) {
         val circle = binding.liveTvCircleBg
         val row = binding.navTabsRow
+        val isCineMaxGlass = com.primeott.app.data.local.UserPreferencesManager.getBottomBarStyle(this) ==
+                com.primeott.app.presentation.common.BottomBarStyleManager.STYLE_CINEMAX_GLASS
 
         val applyPosition = {
+            if (isCineMaxGlass && targetTab.width > 0) {
+                val indLp = circle.layoutParams
+                if (indLp.width != targetTab.width) {
+                    indLp.width = targetTab.width
+                    circle.layoutParams = indLp
+                }
+            }
+            val effectiveCircleW = if (isCineMaxGlass && targetTab.width > 0) targetTab.width else circle.width
             val destX = (row.left + targetTab.left - circle.left) +
-                    (targetTab.width - circle.width) / 2f
+                    (targetTab.width - effectiveCircleW) / 2f
             circleSlideAnimator?.cancel()
 
             if (animate) {
                 val startX = circle.translationX
-                val maxStretchX = (1.10f + (tabDistance * 0.025f)).coerceAtMost(1.20f)
-                val animDuration = (310L + tabDistance * 20L).coerceAtMost(380L)
-
-                circleSlideAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = animDuration
-                    interpolator = FastOutSlowInInterpolator()
-                    addUpdateListener { va ->
-                        val f = va.animatedFraction
-                        circle.translationX = startX + (destX - startX) * f
-                        circle.translationY = 0f
-                        val wave = sin(f * Math.PI).toFloat()
-                        circle.scaleX = 1f + (maxStretchX - 1f) * wave
-                        circle.scaleY = 1f - (0.04f * wave)
+                if (isCineMaxGlass) {
+                    // Exact CineMax FloatingGlassBottomBar pill bounce: 550ms, CubicBezier(0.28, 1.35, 0.42, 1.0)
+                    circle.scaleX = 1f
+                    circle.scaleY = 1f
+                    circleSlideAnimator = ValueAnimator.ofFloat(startX, destX).apply {
+                        duration = 550L
+                        interpolator = android.view.animation.PathInterpolator(0.28f, 1.35f, 0.42f, 1.0f)
+                        addUpdateListener { va ->
+                            circle.translationX = va.animatedValue as Float
+                            circle.translationY = 0f
+                        }
+                        start()
                     }
-                    start()
+                } else {
+                    val maxStretchX = (1.10f + (tabDistance * 0.025f)).coerceAtMost(1.20f)
+                    val animDuration = (310L + tabDistance * 20L).coerceAtMost(380L)
+
+                    circleSlideAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                        duration = animDuration
+                        interpolator = FastOutSlowInInterpolator()
+                        addUpdateListener { va ->
+                            val f = va.animatedFraction
+                            circle.translationX = startX + (destX - startX) * f
+                            circle.translationY = 0f
+                            val wave = sin(f * Math.PI).toFloat()
+                            circle.scaleX = 1f + (maxStretchX - 1f) * wave
+                            circle.scaleY = 1f - (0.04f * wave)
+                        }
+                        start()
+                    }
                 }
             } else {
                 circle.translationX = destX

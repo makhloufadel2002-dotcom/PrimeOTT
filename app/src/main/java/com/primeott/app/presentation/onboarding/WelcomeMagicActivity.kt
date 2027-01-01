@@ -39,7 +39,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.primeott.app.MainActivity
 import com.primeott.app.R
 import com.primeott.app.data.remote.SessionManager
-import com.primeott.app.presentation.common.LiquidGlassDrawable
+import com.primeott.app.presentation.common.CineMaxGlass
 import com.primeott.app.presentation.common.LocaleHelper
 import kotlin.math.PI
 import kotlin.math.cos

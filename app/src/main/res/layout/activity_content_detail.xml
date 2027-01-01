@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#000000"
-    android:layoutDirection="ltr">
+    android:layoutDirection="locale">
 
     <!-- 1. الكوفر الثابت في الأعلى -->
     <FrameLayout
@@ -43,7 +43,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@android:color/transparent"
-        android:layoutDirection="ltr"
+        android:layoutDirection="locale"
         android:orientation="vertical">
 
         <!-- تضمين ملف المشغل المستقل -->
@@ -519,6 +519,7 @@
                             android:paddingBottom="4dp">
 
                             <TextView
+                                android:id="@+id/tvDirectorLabel"
                                 android:layout_width="88dp"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/product_sans_bold"
@@ -546,6 +547,7 @@
                             android:orientation="horizontal">
 
                             <TextView
+                                android:id="@+id/tvWritersLabel"
                                 android:layout_width="88dp"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/product_sans_bold"
@@ -733,7 +735,7 @@
         android:clickable="true"
         android:elevation="24dp"
         android:focusable="true"
-        android:layoutDirection="ltr"
+        android:layoutDirection="locale"
         android:orientation="vertical"
         android:visibility="gone">
 

@@ -36,6 +36,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 object BottomBarStyleManager {
 
     const val STYLE_OBSIDIAN_DOCK = "obsidian_dock"
+    const val STYLE_CINEMAX_GLASS = "cinemax_glass"
     const val STYLE_FROSTED_BLUR = "frosted_blur"
     const val STYLE_MINIMAL_ISLAND = "minimal_island"
     const val STYLE_ROYAL_HALO = "royal_halo"
@@ -78,6 +79,15 @@ object BottomBarStyleManager {
             descAr = "تصميم عائم داكن أنيق مع شريط أحمر خفيف أسفل التبويب النشط",
             descFr = "Barre flottante sombre avec capsule active fumée et lueur rouge",
             descEn = "Matte obsidian floating capsule with smoked active pill"
+        ),
+        StyleSpec(
+            id = STYLE_CINEMAX_GLASS,
+            nameAr = "الزجاج العائم السينمائي (CineMax Glass)",
+            nameFr = "Verre Flottant CineMax",
+            nameEn = "Floating Glass Bar (CineMax)",
+            descAr = "شريط زجاجي مصنفر عائم بكبسولة نشطة منزلقة متفاعلة مع لون الثيم",
+            descFr = "Barre verre givré flottante avec pilule active glissante synchronisée au thème",
+            descEn = "Signature frosted glass floating bar with bouncing active pill synced to theme"
         ),
         StyleSpec(
             id = STYLE_FROSTED_BLUR,
@@ -269,6 +279,7 @@ object BottomBarStyleManager {
 
     fun createBarBackgroundDrawable(styleId: String, density: Float): Drawable {
         return when (styleId) {
+            STYLE_CINEMAX_GLASS -> CineMaxFloatingGlassBarDrawable(density)
             STYLE_FROSTED_BLUR -> FrostedBlurBarDrawable(density)
             STYLE_MINIMAL_ISLAND -> MinimalIslandProBarDrawable(density)
             STYLE_ROYAL_HALO -> RoyalHaloBarDrawable(density)
@@ -293,6 +304,7 @@ object BottomBarStyleManager {
 
     fun createActiveIndicatorDrawable(styleId: String, density: Float): Drawable {
         return when (styleId) {
+            STYLE_CINEMAX_GLASS -> CineMaxFloatingGlassPillDrawable(density)
             STYLE_FROSTED_BLUR -> FrostedBlurRedActivePillDrawable(density)
             STYLE_MINIMAL_ISLAND -> MinimalIslandProWhiteChipDrawable(density)
             STYLE_ROYAL_HALO -> RoyalHaloRadialActiveDrawable(density)
@@ -316,6 +328,10 @@ object BottomBarStyleManager {
     }
 
     fun activeIconTintHex(styleId: String): String = when (styleId) {
+        STYLE_CINEMAX_GLASS -> {
+            val c = if (CineMaxColors.isHaloStyle) CineMaxColors.accentPrimary else Color.WHITE
+            String.format("#%06X", 0xFFFFFF and c)
+        }
         STYLE_FROSTED_BLUR -> "#FF2A36"
         STYLE_MINIMAL_ISLAND -> "#0B0D12"
         STYLE_ROYAL_HALO -> "#FF4D57"
@@ -338,6 +354,7 @@ object BottomBarStyleManager {
     }
 
     fun inactiveIconTintHex(styleId: String): String = when (styleId) {
+        STYLE_CINEMAX_GLASS -> "#71717A"
         STYLE_FROSTED_BLUR -> "#B4B8C4"
         STYLE_MINIMAL_ISLAND -> "#8F9BB0"
         STYLE_ROYAL_HALO -> "#A8B2C5"
@@ -375,16 +392,36 @@ object BottomBarStyleManager {
         tabLabels: List<TextView>,
         activeIndex: Int
     ) {
+        CineMaxColors.ensureLoaded(context)
         val styleId = UserPreferencesManager.getBottomBarStyle(context)
         val d = context.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         val isLarge = DeviceDisplayUtils.isLargeScreen(context)
 
-        floatingBottomBar.background = createBarBackgroundDrawable(styleId, d)
-        activeIndicatorView.background = createActiveIndicatorDrawable(styleId, d)
+        floatingBottomBar.background = if (styleId == STYLE_CINEMAX_GLASS) {
+            CineMaxGlass.glassBarDrawable(context, 32f)
+        } else {
+            createBarBackgroundDrawable(styleId, d)
+        }
+        activeIndicatorView.background = if (styleId == STYLE_CINEMAX_GLASS) {
+            CineMaxGlass.glassStrongDrawable(context, 26f)
+        } else {
+            createActiveIndicatorDrawable(styleId, d)
+        }
 
         val lp = (floatingBottomBar.layoutParams as? FrameLayout.LayoutParams) ?: return
         when {
+            styleId == STYLE_CINEMAX_GLASS -> {
+                // Exact FloatingGlassBottomBar.kt specs: maxWidth 540dp, height 64dp, outerMargin 16dp, innerPad 8dp, elevation 24dp
+                lp.width = if (isLarge) dp(540) else ViewGroup.LayoutParams.MATCH_PARENT
+                lp.height = dp(64)
+                lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                lp.leftMargin = if (isLarge) 0 else dp(16)
+                lp.rightMargin = if (isLarge) 0 else dp(16)
+                lp.bottomMargin = dp(12)
+                floatingBottomBar.setPadding(dp(8), 0, dp(8), 0)
+                floatingBottomBar.elevation = 24f * d
+            }
             isFullWidthEdgeStyle(styleId) -> {
                 lp.width = ViewGroup.LayoutParams.MATCH_PARENT
                 lp.height = dp(60)
@@ -436,6 +473,12 @@ object BottomBarStyleManager {
         val indLp = (activeIndicatorView.layoutParams as? FrameLayout.LayoutParams)
         if (indLp != null) {
             when {
+                styleId == STYLE_CINEMAX_GLASS -> {
+                    val availW = (floatingBottomBar.width - floatingBottomBar.paddingLeft - floatingBottomBar.paddingRight)
+                    indLp.width = if (availW > 0) availW / 5 else dp(66)
+                    indLp.height = dp(52) // 64dp - 2*6dp vertical padding
+                    indLp.gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
+                }
                 isFullWidthEdgeStyle(styleId) -> {
                     indLp.width = dp(58)
                     indLp.height = dp(58)
@@ -1418,6 +1461,64 @@ object BottomBarStyleManager {
         }
         override fun setAlpha(a: Int) { halo.alpha = a }
         override fun setColorFilter(cf: ColorFilter?) { halo.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** Exact CineMax FloatingGlassBottomBar (32dp radius, 0xB834343A -> 0xAD16161A, 1dp 0x21FFFFFF border) */
+    private class CineMaxFloatingGlassBarDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (1f * d).coerceAtLeast(1f)
+            color = 0x21FFFFFF
+        }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            val pad = rim.strokeWidth * 0.5f
+            r.set(pad, pad, w - pad, h - pad)
+            val radius = (32f * d).coerceAtMost(h / 2f)
+            bg.shader = LinearGradient(
+                0f, 0f, 0f, h,
+                intArrayOf(0xB834343A.toInt(), 0xAD16161A.toInt()),
+                null,
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(r, radius, radius, bg)
+            canvas.drawRoundRect(r, radius, radius, rim)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** Exact CineMax Active Sliding Pill (26dp radius, 0x38FFFFFF -> 0x12FFFFFF -> 0x1FFFFFFF, 1dp 0x2EFFFFFF) */
+    private class CineMaxFloatingGlassPillDrawable(private val d: Float) : Drawable() {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (1f * d).coerceAtLeast(1f)
+            color = 0x2EFFFFFF
+        }
+        private val r = RectF()
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat().coerceAtLeast(1f)
+            val h = bounds.height().toFloat().coerceAtLeast(1f)
+            val pad = rim.strokeWidth * 0.5f
+            r.set(pad, pad, w - pad, h - pad)
+            val radius = (26f * d).coerceAtMost(h / 2f)
+            bg.shader = LinearGradient(
+                0f, 0f, 0f, h,
+                intArrayOf(0x38FFFFFF, 0x12FFFFFF, 0x1FFFFFFF),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(r, radius, radius, bg)
+            canvas.drawRoundRect(r, radius, radius, rim)
+        }
+        override fun setAlpha(a: Int) { bg.alpha = a }
+        override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf }
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 }

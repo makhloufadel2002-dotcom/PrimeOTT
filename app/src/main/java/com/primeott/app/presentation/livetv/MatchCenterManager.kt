@@ -556,10 +556,7 @@ object MatchCenterManager {
         AnimUtils.attachPressBounce(btnRefresh)
         DeviceDisplayUtils.attachTvFocusEffect(btnRefresh, 1.08f, 19f, true)
 
-        val btnLeaderboard = TextView(context).apply {
-            text = "🏆"
-            textSize = 16f
-            gravity = Gravity.CENTER
+        val btnLeaderboard = FrameLayout(context).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.parseColor("#24F59E0B"))
@@ -567,6 +564,11 @@ object MatchCenterManager {
             }
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(8) }
         }
+        btnLeaderboard.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_cm_trophy)
+            setColorFilter(Color.parseColor("#FBBF24"))
+            layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
+        })
         AnimUtils.attachPressBounce(btnLeaderboard)
         DeviceDisplayUtils.attachTvFocusEffect(btnLeaderboard, 1.08f, 19f, true)
 
@@ -1073,9 +1075,9 @@ object MatchCenterManager {
                         "Your pick ${myPred.predHome}-${myPred.predAway} • +${myPred.pointsAwarded} pts"
                     )
                     myPred != null -> tr(
-                        "توقعك: ${myPred.predHome} - ${myPred.predAway} 🎯",
-                        "Ton pronostic : ${myPred.predHome} - ${myPred.predAway} 🎯",
-                        "Your pick: ${myPred.predHome} - ${myPred.predAway} 🎯"
+                        "توقعك: ${myPred.predHome} - ${myPred.predAway}",
+                        "Ton pronostic : ${myPred.predHome} - ${myPred.predAway}",
+                        "Your pick: ${myPred.predHome} - ${myPred.predAway}"
                     )
                     comm != null && comm.total > 0 -> tr(
                         "توقعات المجتمع (${comm.total}): ${comm.homePct}% • ${comm.drawPct}% • ${comm.awayPct}%",
@@ -1095,7 +1097,7 @@ object MatchCenterManager {
                 })
                 if (m.state != "post") {
                     val btnPred = TextView(context).apply {
-                        text = if (myPred != null) tr("تعديل", "Modifier", "Edit") else tr("🎯 توقّع", "🎯 Voter", "🎯 Predict")
+                        text = if (myPred != null) tr("تعديل", "Modifier", "Edit") else tr("توقّع", "Voter", "Predict")
                         setTextColor(Color.parseColor("#0B1120"))
                         textSize = 11f
                         typeface = fontBold
@@ -1161,9 +1163,9 @@ object MatchCenterManager {
                             val prev = lastKnownLiveScores[lm.id]
                             if (prev != null && (h > prev.first || a > prev.second)) {
                                 tvGoalAlertText.text = tr(
-                                    "⚽ هدف مباشر! ${lm.homeTeam} $h - $a ${lm.awayTeam}",
-                                    "⚽ BUT EN DIRECT ! ${lm.homeTeam} $h - $a ${lm.awayTeam}",
-                                    "⚽ LIVE GOAL! ${lm.homeTeam} $h - $a ${lm.awayTeam}"
+                                    "هدف مباشر! ${lm.homeTeam} $h - $a ${lm.awayTeam}",
+                                    "BUT EN DIRECT ! ${lm.homeTeam} $h - $a ${lm.awayTeam}",
+                                    "LIVE GOAL! ${lm.homeTeam} $h - $a ${lm.awayTeam}"
                                 )
                                 goalAlertBanner.visibility = View.VISIBLE
                             }

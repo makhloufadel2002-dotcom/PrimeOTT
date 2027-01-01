@@ -39,7 +39,8 @@ import com.primeott.app.data.repository.ReyzoAiRepository
 import com.primeott.app.presentation.auth.LoginActivity
 import com.primeott.app.presentation.common.AnimUtils
 import com.primeott.app.presentation.common.DeviceDisplayUtils
-import com.primeott.app.presentation.common.LiquidGlassDrawable
+import com.primeott.app.presentation.common.CineMaxColors
+import com.primeott.app.presentation.common.CineMaxGlass
 import com.primeott.app.presentation.common.LocaleHelper
 
 /**
@@ -462,11 +463,7 @@ class OnboardingActivity : AppCompatActivity() {
     private fun buildStep1Language() {
         // Official REYZO App Logo inside luminous Liquid-Glass frame (refined compact proportion)
         val logoWrap = FrameLayout(this).apply {
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = dpF(22f),
-                style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-                strokeWidthPx = dpF(1.25f)
-            )
+            background = CineMaxGlass.glassLightDrawable(this@OnboardingActivity, 22f)
             elevation = dpF(12f)
             setPadding(dp(3), dp(3), dp(3), dp(3))
             layoutParams = LinearLayout.LayoutParams(dp(74), dp(74)).apply {
@@ -1277,11 +1274,7 @@ class OnboardingActivity : AppCompatActivity() {
         // Luminous Liquid Glass Profile Summary Card
         val summaryCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = LiquidGlassDrawable(
-                cornerRadiusPx = dpF(22f),
-                style = LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
-                strokeWidthPx = dpF(1.25f)
-            )
+            background = CineMaxGlass.haloChipDrawable(this@OnboardingActivity, 22f)
             setPadding(dp(18), dp(16), dp(18), dp(16))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1443,11 +1436,7 @@ class OnboardingActivity : AppCompatActivity() {
         setTextColor(Color.parseColor("#FFD2D6"))
         typeface = fontBold ?: Typeface.DEFAULT_BOLD
         letterSpacing = 0.08f
-        background = LiquidGlassDrawable(
-            cornerRadiusPx = 999f,
-            style = LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
-            strokeWidthPx = dpF(1f)
-        )
+        background = CineMaxGlass.haloChipDrawable(this@OnboardingActivity, 999f)
         setPadding(dp(12), dp(4), dp(12), dp(4))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1533,41 +1522,17 @@ class OnboardingActivity : AppCompatActivity() {
         }
     }
 
-    private fun makeNormalCardBg(radiusDp: Float = 20f): Drawable = LiquidGlassDrawable(
-        cornerRadiusPx = dpF(radiusDp),
-        style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-        strokeWidthPx = dpF(1.25f)
-    )
+    private fun makeNormalCardBg(radiusDp: Float = 20f): Drawable = CineMaxGlass.surfaceCardDrawable(this, radiusDp)
 
-    private fun makeSelectedCardBg(radiusDp: Float = 20f): Drawable = LiquidGlassDrawable(
-        cornerRadiusPx = dpF(radiusDp),
-        style = LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
-        strokeWidthPx = dpF(1.35f)
-    )
+    private fun makeSelectedCardBg(radiusDp: Float = 20f): Drawable = CineMaxGlass.haloChipDrawable(this, radiusDp)
 
-    private fun makeNormalChipBg(): Drawable = LiquidGlassDrawable(
-        cornerRadiusPx = 999f,
-        style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-        strokeWidthPx = dpF(1.15f)
-    )
+    private fun makeNormalChipBg(): Drawable = CineMaxGlass.surfaceCardDrawable(this, 999f, CineMaxColors.SurfaceElevated)
 
-    private fun makeActiveChipBg(): Drawable = LiquidGlassDrawable(
-        cornerRadiusPx = 999f,
-        style = LiquidGlassDrawable.Style.CRIMSON_ACTIVE,
-        strokeWidthPx = dpF(1.3f)
-    )
+    private fun makeActiveChipBg(): Drawable = CineMaxGlass.accentSurfaceDrawable(this, 999f)
 
-    private fun makeAiActiveChipBg(): Drawable = LiquidGlassDrawable(
-        cornerRadiusPx = 999f,
-        style = LiquidGlassDrawable.Style.AI_ACTIVE,
-        strokeWidthPx = dpF(1.3f)
-    )
+    private fun makeAiActiveChipBg(): Drawable = CineMaxGlass.haloChipDrawable(this, 999f)
 
-    private fun makeFrostedPillBg(): Drawable = LiquidGlassDrawable(
-        cornerRadiusPx = 999f,
-        style = LiquidGlassDrawable.Style.FROSTED_LIGHT,
-        strokeWidthPx = dpF(1.1f)
-    )
+    private fun makeFrostedPillBg(): Drawable = CineMaxGlass.glassLightDrawable(this, 999f)
 
     private fun makeCrimsonCtaBg(): GradientDrawable = GradientDrawable(
         GradientDrawable.Orientation.LEFT_RIGHT,
