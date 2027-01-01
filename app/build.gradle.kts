@@ -22,8 +22,8 @@ android {
         applicationId = "com.primeott.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 74
-        versionName = "4.1.0"
+        versionCode = 75
+        versionName = "4.1.1"
 
         buildConfigField("String", "API_BASE_URL", "\"${secret("API_BASE_URL", "https://reyzo-api.reyzo-app.workers.dev")}\"")
         buildConfigField("String", "SOCIAL_API_URL", "\"${secret("SOCIAL_API_URL", "https://reyzo-api.reyzo-app.workers.dev")}\"")

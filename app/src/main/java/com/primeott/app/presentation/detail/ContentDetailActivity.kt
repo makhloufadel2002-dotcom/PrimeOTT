@@ -3500,7 +3500,11 @@ class ContentDetailActivity : AppCompatActivity() {
                     onServersListReady = { earlyServers, fastBest, fastSecond ->
                         runOnUiThread {
                             if (activeToken != extractionSessionToken || isDestroyed || isFinishing || currentVod?.id != vod.id) return@runOnUiThread
-                            if (earlyServers.isNotEmpty() && (providerTargets.isEmpty() || earlyServers.first().isDirectStream)) {
+                            val oldPrimaryUrl = providerTargets.firstOrNull()?.url
+                            val newPrimaryUrl = earlyServers.firstOrNull()?.url
+                            val listChanged = earlyServers.map { it.url } != providerTargets.map { it.url }
+                            if (earlyServers.isNotEmpty() && (providerTargets.isEmpty() || listChanged || earlyServers.first().isDirectStream)) {
+                                if (listChanged) discoveredVerifiedDirectByIdx.clear()
                                 providerTargets = earlyServers.mapIndexed { idx, srv ->
                                     discoveredVerifiedDirectByIdx[idx] ?: srv
                                 }
@@ -3514,16 +3518,22 @@ class ContentDetailActivity : AppCompatActivity() {
                                     providerTargets.indices.firstOrNull { it != primaryIdx } ?: -1
                                 }
 
+                                val primaryChanged = oldPrimaryUrl != null && newPrimaryUrl != null && oldPrimaryUrl != newPrimaryUrl
+                                if (primaryChanged) {
+                                    stopAllSniffersSafely()
+                                }
+
                                 if (isPlayerModeActive) {
                                     val lbl = providerTargets[primaryIdx].label
+                                    moviePlayerController.setServerBadgeLabel(lbl)
                                     moviePlayerController.showStreamStageTelemetry(
                                         telemetryTr("جاري الاتصال بـ $lbl...", "Connexion à $lbl...", "Connecting to $lbl...")
                                     )
                                 }
-                                if (snifferTimeoutJob?.isActive != true) {
+                                if (snifferTimeoutJob?.isActive != true || primaryChanged) {
                                     snifferGraceLaunchJob?.cancel()
                                     snifferGraceLaunchJob = lifecycleScope.launch {
-                                        delay(120L)
+                                        delay(80L)
                                         if (activeToken == extractionSessionToken && !hasLockedPrimaryStream && !isDestroyed && !isFinishing && providerTargets.isNotEmpty()) {
                                             ensureSnifferReady()
                                             loadProviderInHeadlessSniffer(

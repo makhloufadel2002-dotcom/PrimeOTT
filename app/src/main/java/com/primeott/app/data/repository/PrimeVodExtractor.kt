@@ -425,7 +425,7 @@ object PrimeVodExtractor {
     ): List<Pair<String, String>> {
         // Admin Panel-controlled VOD servers (Default #1 always first, disabled/deleted servers excluded!)
         val panelConfigured = SessionManager.getEnabledPanelVodServers()
-        if (panelConfigured.isNotEmpty()) {
+        if (SessionManager.PANEL_VOD_SERVERS_SYNCED || panelConfigured.isNotEmpty()) {
             return panelConfigured.mapNotNull { srv ->
                 val rawTpl = if (isSeries) srv.tvUrlTemplate.ifBlank { srv.movieUrlTemplate } else srv.movieUrlTemplate
                 val resolved = resolvePanelTemplateUrl(rawTpl, cleanTmdbId, imdbId, season, episode)
@@ -923,20 +923,33 @@ object PrimeVodExtractor {
         val fastestDispatched = AtomicBoolean(false)
         val vodHiddenByServer = AtomicBoolean(false)
 
-        // أ. إطلاق السيرفرات المدمجة فوراً في t=0ms حتى يبدأ المسح والتشغيل في رمشة عين دون انتظار Panel/TMDB!
-        val instantDefaults = buildInstantDefaultServers(
-            tmdbId = cleanTmdbId,
-            imdbId = imdbId,
-            isSeries = isSeries,
-            season = season,
-            episode = episode
-        )
+        // أ. إذا كانت سيرفرات لوحة الأدمن مزامنة مسبقاً نبدأ بها فوراً في t=0ms، وإلا ننتظر استجابة السيرفر السريعة (~200ms)
+        val instantDefaults = if (SessionManager.PANEL_VOD_SERVERS_SYNCED) {
+            buildInstantDefaultServers(
+                tmdbId = cleanTmdbId,
+                imdbId = imdbId,
+                isSeries = isSeries,
+                season = season,
+                episode = episode
+            )
+        } else {
+            emptyList()
+        }
         if (instantDefaults.isNotEmpty()) {
             onServersListReady(instantDefaults, 0, if (instantDefaults.size > 1) 1 else 0)
         }
 
-        // ب. استخراج استباقي صامت في الخلفية لـ VixSrc كسيرفر احتياطي فائق السرعة دون سرقة المرتبة #1 من REYZO Multi
+        val currentPanelList = SessionManager.getEnabledPanelVodServers()
+        val hasVixInPanel = !SessionManager.PANEL_VOD_SERVERS_SYNCED || currentPanelList.any {
+            it.movieUrlTemplate.contains("vixsrc", ignoreCase = true) || it.tvUrlTemplate.contains("vixsrc", ignoreCase = true)
+        }
+        val hasMultiInPanel = !SessionManager.PANEL_VOD_SERVERS_SYNCED || currentPanelList.any {
+            it.movieUrlTemplate.contains("multiembed", ignoreCase = true) || it.tvUrlTemplate.contains("multiembed", ignoreCase = true)
+        }
+
+        // ب. استخراج استباقي صامت لـ VixSrc فقط إذا كان مفعّلاً في لوحة الأدمن
         val speculativeVixSrcDeferred = async(Dispatchers.IO) {
+            if (!hasVixInPanel) return@async null
             val vixUrl = if (isSeries) "https://vixsrc.to/tv/$cleanTmdbId/$season/$episode"
             else "https://vixsrc.to/movie/$cleanTmdbId"
             val specSource = StreamSource(
@@ -949,15 +962,12 @@ object PrimeVodExtractor {
             )
             withTimeoutOrNull(1400L) {
                 tryExtractM3u8FromAdminServer(specSource)
-            }?.also { extracted ->
-                if (!vodHiddenByServer.get()) {
-                    onAdditionalDirectReady(2, extracted)
-                }
             }
         }
 
-        // ج. استخراج استباقي صامت لـ MultiEmbed كسيرفر احتياطي جاهز في 0ms
+        // ج. استخراج استباقي صامت لـ MultiEmbed فقط إذا كان مفعّلاً في لوحة الأدمن
         val speculativeMultiDeferred = async(Dispatchers.IO) {
+            if (!hasMultiInPanel) return@async null
             val mUrl = if (isSeries) {
                 if (imdbId.isNotBlank()) "https://multiembed.mov/directstream.php?video_id=$imdbId&s=$season&e=$episode"
                 else "https://multiembed.mov/directstream.php?video_id=$cleanTmdbId&tmdb=1&s=$season&e=$episode"
@@ -975,10 +985,6 @@ object PrimeVodExtractor {
             )
             withTimeoutOrNull(1450L) {
                 tryExtractM3u8FromAdminServer(specSource)
-            }?.also { extracted ->
-                if (!vodHiddenByServer.get()) {
-                    onAdditionalDirectReady(7, extracted)
-                }
             }
         }
 
@@ -988,9 +994,9 @@ object PrimeVodExtractor {
             } ?: TmdbContentMeta(imdbId, "en", emptySet(), ContentProfile.WESTERN_GLOBAL)
         }
 
-        // د. التحقق المتوازي من روابط VIP المخصصة في لوحة التحكم (Cloudflare D1 /api/v2/vod-stream)
+        // د. التحقق المتوازي من سيرفرات لوحة التحكم وروابط VIP المخصصة (Cloudflare D1 /api/v2/vod-stream)
         val rawPanelDeferred = async(Dispatchers.IO) {
-            withTimeoutOrNull(1500L) {
+            withTimeoutOrNull(1800L) {
                 val list = ArrayList<StreamSource>()
                 try {
                     val typeStr = if (isSeries) "tv" else "movie"
@@ -1000,8 +1006,8 @@ object PrimeVodExtractor {
                     val rawJson = runCatching { httpGetFast(primaryUrl) }.getOrDefault("")
                     if (rawJson.isNotEmpty()) {
                         val root = JSONObject(rawJson)
-                        root.optJSONArray("global_servers")?.let { gsArr ->
-                            if (gsArr.length() > 0) {
+                        if (root.has("global_servers") && !root.isNull("global_servers")) {
+                            root.optJSONArray("global_servers")?.let { gsArr ->
                                 SessionManager.applyPanelVodServersJson(gsArr)
                             }
                         }
@@ -1093,9 +1099,7 @@ object PrimeVodExtractor {
         val initialBest = 0
         val initialSecond = initialAffinityOrder.firstOrNull { it != initialBest } ?: initialBest
 
-        if (normalizedPanelList.isNotEmpty() || SessionManager.getEnabledPanelVodServers().isNotEmpty()) {
-            onServersListReady(enrichedPanelServers, initialBest, initialSecond)
-        }
+        onServersListReady(enrichedPanelServers, initialBest, initialSecond)
 
         val specVixResult = speculativeVixSrcDeferred.await()
         val specMultiResult = speculativeMultiDeferred.await()

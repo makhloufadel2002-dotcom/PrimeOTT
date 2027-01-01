@@ -50,6 +50,7 @@ export function createContentManager({ getMe, showToast, openModal, closeModal, 
   };
 
   const VOD_SERVER_PRESETS = [
+    { name: "Vidora", movie: "https://vidora.ac/movie/{tmdb_id}", tv: "https://vidora.ac/tv/{tmdb_id}/{season}/{episode}" },
     { name: "REYZO Multi", movie: "https://vidfast.pro/movie/{tmdb_id}?autoPlay=true&theme=E50914&sub=ar", tv: "https://vidfast.pro/tv/{tmdb_id}/{season}/{episode}?autoPlay=true&theme=E50914&sub=ar" },
     { name: "REYZO Ultra", movie: "https://vidlink.pro/movie/{tmdb_id}?autoplay=true", tv: "https://vidlink.pro/tv/{tmdb_id}/{season}/{episode}?autoplay=true" },
     { name: "REYZO Original", movie: "https://vixsrc.to/movie/{tmdb_id}", tv: "https://vixsrc.to/tv/{tmdb_id}/{season}/{episode}" },

@@ -205,8 +205,9 @@ class PlayerActivity : AppCompatActivity() {
         binding.webPlayerView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val target = request?.url?.toString() ?: return true
-                // السماح فقط بنطاقات مشغلات الفيديو الرسمية وحظر أي نافذة إعلانية منبثقة
-                val allowed = listOf("vidsrc", "vidlink", "multiembed", "autoembed", "cloudnestra", "tmstr", "rabbitstream", "megacloud")
+                // السماح بنطاقات السيرفرات المضافة في لوحة الأدمن بالإضافة لنطاقات المشغلات الرسمية وحظر النوافذ الإعلانية
+                val panelHosts = com.primeott.app.data.remote.SessionManager.getAllowedPanelVodHosts()
+                val allowed = panelHosts + listOf("vidora", "vidfast", "vixsrc", "videasy", "vidsrc", "vidlink", "multiembed", "autoembed", "embed.su", "rivestream", "cloudnestra", "tmstr", "rabbitstream", "megacloud")
                 return !allowed.any { target.contains(it, ignoreCase = true) }
             }
 

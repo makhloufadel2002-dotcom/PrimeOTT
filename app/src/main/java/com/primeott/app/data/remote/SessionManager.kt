@@ -118,13 +118,29 @@ object SessionManager {
     @Volatile
     var PANEL_VOD_SERVERS: List<PanelVodServerConfig> = emptyList()
 
+    @Volatile
+    var PANEL_VOD_SERVERS_SYNCED: Boolean = false
+
+    @Volatile
+    private var cachedAppContext: Context? = null
+
     fun getEnabledPanelVodServers(): List<PanelVodServerConfig> {
         return PANEL_VOD_SERVERS
             .filter { it.enabled && (it.movieUrlTemplate.isNotBlank() || it.tvUrlTemplate.isNotBlank()) }
             .sortedWith(compareByDescending<PanelVodServerConfig> { it.isDefault }.thenBy { it.priority })
     }
 
+    fun getAllowedPanelVodHosts(): List<String> {
+        return PANEL_VOD_SERVERS.flatMap { srv ->
+            listOf(srv.movieUrlTemplate, srv.tvUrlTemplate).mapNotNull { u ->
+                runCatching { android.net.Uri.parse(u).host?.lowercase(java.util.Locale.ROOT) }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+            }
+        }.distinct()
+    }
+
     fun applyPanelVodServersJson(arr: JSONArray?, context: Context? = null) {
+        if (context != null) cachedAppContext = context.applicationContext
         if (arr == null) return
         val parsed = ArrayList<PanelVodServerConfig>()
         for (i in 0 until arr.length()) {
@@ -147,10 +163,11 @@ object SessionManager {
             )
         }
         PANEL_VOD_SERVERS = parsed
-        if (context != null) {
+        PANEL_VOD_SERVERS_SYNCED = true
+        val ctx = context?.applicationContext ?: cachedAppContext
+        if (ctx != null) {
             runCatching {
-                context.applicationContext
-                    .getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
+                ctx.getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
                     .edit()
                     .putString("panel_vod_servers_json", arr.toString())
                     .apply()
@@ -159,13 +176,14 @@ object SessionManager {
     }
 
     fun loadCachedPanelVodServers(context: Context) {
-        if (PANEL_VOD_SERVERS.isNotEmpty()) return
+        cachedAppContext = context.applicationContext
+        if (PANEL_VOD_SERVERS_SYNCED) return
         runCatching {
             val raw = context.applicationContext
                 .getSharedPreferences("prime_ott_prefs", Context.MODE_PRIVATE)
                 .getString("panel_vod_servers_json", null)
-            if (!raw.isNullOrBlank()) {
-                applyPanelVodServersJson(JSONArray(raw))
+            if (raw != null) {
+                applyPanelVodServersJson(JSONArray(raw), context)
             }
         }
     }
