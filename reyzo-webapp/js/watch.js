@@ -659,7 +659,7 @@ function renderRoomMediaPlayer() {
     }
   } else if (streamId && streamId !== "0") {
     const sv = buildVodServers(streamId, false, 1, 1)[0];
-    stage.innerHTML = `<iframe src="${escHtml(sv.url)}" allowfullscreen allow="autoplay; fullscreen; encrypted-media"></iframe>`;
+    stage.innerHTML = `<iframe src="${escHtml(sv.url)}" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer"></iframe>`;
   }
 }
 

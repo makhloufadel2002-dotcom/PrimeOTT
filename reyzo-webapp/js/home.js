@@ -161,9 +161,9 @@ function renderHeroSlide() {
       <h1 class="hero-title">${escHtml(item.title)}</h1>
       <p class="hero-overview">${escHtml(item.overview)}</p>
       <div class="hero-actions">
-        <button id="btnHeroPlay" type="button" class="btn btn-primary">▶ ${escHtml(t("common_play"))}</button>
-        <button id="btnHeroWatchParty" type="button" class="btn btn-glass">🎉 ${escHtml(t("common_watch_party"))}</button>
-        <button id="btnHeroSave" type="button" class="btn btn-glass">${saved ? escHtml(t("common_saved")) : `+ ${escHtml(t("common_save"))}`}</button>
+        <button id="btnHeroPlay" type="button" class="btn btn-primary hero-btn-main">▶ ${escHtml(t("common_play"))}</button>
+        <button id="btnHeroWatchParty" type="button" class="btn btn-glass hero-btn-party">🎉 ${escHtml(t("common_watch_party"))}</button>
+        <button id="btnHeroSave" type="button" class="btn btn-glass hero-btn-save" title="${escHtml(t("common_save"))}" aria-label="${escHtml(t("common_save"))}">${saved ? "✓" : "+"} <span class="hero-save-txt">${saved ? escHtml(t("common_saved")) : escHtml(t("common_save"))}</span></button>
       </div>
       <div class="hero-dots">
         ${heroItems.map((_, idx) => `<button type="button" class="hero-dot ${idx === heroIdx ? "active" : ""}" data-hero-idx="${idx}" aria-label="Slide ${idx + 1}"></button>`).join("")}
@@ -490,12 +490,12 @@ export async function openContentDetail(tmdbId, isSeries = false, opts = {}) {
       <div style="padding:20px 22px 28px;display:flex;flex-direction:column;gap:18px">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px">
           <div style="flex:1;min-width:220px">
-            <div class="hero-meta-row" style="margin-bottom:6px">
+            <div class="hero-meta-row" style="margin-bottom:8px;gap:6px">
               <span class="rating-tag">★ ${escHtml(item.rating)}</span>
-              ${item.year ? `<span>${escHtml(item.year)}</span>` : ""}
-              ${runtime ? `<span>• ${escHtml(runtime)}</span>` : ""}
-              ${genres ? `<span>• ${escHtml(genres)}</span>` : ""}
+              ${item.year ? `<span class="type-tag">${escHtml(item.year)}</span>` : ""}
+              ${runtime ? `<span class="type-tag">${escHtml(runtime)}</span>` : ""}
             </div>
+            ${genres ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">${escHtml(genres)}</div>` : ""}
             <h2 style="font-size:1.55rem;font-weight:800;line-height:1.2">${escHtml(item.title)}</h2>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px">
@@ -593,7 +593,12 @@ export async function openContentDetail(tmdbId, isSeries = false, opts = {}) {
           }
         }).catch(() => {});
       } else {
-        host.innerHTML = `<iframe src="${escHtml(sv.url)}" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="origin"></iframe>`;
+        // Strict HTML5 sandbox: blocks ALL popups, window.open(), external ad redirects, and fake alert() dialogs!
+        host.innerHTML = `<iframe src="${escHtml(sv.url)}" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer"></iframe>`;
+        const subStatus = body.querySelector("#detailSubStatus");
+        if (subStatus) {
+          subStatus.textContent = tr("🛡️ حماية ضد الإعلانات والنوافذ مفعّلة", "🛡️ Anti-Pub & Anti-Redirection actif", "🛡️ Popup & Redirect Shield Active");
+        }
       }
 
       // Render server chips

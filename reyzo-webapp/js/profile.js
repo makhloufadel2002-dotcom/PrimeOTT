@@ -90,7 +90,7 @@ export function openAuthModal(initialMode = "login") {
       ${!isReg ? `<button type="button" id="authForgotBtn" class="section-more" style="display:block;margin:10px auto 0">${escHtml(t("auth_forgot"))}</button>` : ""}
       <div style="display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text-muted);font-size:0.78rem">
         <span style="flex:1;height:1px;background:var(--border)"></span>
-        <span>OR</span>
+        <span>${escHtml(tr("أو", "OU", "OR"))}</span>
         <span style="flex:1;height:1px;background:var(--border)"></span>
       </div>
       <div id="googleBtnWrap" style="display:flex;justify-content:center;min-height:44px"></div>`;
@@ -131,11 +131,12 @@ export function openAuthModal(initialMode = "login") {
       }
     });
 
-    // Google Identity Services Official Sign-In Button
+    // Google Identity Services Official Sign-In Button (respects active app language!)
     if (window.google?.accounts?.id) {
       try {
         window.google.accounts.id.initialize({
           client_id: CONFIG.GOOGLE_WEB_CLIENT_ID,
+          ux_mode: "popup",
           callback: async (resp) => {
             if (!resp?.credential) return;
             try {
@@ -157,7 +158,8 @@ export function openAuthModal(initialMode = "login") {
           theme: "filled_black",
           size: "large",
           shape: "pill",
-          width: 300
+          width: 280,
+          locale: getLang()
         });
       } catch (_) {}
     }

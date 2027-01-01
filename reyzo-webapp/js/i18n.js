@@ -5,7 +5,9 @@ const DICT = {
   ar: {
     nav_home: "الرئيسية",
     nav_livetv: "البث المباشر",
+    nav_livetv_short: "مباشر",
     nav_watch: "المشاهدة الجماعية",
+    nav_watch_short: "الغرف",
     nav_mylist: "قائمتي",
     nav_account: "حسابي",
     common_sign_in: "تسجيل الدخول",
@@ -122,7 +124,9 @@ const DICT = {
   fr: {
     nav_home: "Accueil",
     nav_livetv: "Live TV",
+    nav_livetv_short: "Live TV",
     nav_watch: "Regarder ensemble",
+    nav_watch_short: "Salons",
     nav_mylist: "Ma Liste",
     nav_account: "Compte",
     common_sign_in: "Connexion",
@@ -239,7 +243,9 @@ const DICT = {
   en: {
     nav_home: "Home",
     nav_livetv: "Live TV",
+    nav_livetv_short: "Live TV",
     nav_watch: "Watch Together",
+    nav_watch_short: "Rooms",
     nav_mylist: "My List",
     nav_account: "Account",
     common_sign_in: "Sign In",

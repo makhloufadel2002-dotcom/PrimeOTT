@@ -32,13 +32,13 @@ export async function renderLiveTv() {
 
   view.innerHTML = `
     <div class="container page-pad">
-      <div class="section-head" style="flex-wrap:wrap;gap:10px">
-        <h1 class="section-title" style="font-size:1.45rem">
+      <div class="section-head" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <h1 class="section-title" style="font-size:1.25rem">
           <span class="live-dot">LIVE</span> ${escHtml(t("livetv_title"))}
         </h1>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:6px;align-items:center">
           <button id="btnLiveOpenMatches" type="button" class="btn btn-emerald btn-sm">${escHtml(t("livetv_matches_btn"))}</button>
-          <button id="btnLiveRefreshCatalog" type="button" class="btn btn-glass btn-sm">↻ ${escHtml(tr("تحديث", "Actualiser", "Refresh"))}</button>
+          <button id="btnLiveRefreshCatalog" type="button" class="btn btn-glass btn-sm" style="padding:0 11px" title="${escHtml(tr("تحديث", "Actualiser", "Refresh"))}" aria-label="${escHtml(tr("تحديث", "Actualiser", "Refresh"))}">↻</button>
         </div>
       </div>
 

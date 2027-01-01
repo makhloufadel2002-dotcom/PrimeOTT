@@ -17,11 +17,18 @@ export const CONFIG = {
 
 /**
  * Exact 8 VOD Streaming Servers from PrimeVodExtractor.kt
+ * Ordered for Web compatibility with strict anti-popup sandbox protection
  */
 export function buildVodServers(tmdbId, isSeries = false, season = 1, episode = 1, imdbId = "") {
   const cleanId = String(tmdbId || "").replace(/^tmdb_(movie|tv)_/, "").replace(/^tmdb_/, "").trim();
   const targetId = imdbId && imdbId.startsWith("tt") ? imdbId : cleanId;
   return [
+    {
+      name: "REYZO Ultra",
+      url: isSeries
+        ? `https://vidlink.pro/tv/${cleanId}/${season}/${episode}?primaryColor=E50914&autoplay=true`
+        : `https://vidlink.pro/movie/${cleanId}?primaryColor=E50914&autoplay=true`
+    },
     {
       name: "REYZO Multi",
       url: isSeries
@@ -29,22 +36,10 @@ export function buildVodServers(tmdbId, isSeries = false, season = 1, episode = 
         : `https://vidfast.pro/movie/${targetId}?autoPlay=true&theme=E50914&sub=ar`
     },
     {
-      name: "REYZO Ultra",
-      url: isSeries
-        ? `https://vidlink.pro/tv/${cleanId}/${season}/${episode}?autoplay=true`
-        : `https://vidlink.pro/movie/${cleanId}?autoplay=true`
-    },
-    {
       name: "REYZO Original",
       url: isSeries
-        ? `https://vixsrc.to/tv/${cleanId}/${season}/${episode}`
-        : `https://vixsrc.to/movie/${cleanId}`
-    },
-    {
-      name: "REYZO Prime",
-      url: isSeries
-        ? `https://player.videasy.net/tv/${cleanId}/${season}/${episode}?autoPlay=true`
-        : `https://player.videasy.net/movie/${cleanId}?autoPlay=true`
+        ? `https://vixsrc.to/tv/${cleanId}/${season}/${episode}?primaryColor=E50914`
+        : `https://vixsrc.to/movie/${cleanId}?primaryColor=E50914`
     },
     {
       name: "REYZO HD",
@@ -69,6 +64,12 @@ export function buildVodServers(tmdbId, isSeries = false, season = 1, episode = 
       url: isSeries
         ? (imdbId ? `https://multiembed.mov/directstream.php?video_id=${imdbId}&s=${season}&e=${episode}` : `https://multiembed.mov/directstream.php?video_id=${cleanId}&tmdb=1&s=${season}&e=${episode}`)
         : (imdbId ? `https://multiembed.mov/directstream.php?video_id=${imdbId}` : `https://multiembed.mov/directstream.php?video_id=${cleanId}&tmdb=1`)
+    },
+    {
+      name: "REYZO Prime",
+      url: isSeries
+        ? `https://player.videasy.net/tv/${cleanId}/${season}/${episode}?color=E50914&overlay=true`
+        : `https://player.videasy.net/movie/${cleanId}?color=E50914&overlay=true`
     }
   ];
 }
