@@ -641,12 +641,14 @@ object ProfileSettingsBinder {
 
 class ProfileSettingsActivity : AppCompatActivity() {
 
+    private val refreshTick = androidx.compose.runtime.mutableIntStateOf(0)
+
     private val photoLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
-            val root = findViewById<View>(R.id.rootProfileSettings)
-            ProfileSettingsBinder.handlePickedPhoto(this, root, res.data?.data)
+            ProfileSettingsBinder.handlePickedPhoto(this, null, res.data?.data)
+            refreshTick.intValue++
         }
     }
 
@@ -656,20 +658,43 @@ class ProfileSettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.fragment_profile_settings)
-        val root = findViewById<View>(R.id.rootProfileSettings)
-        ProfileSettingsBinder.bind(this, root, this, isStandalone = true, photoPickLauncher = photoLauncher)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        com.primeott.app.design.cinemax.CineMaxColors.loadFromPrefs(this)
+        com.primeott.app.presentation.common.LocaleHelper.applyLayoutDirection(this)
+
+        val composeView = androidx.compose.ui.platform.ComposeView(this).apply {
+            setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                com.primeott.app.design.cinemax.CineMaxTheme {
+                    com.primeott.app.design.cinemax.CineMaxAccountScreen(
+                        hostActivity = this@ProfileSettingsActivity,
+                        isStandalone = true,
+                        photoPickLauncher = photoLauncher,
+                        externalRefreshKey = refreshTick.intValue,
+                    )
+                }
+            }
+        }
+        setContentView(composeView)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshTick.intValue++
     }
 }
 
 class ProfileSettingsFragment : Fragment() {
-    private var rootViewRef: View? = null
+    private val refreshTick = androidx.compose.runtime.mutableIntStateOf(0)
 
     private val photoLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { res ->
         if (res.resultCode == Activity.RESULT_OK && context != null) {
-            ProfileSettingsBinder.handlePickedPhoto(requireContext(), rootViewRef, res.data?.data)
+            ProfileSettingsBinder.handlePickedPhoto(requireContext(), null, res.data?.data)
+            refreshTick.intValue++
         }
     }
 
@@ -678,12 +703,20 @@ class ProfileSettingsFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        return inflater.inflate(R.layout.fragment_profile_settings, container, false)
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        rootViewRef = view
-        ProfileSettingsBinder.bind(requireContext(), view, activity, isStandalone = false, photoPickLauncher = photoLauncher)
+        val ctx = requireContext()
+        com.primeott.app.design.cinemax.CineMaxColors.loadFromPrefs(ctx)
+        return androidx.compose.ui.platform.ComposeView(ctx).apply {
+            setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                com.primeott.app.design.cinemax.CineMaxTheme {
+                    com.primeott.app.design.cinemax.CineMaxAccountScreen(
+                        hostActivity = activity,
+                        isStandalone = false,
+                        photoPickLauncher = photoLauncher,
+                        externalRefreshKey = refreshTick.intValue,
+                    )
+                }
+            }
+        }
     }
 }

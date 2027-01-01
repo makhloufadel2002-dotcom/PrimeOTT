@@ -101,6 +101,18 @@
             android:name="com.primeott.app.presentation.auth.ProfileSettingsActivity"
             android:exported="false" />
 
+        <activity
+            android:name="com.primeott.app.design.cinemax.CineMaxAppearanceActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="com.primeott.app.design.cinemax.CineMaxDownloadsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="com.primeott.app.design.cinemax.CineMaxNotificationsActivity"
+            android:exported="false" />
+
     </application>
 
 </manifest>

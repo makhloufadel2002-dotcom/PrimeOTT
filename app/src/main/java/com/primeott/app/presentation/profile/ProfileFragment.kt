@@ -6,53 +6,59 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
-import com.primeott.app.R
+import com.primeott.app.design.cinemax.CineMaxAccountScreen
+import com.primeott.app.design.cinemax.CineMaxColors
+import com.primeott.app.design.cinemax.CineMaxTheme
 import com.primeott.app.presentation.auth.ProfileSettingsBinder
 
 class ProfileFragment : Fragment() {
 
-    private var rootViewRef: View? = null
+    private val refreshTick = mutableIntStateOf(0)
 
     private val photoLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
+        ActivityResultContracts.StartActivityForResult(),
     ) { res ->
         if (res.resultCode == Activity.RESULT_OK && context != null) {
-            ProfileSettingsBinder.handlePickedPhoto(requireContext(), rootViewRef, res.data?.data)
+            ProfileSettingsBinder.handlePickedPhoto(requireContext(), null, res.data?.data)
+            refreshTick.intValue++
         }
     }
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
-        savedInstanceState: Bundle?
+        savedInstanceState: Bundle?,
     ): View {
-        return inflater.inflate(R.layout.fragment_profile_settings, container, false)
+        val ctx = requireContext()
+        CineMaxColors.loadFromPrefs(ctx)
+        return ComposeView(ctx).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                CineMaxTheme {
+                    CineMaxAccountScreen(
+                        hostActivity = activity,
+                        isStandalone = false,
+                        photoPickLauncher = photoLauncher,
+                        externalRefreshKey = refreshTick.intValue,
+                    )
+                }
+            }
+        }
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        rootViewRef = view
-        ProfileSettingsBinder.bind(
-            hostContext = requireContext(),
-            rootView = view,
-            hostActivity = activity,
-            isStandalone = false,
-            photoPickLauncher = photoLauncher
-        )
+    override fun onResume() {
+        super.onResume()
+        refreshTick.intValue++
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
-        val v = rootViewRef
-        if (!hidden && v != null && context != null) {
-            ProfileSettingsBinder.bind(
-                hostContext = requireContext(),
-                rootView = v,
-                hostActivity = activity,
-                isStandalone = false,
-                photoPickLauncher = photoLauncher
-            )
+        if (!hidden) {
+            refreshTick.intValue++
         }
     }
 
