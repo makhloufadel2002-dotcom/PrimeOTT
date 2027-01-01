@@ -1419,92 +1419,57 @@ class MovieInlinePlayerController(
     }
 
     private fun showServersOnlyPopup(providers: List<StreamSource>, currentIdx: Int) {
-        val dialog = Dialog(activity)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(0.68f)
-        }
-
-        val widthPx = minOf((activity.resources.displayMetrics.widthPixels * 0.86f).toInt(), dp(318))
+        val cm = com.primeott.app.presentation.common.CineMaxColors
+        val cu = com.primeott.app.presentation.common.CineMaxUiKit
         val boldTf = com.primeott.app.presentation.common.AppFontManager.getBold(activity)
-        val card = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(activity)
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(
-                activity.resources.displayMetrics.density, 22f, "#29FFFFFF"
-            )
-            setPadding(dp(18), 0, dp(18), dp(14))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        card.addView(View(activity).apply {
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(
-                activity.resources.displayMetrics.density, Color.parseColor("#E50914")
-            )
-            layoutParams = LinearLayout.LayoutParams(dp(84), dp(3)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(14)
-            }
-        })
-
-        val readyCount = providers.count { it.isDirectStream }
         val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
-        val header = TextView(activity).apply {
-            val baseTitle = activity.getString(R.string.player_servers_title)
-            text = if (readyCount > 0) {
-                val readyStr = when (lang) {
-                    "ar" -> "$readyCount جاهز"
-                    "fr" -> "$readyCount prêt(s)"
-                    else -> "$readyCount ready"
-                }
-                "$baseTitle  •  $readyStr"
-            } else baseTitle
-            setTextColor(Color.WHITE)
-            textSize = 15.5f
-            typeface = boldTf
-            setPadding(dp(4), 0, dp(4), dp(10))
-        }
-        card.addView(header)
-
-        val divider = View(activity).apply {
-            setBackgroundColor("#1FFFFFFF".toColorInt())
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                bottomMargin = dp(8)
+        val readyCount = providers.count { it.isDirectStream }
+        val subtitleText = if (readyCount > 0) {
+            when (lang) {
+                "ar" -> "$readyCount سيرفر جاهز للبث السريع"
+                "fr" -> "$readyCount serveur(s) prêt(s) en lecture rapide"
+                else -> "$readyCount fast direct server(s) ready"
+            }
+        } else {
+            when (lang) {
+                "ar" -> "اختر السيرفر الأسرع عندك، ويتحدّث البث فوراً"
+                "fr" -> "Choisissez le serveur le plus rapide"
+                else -> "Choose the fastest server for instant playback"
             }
         }
-        card.addView(divider)
 
-        val scroll = ScrollView(activity)
-        val listCol = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(listCol)
-        card.addView(scroll)
+        val (sheet, root) = cu.createCineMaxBottomSheet(activity, cornerRadiusDp = 34f, scrollable = true)
+        root.addView(
+            cu.makeSheetHeader(
+                context = activity,
+                title = activity.getString(R.string.player_servers_title),
+                subtitle = subtitleText,
+                onClose = { sheet.dismiss() }
+            )
+        )
 
         providers.forEachIndexed { idx, srv ->
             val isSel = idx == currentIdx
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = if (isSel) {
-                    makeRoundedBg("#2EE50914".toColorInt(), 12f, "#99FF4D57".toColorInt(), 1f)
-                } else {
-                    makeRoundedBg("#10FFFFFF".toColorInt(), 12f, "#18FFFFFF".toColorInt(), 0.8f)
-                }
-                setPadding(dp(12), dp(11), dp(12), dp(11))
+                layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(activity)
+                background = cu.makeOptionCardDrawable(activity, isSel, 20f)
+                setPadding(dp(14), dp(14), dp(14), dp(14))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(6) }
+                ).apply { bottomMargin = dp(10) }
                 setOnClickListener {
                     selectedQualityHeight = null
                     onServerSelected(idx, srv)
-                    dialog.dismiss()
+                    sheet.dismiss()
                 }
             }
             val nameTv = TextView(activity).apply {
                 text = srv.label
-                setTextColor(if (isSel) Color.WHITE else "#CBD5E1".toColorInt())
-                textSize = 13.5f
+                setTextColor(cm.TextPrimary)
+                textSize = 15f
                 typeface = boldTf
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
@@ -1516,11 +1481,11 @@ class MovieInlinePlayerController(
                         "fr" -> "Principal"
                         else -> "Primary"
                     }
-                    textSize = 9.5f
+                    textSize = 10f
                     typeface = boldTf
                     setTextColor(Color.WHITE)
-                    background = makeRoundedBg("#44E50914".toColorInt(), 8f, "#88E50914".toColorInt(), 0.8f)
-                    setPadding(dp(7), dp(2), dp(7), dp(2))
+                    background = makeRoundedBg(cm.alpha(cm.accentPrimary, 0.24f), 99f, cm.alpha(cm.accentPrimary, 0.48f), 0.8f)
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1535,11 +1500,11 @@ class MovieInlinePlayerController(
                         "fr" -> "Prêt"
                         else -> "Fast"
                     }
-                    textSize = 9.5f
+                    textSize = 10f
                     typeface = boldTf
-                    setTextColor("#34D399".toColorInt())
-                    background = makeRoundedBg("#2210B981".toColorInt(), 8f, "#5534D399".toColorInt(), 0.8f)
-                    setPadding(dp(7), dp(2), dp(7), dp(2))
+                    setTextColor(cm.SuccessGreen)
+                    background = makeRoundedBg(cm.alpha(cm.SuccessGreen, 0.16f), 99f, cm.alpha(cm.SuccessGreen, 0.35f), 0.8f)
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1547,20 +1512,11 @@ class MovieInlinePlayerController(
                 }
                 row.addView(readyPill)
             }
-            if (isSel) {
-                val ivCheck = ImageView(activity).apply {
-                    setImageDrawable(VectorIcons.createCheckMarkIcon(activity, Color.WHITE))
-                    layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
-                }
-                row.addView(ivCheck)
-            }
-            listCol.addView(row)
+            row.addView(cu.makeRadioIndicator(activity, isSel, cm.accentPrimary))
+            root.addView(row)
         }
 
-        dialog.setContentView(card)
-        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(card)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        sheet.show()
     }
 
     private fun triggerQualitySwitchFeedback(targetLabel: String) {
@@ -1584,54 +1540,25 @@ class MovieInlinePlayerController(
     }
 
     private fun showQualityOnlyPopup(engine: PrimePlayerEngine) {
-        val dialog = Dialog(activity)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(0.68f)
-        }
-
-        val widthPx = minOf((activity.resources.displayMetrics.widthPixels * 0.84f).toInt(), dp(300))
+        val cm = com.primeott.app.presentation.common.CineMaxColors
+        val cu = com.primeott.app.presentation.common.CineMaxUiKit
         val boldTf = com.primeott.app.presentation.common.AppFontManager.getBold(activity)
         val regTf = com.primeott.app.presentation.common.AppFontManager.getRegular(activity)
         val lang = com.primeott.app.data.remote.SessionManager.getLanguage(activity)
 
-        val card = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(activity)
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeObsidianCardBg(
-                activity.resources.displayMetrics.density, 22f, "#29FFFFFF"
+        val (sheet, root) = cu.createCineMaxBottomSheet(activity, cornerRadiusDp = 34f, scrollable = true)
+        root.addView(
+            cu.makeSheetHeader(
+                context = activity,
+                title = activity.getString(R.string.player_quality_title),
+                subtitle = when (lang) {
+                    "ar" -> "اختر دقة العرض المناسبة لسرعة اتصالك"
+                    "fr" -> "Choisissez la qualité adaptée à votre connexion"
+                    else -> "Choose playback quality for your connection"
+                },
+                onClose = { sheet.dismiss() }
             )
-            setPadding(dp(18), 0, dp(18), dp(14))
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        card.addView(View(activity).apply {
-            background = com.primeott.app.presentation.common.ReyzoPremiumPopups.makeAccentBar(
-                activity.resources.displayMetrics.density, Color.parseColor("#E50914")
-            )
-            layoutParams = LinearLayout.LayoutParams(dp(84), dp(3)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(14)
-            }
-        })
-
-        val header = TextView(activity).apply {
-            text = activity.getString(R.string.player_quality_title)
-            setTextColor(Color.WHITE)
-            textSize = 15.5f
-            typeface = boldTf
-            setPadding(dp(4), 0, dp(4), dp(10))
-        }
-        card.addView(header)
-
-        val divider = View(activity).apply {
-            setBackgroundColor("#1FFFFFFF".toColorInt())
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                bottomMargin = dp(8)
-            }
-        }
-        card.addView(divider)
+        )
 
         val realQualities = engine.getAvailableQualityTracks()
         val detectedBadge = engine.getLiveActualQualityShortBadge()
@@ -1646,16 +1573,13 @@ class MovieInlinePlayerController(
             return LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = if (isSelected) {
-                    makeRoundedBg("#1B283C".toColorInt(), 14f, "#8038BDF8".toColorInt(), 1.1f)
-                } else {
-                    makeRoundedBg("#121621".toColorInt(), 14f, "#1E2534".toColorInt(), 0.9f)
-                }
-                setPadding(dp(14), dp(11), dp(14), dp(11))
+                layoutDirection = com.primeott.app.presentation.common.LocaleHelper.layoutDirection(activity)
+                background = cu.makeOptionCardDrawable(activity, isSelected, 20f)
+                setPadding(dp(14), dp(14), dp(14), dp(14))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(7) }
+                ).apply { bottomMargin = dp(10) }
 
                 val textCol = LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
@@ -1663,16 +1587,17 @@ class MovieInlinePlayerController(
                 }
                 textCol.addView(TextView(activity).apply {
                     text = title
-                    setTextColor(if (isSelected) Color.WHITE else "#E2E8F0".toColorInt())
-                    textSize = 13.5f
+                    setTextColor(cm.TextPrimary)
+                    textSize = 15f
                     typeface = boldTf
                 })
                 if (subtitle.isNotBlank()) {
                     textCol.addView(TextView(activity).apply {
                         text = subtitle
-                        setTextColor("#94A3B8".toColorInt())
-                        textSize = 11f
+                        setTextColor(cm.TextMuted)
+                        textSize = 12f
                         typeface = regTf
+                        setPadding(0, dp(2), 0, 0)
                     })
                 }
                 addView(textCol)
@@ -1680,29 +1605,19 @@ class MovieInlinePlayerController(
                 if (badge.isNotBlank()) {
                     addView(TextView(activity).apply {
                         text = badge
-                        textSize = 10f
+                        textSize = 10.5f
                         typeface = boldTf
-                        setTextColor(if (isSelected) "#0B0D12".toColorInt() else "#CBD5E1".toColorInt())
-                        background = makeRoundedBg(
-                            if (isSelected) "#38BDF8".toColorInt() else "#1C2230".toColorInt(),
-                            99f,
-                            if (isSelected) "#7DD3FC".toColorInt() else "#2A3346".toColorInt(),
-                            0.8f
-                        )
-                        setPadding(dp(8), dp(2.5f.toInt()), dp(8), dp(2.5f.toInt()))
+                        setTextColor(cm.TextSecondary)
+                        background = makeRoundedBg(0x14FFFFFF, 8f, 0x1FFFFFFF, 0.8f)
+                        setPadding(dp(8), dp(3), dp(8), dp(3))
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply { marginEnd = if (isSelected) dp(8) else 0 }
+                        )
                     })
                 }
 
-                if (isSelected) {
-                    addView(ImageView(activity).apply {
-                        setImageDrawable(VectorIcons.createCheckMarkIcon(activity, "#38BDF8".toColorInt()))
-                        layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
-                    })
-                }
+                addView(cu.makeRadioIndicator(activity, isSelected, cm.accentPrimary))
                 setOnClickListener { onTap() }
             }
         }
@@ -1713,7 +1628,7 @@ class MovieInlinePlayerController(
             "fr" -> "Adaptatif selon votre connexion"
             else -> "Smart adaptive quality"
         }
-        card.addView(
+        root.addView(
             buildQualityRow(
                 title = "Auto",
                 subtitle = autoSubtitle,
@@ -1725,7 +1640,7 @@ class MovieInlinePlayerController(
                 val finalBadge = engine.getLiveActualQualityShortBadge()
                 btnTopQualityOnly.text = finalBadge
                 updateBottomHudBadges()
-                dialog.dismiss()
+                sheet.dismiss()
                 triggerQualitySwitchFeedback("Auto ($finalBadge)")
             }
         )
@@ -1751,7 +1666,7 @@ class MovieInlinePlayerController(
                 else -> "SD"
             }
             val isSel = selectedQualityHeight == effH || selectedQualityHeight == qTrack.height
-            card.addView(
+            root.addView(
                 buildQualityRow(
                     title = qLabel,
                     subtitle = mbpsSuffix,
@@ -1762,16 +1677,13 @@ class MovieInlinePlayerController(
                     engine.selectVideoQualityHeight(effH)
                     btnTopQualityOnly.text = shortBadge
                     updateBottomHudBadges()
-                    dialog.dismiss()
+                    sheet.dismiss()
                     triggerQualitySwitchFeedback("$qLabel (${effH}p)")
                 }
             )
         }
 
-        dialog.setContentView(card)
-        com.primeott.app.presentation.common.ReyzoPremiumPopups.animatePopupEntrance(card)
-        dialog.show()
-        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        sheet.show()
     }
 
     private fun showAudioTracksDialog(engine: PrimePlayerEngine) {

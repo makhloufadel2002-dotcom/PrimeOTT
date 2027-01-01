@@ -90,21 +90,8 @@ object ReyzoPlayerSideSheet {
             if (stroke != null) setStroke(dp(ctx, 1), stroke)
         }
 
-    private fun optionCardBg(ctx: Context, active: Boolean, radiusDp: Float = 18f): android.graphics.drawable.Drawable {
-        val accent = com.primeott.app.presentation.common.CineMaxColors.accentPrimary
-        return GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dpF(ctx, radiusDp)
-            setColor(
-                if (active) com.primeott.app.presentation.common.CineMaxColors.alpha(accent, 0.16f)
-                else com.primeott.app.presentation.common.CineMaxColors.OptionFill
-            )
-            setStroke(
-                dp(ctx, 1).coerceAtLeast(1),
-                if (active) accent else com.primeott.app.presentation.common.CineMaxColors.OptionBorder
-            )
-        }
-    }
+    private fun optionCardBg(ctx: Context, active: Boolean, radiusDp: Float = 20f): android.graphics.drawable.Drawable =
+        com.primeott.app.presentation.common.CineMaxUiKit.makeOptionCardDrawable(ctx, active, radiusDp)
 
     private fun buildCheckBadge(ctx: Context, fontBold: Typeface): View = FrameLayout(ctx).apply {
         layoutParams = LinearLayout.LayoutParams(dp(ctx, 22), dp(ctx, 22)).apply {

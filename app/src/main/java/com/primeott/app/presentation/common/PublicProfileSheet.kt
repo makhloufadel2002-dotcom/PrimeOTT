@@ -444,11 +444,7 @@ object PublicProfileSheet {
         fun refreshRowStates() {
             rowViews.forEach { (id, row) ->
                 val isSel = selected.contains(id)
-                row.background = GradientDrawable().apply {
-                    cornerRadius = dp(18).toFloat()
-                    setColor(if (isSel) CineMaxColors.alpha(CineMaxColors.accentPrimary, 0.16f) else CineMaxColors.OptionFill)
-                    setStroke(dp(1).coerceAtLeast(1), if (isSel) CineMaxColors.accentPrimary else CineMaxColors.OptionBorder)
-                }
+                row.background = CineMaxUiKit.makeOptionCardDrawable(context, isSel, 20f)
             }
         }
 

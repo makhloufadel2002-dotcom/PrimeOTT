@@ -664,12 +664,8 @@ object BottomBarStyleManager {
                 val isSel = spec.id == selectedId
                 val card = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = GradientDrawable().apply {
-                        cornerRadius = 18f * d
-                        setColor(if (isSel) CineMaxColors.alpha(CineMaxColors.accentPrimary, 0.16f) else CineMaxColors.OptionFill)
-                        setStroke(dp(1).coerceAtLeast(1), if (isSel) CineMaxColors.accentPrimary else CineMaxColors.OptionBorder)
-                    }
-                    setPadding(dp(14), dp(13), dp(14), dp(13))
+                    background = CineMaxUiKit.makeOptionCardDrawable(context, isSel, 20f)
+                    setPadding(dp(14), dp(14), dp(14), dp(14))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
@@ -693,36 +689,19 @@ object BottomBarStyleManager {
                 }
                 txtCol.addView(TextView(context).apply {
                     text = "${idx + 1}. ${tr(spec.nameAr, spec.nameFr, spec.nameEn)}"
-                    setTextColor(Color.WHITE)
-                    textSize = 14.5f
+                    setTextColor(CineMaxColors.TextPrimary)
+                    textSize = 15f
                     typeface = fontBold
                 })
                 txtCol.addView(TextView(context).apply {
                     text = tr(spec.descAr, spec.descFr, spec.descEn)
-                    setTextColor("#94A3B8".toColorInt())
-                    textSize = 11.5f
+                    setTextColor(CineMaxColors.TextMuted)
+                    textSize = 12f
                     typeface = fontReg
                     setPadding(0, dp(2), 0, 0)
                 })
                 titleRow.addView(txtCol)
-
-                val badge = FrameLayout(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(if (isSel) "#E50914".toColorInt() else "#1AFFFFFF".toColorInt())
-                        setStroke(dp(1), if (isSel) "#FF6B73".toColorInt() else "#2EFFFFFF".toColorInt())
-                    }
-                    if (isSel) {
-                        addView(ImageView(context).apply {
-                            setImageResource(R.drawable.ic_watched_check)
-                            setColorFilter(Color.WHITE)
-                            layoutParams = FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER)
-                        })
-                    }
-                }
-                titleRow.addView(badge)
-
+                titleRow.addView(CineMaxUiKit.makeRadioIndicator(context, isSel, CineMaxColors.accentPrimary))
                 card.addView(titleRow)
                 card.addView(buildLiveMiniPreview(spec.id))
 

@@ -1,3 +1,12 @@
+# REYZO v4.1.4 — Pixel-Accurate 1:1 CineMax Glass, Scrim & Option Sheet Match (versionCode 78)
+
+- **Obsidian Glass Surface Calibration (`CineMaxDesignSystem.kt`)**: Removed double-stacked `baseDarkPaint` muddying `FrostedGlassDrawable` and calibrated `GlassBarGradient` (`0xF01C1C1F` → `0xF5151518`) + subtle `haze_noise.webp` (`alpha = 9`) + `1dp 0x21FFFFFF` hairline border to match CineMax's real rendered Haze `#0B0B0D` dark charcoal surface (`#1A1A1D` → `#151517`) pixel-for-pixel.
+- **Exact CineMax Translucent Scrim & Close Button**: Calibrated `applyDialogWindowScrim` (`dimAmount = 0.50f`, transparent nav bar, removed heavy full-screen `FLAG_BLUR_BEHIND` blackout) so the underlying UI stays softly visible behind floating `34dp` sheets, and refined `GlassLightGradient` (`0x1BFFFFFF` / `0x0EFFFFFF` / `0x14FFFFFF` + `0x20FFFFFF` border) so `✕` close buttons render as sleek dark-frosted `#242428` circles.
+- **Literal `SourceSheetSpecs` Option Rows & Radio Indicators**: Updated `makeOptionRow` (plus shared `makeOptionCardDrawable` & `makeRadioIndicator`) across every picker in the app (`ProfileSettingsActivity`, `BottomBarStyleManager`, `PublicProfileSheet`, `ReyzoPlayerSideSheet`, `ContentDetailActivity` download sheet, `MovieInlinePlayerController` Servers & Quality popups, `PlayerActivity`, `WatchRoomPlayerUI`, `DownloadsActivity`, `StreamingProFilters`) to `20dp` corners, `10dp` spacing, neutral `0x14FFFFFF` / `0x1FFFFFFF` selected cards (no red boxes), `0x0DFFFFFF` / `0x12FFFFFF` unselected cards, and always-visible `22dp` radio indicators (accent `✓` circle vs hollow `1.5dp #52525B` ring `○`).
+- **Strict Protections Preserved**: Zero changes to Home (`fragment_home.xml`, `HomeShowcaseSections.kt`) or Movie Details layout (`activity_content_detail.xml`).
+
+---
+
 # REYZO v4.1.3 — 100% Literal CineMaxDesignSystem Redesign & Liquid Glass Removal (versionCode 77)
 
 - **Liquid Glass Complete Removal**: Deleted `LiquidGlassKit.kt`, removed `UI_MODE_LIQUID_GLASS`, `isLiquidGlassMode`, `STYLE_LIQUID_GLASS_PRO`, `STYLE_LIQUID_GLASS`, `LiquidGlassCrystalBarDrawable`, and `LiquidGlassCrystalBubbleDrawable` across the entire app (0 remaining references).

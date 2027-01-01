@@ -2483,21 +2483,23 @@ class ContentDetailActivity : AppCompatActivity() {
                     val row = LinearLayout(this@ContentDetailActivity).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        val accent = com.primeott.app.presentation.common.CineMaxColors.accentPrimary
-                        background = GradientDrawable().apply {
-                            cornerRadius = dp(18).toFloat()
-                            setColor(if (isTop) com.primeott.app.presentation.common.CineMaxColors.alpha(accent, 0.16f) else com.primeott.app.presentation.common.CineMaxColors.OptionFill)
-                            setStroke(dp(1).coerceAtLeast(1), if (isTop) accent else com.primeott.app.presentation.common.CineMaxColors.OptionBorder)
-                        }
-                        setPadding(dp(14), dp(13), dp(14), dp(13))
+                        background = com.primeott.app.presentation.common.CineMaxUiKit.makeOptionCardDrawable(
+                            this@ContentDetailActivity,
+                            isTop,
+                            20f
+                        )
+                        setPadding(dp(14), dp(14), dp(14), dp(14))
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply { bottomMargin = dp(8) }
+                        ).apply { bottomMargin = dp(10) }
                     }
                     row.addView(ImageView(this@ContentDetailActivity).apply {
                         setImageResource(R.drawable.ic_ui_download_cinema)
-                        setColorFilter(if (isTop) "#FF6B73".toColorInt() else Color.WHITE)
+                        setColorFilter(
+                            if (isTop) com.primeott.app.presentation.common.CineMaxColors.accentPrimary
+                            else com.primeott.app.presentation.common.CineMaxColors.TextPrimary
+                        )
                         layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(11) }
                     })
                     row.addView(TextView(this@ContentDetailActivity).apply {

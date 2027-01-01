@@ -215,6 +215,11 @@ object CineMaxColors {
 
     const val UnselectedCardFill = 0xFF16161A.toInt()
     const val UnselectedBorderColor = 0x14FFFFFF
+    const val SelectedCardFill = 0x14FFFFFF
+    const val SelectedCardBorder = 0x1FFFFFFF
+    const val UnselectedOptionFill = 0x0DFFFFFF
+    const val UnselectedOptionBorder = 0x12FFFFFF
+    const val RadioRingUnselected = 0xFF52525B.toInt()
     const val OptionFill = 0x14FFFFFF
     const val OptionBorder = 0x1FFFFFFF
     const val ProgressTrack = 0x24FFFFFF
@@ -281,14 +286,16 @@ object CineMaxColors {
 }
 
 object CineMaxGlass {
-    private val GlassBarGradient = intArrayOf(0xB834343A.toInt(), 0xAD16161A.toInt())
+    // Calibrated 1:1 to CineMax rendered Haze (#0B0B0D tint) + GlassBar surface (#1A1A1D -> #151517)
+    private val GlassBarGradient = intArrayOf(0xF01C1C1F.toInt(), 0xF5151518.toInt())
     private const val GlassBarBorder = 0x21FFFFFF
 
-    private val GlassLightGradient = intArrayOf(0x33FFFFFF, 0x0FFFFFFF, 0x1AFFFFFF)
-    private const val GlassLightBorder = 0x2EFFFFFF
+    // Calibrated 1:1 to CineMax subtle frosted dark close button / icon pill (#242428 over #1A1A1D)
+    private val GlassLightGradient = intArrayOf(0x1BFFFFFF, 0x0EFFFFFF, 0x14FFFFFF)
+    private const val GlassLightBorder = 0x20FFFFFF
 
-    private val GlassStrongGradient = intArrayOf(0x38FFFFFF, 0x12FFFFFF, 0x1FFFFFFF)
-    private const val GlassStrongBorder = 0x2EFFFFFF
+    private val GlassStrongGradient = intArrayOf(0x2EFFFFFF, 0x12FFFFFF, 0x1CFFFFFF)
+    private const val GlassStrongBorder = 0x28FFFFFF
 
     private const val ChipCleanFill = 0x14FFFFFF
     private const val ChipHaloBaseFill = 0x12FFFFFF
@@ -417,13 +424,12 @@ object CineMaxGlass {
     fun applyDialogWindowScrim(window: Window?, context: Context) {
         if (window == null) return
         window.setBackgroundDrawableResource(android.R.color.transparent)
-        window.setDimAmount(0.68f)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching {
-                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                window.attributes = window.attributes.apply {
-                    blurBehindRadius = dp(context, 24)
-                }
+        // Exact CineMax SheetScrimColor (0xB3141418) feel: translucent dim keeping background softly visible
+        window.setDimAmount(0.50f)
+        runCatching {
+            window.navigationBarColor = Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
             }
         }
     }
@@ -472,9 +478,8 @@ object CineMaxGlass {
         private val borderWidthDp: Float,
         private val noiseBitmap: Bitmap?
     ) : Drawable() {
-        private val baseDarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE8121216.toInt() }
         private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        private val noisePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = 14 }
+        private val noisePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = 9 }
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             color = borderColor
@@ -507,7 +512,6 @@ object CineMaxGlass {
         override fun draw(canvas: Canvas) {
             val save = canvas.save()
             canvas.clipPath(clipPath)
-            canvas.drawRect(rect, baseDarkPaint)
             canvas.drawRect(rect, bodyPaint)
             if (noisePaint.shader != null) {
                 canvas.drawRect(rect, noisePaint)
@@ -517,7 +521,6 @@ object CineMaxGlass {
         }
 
         override fun setAlpha(alpha: Int) {
-            baseDarkPaint.alpha = alpha
             bodyPaint.alpha = alpha
             borderPaint.alpha = alpha
         }
@@ -571,29 +574,30 @@ object CineMaxUiKit {
     }
 
     /**
-     * Exact CineMax Floating Glass Bottom Sheet (32.dp / 34.dp corner radius, 12.dp horizontal margin,
+     * Exact CineMax Floating Glass Bottom Sheet (SourceSheetSpecs: 34.dp corner radius, 12.dp horizontal margin,
      * 40x5.dp drag handle 0x33FFFFFF radius 3.dp, 20.dp padding, cinemaxGlassBar + haze_noise.webp).
      */
     fun createCineMaxBottomSheet(
         context: Context,
-        cornerRadiusDp: Float = 32f,
+        cornerRadiusDp: Float = 34f,
         scrollable: Boolean = false,
         cancelable: Boolean = true,
         showHandle: Boolean = true
     ): Pair<BottomSheetDialog, LinearLayout> {
         CineMaxColors.ensureLoaded(context)
+        val effectiveRadius = if (cornerRadiusDp == 32f) 34f else cornerRadiusDp
         val dialog = BottomSheetDialog(context)
         dialog.setCancelable(cancelable)
         dialog.setCanceledOnTouchOutside(cancelable)
 
         val outerWrapper = FrameLayout(context).apply {
-            setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 14))
+            setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 12))
             layoutDirection = LocaleHelper.layoutDirection(context)
         }
 
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = CineMaxGlass.glassBarDrawable(context, cornerRadiusDp)
+            background = CineMaxGlass.glassBarDrawable(context, effectiveRadius)
             setPadding(dp(context, 20), dp(context, 14), dp(context, 20), dp(context, 20))
             layoutDirection = LocaleHelper.layoutDirection(context)
             layoutParams = FrameLayout.LayoutParams(
@@ -601,7 +605,7 @@ object CineMaxUiKit {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
-        clipRounded(card, cornerRadiusDp)
+        clipRounded(card, effectiveRadius)
 
         if (showHandle) {
             card.addView(View(context).apply {
@@ -611,7 +615,7 @@ object CineMaxUiKit {
                 }
                 layoutParams = LinearLayout.LayoutParams(dp(context, 40), dp(context, 5)).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
-                    bottomMargin = dp(context, 14)
+                    bottomMargin = dp(context, 16)
                 }
             })
         }
@@ -645,6 +649,8 @@ object CineMaxUiKit {
         dialog.setOnShowListener {
             dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { bs ->
                 bs.setBackgroundColor(Color.TRANSPARENT)
+                bs.elevation = 0f
+                (bs.parent as? View)?.setBackgroundColor(Color.TRANSPARENT)
                 runCatching {
                     BottomSheetBehavior.from(bs).apply {
                         state = BottomSheetBehavior.STATE_EXPANDED
@@ -659,7 +665,7 @@ object CineMaxUiKit {
         return dialog to contentRoot
     }
 
-    /** Exact CineMax Sheet Header (18sp Bold + 12sp TextMuted + 36dp circular cinemaxGlassLight close button) */
+    /** Exact CineMax Sheet Header (18sp Bold + 12sp TextMuted + 36dp circular frosted dark close button) */
     fun makeSheetHeader(
         context: Context,
         title: String,
@@ -673,7 +679,7 @@ object CineMaxUiKit {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(context, 14) }
+            ).apply { bottomMargin = dp(context, 16) }
 
             val col = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -700,12 +706,12 @@ object CineMaxUiKit {
                 addView(TextView(context).apply {
                     text = "✕"
                     setTextColor(CineMaxColors.TextPrimary)
-                    textSize = 14f
+                    textSize = 13.5f
                     typeface = fontBold(context)
                     gravity = Gravity.CENTER
                     background = CineMaxGlass.glassLightDrawable(context, 999f)
                     layoutParams = LinearLayout.LayoutParams(dp(context, 36), dp(context, 36)).apply {
-                        marginStart = dp(context, 10)
+                        marginStart = dp(context, 12)
                     }
                     setOnClickListener { onClose() }
                 })
@@ -924,7 +930,51 @@ object CineMaxUiKit {
         }
     }
 
-    /** Exact CineMax Option Row (18dp radius, 14dp padding, selected accentPrimary @ 16% + 1dp border + 22dp ✓ circle) */
+    /** Exact CineMax Option Card surface (SourceSheetSpecs: 20dp radius, neutral 0x14FFFFFF selected vs 0x0DFFFFFF unselected) */
+    fun makeOptionCardDrawable(
+        context: Context,
+        selected: Boolean,
+        cornerRadiusDp: Float = 20f
+    ): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = dpF(context, cornerRadiusDp)
+        setColor(if (selected) CineMaxColors.SelectedCardFill else CineMaxColors.UnselectedOptionFill)
+        setStroke(
+            dp(context, 1).coerceAtLeast(1),
+            if (selected) CineMaxColors.SelectedCardBorder else CineMaxColors.UnselectedOptionBorder
+        )
+    }
+
+    /** Exact CineMax 22dp Radio Indicator (SourcePickerSheet.kt: accent circle with ✓ when selected, 1.5dp #52525B hollow ring when unselected) */
+    fun makeRadioIndicator(
+        context: Context,
+        selected: Boolean,
+        accentColor: Int = CineMaxColors.accentPrimary
+    ): TextView = TextView(context).apply {
+        text = if (selected) "✓" else ""
+        setTextColor(Color.WHITE)
+        textSize = 12f
+        typeface = fontBold(context)
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            if (selected) {
+                setColor(accentColor)
+            } else {
+                setColor(Color.TRANSPARENT)
+                setStroke(dpF(context, 1.5f).toInt().coerceAtLeast(2), CineMaxColors.RadioRingUnselected)
+            }
+        }
+        layoutParams = LinearLayout.LayoutParams(dp(context, 22), dp(context, 22)).apply {
+            marginStart = dp(context, 12)
+        }
+    }
+
+    /**
+     * Exact CineMax Option Row (SourcePickerSheet.kt):
+     * - 20dp corner radius, 14dp inner padding, 10dp spacing
+     * - Selected: 0x14FFFFFF fill + 1dp 0x1FFFFFFF hairline border (NO red box!) + 22dp accent ✓ circle
+     * - Unselected: 0x0DFFFFFF fill + 1dp 0x12FFFFFF border + 22dp hollow 1.5dp #52525B circle ring ○
+     */
     fun makeOptionRow(
         context: Context,
         title: String,
@@ -939,28 +989,33 @@ object CineMaxUiKit {
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = LocaleHelper.layoutDirection(context)
             setPadding(dp(context, 14), dp(context, 14), dp(context, 14), dp(context, 14))
-            background = GradientDrawable().apply {
-                cornerRadius = dpF(context, 18f)
-                setColor(if (selected) CineMaxColors.alpha(accentColor, 0.16f) else CineMaxColors.OptionFill)
-                setStroke(
-                    dp(context, 1).coerceAtLeast(1),
-                    if (selected) accentColor else CineMaxColors.OptionBorder
-                )
-            }
+            background = makeOptionCardDrawable(context, selected, 20f)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(context, 8) }
+            ).apply { bottomMargin = dp(context, 10) }
             setOnClickListener { onClick() }
 
             if (iconRes != null) {
-                addView(ImageView(context).apply {
-                    setImageResource(iconRes)
-                    setColorFilter(if (selected) accentColor else CineMaxColors.TextPrimary)
-                    layoutParams = LinearLayout.LayoutParams(dp(context, 20), dp(context, 20)).apply {
+                val iconBox = FrameLayout(context).apply {
+                    background = GradientDrawable().apply {
+                        cornerRadius = dpF(context, 12f)
+                        setColor(if (selected) CineMaxColors.alpha(accentColor, 0.16f) else 0x0DFFFFFF)
+                        setStroke(
+                            dp(context, 1).coerceAtLeast(1),
+                            if (selected) CineMaxColors.alpha(accentColor, 0.35f) else 0x14FFFFFF
+                        )
+                    }
+                    layoutParams = LinearLayout.LayoutParams(dp(context, 40), dp(context, 40)).apply {
                         marginEnd = dp(context, 12)
                     }
+                }
+                iconBox.addView(ImageView(context).apply {
+                    setImageResource(iconRes)
+                    setColorFilter(if (selected) accentColor else CineMaxColors.TextPrimary)
+                    layoutParams = FrameLayout.LayoutParams(dp(context, 20), dp(context, 20), Gravity.CENTER)
                 })
+                addView(iconBox)
             }
 
             val col = LinearLayout(context).apply {
@@ -979,26 +1034,11 @@ object CineMaxUiKit {
                     setTextColor(CineMaxColors.TextMuted)
                     textSize = 12f
                     typeface = fontRegular(context)
+                    setPadding(0, dp(context, 2), 0, 0)
                 })
             }
             addView(col)
-
-            if (selected) {
-                addView(TextView(context).apply {
-                    text = "✓"
-                    setTextColor(Color.WHITE)
-                    textSize = 12f
-                    typeface = fontBold(context)
-                    gravity = Gravity.CENTER
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(accentColor)
-                    }
-                    layoutParams = LinearLayout.LayoutParams(dp(context, 22), dp(context, 22)).apply {
-                        marginStart = dp(context, 8)
-                    }
-                })
-            }
+            addView(makeRadioIndicator(context, selected, accentColor))
         }
     }
 
